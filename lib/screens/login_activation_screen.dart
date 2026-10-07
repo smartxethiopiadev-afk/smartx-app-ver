@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
+import '../services/session_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/friendly_error_card.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'registration_screen.dart';
 
+/// Upgraded Student Login & Session Verification Screen
+/// Powered by RFC-4122 UUID v4 Session Tokens interacting cleanly
+/// with the Supabase `students` table.
 class LoginActivationScreen extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -55,12 +61,24 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
 
   bool _isLoading = false;
   String? _errorMessage;
+  bool _showRegisterOption = false;
+  String _activeSessionToken = '';
   bool get _isWelcomeBackMode => widget.isOfflineWelcomeBack;
 
   @override
   void initState() {
     super.initState();
     _loadSavedCredentials();
+    _loadSessionToken();
+  }
+
+  Future<void> _loadSessionToken() async {
+    final token = await SessionService.getSessionToken();
+    if (mounted) {
+      setState(() {
+        _activeSessionToken = token;
+      });
+    }
   }
 
   Future<void> _loadSavedCredentials() async {
@@ -88,6 +106,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _showRegisterOption = false;
     });
 
     final fullName = _nameController.text.trim().isEmpty ? 'Student' : _nameController.text.trim();
@@ -130,56 +149,45 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
     } else {
       setState(() {
         _errorMessage = result.message;
+        if (result.status == CredentialAuthStatus.invalidCredentials) {
+          _showRegisterOption = true;
+        }
       });
-
-      if (result.status == CredentialAuthStatus.deviceMismatchLocked) {
-        _showDeviceMismatchDialog(result.message ?? 'Account locked to another device.');
-      }
     }
   }
 
-  void _showDeviceMismatchDialog(String message) {
-    final bool isAm = widget.languageCode == 'am';
-    final isLight = !widget.isDarkMode;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(
+  void _copySessionToken() {
+    if (_activeSessionToken.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: _activeSessionToken));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 28),
+            const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
             const SizedBox(width: 8),
             Text(
-              isAm ? 'የመለያ መቆለፊያ ማስጠንቀቂያ' : 'Device Locked',
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 16,
-                color: isLight ? const Color(0xFF0F172A) : Colors.white,
-              ),
+              widget.languageCode == 'am' ? 'Session Token ተቀድቷል' : 'Session UUID copied to clipboard',
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
         ),
-        content: Text(
-          isAm
-              ? 'ይህ መለያ አስቀድሞ በሌላ ስልክ ላይ ተመዝግቧል። መለያ ማጋራት በጥብቅ የተከለከለ ነው። ስልክ ከቀየሩ አስተዳዳሪውን ያነጋግሩ።'
-              : message,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-            height: 1.4,
-          ),
+        backgroundColor: const Color(0xFF0284C7),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _navigateToRegistration() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => RegistrationScreen(
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          onToggleTheme: () {},
+          onToggleLanguage: () {},
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              isAm ? 'እሺ' : 'OK',
-              style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0084FF)),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -189,7 +197,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
     final bool isLight = !widget.isDarkMode;
     final bool isAm = widget.languageCode == 'am';
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0B1120);
+    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
     final Color textPrimary = isLight ? const Color(0xFF0F172A) : Colors.white;
@@ -206,7 +214,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          isAm ? 'የተማሪ መግቢያ / ማግበር' : 'Student Login & Activation',
+          isAm ? 'የተማሪ መግቢያ (Student Login)' : 'Student Login',
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
@@ -226,23 +234,23 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: (_isWelcomeBackMode ? const Color(0xFF10B981) : const Color(0xFF0084FF))
+                    color: (_isWelcomeBackMode ? const Color(0xFF10B981) : const Color(0xFF0284C7))
                         .withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    _isWelcomeBackMode ? Icons.verified_user_rounded : Icons.lock_person_rounded,
+                    _isWelcomeBackMode ? Icons.verified_user_rounded : Icons.lock_open_rounded,
                     size: 42,
-                    color: _isWelcomeBackMode ? const Color(0xFF10B981) : const Color(0xFF0084FF),
+                    color: _isWelcomeBackMode ? const Color(0xFF10B981) : const Color(0xFF0284C7),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
-                isAm ? 'ይግቡ (Login)' : 'Student Login',
+                isAm ? 'እንኳን ደህና መጡ! ይግቡ' : 'Welcome Back! Sign In',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: textPrimary,
                 ),
@@ -250,12 +258,61 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
               const SizedBox(height: 6),
               Text(
                 isAm
-                    ? 'በስም እና ስልክ ቁጥርዎ በቀላሉ ይግቡ'
-                    : 'Sign in with your Full Name and registered Phone Number',
+                    ? 'በተመዘገቡበት ስልክ ቁጥር በቀላሉ በመግባት የትምህርት ይዘቶችን ይክፈቱ'
+                    : 'Enter your registered phone number to access all curriculum content',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: textSecondary, height: 1.4),
               ),
               const SizedBox(height: 20),
+
+              // Active Session Token (UUID) Card
+              if (_activeSessionToken.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0B132B)),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.fingerprint_rounded, color: Color(0xFF0284C7), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAm ? 'የተማሪ Session UUID' : 'Active Session Token (UUID)',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: textSecondary,
+                              ),
+                            ),
+                            Text(
+                              SessionService.formatForDisplay(_activeSessionToken),
+                              style: GoogleFonts.firaCode(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _copySessionToken,
+                        tooltip: isAm ? 'Session ቅዳ' : 'Copy Session UUID',
+                        icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF0284C7)),
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Friendly Actionable Error Card
               if (_errorMessage != null) ...[
@@ -270,23 +327,35 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                     });
                   },
                 ),
+                if (_showRegisterOption) ...[
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: _navigateToRegistration,
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                    label: Text(
+                      isAm ? 'አዲስ ተማሪ ነዎት? አሁኑኑ ይመዝገቡ' : 'New Student? Register Now',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
               ],
 
-              // Full Name Field
+              // Full Name Field (Optional / Auto-filled)
               Text(
-                isAm ? 'ሙሉ ስም' : 'Full Name',
+                isAm ? 'ሙሉ ስም (አማራጭ)' : 'Full Name (Optional)',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: textPrimary),
               ),
               const SizedBox(height: 6),
               TextFormField(
                 controller: _nameController,
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return isAm ? 'እባክዎ ሙሉ ስም ያስገቡ' : 'Please enter your full name';
-                  }
-                  return null;
-                },
+                textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
                   hintText: isAm ? 'ለምሳሌ፡ አበበ ከበደ' : 'e.g., Abebe Kebede',
                   filled: true,
@@ -307,7 +376,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
 
               // Phone Number Field
               Text(
-                isAm ? 'ስልክ ቁጥር' : 'Phone Number',
+                isAm ? 'ስልክ ቁጥር (Phone Number)' : 'Phone Number',
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: textPrimary),
               ),
               const SizedBox(height: 6),
@@ -325,7 +394,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                   return null;
                 },
                 decoration: InputDecoration(
-                  hintText: '09xxxxxxxx',
+                  hintText: '09xxxxxxxx ወይም 07xxxxxxxx',
                   filled: true,
                   fillColor: cardBg,
                   prefixIcon: const Icon(Icons.phone_outlined, size: 20),
@@ -348,7 +417,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _performLogin,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0084FF),
+                    backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -360,15 +429,33 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                         )
                       : Text(
-                          isAm ? 'ግባና ቀጥል' : 'Login & Continue',
+                          isAm ? 'ግባና ቀጥል (Login)' : 'Login & Continue',
                           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
                         ),
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // Contact Telegram
+              // Switch to Register
+              Center(
+                child: TextButton.icon(
+                  onPressed: _navigateToRegistration,
+                  icon: const Icon(Icons.person_add_rounded, size: 18, color: Color(0xFF0284C7)),
+                  label: Text(
+                    isAm ? 'መለያ የለዎትም? እዚህ ይመዝገቡ (Register)' : "Don't have an account? Register here",
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0284C7),
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Contact Telegram Admin
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -422,36 +509,6 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                       ),
                     ),
                   ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Register as New Student Link
-              Center(
-                child: TextButton.icon(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (ctx) => RegistrationScreen(
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
-                          onToggleTheme: () {},
-                          onToggleLanguage: () {},
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.person_add_rounded, size: 18, color: Color(0xFF0084FF)),
-                  label: Text(
-                    isAm ? 'አዲስ ተማሪ ነዎት? መጀመሪያ ይመዝገቡ' : 'New student? Register First',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0084FF),
-                    ),
-                  ),
                 ),
               ),
             ],

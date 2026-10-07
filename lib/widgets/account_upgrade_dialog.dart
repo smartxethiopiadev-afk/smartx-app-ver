@@ -120,7 +120,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
         setState(() => _isLoading = false);
 
         final String successText = result.deviceBindingConfirmed
-            ? '${result.message} (Device ID ወደ ዳታቤዝ ተመዝግቧል)'
+            ? '${result.message} (Session UUID ተረጋግጧል)'
             : result.message;
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -447,6 +447,35 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                     height: 1.4,
                   ),
                 ),
+                if (_deviceId.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: inputFillColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.fingerprint_rounded, size: 16, color: Color(0xFF0284C7)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Session UUID: $_deviceId',
+                            style: GoogleFonts.firaCode(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: subColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
 
                 Form(

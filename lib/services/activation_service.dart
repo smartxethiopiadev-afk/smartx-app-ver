@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'device_service.dart';
+import 'session_service.dart';
 import 'subscription_service.dart';
 
 enum ActivationStatus {
@@ -17,33 +17,32 @@ enum ActivationStatus {
 class ActivationResult {
   final ActivationStatus status;
   final bool isSuccess;
-  final String message;
   final String? packageId;
   final int? grade;
   final String? subject;
   final String? packageName;
+  final String message;
 
   const ActivationResult({
     required this.status,
     required this.isSuccess,
-    required this.message,
     this.packageId,
     this.grade,
     this.subject,
     this.packageName,
+    required this.message,
   });
 }
 
 class ActivationService {
-  /// Verify and upgrade student account directly using the `students` table
+  /// Verify and upgrade student account directly using the `students` table and Session Token
   static Future<ActivationResult> activateCode({
     required String code,
     required String name,
     required String phone,
-    String? languageCode = 'en',
+    String languageCode = 'am',
   }) async {
     final bool isAmharic = languageCode == 'am';
-    final cleanCode = code.trim().toUpperCase().replaceAll(' ', '');
     final cleanName = name.trim();
     final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phone);
 
@@ -53,7 +52,7 @@ class ActivationService {
         isSuccess: false,
         message: isAmharic
             ? 'እባክዎ የተማሪውን ሙሉ ስም ያስገቡ።'
-            : 'Please enter student full name.',
+            : 'Please enter your full name.',
       );
     }
 
@@ -67,19 +66,18 @@ class ActivationService {
       );
     }
 
-    final currentDeviceId = await DeviceService.getDeviceId();
+    final sessionToken = await SessionService.rotateSessionToken();
 
     try {
       final supabase = Supabase.instance.client;
 
-      // Primary verification: Check `students` record directly using both formats
       final altPhone = cleanPhone.startsWith('0')
           ? '+251${cleanPhone.substring(1)}'
           : cleanPhone;
 
       final res = await supabase
           .from('students')
-          .select('full_name, phone_number, grade, device_id, unlocked_packages, subscription_status, subscription_expires_at, is_active')
+          .select('full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active')
           .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
           .maybeSingle();
 
@@ -118,45 +116,12 @@ class ActivationService {
         }
       }
 
-      final String? boundDev = (res['device_id'] as String?)?.trim();
-      if (boundDev != null && boundDev.isNotEmpty && boundDev != currentDeviceId) {
-        return ActivationResult(
-          status: ActivationStatus.alreadyUsedDifferentDevice,
-          isSuccess: false,
-          message: isAmharic
-              ? 'ይህ ስልክ ቁጥር ቀደም ሲል በሌላ ሞባይል ስልክ ላይ ተመዝግቧል! የደህንነት ስርዓቱ 1 አካውንት ለአንድ ስልክ ብቻ ይፈቅዳል (Single-Device Protection)።'
-              : 'This account is already registered on another device. Single-device protection enforced.',
-        );
-      }
-
-      if (boundDev == null || boundDev.isEmpty) {
-        // Strict Check: Check if currentDeviceId is already bound to another phone number
-        final deviceConflict = await supabase
-            .from('students')
-            .select('phone_number')
-            .eq('device_id', currentDeviceId)
-            .neq('phone_number', cleanPhone)
-            .neq('phone_number', altPhone)
-            .maybeSingle();
-
-        if (deviceConflict != null) {
-          return ActivationResult(
-            status: ActivationStatus.alreadyUsedDifferentDevice,
-            isSuccess: false,
-            message: isAmharic
-                ? 'ይህ ስልክ (መሣሪያ) ከሌላ ተማሪ ስልክ ቁጥር ጋር ተገናኝቷል። ይህ መሣሪያ ከአንድ መለያ በላይ መያዝ አይችልም።'
-                : 'This device is already linked to another registered phone number. Only one account is allowed per device.',
-          );
-        }
-      }
-
-      // Auto-bind device
-      final nowIso = DateTime.now().toUtc().toIso8601String();
-      await supabase.from('students').update({
-        'device_id': currentDeviceId,
-        'full_name': cleanName,
-        'updated_at': nowIso,
-      }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
+      // Sync Session Token to Supabase
+      await SessionService.syncSessionTokenToSupabase(
+        phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+        fullName: cleanName,
+      );
 
       final int grade = (res['grade'] as num?)?.toInt() ?? 12;
       final List<dynamic>? rawPkgs = res['unlocked_packages'] as List<dynamic>?;
@@ -170,7 +135,7 @@ class ActivationService {
         packageId: pkgs.isNotEmpty ? pkgs.first : 'pkg_grade_$grade',
         grade: grade,
         packages: pkgs,
-        deviceId: currentDeviceId,
+        sessionToken: sessionToken,
       );
 
       final readablePkg = _getHumanReadablePackageName(grade, null, pkgs.isNotEmpty ? pkgs.first : '', isAmharic);
@@ -204,7 +169,7 @@ class ActivationService {
     required String packageId,
     required int grade,
     required List<String> packages,
-    required String deviceId,
+    required String sessionToken,
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -216,9 +181,7 @@ class ActivationService {
     await prefs.setInt('user_grade', grade);
     await prefs.setBool('is_registered', true);
     await prefs.setBool('is_authenticated', true);
-
-    // Apply strict hardware binding fingerprint
-    await DeviceService.bindDeviceToSubscription(phone, packageId);
+    await prefs.setString('smart_learn_session_token', sessionToken);
 
     // Unlock in SubscriptionService
     await SubscriptionService.setUnlockedPackages(packages);
@@ -235,14 +198,18 @@ class ActivationService {
       return isAmharic
           ? 'ክፍል $grade የዩኒቨርሲቲ መግቢያ (Matric) የተሟላ ፓኬጅ'
           : 'Grade $grade All-Inclusive Matric Prep Kit';
-    }
-    if (subject != null && subject.isNotEmpty) {
+    } else if (packageId.contains('stream')) {
       return isAmharic
-          ? 'ክፍል $grade $subject ብቻ ፓኬጅ'
-          : 'Grade $grade $subject Single Subject Pack';
+          ? 'ክፍል $grade የስትሪም የተሟላ ፓኬጅ'
+          : 'Grade $grade Complete Stream Package';
+    } else if (subject != null && subject.trim().isNotEmpty) {
+      return isAmharic
+          ? 'ክፍል $grade $subject የተሟላ ትምህርት'
+          : 'Grade $grade $subject Full Course';
+    } else {
+      return isAmharic
+          ? 'ክፍል $grade የተሟላ የትምህርት ፓኬጅ'
+          : 'Grade $grade Complete Curriculum Package';
     }
-    return isAmharic
-        ? 'ክፍል $grade የሁሉም ትምህርቶች ፓኬጅ'
-        : 'Grade $grade All-Subjects Package';
   }
 }

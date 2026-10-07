@@ -1,14 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'device_service.dart';
+import 'session_service.dart';
 import 'subscription_service.dart';
 
 enum CredentialAuthStatus {
   success,
   invalidCredentials,
   inactiveAccount,
-  deviceMismatchLocked,
   networkError,
 }
 
@@ -18,6 +17,8 @@ class CredentialAuthResult {
   final String? packageId;
   final String? studentName;
   final String? phoneNumber;
+  final String? sessionToken;
+  final List<String> unlockedPackages;
 
   const CredentialAuthResult({
     required this.status,
@@ -25,18 +26,23 @@ class CredentialAuthResult {
     this.packageId,
     this.studentName,
     this.phoneNumber,
+    this.sessionToken,
+    this.unlockedPackages = const [],
   });
 
   bool get isSuccess => status == CredentialAuthStatus.success;
 }
 
+/// Authentication Service built on standard Session Token / UUID architecture
+/// interacting cleanly with the `students` table.
 class CredentialAuthService {
   static const String _keyIsAuth = 'is_authenticated';
   static const String _keyFullName = 'user_fullName';
   static const String _keyPhone = 'user_phoneNumber';
-  static const String _keyBoundDeviceId = 'smartx_verified_device_binding';
+  static const String _keySessionToken = 'smart_learn_session_token';
 
-  /// Authenticates a student using Phone & Name without passwords against the `students` table.
+  /// Authenticates a student using Phone Number against the `students` table,
+  /// issuing a fresh active Session Token / UUID.
   static Future<CredentialAuthResult> loginWithPhoneAndName({
     required String fullName,
     required String phoneNumber,
@@ -53,18 +59,19 @@ class CredentialAuthService {
       );
     }
 
-    final currentDeviceId = await DeviceService.getDeviceId();
     final prefs = await SharedPreferences.getInstance();
-
     final altPhone = cleanPhone.startsWith('0')
         ? '+251${cleanPhone.substring(1)}'
         : cleanPhone;
+
+    // Generate/Rotate active UUID session token
+    final String sessionToken = await SessionService.rotateSessionToken();
 
     try {
       final supabase = Supabase.instance.client;
       Map<String, dynamic>? studentRecord;
 
-      // Query ONLY public.students table with both formats
+      // Query `students` table with both Ethiopian phone formats
       try {
         final res = await supabase
             .from('students')
@@ -75,134 +82,109 @@ class CredentialAuthService {
           studentRecord = res;
         }
       } catch (e) {
-        debugPrint('[Auth] students query error: $e');
+        debugPrint('[Auth] students query notice: $e');
       }
 
       // If not found in database, check cached SharedPreferences
       if (studentRecord == null) {
-        final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('user_phoneNumber') ?? '';
+        final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
         final cachedAuth = prefs.getBool(_keyIsAuth) ?? false;
-        final cachedDevId = prefs.getString(_keyBoundDeviceId) ?? '';
 
         if (cachedAuth && cachedPhone.isNotEmpty && (cachedPhone == cleanPhone || cachedPhone == altPhone)) {
-          if (cachedDevId.isNotEmpty && cachedDevId != currentDeviceId) {
-            return const CredentialAuthResult(
-              status: CredentialAuthStatus.deviceMismatchLocked,
-              message: 'ይህ ስልክ ቁጥር አስቀድሞ በሌላ ስልክ ላይ ተመዝግቧል። መለያ ማጋራት በጥብቅ የተከለከለ ነው።',
-            );
-          }
           final savedName = prefs.getString(_keyFullName) ?? cleanName;
+          await prefs.setString(_keySessionToken, sessionToken);
           return CredentialAuthResult(
             status: CredentialAuthStatus.success,
             message: 'እንኳን በደህና ተመለሱ! / Welcome back!',
             studentName: savedName,
             phoneNumber: cleanPhone,
+            sessionToken: sessionToken,
           );
         }
 
         return const CredentialAuthResult(
           status: CredentialAuthStatus.invalidCredentials,
-          message: 'ይህ ስልክ ቁጥር በመረጃ ቋት ውስጥ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ። / No account found. Please register first.',
+          message: 'ይህ ስልክ ቁጥር በመረጃ ቋት ውስጥ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ። / No account found for this phone. Please register first.',
         );
       }
 
-      // Check isActive
+      // Check Active Status
       final bool isActive = studentRecord['is_active'] as bool? ?? true;
       if (!isActive) {
         return const CredentialAuthResult(
           status: CredentialAuthStatus.inactiveAccount,
-          message: 'ይህ መለያ በአሁኑ ጊዜ አገልግሎቱ ተቋርጧል። / This account is suspended.',
+          message: 'ይህ መለያ በአሁኑ ጊዜ አገልግሎቱ ተቋርጧል። / This account is currently suspended.',
         );
       }
 
-      // Device binding check against students.device_id
-      final String? boundDeviceId = (studentRecord['device_id'] as String?)?.trim();
-      if (boundDeviceId == null || boundDeviceId.isEmpty) {
-        // 1. Strict Check: If current device ID is already registered to another phone, block!
-        final deviceConflict = await supabase
-            .from('students')
-            .select('phone_number')
-            .eq('device_id', currentDeviceId)
-            .neq('phone_number', cleanPhone)
-            .neq('phone_number', altPhone)
-            .maybeSingle();
-
-        if (deviceConflict != null) {
-          return const CredentialAuthResult(
-            status: CredentialAuthStatus.deviceMismatchLocked,
-            message: 'ይህ መሣሪያ ቀደም ሲል ከሌላ መለያ ጋር ተገናኝቷል። ከአንድ መሣሪያ በላይ መያዝ አይቻልም! / This device is already linked to another phone number.',
-          );
-        }
-
-        try {
-          await supabase.from('students').update({
-            'device_id': currentDeviceId,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-        } catch (_) {}
-      } else if (boundDeviceId != currentDeviceId) {
-        return const CredentialAuthResult(
-          status: CredentialAuthStatus.deviceMismatchLocked,
-          message: 'ይህ ስልክ ቁጥር አስቀድሞ በሌላ ስልክ ላይ ተመዝግቧል። መለያ ማጋራት በጥብቅ የተከለከለ ነው። / This account is bound to another device.',
-        );
-      }
-
-      final dbName = (studentRecord['full_name'] as String?) ?? cleanName;
+      final dbName = (studentRecord['full_name'] as String?)?.trim();
+      final effectiveName = (dbName != null && dbName.isNotEmpty) ? dbName : (cleanName.isNotEmpty ? cleanName : 'Student');
       final int dbGrade = (studentRecord['grade'] as num?)?.toInt() ?? grade ?? 9;
 
-      // Save locally
-      await prefs.setBool(_keyIsAuth, true);
-      await prefs.setString(_keyFullName, dbName.isNotEmpty ? dbName : 'Smart Student');
-      await prefs.setString(_keyPhone, cleanPhone);
-      await prefs.setInt('selected_grade', dbGrade);
-      await prefs.setString(_keyBoundDeviceId, currentDeviceId);
+      // Sync the new Session Token / UUID to the student's record in Supabase
+      await SessionService.syncSessionTokenToSupabase(
+        phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+        fullName: effectiveName,
+      );
 
-      // Sync unlocked packages from students.unlocked_packages
+      // Extract and unlock genuine packages
+      List<String> pkgs = [];
       try {
         final List<dynamic>? unlockedList = studentRecord['unlocked_packages'] as List<dynamic>?;
         if (unlockedList != null) {
-          final pkgs = unlockedList.map((e) => e.toString()).toList();
+          pkgs = unlockedList.map((e) => e.toString()).toList();
           await SubscriptionService.setUnlockedPackages(pkgs);
         }
       } catch (_) {}
 
+      // Save local authenticated session
+      await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool('has_registered', true);
+      await prefs.setString(_keyFullName, effectiveName);
+      await prefs.setString('user_name', effectiveName);
+      await prefs.setString(_keyPhone, cleanPhone);
+      await prefs.setString('phone_number', cleanPhone);
+      await prefs.setInt('selected_grade', dbGrade);
+      await prefs.setInt('user_grade', dbGrade);
+      await prefs.setString(_keySessionToken, sessionToken);
+
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
         message: 'በተሳካ ሁኔታ ገብተዋል! / Login successful!',
-        studentName: dbName,
+        studentName: effectiveName,
         phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+        unlockedPackages: pkgs,
       );
     } catch (e) {
+      debugPrint('[Auth] login error: $e');
       final cachedPhone = prefs.getString(_keyPhone) ?? '';
-      final cachedDevId = prefs.getString(_keyBoundDeviceId) ?? '';
-      if (cachedPhone.isNotEmpty && cachedPhone == cleanPhone) {
-        if (cachedDevId.isNotEmpty && cachedDevId != currentDeviceId) {
-          return const CredentialAuthResult(
-            status: CredentialAuthStatus.deviceMismatchLocked,
-            message: 'ይህ ስልክ ቁጥር አስቀድሞ በሌላ ስልክ ላይ ተመዝግቧል።',
-          );
-        }
+      if (cachedPhone.isNotEmpty && (cachedPhone == cleanPhone || cachedPhone == altPhone)) {
         await prefs.setBool(_keyIsAuth, true);
+        await prefs.setString(_keySessionToken, sessionToken);
         return CredentialAuthResult(
           status: CredentialAuthStatus.success,
           message: 'ከመስመር ውጭ ገብተዋል / Logged in offline',
           studentName: prefs.getString(_keyFullName) ?? cleanName,
           phoneNumber: cleanPhone,
+          sessionToken: sessionToken,
         );
       }
 
       return const CredentialAuthResult(
         status: CredentialAuthStatus.networkError,
-        message: 'የኔትወርክ ችግር አጋጥሟል። / Network error.',
+        message: 'የኔትወርክ ችግር አጋጥሟል። እባክዎ ኢንተርኔትዎን ፈትሸው እንደገና ይሞክሩ።',
       );
     }
   }
 
-  /// Registers or upserts a student in the `students` table.
+  /// Registers a student directly into the `students` table with a Session Token (UUID v4).
   static Future<CredentialAuthResult> registerStudent({
     required String fullName,
     required String phoneNumber,
     required int grade,
+    String? stream,
   }) async {
     final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phoneNumber);
     final cleanName = fullName.trim();
@@ -214,87 +196,105 @@ class CredentialAuthService {
       );
     }
 
-    final currentDeviceId = await DeviceService.getDeviceId();
     final prefs = await SharedPreferences.getInstance();
-    List<String> unlockedPackages = [];
+    final String sessionToken = await SessionService.rotateSessionToken();
+    final String nowIso = DateTime.now().toUtc().toIso8601String();
 
     final altPhone = cleanPhone.startsWith('0')
         ? '+251${cleanPhone.substring(1)}'
         : cleanPhone;
 
+    List<String> unlockedPackages = [];
+
     try {
       final supabase = Supabase.instance.client;
 
-      // Check existing phone or device binding in `students`
+      // Check if student already exists in `students`
       try {
         final existing = await supabase
             .from('students')
-            .select('device_id, unlocked_packages')
+            .select('unlocked_packages, full_name, grade')
             .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
             .maybeSingle();
 
         if (existing != null) {
-          final String? existingDev = existing['device_id'] as String?;
-          if (existingDev != null && existingDev.isNotEmpty && existingDev != currentDeviceId) {
-            return const CredentialAuthResult(
-              status: CredentialAuthStatus.deviceMismatchLocked,
-              message: 'ይህ ስልክ ቁጥር አስቀድሞ በሌላ ስልክ ላይ ተመዝግቧል። / This phone number is bound to another device.',
-            );
-          }
           final List<dynamic>? rawExistingPkgs = existing['unlocked_packages'] as List<dynamic>?;
           if (rawExistingPkgs != null) {
             unlockedPackages = rawExistingPkgs.map((e) => e.toString()).toList();
           }
         }
-
-        // Check if device is bound to a different phone
-        final deviceConflict = await supabase
-            .from('students')
-            .select('phone_number')
-            .eq('device_id', currentDeviceId)
-            .neq('phone_number', cleanPhone)
-            .neq('phone_number', altPhone)
-            .maybeSingle();
-
-        if (deviceConflict != null) {
-          return const CredentialAuthResult(
-            status: CredentialAuthStatus.deviceMismatchLocked,
-            message: 'ይህ መሣሪያ ቀደም ሲል ከሌላ መለያ ጋር ተገናኝቷል። / This device is already linked to another account.',
-          );
-        }
       } catch (e) {
         debugPrint('[Auth] check existing student error: $e');
       }
 
-      // Upsert into `students` table strictly with genuine unlocked packages
+      // 1. Try upserting with session_token
+      bool upsertSuccess = false;
       try {
-        await supabase.from('students').upsert({
+        final Map<String, dynamic> payload = {
           'full_name': cleanName,
           'phone_number': cleanPhone,
           'grade': grade,
-          'device_id': currentDeviceId,
+          'session_token': sessionToken,
+          'last_login_at': nowIso,
+          'last_active_at': nowIso,
           'is_active': true,
           'unlocked_packages': unlockedPackages,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }, onConflict: 'phone_number');
-      } catch (upsertErr) {
-        debugPrint('[Auth] students upsert error: $upsertErr');
-        await supabase.from('students').insert({
-          'full_name': cleanName,
-          'phone_number': cleanPhone,
-          'grade': grade,
-          'device_id': currentDeviceId,
-          'is_active': true,
-          'unlocked_packages': unlockedPackages,
-        });
+          'updated_at': nowIso,
+        };
+        if (stream != null && stream.isNotEmpty) {
+          payload['stream'] = stream;
+        }
+
+        await supabase.from('students').upsert(payload, onConflict: 'phone_number');
+        upsertSuccess = true;
+      } catch (err) {
+        final errStr = err.toString();
+        debugPrint('[Auth] session_token upsert note: $errStr');
+
+        // Fallback: If session_token column does not exist yet in schema, save into device_id column
+        if (errStr.contains('session_token') || errStr.contains('42703')) {
+          try {
+            await supabase.from('students').upsert({
+              'full_name': cleanName,
+              'phone_number': cleanPhone,
+              'grade': grade,
+              'device_id': sessionToken,
+              'is_active': true,
+              'unlocked_packages': unlockedPackages,
+              'updated_at': nowIso,
+            }, onConflict: 'phone_number');
+            upsertSuccess = true;
+          } catch (fallbackErr) {
+            debugPrint('[Auth] fallback upsert error: $fallbackErr');
+          }
+        }
       }
 
-      // Save local session
+      if (!upsertSuccess) {
+        // Simple insert attempt
+        try {
+          await supabase.from('students').insert({
+            'full_name': cleanName,
+            'phone_number': cleanPhone,
+            'grade': grade,
+            'session_token': sessionToken,
+            'is_active': true,
+            'unlocked_packages': unlockedPackages,
+            'updated_at': nowIso,
+          });
+        } catch (_) {}
+      }
+
+      // Save local authenticated session
       await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool('has_registered', true);
       await prefs.setString(_keyFullName, cleanName);
+      await prefs.setString('user_name', cleanName);
       await prefs.setString(_keyPhone, cleanPhone);
+      await prefs.setString('phone_number', cleanPhone);
       await prefs.setInt('selected_grade', grade);
-      await prefs.setString(_keyBoundDeviceId, currentDeviceId);
+      await prefs.setInt('user_grade', grade);
+      await prefs.setString(_keySessionToken, sessionToken);
 
       await SubscriptionService.setUnlockedPackages(unlockedPackages);
 
@@ -303,49 +303,55 @@ class CredentialAuthService {
         message: 'ምዝገባው በተሳካ ሁኔታ ተጠናቋል! / Registration successful!',
         studentName: cleanName,
         phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+        unlockedPackages: unlockedPackages,
       );
     } catch (e) {
-      debugPrint('[Auth] registerStudent error: $e');
-      // Offline fallback
+      debugPrint('[Auth] registerStudent general exception: $e');
+      // Offline fallback registration
       await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool('has_registered', true);
       await prefs.setString(_keyFullName, cleanName);
+      await prefs.setString('user_name', cleanName);
       await prefs.setString(_keyPhone, cleanPhone);
+      await prefs.setString('phone_number', cleanPhone);
       await prefs.setInt('selected_grade', grade);
-      await prefs.setString(_keyBoundDeviceId, currentDeviceId);
+      await prefs.setInt('user_grade', grade);
+      await prefs.setString(_keySessionToken, sessionToken);
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
         message: 'በተሳካ ሁኔታ ተመዝግበዋል (ከመስመር ውጭ)!',
         studentName: cleanName,
         phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
       );
     }
   }
 
+  /// Checks if the user is currently authenticated with a valid session token.
   static Future<bool> isAuthenticated() async {
     final prefs = await SharedPreferences.getInstance();
     final isAuth = prefs.getBool(_keyIsAuth) ?? false;
-    if (!isAuth) return false;
-
-    final boundDevice = prefs.getString(_keyBoundDeviceId);
-    final currentDevice = await DeviceService.getDeviceId();
-    if (boundDevice != null && boundDevice.isNotEmpty && boundDevice != currentDevice) {
-      return false;
-    }
-    return true;
+    final token = prefs.getString(_keySessionToken);
+    return isAuth && token != null && token.isNotEmpty;
   }
 
+  /// Logs out the user and clears the active session token.
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyIsAuth, false);
+    await SessionService.clearSessionToken();
   }
 
+  /// Returns cached credentials for rapid UI access.
   static Future<Map<String, String>> getCachedCredentials() async {
     final prefs = await SharedPreferences.getInstance();
+    final token = await SessionService.getSessionToken();
     return {
-      'fullName': prefs.getString(_keyFullName) ?? '',
-      'phoneNumber': prefs.getString(_keyPhone) ?? '',
-      'boundDeviceId': prefs.getString(_keyBoundDeviceId) ?? '',
+      'fullName': prefs.getString(_keyFullName) ?? prefs.getString('user_name') ?? '',
+      'phoneNumber': prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '',
+      'sessionToken': token,
     };
   }
 }

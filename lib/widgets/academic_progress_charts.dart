@@ -691,9 +691,9 @@ class ChartJsLineChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double paddingX = 14.0;
-    final double paddingTop = 15.0;
-    final double paddingBottom = 15.0;
+    const double paddingX = 14.0;
+    const double paddingTop = 15.0;
+    const double paddingBottom = 15.0;
 
     final double width = size.width - 2 * paddingX;
     final double height = size.height - paddingTop - paddingBottom;
@@ -724,7 +724,7 @@ class ChartJsLineChartPainter extends CustomPainter {
     final path = Path();
     final fillPath = Path();
 
-    final firstX = paddingX;
+    const firstX = paddingX;
     final firstY = getY(dataPoints[0]);
 
     path.moveTo(firstX, firstY);
@@ -816,9 +816,9 @@ class ChartJsBarChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double paddingX = 14.0;
-    final double paddingTop = 15.0;
-    final double paddingBottom = 15.0;
+    const double paddingX = 14.0;
+    const double paddingTop = 15.0;
+    const double paddingBottom = 15.0;
 
     final double width = size.width - 2 * paddingX;
     final double height = size.height - paddingTop - paddingBottom;
@@ -906,7 +906,7 @@ class ChartJsDoughnutChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (size.width < size.height ? size.width : size.height) / 2 - 8;
-    final strokeWidth = 10.0;
+    const strokeWidth = 10.0;
 
     // Background Track
     final trackPaint = Paint()

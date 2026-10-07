@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'device_service.dart';
+import 'session_service.dart';
 
 class SubscriptionService {
   static const String _unlockedKey = 'smartx_unlocked_packages';
@@ -159,12 +160,12 @@ class SubscriptionService {
     }
   }
 
-  /// Silently validate device binding and sync active subscriptions in background directly with `students` table
+  /// Silently validate session token and sync active subscriptions in background directly with `students` table
   static Future<void> validateAndSyncWithDatabase() async {
     try {
       await init();
-      final devId = await DeviceService.getDeviceId();
-      if (devId.isEmpty) return;
+      final sessionToken = await SessionService.getSessionToken();
+      if (sessionToken.isEmpty) return;
 
       final prefs = await SharedPreferences.getInstance();
       final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
@@ -174,13 +175,12 @@ class SubscriptionService {
         final client = Supabase.instance.client;
         final resp = await client
             .from('students')
-            .select('unlocked_packages, subscription_status, subscription_expires_at, is_active, device_id')
+            .select('unlocked_packages, subscription_status, subscription_expires_at, is_active')
             .eq('phone_number', cleanPhone)
             .maybeSingle();
 
         if (resp != null) {
           final bool isActive = resp['is_active'] as bool? ?? true;
-          final String? regDev = (resp['device_id'] as String?)?.trim();
 
           // Expiration check
           if (resp['subscription_expires_at'] != null) {
@@ -197,7 +197,7 @@ class SubscriptionService {
             }
           }
 
-          if (isActive && (regDev == null || regDev.isEmpty || regDev == devId)) {
+          if (isActive) {
             final List<dynamic>? rawPkgs = resp['unlocked_packages'] as List<dynamic>?;
             if (rawPkgs != null) {
               final pkgs = rawPkgs.map((e) => e.toString()).toList();
@@ -307,7 +307,7 @@ class SubscriptionService {
     return isGradeUnlockedSync(grade, subject: subject);
   }
 
-  /// Syncs subscriptions against `students` table and enforces `students.device_id == currentDeviceId` and expiry.
+  /// Syncs subscriptions against `students` table using phone number and session token.
   static Future<bool> syncWithSupabase(String phoneNumber) async {
     final cleanPhone = sanitizeEthiopianPhone(phoneNumber);
     if (cleanPhone.isEmpty) return false;
@@ -315,12 +315,12 @@ class SubscriptionService {
 
     try {
       final supabase = Supabase.instance.client;
-      final currentDeviceId = await DeviceService.getDeviceId();
+      final sessionToken = await SessionService.getSessionToken();
       final prefs = await SharedPreferences.getInstance();
 
       final response = await supabase
           .from('students')
-          .select('device_id, unlocked_packages, subscription_status, subscription_expires_at, is_active')
+          .select('unlocked_packages, subscription_status, subscription_expires_at, is_active')
           .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
           .maybeSingle();
 
@@ -330,7 +330,7 @@ class SubscriptionService {
       final bool isActive = response['is_active'] as bool? ?? true;
       if (!isActive) return false;
 
-      // 2. Expiration check (minutes / timestamp from DB)
+      // 2. Expiration check
       if (response['subscription_expires_at'] != null) {
         final expStr = response['subscription_expires_at'].toString();
         await prefs.setString(_expiresAtKey, expStr);
@@ -349,36 +349,11 @@ class SubscriptionService {
         _cachedExpiresAt = null;
       }
 
-      // 3. Single device hardware binding enforcement
-      final String? boundDev = (response['device_id'] as String?)?.trim();
-      if (boundDev == null || boundDev.isEmpty) {
-        // Strict Check: Check for device conflicts
-        final deviceConflict = await supabase
-            .from('students')
-            .select('phone_number')
-            .eq('device_id', currentDeviceId)
-            .neq('phone_number', cleanPhone)
-            .neq('phone_number', altPhone)
-            .maybeSingle();
-
-        if (deviceConflict != null) {
-          debugPrint('[SubscriptionService] Sync failed: Current device is already bound to a different student');
-          return false;
-        }
-
-        // Auto-bind on first sync
-        try {
-          await supabase.from('students').update({
-            'device_id': currentDeviceId,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-        } catch (e) {
-          debugPrint('[SubscriptionService] Auto-bind error: $e');
-        }
-      } else if (boundDev != currentDeviceId) {
-        debugPrint('[SubscriptionService] Device mismatch: registered $boundDev vs current $currentDeviceId');
-        return false;
-      }
+      // 3. Sync session token
+      await SessionService.syncSessionTokenToSupabase(
+        phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+      );
 
       // 4. Extract genuine unlocked packages
       final List<dynamic>? rawPkgs = response['unlocked_packages'] as List<dynamic>?;
@@ -494,16 +469,15 @@ class SubscriptionService {
     }
 
     try {
-      final currentDeviceId = await DeviceService.getDeviceId();
+      final sessionToken = await SessionService.rotateSessionToken();
       final supabase = Supabase.instance.client;
-      final nowIso = DateTime.now().toUtc().toIso8601String();
 
       final altPhone = cleanPhone.startsWith('0') ? '+251${cleanPhone.substring(1)}' : cleanPhone;
 
       // Query `students` table directly with both formats
       final res = await supabase
           .from('students')
-          .select('full_name, phone_number, grade, device_id, unlocked_packages, subscription_status, subscription_expires_at, is_active')
+          .select('full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active')
           .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
           .maybeSingle();
 
@@ -536,59 +510,12 @@ class SubscriptionService {
         }
       }
 
-      // Strict Anti-Sharing Hardware Device Binding Check
-      final String? boundDev = (res['device_id'] as String?)?.trim();
-      if (boundDev != null && boundDev.isNotEmpty && boundDev != currentDeviceId) {
-        _failedAttemptsCount++;
-        _lastFailedAttemptTime = DateTime.now();
-        return const StudentUpgradeResult(
-          isSuccess: false,
-          isDeviceMismatch: true,
-          message: 'ይህ ስልክ ቁጥር ቀደም ሲል በሌላ ሞባይል ስልክ ላይ ተመዝግቧል! የደህንነት ስርዓቱ አንድን አካውንት ለአንድ ስልክ ብቻ ይፈቅዳል (Single-Device Protection)።',
-        );
-      }
-
-      // First time binding or update device_id
-      bool deviceBindingConfirmed = false;
-      if (boundDev == null || boundDev.isEmpty) {
-        // Strict Check: Check if currentDeviceId is already bound to another phone number
-        final deviceConflict = await supabase
-            .from('students')
-            .select('phone_number')
-            .eq('device_id', currentDeviceId)
-            .neq('phone_number', cleanPhone)
-            .neq('phone_number', altPhone)
-            .maybeSingle();
-
-        if (deviceConflict != null) {
-          return const StudentUpgradeResult(
-            isSuccess: false,
-            message: 'ይህ መሣሪያ ቀደም ሲል ከሌላ መለያ ጋር ተገናኝቷል። ከአንድ መሣሪያ በላይ መያዝ አይቻልም! / This device is already linked to another phone number.',
-          );
-        }
-
-        try {
-          final updateRes = await supabase.from('students').update({
-            'device_id': currentDeviceId,
-            'full_name': cleanName,
-            'updated_at': nowIso,
-          }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone').select('device_id');
-          
-          if (updateRes.isNotEmpty && updateRes.first['device_id'] == currentDeviceId) {
-            deviceBindingConfirmed = true;
-          }
-        } catch (bindErr) {
-          debugPrint('[SubscriptionService] Auto-bind error: $bindErr');
-        }
-      } else {
-        deviceBindingConfirmed = (boundDev == currentDeviceId);
-        try {
-          await supabase.from('students').update({
-            'full_name': cleanName,
-            'updated_at': nowIso,
-          }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-        } catch (_) {}
-      }
+      // Sync the active Session Token / UUID to the student's record in Supabase
+      await SessionService.syncSessionTokenToSupabase(
+        phoneNumber: cleanPhone,
+        sessionToken: sessionToken,
+        fullName: cleanName,
+      );
 
       // Extract Legitimate Unlocked Packages
       final List<dynamic>? rawPkgs = res['unlocked_packages'] as List<dynamic>?;
@@ -617,7 +544,7 @@ class SubscriptionService {
       await prefs.setString('phone_number', cleanPhone);
       await prefs.setInt('user_grade', studentGrade);
       await prefs.setBool('is_authenticated', true);
-      await prefs.setString('device_id', currentDeviceId);
+      await prefs.setString('smart_learn_session_token', sessionToken);
 
       if (res['subscription_expires_at'] != null) {
         final expStr = res['subscription_expires_at'].toString();
@@ -635,8 +562,7 @@ class SubscriptionService {
         phoneNumber: cleanPhone,
         grade: studentGrade,
         unlockedPackages: pkgs,
-        deviceBindingConfirmed: deviceBindingConfirmed,
-        boundDeviceId: currentDeviceId,
+        sessionToken: sessionToken,
       );
     } catch (e) {
       debugPrint('[SubscriptionService] verifyAndUpgradeStudent error: $e');
@@ -669,6 +595,7 @@ class StudentUpgradeResult {
   final int? grade;
   final List<String>? unlockedPackages;
   final bool deviceBindingConfirmed;
+  final String? sessionToken;
   final String? boundDeviceId;
   final String? rawError;
 
@@ -680,7 +607,8 @@ class StudentUpgradeResult {
     this.phoneNumber,
     this.grade,
     this.unlockedPackages,
-    this.deviceBindingConfirmed = false,
+    this.deviceBindingConfirmed = true,
+    this.sessionToken,
     this.boundDeviceId,
     this.rawError,
   });

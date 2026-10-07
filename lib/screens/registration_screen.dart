@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../services/subscription_service.dart';
+import '../services/credential_auth_service.dart';
+import '../services/session_service.dart';
 import 'home_screen.dart';
+import 'login_activation_screen.dart';
 
+/// Upgraded Student Registration Screen
+/// Directly provisions students with RFC-4122 UUID v4 Session Tokens
+/// recorded cleanly into the Supabase `students` table.
 class RegistrationScreen extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -29,8 +33,25 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _phoneController = TextEditingController();
 
   int _selectedGrade = 12; // Default Grade 12
+  String _selectedStream = 'Natural'; // Default Stream for Grade 11 & 12
   bool _isLoading = false;
   String? _validationErrorBanner;
+  String _previewSessionToken = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _initSessionPreview();
+  }
+
+  Future<void> _initSessionPreview() async {
+    final token = await SessionService.getSessionToken();
+    if (mounted) {
+      setState(() {
+        _previewSessionToken = token;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -101,113 +122,45 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
     try {
       final supabase = Supabase.instance.client;
-      final String nowIso = DateTime.now().toUtc().toIso8601String();
-
       final String altPhone = formattedPhone.startsWith('0')
           ? '+251${formattedPhone.substring(1)}'
           : formattedPhone;
 
       // 1. Strict Check: If phone number is already registered in 'students' table, notify student kindly
-      final existing = await supabase
-          .from('students')
-          .select('unlocked_packages')
-          .or('phone_number.eq.$formattedPhone,phone_number.eq.$altPhone')
-          .maybeSingle()
-          .timeout(const Duration(seconds: 8));
+      try {
+        final existing = await supabase
+            .from('students')
+            .select('unlocked_packages, full_name, session_token')
+            .or('phone_number.eq.$formattedPhone,phone_number.eq.$altPhone')
+            .maybeSingle()
+            .timeout(const Duration(seconds: 7));
 
-      if (existing != null) {
-        if (mounted) {
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              backgroundColor: !widget.isDarkMode ? Colors.white : const Color(0xFF1E293B),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.info_outline_rounded, color: Color(0xFF0284C7), size: 24),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isAm ? 'አስቀድሞ የተመዘገበ ቁጥር' : 'Already Registered',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                        color: !widget.isDarkMode ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              content: Text(
-                isAm
-                    ? 'ይህ ስልክ ቁጥር ($formattedPhone) አስቀድሞ ተመዝግቧል! ወደ መግቢያ ገጽ በማለፍ በቀጥታ መግባት ይችላሉ።'
-                    : 'This phone number ($formattedPhone) is already registered! Please go to the Login screen to sign in.',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13.5,
-                  color: !widget.isDarkMode ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-                  height: 1.5,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).pop(); // Go back to login screen
-                  },
-                  child: Text(
-                    isAm ? 'ወደ መግቢያ ሂድ' : 'Go to Login',
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0284C7)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: Text(
-                    isAm ? 'ዝጋ' : 'Dismiss',
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.grey),
-                  ),
-                ),
-              ],
-            ),
-          );
+        if (existing != null) {
+          if (mounted) {
+            setState(() => _isLoading = false);
+            _showAlreadyRegisteredDialog(formattedPhone);
+          }
+          return;
         }
-        setState(() => _isLoading = false);
-        return;
+      } catch (err) {
+        debugPrint('[Registration] Check existing notice: $err');
       }
 
-      // 2. Perform student registration (Only: Full Name, Grade, Phone - No device ID bound here)
-      List<String> unlockedPackages = [];
-      await supabase.from('students').upsert({
-        'full_name': fullName,
-        'phone_number': formattedPhone, // Save standard '09...' format
-        'grade': _selectedGrade,
-        'is_active': true,
-        'unlocked_packages': unlockedPackages,
-        'updated_at': nowIso,
-      }, onConflict: 'phone_number').timeout(const Duration(seconds: 10));
+      // 2. Perform student registration using the upgraded CredentialAuthService
+      final authResult = await CredentialAuthService.registerStudent(
+        fullName: fullName,
+        phoneNumber: formattedPhone,
+        grade: _selectedGrade,
+        stream: _selectedGrade >= 11 ? _selectedStream : null,
+      );
 
-      await SubscriptionService.setUnlockedPackages(unlockedPackages);
-
-      // Save locally in SharedPreferences
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('has_registered', true);
-      await prefs.setBool('is_authenticated', true);
-      await prefs.setString('user_fullName', fullName);
-      await prefs.setString('user_phoneNumber', formattedPhone);
-      await prefs.setString('user_grade', 'Grade $_selectedGrade');
-      await prefs.setInt('selected_grade', _selectedGrade);
+      if (!mounted) return;
 
       setState(() {
         _isLoading = false;
       });
 
-      if (mounted) {
+      if (authResult.isSuccess) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -230,6 +183,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         );
 
         _navigateToHome();
+      } else {
+        setState(() {
+          _validationErrorBanner = authResult.message ??
+              (isAm ? 'ምዝገባውን ማጠናቀቅ አልተቻለም' : 'Registration failed. Please try again.');
+        });
       }
     } catch (e) {
       debugPrint('[Registration] Error in student registration: $e');
@@ -240,6 +198,81 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             : 'Unable to connect to the server. Please check your internet connection and try again.';
       });
     }
+  }
+
+  void _showAlreadyRegisteredDialog(String formattedPhone) {
+    final bool isAm = widget.languageCode == 'am';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: !widget.isDarkMode ? Colors.white : const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.info_outline_rounded, color: Color(0xFF0284C7), size: 24),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isAm ? 'አስቀድሞ የተመዘገበ ቁጥር' : 'Already Registered',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  color: !widget.isDarkMode ? const Color(0xFF0F172A) : Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          isAm
+              ? 'ይህ ስልክ ቁጥር ($formattedPhone) አስቀድሞ ተመዝግቧል! ወደ መግቢያ ገጽ በማለፍ በቀጥታ መግባት ይችላሉ።'
+              : 'This phone number ($formattedPhone) is already registered! Please go to Login to sign in directly.',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13.5,
+            color: !widget.isDarkMode ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _navigateToLogin();
+            },
+            child: Text(
+              isAm ? 'ወደ መግቢያ ሂድ' : 'Go to Login',
+              style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0284C7)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              isAm ? 'ዝጋ' : 'Dismiss',
+              style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.grey),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _navigateToLogin() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => LoginActivationScreen(
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          preferredGrade: _selectedGrade,
+        ),
+      ),
+    );
   }
 
   void _navigateToHome() {
@@ -267,6 +300,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isLight = !widget.isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
 
     final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardColor = isLight ? Colors.white : const Color(0xFF1E293B);
@@ -308,7 +342,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Header Branding in 100% Full English
+                          // Header Branding
                           Row(
                             children: [
                               Container(
@@ -338,7 +372,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Smart Learn Ethiopia',
+                                      'Smart Learn Ethiopian',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w900,
@@ -348,7 +382,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      widget.languageCode == 'am'
+                                      isAm
                                           ? 'የተማሪ ምዝገባ (Student Registration)'
                                           : 'Student Registration',
                                       style: GoogleFonts.plusJakartaSans(
@@ -363,9 +397,58 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ],
                           ),
 
-                          const SizedBox(height: 22),
-                          Divider(height: 1, color: borderColor),
                           const SizedBox(height: 20),
+                          Divider(height: 1, color: borderColor),
+                          const SizedBox(height: 18),
+
+                          // Session Token Info Banner
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.fingerprint_rounded, color: Color(0xFF0284C7), size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isAm ? 'ደህንነቱ የተጠበቀ Session UUID' : 'Secure Session Token (UUID)',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0284C7),
+                                        ),
+                                      ),
+                                      Text(
+                                        _previewSessionToken.isNotEmpty
+                                            ? (isAm
+                                                ? 'የተዘጋጀ Session: ${SessionService.formatForDisplay(_previewSessionToken)}'
+                                                : 'Assigned Session: ${SessionService.formatForDisplay(_previewSessionToken)}')
+                                            : (isAm
+                                                ? 'በምዝገባ ወቅት የተረጋገጠ Session UUID በራስ-ሰር ይሰጥዎታል'
+                                                : 'A cryptographic RFC-4122 UUID session is securely generated'),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: subtitleColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 18),
 
                           // Beautiful Error Banner Display
                           if (_validationErrorBanner != null) ...[
@@ -416,7 +499,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           ],
 
                           Text(
-                            widget.languageCode == 'am'
+                            isAm
                                 ? 'እንኳን ደህና መጡ! መለያዎን ለመክፈት መረጃዎን ያስገቡ፡'
                                 : 'Welcome! Enter your details below to create your student account:',
                             style: GoogleFonts.plusJakartaSans(
@@ -429,7 +512,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
                           // 1. Full Name Input
                           Text(
-                            'Student Full Name',
+                            isAm ? 'የተማሪ ሙሉ ስም' : 'Student Full Name',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -439,9 +522,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           const SizedBox(height: 8),
                           TextFormField(
                             controller: _nameController,
+                            textCapitalization: TextCapitalization.words,
                             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textColor),
                             decoration: InputDecoration(
-                              hintText: 'e.g. Abebe Kebede',
+                              hintText: isAm ? 'ለምሳሌ፡ ሰላም ታደሰ' : 'e.g. Selam Tadesse',
                               hintStyle: TextStyle(fontSize: 13, color: subtitleColor),
                               filled: true,
                               fillColor: inputFillColor,
@@ -454,10 +538,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Full Name is required';
+                                return isAm ? 'ሙሉ ስም ማስገባት ግዴታ ነው' : 'Full Name is required';
                               }
                               if (val.trim().length < 3) {
-                                return 'Full Name must be at least 3 characters';
+                                return isAm ? 'ሙሉ ስም ቢያንስ 3 ፊደላት መሆን አለበት' : 'Full Name must be at least 3 characters';
                               }
                               return null;
                             },
@@ -467,7 +551,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
                           // 2. Phone Number Input
                           Text(
-                            'Phone Number',
+                            isAm ? 'ስልክ ቁጥር' : 'Phone Number',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -493,10 +577,12 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ),
                             validator: (val) {
                               if (val == null || val.trim().isEmpty) {
-                                return 'Phone Number is required';
+                                return isAm ? 'ስልክ ቁጥር ማስገባት ግዴታ ነው' : 'Phone Number is required';
                               }
                               if (_formatEthiopianPhone(val.trim()) == null) {
-                                return 'Enter a valid Ethiopian phone number (e.g. 0911234567)';
+                                return isAm
+                                    ? 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 0911234567)'
+                                    : 'Enter a valid Ethiopian phone number (e.g. 0911234567)';
                               }
                               return null;
                             },
@@ -506,7 +592,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
                           // 3. Grade Selection
                           Text(
-                            'Grade Level',
+                            isAm ? 'የሚማሩበት ክፍል (Grade)' : 'Grade Level',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -552,9 +638,86 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             }).toList(),
                           ),
 
+                          // Stream Selection for Grade 11 & 12
+                          if (_selectedGrade >= 11) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              isAm ? 'የትምህርት ዘርፍ (Stream)' : 'Academic Stream',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: textColor,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _selectedStream = 'Natural'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: _selectedStream == 'Natural'
+                                            ? const Color(0xFF0284C7)
+                                            : inputFillColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: _selectedStream == 'Natural'
+                                              ? const Color(0xFF0284C7)
+                                              : borderColor,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        isAm ? 'የተፈጥሮ ሳይንስ (Natural)' : 'Natural Science',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
+                                          color: _selectedStream == 'Natural' ? Colors.white : textColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () => setState(() => _selectedStream = 'Social'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 11),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: _selectedStream == 'Social'
+                                            ? const Color(0xFF0284C7)
+                                            : inputFillColor,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: _selectedStream == 'Social'
+                                              ? const Color(0xFF0284C7)
+                                              : borderColor,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        isAm ? 'የማህበራዊ ሳይንስ (Social)' : 'Social Science',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12.5,
+                                          color: _selectedStream == 'Social' ? Colors.white : textColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+
                           const SizedBox(height: 22),
 
-                          // Package System Detailed Explanation Box
+                          // Package Info Box
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
@@ -570,9 +733,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     const Icon(Icons.info_outline_rounded, color: Color(0xFF0284C7), size: 20),
                                     const SizedBox(width: 8),
                                     Text(
-                                      widget.languageCode == 'am'
-                                          ? 'የስማርት ለርን ፓኬጅ መረጃ'
-                                          : 'Smart Learn Package Information',
+                                      isAm ? 'የስማርት ለርን ፓኬጅ መረጃ' : 'Smart Learn Package Information',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,
@@ -583,7 +744,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  widget.languageCode == 'am'
+                                  isAm
                                       ? '• የሁሉም ክፍሎች እና የትምህርት አይነቶች ምዕራፍ 1 (Unit 1) ለሙከራ 100% ነፃ ነው።\n'
                                         '• ሙሉ የክፍል ፓኬጆችን በመክፈት ከምዕራፍ 2 ጀምሮ ያሉትን ጥያቄዎችና ኖቶች መጠቀም ይችላሉ።\n'
                                         '• ምዝገባዎን ሲያጠናቅቁ በቀጥታ ወደ ትምህርት ገጽ ማለፍ ይችላሉ።'
@@ -601,7 +762,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: 26),
+                          const SizedBox(height: 24),
 
                           // Submit Action Button
                           SizedBox(
@@ -621,12 +782,30 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                       child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                                     )
                                   : Text(
-                                      'Complete Registration & Get Started',
+                                      isAm ? 'ምዝገባውን አጠናቅቅና ጀምር' : 'Complete Registration & Get Started',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 14.5,
                                       ),
                                     ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          // Switch to Login Button
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: _navigateToLogin,
+                              icon: const Icon(Icons.login_rounded, size: 18, color: Color(0xFF0284C7)),
+                              label: Text(
+                                isAm ? 'አካውንት አለዎት? ይግቡ (Sign In)' : 'Already have an account? Sign In',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0284C7),
+                                ),
+                              ),
                             ),
                           ),
                         ],

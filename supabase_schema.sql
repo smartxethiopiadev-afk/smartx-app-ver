@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS public.packages (
 );
 
 -- =====================================================================
--- 3. STUDENTS TABLE (Primary Source of Truth for Accounts & Device Lock)
+-- 3. STUDENTS TABLE (Primary Source of Truth for Student Accounts & Sessions)
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS public.students (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -69,7 +69,9 @@ CREATE TABLE IF NOT EXISTS public.students (
     full_name TEXT NOT NULL,
     grade INTEGER NOT NULL DEFAULT 9,
     stream TEXT DEFAULT 'Natural',
-    device_id TEXT, -- Bound to first device hardware ID (anti-account sharing)
+    session_token TEXT, -- RFC-4122 UUID v4 Active Student Session Token (Replaces legacy device_id)
+    last_login_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
+    last_active_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
     unlocked_packages TEXT[] DEFAULT '{}', -- Array of package/subject IDs (e.g. 'pkg_g12_mathematics', 'pkg_grade_12')
     subscription_status TEXT DEFAULT 'free', -- 'free', 'active', 'expired'
     subscription_expires_at TIMESTAMP WITH TIME ZONE,
@@ -79,7 +81,7 @@ CREATE TABLE IF NOT EXISTS public.students (
 );
 
 -- =====================================================================
--- 4. STUDENT CREDENTIALS TABLE (Admin-Issued Login & Device Lock)
+-- 4. STUDENT CREDENTIALS TABLE (Admin-Issued Login & Session Architecture)
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS public.student_credentials (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -87,7 +89,7 @@ CREATE TABLE IF NOT EXISTS public.student_credentials (
     phone_number TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
     package_id TEXT REFERENCES public.packages(id) ON DELETE SET NULL,
-    device_id TEXT, -- Locked to first device on login (e.g. AND_9F82A31B)
+    session_token TEXT, -- Active Session Token / UUID v4
     is_active BOOLEAN DEFAULT true NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -99,7 +101,7 @@ CREATE TABLE IF NOT EXISTS public.user_subscriptions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     phone_number TEXT NOT NULL,
     package_id TEXT NOT NULL,
-    device_id TEXT,
+    session_token TEXT,
     is_active BOOLEAN DEFAULT true NOT NULL,
     activated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
@@ -114,7 +116,7 @@ CREATE TABLE IF NOT EXISTS public.activation_codes (
     duration_days INT DEFAULT 365,
     is_used BOOLEAN DEFAULT false,
     used_by_phone TEXT,
-    used_by_device TEXT,
+    used_by_session TEXT,
     used_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

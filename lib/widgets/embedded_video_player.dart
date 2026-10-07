@@ -39,7 +39,7 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
   Timer? _hideControlsTimer;
   double _playbackSpeed = 1.0;
   bool _isMuted = false;
-  bool _isFullscreen = false;
+  final bool _isFullscreen = false;
 
   final List<double> _availableSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 

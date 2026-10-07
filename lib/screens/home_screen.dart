@@ -1,5 +1,6 @@
-// ignore_for_file: deprecated_member_use, overridden_fields, prefer_const_declarations, use_build_context_synchronously
+// ignore_for_file: deprecated_member_use, overridden_fields, prefer_const_declarations, use_build_context_synchronously, unused_element
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:ui';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,6 +17,7 @@ import 'downloads_screen.dart';
 import 'developer_profile_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
+import '../services/session_service.dart';
 import '../widgets/youtube_video_player_dialog.dart';
 import '../widgets/image_slider_carousel.dart';
 import '../widgets/how_to_start_banner.dart';
@@ -3469,6 +3471,68 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ),
 
+            // Active Session Token (UUID) Card
+            if (_deviceId.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isLight ? Colors.white : const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.fingerprint_rounded, size: 20, color: Color(0xFF0284C7)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAmharic ? 'የተማሪ Session Token (UUID)' : 'Active Session Token (UUID)',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: subColor,
+                            ),
+                          ),
+                          Text(
+                            SessionService.formatForDisplay(_deviceId),
+                            style: GoogleFonts.firaCode(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF0284C7)),
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: _deviceId));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              isAmharic ? 'የተማሪ Session UUID ተቀድቷል!' : 'Session UUID copied to clipboard!',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: const Color(0xFF10B981),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             const SizedBox(height: 20),
 
             // ----------------------------------------------------
@@ -3540,8 +3604,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       ? 'በቴሌግራም የከፈሉትን ስልክ እና ስም በማስገባት የተፈቀደልዎትን ይዘት በዚህ ስልክ ላይ ይክፈቱ።'
                                       : 'Verify your Telegram payment with Phone & Name to unlock packages.')
                                   : (isAmharic
-                                      ? 'የትምህርት ፓኬጆችዎ በዚህ ስልክ ላይ በደህንነት ተከፍተዋል (Single Device Protected)።'
-                                      : 'Your learning packages are securely unlocked on this device.'),
+                                      ? 'የትምህርት ፓኬጆችዎ በተረጋገጠ Session (UUID) በደህንነት ተከፍተዋል።'
+                                      : 'Your learning packages are securely unlocked with authenticated Session UUID.'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,

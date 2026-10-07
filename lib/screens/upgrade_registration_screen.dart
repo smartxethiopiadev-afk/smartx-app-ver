@@ -119,7 +119,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
         '• የተመረጠው ፓኬጅ: $tierName\n'
         '• የተማሪ ስም: $name\n'
         '• ስልክ ቁጥር: $phone\n'
-        '• የመሳሪያ መለያ (Device ID): $_deviceId';
+        '• የተማሪ Session Token (UUID): $_deviceId';
 
     final Uri telegramUri = Uri.parse('https://t.me/smart_x_help?text=${Uri.encodeComponent(message)}');
 
@@ -200,7 +200,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          isAm ? 'አንድ ስልክ ብቻ (Single Device)' : '1 Phone Hardware Binding',
+                          isAm ? 'የተረጋገጠ Session (UUID)' : 'Verified Session UUID',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
@@ -442,7 +442,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
 
             const SizedBox(height: 14),
 
-            // Automated Single-Device Security Badge
+            // Cryptographic Session Token Security Badge
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -461,7 +461,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isAm ? 'የመለያ ደህንነት እና ጥበቃ' : 'Automated Device Security',
+                          isAm ? 'የተማሪ Session ደህንነት' : 'Cryptographic Session Security',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -471,8 +471,8 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                         const SizedBox(height: 2),
                         Text(
                           isAm
-                              ? 'መለያው በራስ-ሰር ከአንድ ስልክ ጋር ብቻ ይተሳሰራል (Device ID በራስ-ሰር ይያዛል)'
-                              : 'Account is automatically bound to 1 device upon first login.',
+                              ? 'እያንዳንዱ ተማሪ ልዩና የተረጋገጠ Session UUID ይሰጠዋል (Secure Session Architecture)'
+                              : 'Each student receives a unique and authenticated Session UUID token.',
                           style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       ],
@@ -484,7 +484,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
 
             const SizedBox(height: 20),
 
-            // Device ID Display Card for Verify & Upgrade
+            // Session Token (UUID) Display Card for Verify & Upgrade
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -513,7 +513,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                           color: const Color(0xFF0284C7).withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.phonelink_lock_rounded, size: 20, color: Color(0xFF0284C7)),
+                        child: const Icon(Icons.fingerprint_rounded, size: 20, color: Color(0xFF0284C7)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -521,7 +521,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAm ? 'የመሳሪያ መለያ ቁጥር (Device ID)' : 'Device ID (Verification & Upgrade)',
+                              isAm ? 'የተማሪ Session Token (UUID)' : 'Student Session Token (UUID)',
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w900,
@@ -530,8 +530,8 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                             const SizedBox(height: 2),
                             Text(
                               isAm
-                                  ? 'ይህ ቁጥር ለዚህ ስልክ የተዘጋጀ ሲሆን ፓኬጅ ሲከፈት ብቻ ያገለግላል'
-                                  : 'Used exclusively during verification and account upgrade',
+                                  ? 'ይህ የተረጋገጠ Session UUID ፓኬጅ ሲከፈትና አካውንት ሲረጋገጥ ያገለግላል'
+                                  : 'Authenticated Session UUID used during verification & activation',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
@@ -556,7 +556,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                       children: [
                         Expanded(
                           child: SelectableText(
-                            _deviceId.isNotEmpty ? _deviceId : 'Loading Device ID...',
+                            _deviceId.isNotEmpty ? _deviceId : 'Loading Session UUID...',
                             style: GoogleFonts.firaCode(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
@@ -573,7 +573,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    isAm ? 'የመሳሪያ መለያ ቁጥር ተቀድቷል!' : 'Device ID copied to clipboard!',
+                                    isAm ? 'የተማሪ Session Token (UUID) ተቀድቷል!' : 'Session Token (UUID) copied to clipboard!',
                                   ),
                                   behavior: SnackBarBehavior.floating,
                                   backgroundColor: const Color(0xFF10B981),

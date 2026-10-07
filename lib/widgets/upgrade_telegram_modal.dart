@@ -134,7 +134,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
     final String selectedPkgTitle = _selectedPackage.title;
 
     final String message =
-        "ሰላም ስማርት ለርን አድሚን፣ $selectedPkgTitle ክፍያ ፈጽሜ ማስከፈት እፈልጋለሁ። የተማሪ ስም: $cleanName፣ ስልክ ቁጥር: $cleanPhone፣ የመሳሪያ መለያ (Device ID): $_deviceId።";
+        "ሰላም ስማርት ለርን አድሚን፣ $selectedPkgTitle ክፍያ ፈጽሜ ማስከፈት እፈልጋለሁ። የተማሪ ስም: $cleanName፣ ስልክ ቁጥር: $cleanPhone፣ የተማሪ Session Token (UUID): $_deviceId።";
 
     final encodedMsg = Uri.encodeComponent(message);
     final Uri directTelegramUri = Uri.parse("https://t.me/smart_x_help?text=$encodedMsg");
@@ -477,7 +477,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
 
                   const SizedBox(height: 8),
 
-                  // Automated Single Device Protection Badge
+                  // Session Token (UUID) Security Badge
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -487,14 +487,14 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.verified_user_rounded, color: Color(0xFF10B981), size: 22),
+                        const Icon(Icons.fingerprint_rounded, color: Color(0xFF0284C7), size: 22),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isAm ? 'ደህንነቱ የተጠበቀ የመሣሪያ ማረጋገጫ' : 'Automated Single-Device Security',
+                                isAm ? 'ደህንነቱ የተጠበቀ Session (UUID)' : 'Cryptographic Session Security',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
@@ -504,8 +504,8 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                               const SizedBox(height: 2),
                               Text(
                                 isAm
-                                    ? 'መግቢያው በራስ-ሰር ከአንድ ስልክ ጋር ብቻ ይተሳሰራል (Device ID በራስ-ሰር ይያዛል)'
-                                    : 'Login is securely bound to this device automatically upon activation',
+                                    ? 'እያንዳንዱ ተማሪ ልዩና የተረጋገጠ Session UUID ይሰጠዋል (Secure Session Architecture)'
+                                    : 'Each student receives a unique authenticated Session UUID token',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
