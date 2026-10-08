@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:chewie/chewie.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -89,8 +91,16 @@ class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScree
     }
 
     try {
-      final uri = Uri.parse(trimmedUrl);
-      _videoPlayerController = VideoPlayerController.networkUrl(uri);
+      if (!kIsWeb && (trimmedUrl.startsWith('/') || !trimmedUrl.startsWith('http'))) {
+        final localFile = File(trimmedUrl);
+        if (await localFile.exists()) {
+          _videoPlayerController = VideoPlayerController.file(localFile);
+        } else {
+          _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
+        }
+      } else {
+        _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
+      }
       await _videoPlayerController!.initialize();
 
       final double aspect = _videoPlayerController!.value.isInitialized &&

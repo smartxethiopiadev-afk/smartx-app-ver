@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
+import '../services/contact_service.dart';
 import '../widgets/friendly_error_card.dart';
 import 'registration_screen.dart';
 
@@ -144,7 +145,144 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
           _showRegisterOption = true;
         }
       });
+
+      if (result.status == CredentialAuthStatus.alreadyActiveOnOtherDevice) {
+        _showActiveOnOtherDeviceDialog(context, phone);
+      }
     }
+  }
+
+  void _showActiveOnOtherDeviceDialog(BuildContext context, String phone) {
+    final bool isLight = !widget.isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.phonelink_lock_rounded, color: Color(0xFFEF4444), size: 28),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                isAm ? 'መለያው በሌላ ስልክ ላይ እየሰራ ነው' : 'Account Active on Another Device',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                  color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isLight ? const Color(0xFFFEF2F2) : const Color(0xFF7F1D1D).withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.security_rounded, size: 20, color: Color(0xFFDC2626)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isAm
+                          ? 'ይህ ስልክ ቁጥር ($phone) አስቀድሞ በሌላ መሳሪያ/ስልክ ላይ ተከፍቶ Login ሆኖ ነው የሚገኘው።'
+                          : 'This phone number ($phone) is already active and logged in on another device.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: isLight ? const Color(0xFF991B1B) : const Color(0xFFFCA5A5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isAm
+                  ? 'በSmart Learn የደህንነት ስርዓት መሰረት አንድ ስልክ ቁጥር በአንድ ጊዜ በአንድ ስልክ ብቻ ነው መጠቀም የሚፈቀደው።\n\nስልክ ከቀየሩ ወይም የቀድሞውን ስልክ ያጡ እንደሆነ እባክዎ ከአስተዳዳሪው (Admin) ጋር ተነጋግረው መለያዎን ያስተካክሉ።'
+                  : 'For security and single-device protection, only one device is allowed per account at a time.\n\nIf you changed phones or lost your previous phone, please contact the Admin to reset your active device.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  ContactService.openTelegram(context);
+                },
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(
+                  isAm ? 'አድሚኑን በቴሌግራም አነጋግር' : 'Contact Admin on Telegram',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  ContactService.callDeveloper(context, isAmharic: isAm);
+                },
+                icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+                label: Text(
+                  isAm ? 'ለአድሚኑ ደውል (+251900297614)' : 'Call Admin Support',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF10B981),
+                  side: const BorderSide(color: Color(0xFF10B981)),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              isAm ? 'እሺ (ዝጋ)' : 'Close',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _navigateToRegistration() {

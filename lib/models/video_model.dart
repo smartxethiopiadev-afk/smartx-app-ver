@@ -14,6 +14,9 @@ class VideoModel {
   final String? durationText;
   final int orderIndex;
   final DateTime? createdAt;
+  final String videoType;
+  final String? localFilePath;
+  final int? fileSize;
 
   VideoModel({
     required this.id,
@@ -29,6 +32,9 @@ class VideoModel {
     this.durationText,
     this.orderIndex = 1,
     this.createdAt,
+    this.videoType = 'how_to_start',
+    this.localFilePath,
+    this.fileSize,
   });
 
   factory VideoModel.fromJson(Map<String, dynamic> json) {
@@ -44,6 +50,16 @@ class VideoModel {
       } catch (_) {}
     }
 
+    final String title = json['title']?.toString() ?? '';
+    final String parsedType = json['video_type']?.toString() ??
+        json['type']?.toString() ??
+        json['category']?.toString() ??
+        (title.toLowerCase().contains('start') || title.toLowerCase().contains('እንዴት')
+            ? 'how_to_start'
+            : (title.toLowerCase().contains('motiv') || title.toLowerCase().contains('ተነሳሽነት')
+                ? 'motivation'
+                : 'how_to_start'));
+
     return VideoModel(
       id: json['id']?.toString() ?? '',
       grade: json['grade'] is int
@@ -56,7 +72,7 @@ class VideoModel {
       partNumber: json['part_number'] is int
           ? json['part_number']
           : int.tryParse(json['part_number']?.toString() ?? '1') ?? 1,
-      title: json['title']?.toString() ?? '',
+      title: title,
       videoUrl: vUrl,
       storagePath: sPath,
       customThumbnailUrl: tUrl,
@@ -68,6 +84,11 @@ class VideoModel {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
+      videoType: parsedType,
+      localFilePath: json['local_file_path']?.toString() ?? json['localPath']?.toString(),
+      fileSize: json['file_size'] is int
+          ? json['file_size']
+          : int.tryParse(json['file_size']?.toString() ?? ''),
     );
   }
 
@@ -85,8 +106,67 @@ class VideoModel {
       'youtube_video_id': youtubeVideoId,
       'duration_text': durationText,
       'order_index': orderIndex,
+      'video_type': videoType,
+      'local_file_path': localFilePath,
+      'file_size': fileSize,
     };
   }
+
+  VideoModel copyWith({
+    String? id,
+    int? grade,
+    String? subject,
+    int? unitNumber,
+    int? partNumber,
+    String? title,
+    String? videoUrl,
+    String? storagePath,
+    String? customThumbnailUrl,
+    String? youtubeVideoId,
+    String? durationText,
+    int? orderIndex,
+    DateTime? createdAt,
+    String? videoType,
+    String? localFilePath,
+    int? fileSize,
+  }) {
+    return VideoModel(
+      id: id ?? this.id,
+      grade: grade ?? this.grade,
+      subject: subject ?? this.subject,
+      unitNumber: unitNumber ?? this.unitNumber,
+      partNumber: partNumber ?? this.partNumber,
+      title: title ?? this.title,
+      videoUrl: videoUrl ?? this.videoUrl,
+      storagePath: storagePath ?? this.storagePath,
+      customThumbnailUrl: customThumbnailUrl ?? this.customThumbnailUrl,
+      youtubeVideoId: youtubeVideoId ?? this.youtubeVideoId,
+      durationText: durationText ?? this.durationText,
+      orderIndex: orderIndex ?? this.orderIndex,
+      createdAt: createdAt ?? this.createdAt,
+      videoType: videoType ?? this.videoType,
+      localFilePath: localFilePath ?? this.localFilePath,
+      fileSize: fileSize ?? this.fileSize,
+    );
+  }
+
+  /// Whether this is a "How to Start" tutorial video
+  bool get isHowToStart =>
+      videoType.toLowerCase().contains('start') ||
+      videoType.toLowerCase().contains('how') ||
+      title.toLowerCase().contains('start') ||
+      title.toLowerCase().contains('እንዴት');
+
+  /// Whether this is a Motivation / Inspiration video
+  bool get isMotivation =>
+      videoType.toLowerCase().contains('motiv') ||
+      videoType.toLowerCase().contains('inspire') ||
+      title.toLowerCase().contains('ተነሳሽነት') ||
+      title.toLowerCase().contains('ሞራል');
+
+  /// Returns true if this video has a downloaded local file
+  bool get isOfflineDownloaded =>
+      localFilePath != null && localFilePath!.isNotEmpty;
 
   /// Returns true if this video is unlocked by default (e.g. Unit 1 content)
   bool get isUnlocked => unitNumber <= 1;
@@ -112,8 +192,19 @@ class VideoModel {
     if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
       return customThumbnailUrl!;
     }
-    if (youtubeVideoId.isNotEmpty) {
-      return 'https://img.youtube.com/vi/$youtubeVideoId/hqdefault.jpg';
+    String yid = youtubeVideoId;
+    if (yid.isEmpty && videoUrl != null && videoUrl!.isNotEmpty) {
+      final RegExp regExp = RegExp(
+        r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
+        caseSensitive: false,
+      );
+      final match = regExp.firstMatch(videoUrl!);
+      if (match != null && match.groupCount >= 1) {
+        yid = match.group(1) ?? '';
+      }
+    }
+    if (yid.isNotEmpty) {
+      return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
     return '';
   }

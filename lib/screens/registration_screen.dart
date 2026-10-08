@@ -204,6 +204,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           _validationErrorBanner = authResult.message ??
               (isAm ? 'ምዝገባውን ማጠናቀቅ አልተቻለም' : 'Registration failed. Please try again.');
         });
+        if (authResult.status == CredentialAuthStatus.alreadyRegistered) {
+          _showAlreadyRegisteredDialog(formattedPhone);
+        }
       }
     } catch (e) {
       debugPrint('[Registration] Error in student registration: $e');

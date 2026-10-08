@@ -33,6 +33,28 @@ class SessionService {
   static String? _cachedSessionToken;
   static final Random _secureRandom = Random.secure();
 
+  /// Clears remote session token in Supabase on logout
+  static Future<void> clearRemoteSession(String phoneNumber) async {
+    final cleanPhone = phoneNumber.replaceAll(RegExp(r'\s+'), '').trim();
+    if (cleanPhone.isEmpty) return;
+
+    final altPhone = cleanPhone.startsWith('0')
+        ? '+251${cleanPhone.substring(1)}'
+        : cleanPhone;
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    try {
+      final supabase = Supabase.instance.client;
+      await supabase.from('students').update({
+        'session_token': null,
+        'updated_at': nowIso,
+      }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
+      debugPrint('[SessionService] Remote session cleared on logout for $cleanPhone');
+    } catch (e) {
+      debugPrint('[SessionService] clearRemoteSession notice: $e');
+    }
+  }
+
   /// Generates a standard RFC-4122 Version 4 UUID string (e.g. `c4b18c7d-8157-4b72-9c12-3286377e8412`)
   static String generateUuidV4() {
     final values = List<int>.generate(16, (_) => _secureRandom.nextInt(256));
@@ -61,7 +83,7 @@ class SessionService {
 
       if (saved == null || saved.isEmpty) {
         // Fallback check for older stored keys
-        saved = prefs.getString('session_token') ?? prefs.getString('user_device_id');
+        saved = prefs.getString('session_token');
       }
 
       if (saved != null && saved.isNotEmpty) {
@@ -114,7 +136,6 @@ class SessionService {
   }
 
   /// Synchronizes the student's session token to the Supabase `students` table.
-  /// Seamlessly adapts to either `session_token` or `device_id` column.
   static Future<bool> syncSessionTokenToSupabase({
     required String phoneNumber,
     required String sessionToken,
@@ -151,28 +172,6 @@ class SessionService {
     } catch (err) {
       final errStr = err.toString();
       debugPrint('[SessionService] session_token column attempt note: $errStr');
-
-      // If column session_token does not exist in schema yet, fallback gracefully
-      if (errStr.contains('session_token') || errStr.contains('42703')) {
-        try {
-          final Map<String, dynamic> fallbackPayload = {
-            'device_id': sessionToken,
-            'updated_at': nowIso,
-          };
-          if (fullName != null && fullName.trim().isNotEmpty) {
-            fallbackPayload['full_name'] = fullName.trim();
-          }
-
-          await supabase
-              .from('students')
-              .update(fallbackPayload)
-              .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-          debugPrint('[SessionService] Stored UUID session into students.device_id column');
-          return true;
-        } catch (fallbackErr) {
-          debugPrint('[SessionService] Fallback error: $fallbackErr');
-        }
-      }
     }
     return false;
   }
