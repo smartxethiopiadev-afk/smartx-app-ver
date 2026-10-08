@@ -397,22 +397,6 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
 
               const SizedBox(height: 20),
 
-              // Switch to Register
-              Center(
-                child: TextButton.icon(
-                  onPressed: _navigateToRegistration,
-                  icon: const Icon(Icons.person_add_rounded, size: 18, color: Color(0xFF0284C7)),
-                  label: Text(
-                    isAm ? 'መለያ የለዎትም? እዚህ ይመዝገቡ (Register)' : "Don't have an account? Register here",
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0284C7),
-                    ),
-                  ),
-                ),
-              ),
-
               const SizedBox(height: 16),
 
               // Contact Telegram Admin

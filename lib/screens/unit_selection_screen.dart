@@ -10,8 +10,10 @@ import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
+import '../services/short_note_service.dart';
 import '../main.dart';
 import 'quiz_screen.dart';
+import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/app_video_popup_dialog.dart';
@@ -70,6 +72,17 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     _loadBestScores();
     _checkRegistrationStatus();
     _checkOfflineTipBanner();
+
+    // Background warming of memory caches for 0ms loading speed
+    ShortNoteService.preFetchSubjectNotes(
+      grade: widget.grade,
+      subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+    );
+    QuizService.preFetchQuestions(
+      grade: widget.grade,
+      subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+      unit: 1,
+    );
   }
 
   @override
@@ -1985,7 +1998,83 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
         ),
       ),
     ),
-  );
+    floatingActionButton: Tooltip(
+        message: widget.languageCode == 'am' ? 'ስማርት AI አስተማሪ (Coming Soon)' : 'Smart AI Tutor (Coming Soon)',
+        child: Material(
+          color: Colors.transparent,
+          elevation: 8,
+          shadowColor: const Color(0xFF6366F1).withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(28),
+          child: InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AiChatComingSoonScreen(
+                    languageCode: widget.languageCode,
+                  ),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(28),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: const BoxDecoration(
+                      color: Colors.white24,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.languageCode == 'am' ? 'AI Chat' : 'AI Assistant',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.amber,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'SOON',
+                      style: GoogleFonts.poppins(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 import 'unit_selection_screen.dart';
+import 'ai_chat_coming_soon_screen.dart';
 import '../widgets/subject_vector_widgets.dart';
 import '../widgets/interactive_subject_card.dart';
 import '../services/analytics_service.dart';
@@ -379,6 +380,53 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                   },
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: Tooltip(
+        message: currentLang == 'am' ? 'ስማርት AI አስተማሪ (Coming Soon)' : 'Smart AI Tutor (Coming Soon)',
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          elevation: 6,
+          shadowColor: const Color(0xFF7C3AED).withValues(alpha: 0.5),
+          child: InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => AiChatComingSoonScreen(
+                    isDarkMode: isDark,
+                    languageCode: currentLang,
+                  ),
+                ),
+              );
+            },
+            customBorder: const CircleBorder(),
+            child: Ink(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.smart_toy_rounded,
+                color: Colors.white,
+                size: 24,
+              ),
             ),
           ),
         ),

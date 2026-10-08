@@ -12,6 +12,22 @@ enum QuizMode {
 class QuizService {
   static final SupabaseClient _supabase = Supabase.instance.client;
 
+  // In-memory static caches for ultra-fast (0ms) question retrieval
+  static final Map<String, List<QuestionModel>> _practiceQuestionCache = {};
+  static final Map<String, List<QuestionModel>> _examQuestionCache = {};
+
+  /// Pre-fetch questions in background to warm memory cache
+  static Future<void> preFetchQuestions({
+    required int grade,
+    required String subject,
+    required int unit,
+  }) async {
+    try {
+      fetchPracticeQuestions(grade: grade, subject: subject, unit: unit);
+      fetchExamQuestions(grade: grade, subject: subject, unit: unit);
+    } catch (_) {}
+  }
+
   /// Standardizes subject name for querying
   static String _normalizeSubject(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
@@ -81,8 +97,14 @@ class QuizService {
     required int unit,
     String? questionType,
   }) async {
-    final bool hasConn = await OfflineManager.isNetworkAvailable();
     final normSubject = _normalizeSubject(subject);
+    final cacheKey = 'g${grade}_${normSubject}_u${unit}_${questionType ?? 'all'}';
+
+    if (_practiceQuestionCache.containsKey(cacheKey) && _practiceQuestionCache[cacheKey]!.isNotEmpty) {
+      return _practiceQuestionCache[cacheKey]!;
+    }
+
+    final bool hasConn = await OfflineManager.isNetworkAvailable();
     List<QuestionModel> results = [];
 
     if (hasConn) {
@@ -98,7 +120,9 @@ class QuizService {
           query = query.eq('question_type', questionType);
         }
 
-        final response = await query.order('question_number', ascending: true);
+        final response = await query
+            .order('question_number', ascending: true)
+            .timeout(const Duration(seconds: 5));
 
         if (response.isNotEmpty) {
           results = (response as List<dynamic>)
@@ -117,7 +141,8 @@ class QuizService {
               .select('*, question_options(*)')
               .eq('grade', grade)
               .ilike('subject', '%$normSubject%')
-              .eq('unit_number', unit);
+              .eq('unit_number', unit)
+              .timeout(const Duration(seconds: 5));
 
           if (legacyResp.isNotEmpty) {
             results = (legacyResp as List<dynamic>)
@@ -154,6 +179,10 @@ class QuizService {
       return a.id.compareTo(b.id);
     });
 
+    if (validated.isNotEmpty) {
+      _practiceQuestionCache[cacheKey] = validated;
+    }
+
     return validated;
   }
 
@@ -169,8 +198,14 @@ class QuizService {
     String? year,
     int limit = 50,
   }) async {
-    final bool hasConn = await OfflineManager.isNetworkAvailable();
     final normSubject = _normalizeSubject(subject);
+    final cacheKey = 'g${grade}_${normSubject}_u${unit ?? 1}_y${year ?? 'all'}';
+
+    if (_examQuestionCache.containsKey(cacheKey) && _examQuestionCache[cacheKey]!.isNotEmpty) {
+      return _examQuestionCache[cacheKey]!;
+    }
+
+    final bool hasConn = await OfflineManager.isNetworkAvailable();
     List<QuestionModel> results = [];
 
     if (hasConn) {
@@ -190,7 +225,10 @@ class QuizService {
           query = query.eq('year', year);
         }
 
-        final response = await query.order('question_number', ascending: true).limit(limit);
+        final response = await query
+            .order('question_number', ascending: true)
+            .limit(limit)
+            .timeout(const Duration(seconds: 5));
 
         if (response.isNotEmpty) {
           results = (response as List<dynamic>)
@@ -216,7 +254,12 @@ class QuizService {
       return a.id.compareTo(b.id);
     });
 
-    return validated.take(limit).toList();
+    final finalResult = validated.take(limit).toList();
+    if (finalResult.isNotEmpty) {
+      _examQuestionCache[cacheKey] = finalResult;
+    }
+
+    return finalResult;
   }
 
   /// General router for QuizScreen

@@ -158,39 +158,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
         return;
       }
 
-      // 4. Web platform handling
-      if (kIsWeb) {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-        return;
-      }
-
-      // 5. Fetch PDF into temporary cache for viewing (does not save permanently to offline storage)
-      final uri = Uri.parse(url);
-      final response = await http.get(uri).timeout(const Duration(seconds: 40));
-
-      if (response.statusCode == 200) {
-        final bytes = response.bodyBytes;
-        final tempDir = await getTemporaryDirectory();
-        final cacheDir = Directory('${tempDir.path}/pdf_temp_cache');
-        if (!await cacheDir.exists()) {
-          await cacheDir.create(recursive: true);
-        }
-
-        final file = File('${cacheDir.path}/view_$_cleanUnitId.pdf');
-        await file.writeAsBytes(bytes, flush: true);
-
-        if (mounted) {
-          setState(() {
-            _localPath = file.path;
-            _isLoading = false;
-          });
-        }
-      } else {
-        throw Exception('Server returned status code ${response.statusCode}');
+      // Fast streaming rendering: pdfrx streams and renders the PDF directly via Uri!
+      if (mounted) {
+        setState(() {
+          _effectivePdfUrl = url;
+          _isLoading = false;
+        });
       }
     } catch (e) {
       debugPrint('[PdfViewerScreen] Error loading PDF: $e');

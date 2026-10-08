@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/credential_auth_service.dart';
 import 'home_screen.dart';
@@ -256,6 +257,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           ),
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final uri = Uri.parse('https://t.me/smart_x_help');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFFEF4444)),
+            label: Text(
+              isAm ? 'አድሚን ያግኙ (Contact Admin)' : 'Contact Admin',
+              style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFEF4444)),
+            ),
+          ),
           TextButton(
             onPressed: () {
               Navigator.of(ctx).pop();

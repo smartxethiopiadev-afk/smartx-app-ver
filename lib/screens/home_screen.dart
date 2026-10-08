@@ -14,6 +14,7 @@ import 'quiz_screen.dart';
 import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
 import 'developer_profile_screen.dart';
+import 'ai_chat_coming_soon_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../widgets/youtube_video_player_dialog.dart';
@@ -30,6 +31,10 @@ import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
 import '../widgets/register_student_dialog.dart';
 import '../services/contact_service.dart';
+import '../services/short_note_service.dart';
+import '../services/quiz_service.dart';
+import '../models/question_model.dart';
+import '../models/short_note_model.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -97,8 +102,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Profile Form Controllers matching screenshot fields
   late TextEditingController _fullNameController;
   late TextEditingController _phoneController;
+  late TextEditingController _homeSearchController;
+  String _homeSearchQuery = '';
 
   int _selectedGradeForLibraryTab = 9;
+  List<VideoModel> _homeFeaturedVideos = [];
+  bool _isLoadingHomeVideos = false;
   String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
   int? _selectedGradeForVideosTab;
@@ -188,6 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.initState();
     _fullNameController = TextEditingController();
     _phoneController = TextEditingController();
+    _homeSearchController = TextEditingController();
 
     // Log Screen View
     logScreen('HomeScreen');
@@ -255,12 +265,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       
       debugPrint('Current user: $savedUid, deviceId: $_deviceId, loggedIn: $_isLoggedIn, defaultGrade: $_selectedGradeForLibraryTab');
     });
+    _loadHomeVideos();
+  }
+
+  Future<void> _loadHomeVideos() async {
+    if (_isLoadingHomeVideos) return;
+    setState(() {
+      _isLoadingHomeVideos = true;
+    });
+    try {
+      final list = await VideoService.fetchVideos(
+        grade: _selectedGradeForLibraryTab,
+      );
+      if (mounted) {
+        setState(() {
+          _homeFeaturedVideos = list;
+          _isLoadingHomeVideos = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingHomeVideos = false;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _fullNameController.dispose();
     _phoneController.dispose();
+    _homeSearchController.dispose();
     _fadeController.dispose();
     super.dispose();
   }
@@ -275,21 +311,53 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: isLight ? const Color(0xFFF5F7FA) : const Color(0xFF111827),
+      backgroundColor: isLight ? Colors.white : const Color(0xFF111827),
       appBar: AppBar(
         scrolledUnderElevation: 0,
         backgroundColor: isLight ? Colors.white : const Color(0xFF1F2937),
         elevation: 0.5,
         centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.menu,
-            color: isLight ? const Color(0xFF0D2353) : Colors.white,
-            size: 26,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8.0, top: 6.0, bottom: 6.0),
+          child: Tooltip(
+            message: widget.languageCode == 'am' ? 'ዋና ማውጫ (Menu)' : 'Open Navigation Menu',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  _scaffoldKey.currentState?.openDrawer();
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0D2353), Color(0xFF1E40AF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0D2353).withValues(alpha: 0.35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.menu_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ),
           ),
-          onPressed: () {
-            _scaffoldKey.currentState?.openDrawer();
-          },
         ),
         title: Text(
           isVideosActive
@@ -909,6 +977,82 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ),
       ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Tooltip(
+          message: widget.languageCode == 'am' ? 'ስማርት AI አስተማሪ (Coming Soon)' : 'Smart AI Tutor (Coming Soon)',
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            elevation: 6,
+            shadowColor: const Color(0xFF7C3AED).withValues(alpha: 0.5),
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => AiChatComingSoonScreen(
+                      isDarkMode: widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                    ),
+                  ),
+                );
+              },
+              customBorder: const CircleBorder(),
+              child: Ink(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(
+                      Icons.smart_toy_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.white, width: 1),
+                        ),
+                        child: const Text(
+                          'AI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 7.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 
@@ -1740,6 +1884,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Compact, refined in-app video card (Strictly stays inside Mobile Application)
   Widget _buildCompactVideoCard({
+    required VideoModel video,
+    required bool isLight,
+    required bool isAmharic,
+    required Color textColor,
+    required Color subColor,
+  }) {
+    return _InteractiveVideoCard(
+      video: video,
+      isLight: isLight,
+      isAmharic: isAmharic,
+      textColor: textColor,
+      subColor: subColor,
+    );
+  }
+
+  Widget _old_buildCompactVideoCard({
     required VideoModel video,
     required bool isLight,
     required bool isAmharic,
@@ -2668,11 +2828,260 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Widget _buildHomeScreenContent(bool isLight) {
+    final bool isAm = widget.languageCode == 'am';
+    final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 16.0),
+      padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 0. Prominent "Hello Students!" Header & Search Bar
+          _animateItem(
+            index: 0,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12.0),
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isLight
+                      ? [const Color(0xFF0D2353), const Color(0xFF1E3A8A)]
+                      : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.25 : 0.4),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF38BDF8), Color(0xFF3B82F6)],
+                          ),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 1.5),
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.school_rounded, color: Colors.white, size: 24),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  isAm ? 'ሰላም ተማሪዎች!' : 'Hello Students! 👋',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _isLoggedIn && _userName.isNotEmpty
+                                  ? _userName
+                                  : (isAm
+                                      ? 'የ9 - 12ኛ ክፍል ትምህርቶች እና የፈተና ዝግጅት'
+                                      : 'Grade 9 - 12 e-Learning & Matric Prep'),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Upgrade / Free Trial badge
+                      GestureDetector(
+                        onTap: () {
+                          AccountUpgradeDialog.show(context, initialGrade: _selectedGradeForLibraryTab);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, color: Colors.amberAccent, size: 14),
+                              const SizedBox(width: 4),
+                              Text(
+                                isAm ? 'ይክፈቱ' : 'Unlock',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  // Search Bar
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isLight ? Colors.white : const Color(0xFF334155),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: TextField(
+                      controller: _homeSearchController,
+                      onChanged: (val) {
+                        setState(() {
+                          _homeSearchQuery = val.trim().toLowerCase();
+                        });
+                      },
+                      style: TextStyle(
+                        color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: isAm
+                            ? 'ትምህርት፣ ዩኒት፣ ኖት ወይም ጥያቄ ፈልግ (Search)...'
+                            : 'Search subjects, units, notes, or quizzes...',
+                        hintStyle: TextStyle(
+                          color: isLight ? const Color(0xFF94A3B8) : const Color(0xFFCBD5E1),
+                          fontSize: 13,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF0284C7),
+                          size: 22,
+                        ),
+                        suffixIcon: _homeSearchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded, size: 18),
+                                color: const Color(0xFF64748B),
+                                onPressed: () {
+                                  _homeSearchController.clear();
+                                  setState(() {
+                                    _homeSearchQuery = '';
+                                  });
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Search results if student is querying
+          if (_homeSearchQuery.isNotEmpty) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isLight ? Colors.white : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.4),
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.manage_search_rounded, color: Color(0xFF0284C7), size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        isAm ? 'የፍለጋ ውጤቶች' : 'Search Results',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  // Matching quick shortcuts
+                  ...[
+                    {'title': 'Mathematics (ሂሳብ)', 'grade': 9, 'type': 'Maths'},
+                    {'title': 'Physics (ፊዚክስ)', 'grade': 10, 'type': 'Physics'},
+                    {'title': 'Chemistry (ኬሚስትሪ)', 'grade': 11, 'type': 'Chemistry'},
+                    {'title': 'Biology (ስነ-ህይወት)', 'grade': 12, 'type': 'Biology'},
+                    {'title': 'National Exam & Matric Bank (ማትሪክ)', 'grade': 12, 'type': 'Matric'},
+                  ]
+                      .where((item) =>
+                          item['title'].toString().toLowerCase().contains(_homeSearchQuery) ||
+                          item['type'].toString().toLowerCase().contains(_homeSearchQuery))
+                      .map((item) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.school_rounded, color: Color(0xFF0284C7), size: 18),
+                            ),
+                            title: Text(
+                              item['title'] as String,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: textColor,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Grade ${item['grade']} • Short notes & Quizzes',
+                              style: TextStyle(fontSize: 11, color: subColor),
+                            ),
+                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                            onTap: () {
+                              _navigateToGradeScreen(item['grade'] as int);
+                            },
+                          )),
+                ],
+              ),
+            ),
+          ],
+
           // 1. EXISTING: Image Carousel Slider
           _animateItem(
             index: 1,
@@ -2790,9 +3199,109 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ],
           ),
+
+          const SizedBox(height: 24.0),
+
+          // Featured Videos Section Header
+          _animateItem(
+            index: 7,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.languageCode == 'en' ? 'Featured Video Lessons' : 'ምርጥ የቪዲዮ ትምህርቶች',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.languageCode == 'en'
+                            ? 'Syllabus courses streamed dynamically from storage'
+                            : 'ከዳታቤዝ እና ከስቶሬጅ በቀጥታ የሚተላለፉ ትምህርቶች',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: subColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 20, color: Color(0xFFEF4444)),
+                  onPressed: _loadHomeVideos,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12.0),
+
+          // Render home videos list
+          _isLoadingHomeVideos
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24.0),
+                  child: Center(
+                    child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+                  ),
+                )
+              : Builder(
+                  builder: (context) {
+                    final displayList = _homeFeaturedVideos.isNotEmpty
+                        ? _homeFeaturedVideos
+                        : _getFeaturedFallbackVideos();
+                    return Column(
+                      children: displayList.map((video) {
+                        return _buildCompactVideoCard(
+                          video: video,
+                          isLight: isLight,
+                          isAmharic: widget.languageCode == 'am',
+                          textColor: textColor,
+                          subColor: subColor,
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
         ],
       ),
     );
+  }
+
+  List<VideoModel> _getFeaturedFallbackVideos() {
+    return [
+      VideoModel(
+        id: 'math_g9_u1_p1',
+        grade: 9,
+        subject: 'Mathematics',
+        unitNumber: 1,
+        partNumber: 1,
+        title: widget.languageCode == 'am'
+            ? 'ሂሳብ ምዕራፍ 1፡ የሪል ነምበር ሲስተም ማጠቃለያ'
+            : 'Unit 1: Real Number System - Rational & Irrational Numbers',
+        youtubeVideoId: 'f0_8q1yCOw8',
+        durationText: '18 mins',
+      ),
+      VideoModel(
+        id: 'phys_g9_u1_p1',
+        grade: 9,
+        subject: 'Physics',
+        unitNumber: 1,
+        partNumber: 1,
+        title: widget.languageCode == 'am'
+            ? 'ፊዚክስ ምዕራፍ 1፡ ፊዚክስ እና የሰው ልጅ ማህበረሰብ'
+            : 'Unit 1: Physics and Human Society - Historical Milestones',
+        youtubeVideoId: 'S948YreXQ04',
+        durationText: '14 mins',
+      ),
+    ];
   }
 
 
@@ -5516,6 +6025,841 @@ class HelpSupportScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _InteractiveVideoCard extends StatefulWidget {
+  final VideoModel video;
+  final bool isLight;
+  final bool isAmharic;
+  final Color textColor;
+  final Color subColor;
+
+  const _InteractiveVideoCard({
+    required this.video,
+    required this.isLight,
+    required this.isAmharic,
+    required this.textColor,
+    required this.subColor,
+  });
+
+  @override
+  State<_InteractiveVideoCard> createState() => _InteractiveVideoCardState();
+}
+
+class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
+  bool _isShortNotesExpanded = false;
+  bool _isExamExpanded = false;
+  bool _isLoadingData = false;
+
+  String? _pdfUrl;
+  List<QuestionModel> _questions = [];
+  bool _hasLoadedData = false;
+
+  int? _selectedAnswerIndex;
+  bool _answeredCorrectly = false;
+  bool _hasAnsweredPreview = false;
+
+  Future<void> _fetchIntegratedData() async {
+    if (_hasLoadedData) return;
+    setState(() {
+      _isLoadingData = true;
+    });
+    try {
+      final pdf = await ShortNoteService.getPdfUrl(
+        grade: widget.video.grade,
+        subject: widget.video.subject,
+        unitNumber: widget.video.unitNumber,
+      );
+      final qList = await QuizService.fetchPracticeQuestions(
+        grade: widget.video.grade,
+        subject: widget.video.subject,
+        unit: widget.video.unitNumber,
+      );
+      setState(() {
+        _pdfUrl = pdf;
+        _questions = qList;
+        _hasLoadedData = true;
+        _isLoadingData = false;
+      });
+    } catch (_) {
+      setState(() {
+        _isLoadingData = false;
+      });
+    }
+  }
+
+  void _toggleShortNotes() {
+    setState(() {
+      _isShortNotesExpanded = !_isShortNotesExpanded;
+      if (_isShortNotesExpanded) {
+        _isExamExpanded = false;
+        _fetchIntegratedData();
+      }
+    });
+  }
+
+  void _toggleExam() {
+    setState(() {
+      _isExamExpanded = !_isExamExpanded;
+      if (_isExamExpanded) {
+        _isShortNotesExpanded = false;
+        _fetchIntegratedData();
+      }
+    });
+  }
+
+  void _playVideo() {
+    YouTubeVideoPlayerDialog.show(
+      context,
+      video: widget.video,
+      isDarkMode: !widget.isLight,
+      languageCode: widget.isAmharic ? 'am' : 'en',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isUnlocked = widget.video.unitNumber <= 1 ||
+        SubscriptionService.isUnitAccessibleSync(
+          widget.video.grade,
+          widget.video.unitNumber,
+          subject: widget.video.subject,
+        );
+
+    final cardBg = widget.isLight ? Colors.white : const Color(0xFF1E293B);
+    final borderColor = widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: !isUnlocked
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+              : borderColor,
+          width: 1.2,
+         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: widget.isLight ? 0.04 : 0.2),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Beautiful Video Thumbnail
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    widget.video.thumbnailUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: const Color(0xFF0F172A),
+                      child: Center(
+                        child: Icon(
+                          !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
+                          size: 40,
+                          color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    color: Colors.black.withValues(alpha: 0.3),
+                  ),
+                  Center(
+                    child: InkWell(
+                      onTap: () {
+                        if (!isUnlocked) {
+                          AccountUpgradeDialog.show(
+                            context,
+                            isDarkMode: !widget.isLight,
+                            languageCode: widget.isAmharic ? 'am' : 'en',
+                            initialGrade: widget.video.grade,
+                          );
+                        } else {
+                          _playVideo();
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(30),
+                      child: Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: !isUnlocked ? const Color(0xFFD97706) : Colors.white.withValues(alpha: 0.95),
+                          shape: BoxShape.circle,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black26,
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          !isUnlocked ? Icons.lock_rounded : Icons.play_arrow_rounded,
+                          size: !isUnlocked ? 24 : 32,
+                          color: !isUnlocked ? Colors.white : const Color(0xFFEF4444),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        widget.video.durationText ?? '15 mins',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // 2. Title and metadata badges
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Grade ${widget.video.grade} • ${widget.video.subject}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Unit ${widget.video.unitNumber} • Part ${widget.video.partNumber}',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  widget.video.title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w900,
+                    color: widget.textColor,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.isAmharic
+                      ? 'ይህ ቪዲዮ የ${widget.video.subject} ምዕራፍ ${widget.video.unitNumber} ዋና ዋና ፅንሰ-ሀሳቦችን እና ፈተና ተኮር ትንታኔዎችን የያዘ ነው።'
+                      : 'Comprehensive lecture breaking down core syllabus formulas and concepts for this unit.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: widget.subColor,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Video Download action
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          if (!isUnlocked) {
+                            AccountUpgradeDialog.show(
+                              context,
+                              isDarkMode: !widget.isLight,
+                              languageCode: widget.isAmharic ? 'am' : 'en',
+                              initialGrade: widget.video.grade,
+                            );
+                            return;
+                          }
+                          await OfflineManager.saveOfflineVideo(widget.video);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  widget.isAmharic
+                                      ? 'ቪዲዮው ከመስመር ውጭ ተቀምጧል!'
+                                      : 'Video saved for offline learning!',
+                                ),
+                                backgroundColor: const Color(0xFF10B981),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          Icons.download_rounded,
+                          size: 15,
+                          color: widget.isLight ? const Color(0xFF0D2353) : Colors.white,
+                        ),
+                        label: Text(
+                          widget.isAmharic ? 'ቪዲዮውን አውርድ (Offline)' : 'Download Video (Offline)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: widget.isLight ? const Color(0xFF0D2353) : Colors.white,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: borderColor),
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1),
+                ),
+
+                // Interactive Expandable Tabs
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: _toggleShortNotes,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _isShortNotesExpanded
+                                ? const Color(0xFFEF4444).withValues(alpha: 0.1)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _isShortNotesExpanded
+                                  ? const Color(0xFFEF4444)
+                                  : borderColor,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.menu_book_rounded,
+                                size: 14,
+                                color: _isShortNotesExpanded ? const Color(0xFFEF4444) : widget.subColor,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                widget.isAmharic ? 'ማስታወሻ (Notes)' : 'Short Note',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _isShortNotesExpanded ? const Color(0xFFEF4444) : widget.textColor,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                _isShortNotesExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                size: 14,
+                                color: _isShortNotesExpanded ? const Color(0xFFEF4444) : widget.subColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: _toggleExam,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _isExamExpanded
+                                ? const Color(0xFF0284C7).withValues(alpha: 0.1)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _isExamExpanded
+                                  ? const Color(0xFF0284C7)
+                                  : borderColor,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.quiz_rounded,
+                                size: 14,
+                                color: _isExamExpanded ? const Color(0xFF0284C7) : widget.subColor,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                widget.isAmharic ? 'ፈተና (Exam)' : 'Practice Exam',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _isExamExpanded ? const Color(0xFF0284C7) : widget.textColor,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                _isExamExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                size: 14,
+                                color: _isExamExpanded ? const Color(0xFF0284C7) : widget.subColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Expanded Section Body
+                if (_isLoadingData)
+                  Container(
+                    margin: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    alignment: Alignment.center,
+                    child: const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFFEF4444)),
+                    ),
+                  )
+                else ...[
+                  if (_isShortNotesExpanded) ...[
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: widget.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A).withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.25)),
+                      ),
+                      child: _pdfUrl != null && _pdfUrl!.isNotEmpty
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0x1FEF4444),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF4444), size: 18),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Unit ${widget.video.unitNumber} Short Note',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                              color: widget.textColor,
+                                            ),
+                                          ),
+                                          Text(
+                                            widget.isAmharic ? 'ለፈተና ዝግጅት የሚረዳ አጭር ማጠቃለያ ማስታወሻ' : 'Core syllabus summary for quick review',
+                                            style: TextStyle(fontSize: 10.5, color: widget.subColor),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        onPressed: () {
+                                          if (!isUnlocked) {
+                                            AccountUpgradeDialog.show(
+                                              context,
+                                              isDarkMode: !widget.isLight,
+                                              languageCode: widget.isAmharic ? 'am' : 'en',
+                                              initialGrade: widget.video.grade,
+                                            );
+                                            return;
+                                          }
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => PdfViewerScreen(
+                                                pdfUrl: _pdfUrl!,
+                                                title: '${widget.video.subject} - Unit ${widget.video.unitNumber}',
+                                                subject: widget.video.subject,
+                                                grade: widget.video.grade,
+                                                unitNumber: widget.video.unitNumber,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.chrome_reader_mode_rounded, size: 14),
+                                        label: Text(
+                                          widget.isAmharic ? 'ማስታወሻውን አንብብ' : 'Read Short Note',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFFEF4444),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(vertical: 8),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          elevation: 0,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        if (!isUnlocked) {
+                                          AccountUpgradeDialog.show(
+                                            context,
+                                            isDarkMode: !widget.isLight,
+                                            languageCode: widget.isAmharic ? 'am' : 'en',
+                                            initialGrade: widget.video.grade,
+                                          );
+                                          return;
+                                        }
+                                        try {
+                                          await OfflineManager.saveOfflinePdf(
+                                            unitId: '${widget.video.subject.toLowerCase()}_g${widget.video.grade}_u${widget.video.unitNumber}',
+                                            pdfUrl: _pdfUrl!,
+                                            grade: widget.video.grade,
+                                            unit: widget.video.unitNumber,
+                                            subject: widget.video.subject,
+                                            title: '${widget.video.subject} - Unit ${widget.video.unitNumber}',
+                                          );
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  widget.isAmharic
+                                                      ? 'ፒዲኤፍ ማስታወሻው ኦፍላይን ወርዷል!'
+                                                      : 'PDF note downloaded for offline access!',
+                                                ),
+                                                backgroundColor: const Color(0xFF10B981),
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        } catch (e) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Notice: $e'),
+                                                backgroundColor: Colors.amber,
+                                                behavior: SnackBarBehavior.floating,
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                      icon: const Icon(Icons.download_rounded, size: 14),
+                                      label: Text(
+                                        widget.isAmharic ? 'አውርድ' : 'Download',
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.teal,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        elevation: 0,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            )
+                          : Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Text(
+                                  widget.isAmharic
+                                      ? 'ለዚህ ምዕራፍ ማስታወሻ (PDF) ገና አልተጫነም'
+                                      : 'No short note PDF uploaded for this unit yet.',
+                                  style: TextStyle(fontSize: 12, color: widget.subColor, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                  if (_isExamExpanded) ...[
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: widget.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A).withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.25)),
+                      ),
+                      child: _questions.isNotEmpty
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: const BoxDecoration(
+                                        color: Color(0x1F0284C7),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.quiz_rounded, color: Color(0xFF0284C7), size: 18),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            widget.isAmharic
+                                                ? 'ምዕራፍ ${widget.video.unitNumber} - ${_questions.length} ጥያቄዎች አሉ'
+                                                : 'Unit ${widget.video.unitNumber} Exam • ${_questions.length} Qs Available',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                              color: widget.textColor,
+                                            ),
+                                          ),
+                                          Text(
+                                            widget.isAmharic ? 'የፈተና ጊዜን እና መልሶችን የያዘ የልምምድ ፈተና' : 'Full interactive exam with instant grading',
+                                            style: TextStyle(fontSize: 10.5, color: widget.subColor),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: borderColor),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amber.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          widget.isAmharic ? 'የፈተና ጥያቄ ቅምሻ' : 'EXAM SAMPLE PREVIEW',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.orange.shade800,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        _questions[0].questionText,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: widget.textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ...List.generate(
+                                        _questions[0].options.take(2).length,
+                                        (optIndex) {
+                                          final opt = _questions[0].options[optIndex];
+                                          final bool isSelected = _selectedAnswerIndex == optIndex;
+                                          final bool isCorrect = opt.isCorrect;
+
+                                          Color optBorderColor = borderColor;
+                                          Color optBgColor = Colors.transparent;
+
+                                          if (_hasAnsweredPreview) {
+                                            if (isCorrect) {
+                                              optBorderColor = const Color(0xFF10B981);
+                                              optBgColor = const Color(0xFF10B981).withValues(alpha: 0.12);
+                                            } else if (isSelected) {
+                                              optBorderColor = const Color(0xFFEF4444);
+                                              optBgColor = const Color(0xFFEF4444).withValues(alpha: 0.12);
+                                            }
+                                          } else if (isSelected) {
+                                            optBorderColor = const Color(0xFF0284C7);
+                                            optBgColor = const Color(0xFF0284C7).withValues(alpha: 0.08);
+                                          }
+
+                                          return GestureDetector(
+                                            onTap: () {
+                                              if (_hasAnsweredPreview) return;
+                                              setState(() {
+                                                _selectedAnswerIndex = optIndex;
+                                                _answeredCorrectly = isCorrect;
+                                                _hasAnsweredPreview = true;
+                                              });
+                                            },
+                                            child: Container(
+                                              margin: const EdgeInsets.only(bottom: 4),
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: optBgColor,
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: optBorderColor),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Container(
+                                                    width: 14,
+                                                    height: 14,
+                                                    decoration: BoxDecoration(
+                                                      color: isSelected ? optBorderColor : Colors.transparent,
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(color: optBorderColor),
+                                                    ),
+                                                    child: isSelected
+                                                        ? Icon(
+                                                            isCorrect ? Icons.check : Icons.close,
+                                                            size: 10,
+                                                            color: Colors.white,
+                                                          )
+                                                        : null,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      opt.text,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(fontSize: 11, color: widget.textColor),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      if (!isUnlocked) {
+                                        AccountUpgradeDialog.show(
+                                          context,
+                                          isDarkMode: !widget.isLight,
+                                          languageCode: widget.isAmharic ? 'am' : 'en',
+                                          initialGrade: widget.video.grade,
+                                        );
+                                        return;
+                                      }
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => QuizScreen(
+                                            grade: widget.video.grade,
+                                            subject: widget.video.subject,
+                                            unit: widget.video.unitNumber,
+                                            mode: QuizMode.practice,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.play_circle_fill_rounded, size: 14),
+                                    label: Text(
+                                      widget.isAmharic ? 'የልምምድ ፈተናውን ጀምር' : 'Start Practice Exam',
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0284C7),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 9),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      elevation: 0,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Text(
+                                  widget.isAmharic
+                                      ? 'ለዚህ ምዕራፍ የልምምድ ፈተናዎች ገና አልተጫኑም'
+                                      : 'No practice exam questions uploaded for this unit yet.',
+                                  style: TextStyle(fontSize: 12, color: widget.subColor, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

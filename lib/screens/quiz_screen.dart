@@ -1495,11 +1495,11 @@ class _QuizScreenState extends State<QuizScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Question text with bold, clear, modern typography
+                    // Question text with bold, clear, 8% enlarged modern typography
                     _buildMathText(
                       q.questionText,
                       GoogleFonts.inter(
-                        fontSize: 16.0,
+                        fontSize: 17.5, // 8% enlarged from 16.0
                         fontWeight: FontWeight.w700,
                         height: 1.45,
                         letterSpacing: -0.1,
@@ -1900,7 +1900,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   child: _buildMathText(
                     opt.text,
                     GoogleFonts.inter(
-                      fontSize: 14.5,
+                      fontSize: 15.8, // 8% enlarged from 14.5
                       fontWeight: FontWeight.w600,
                       height: 1.4,
                       color: txtCol,
