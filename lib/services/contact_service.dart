@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Centralized Contact & External App Launcher Service
-/// Handles dialer (tel:), email client (mailto:), and messaging intents
-/// with rock-solid fallback logic and Android 11+ compatibility.
+/// Centralized Contact & Native App Launcher Service (Dart only)
+/// Handles phone dialer (tel:), email client (mailto:), and Telegram
+/// with robust fallback mechanisms and clipboard copy support.
 class ContactService {
   static const String developerPhone = '+251900297614';
   static const String developerEmail = 'habtamu.yifiru.official@gmail.com';
   static const String developerTelegram = 'https://t.me/habtamuyifiru';
 
-  /// Launches the native phone dialer application with the phone number pre-filled.
+  /// Launches native phone app dialer with pre-filled phone number
   static Future<void> callDeveloper(BuildContext context, {bool isAmharic = true}) async {
     final cleanPhone = developerPhone.replaceAll(RegExp(r'[^\d+]'), '');
     final Uri uri = Uri(scheme: 'tel', path: cleanPhone);
@@ -24,7 +24,7 @@ class ContactService {
         launched = await launchUrl(uri);
       }
     } catch (e) {
-      debugPrint('[ContactService] Error launching phone dialer: $e');
+      debugPrint('[ContactService] Dial intent error: $e');
       try {
         launched = await launchUrl(uri);
       } catch (_) {
@@ -59,7 +59,7 @@ class ContactService {
     }
   }
 
-  /// Launches the native email application (e.g. Gmail, Mail app) with recipient and subject.
+  /// Launches native email client app with pre-filled recipient and subject
   static Future<void> emailDeveloper(
     BuildContext context, {
     String subject = 'Smart Learn Ethiopia Inquiry',
@@ -80,7 +80,7 @@ class ContactService {
         launched = await launchUrl(uri);
       }
     } catch (e) {
-      debugPrint('[ContactService] Error launching email app: $e');
+      debugPrint('[ContactService] Email intent error: $e');
       try {
         launched = await launchUrl(uri);
       } catch (_) {
@@ -115,7 +115,7 @@ class ContactService {
     }
   }
 
-  /// Opens Telegram chat in Telegram app or web browser.
+  /// Opens Telegram profile or channel
   static Future<void> openTelegram(BuildContext context) async {
     final Uri uri = Uri.parse(developerTelegram);
     try {

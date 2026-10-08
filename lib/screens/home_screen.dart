@@ -354,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       drawer: Drawer(
         backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
-        width: 305, // Expanded width for a spacious, professional drawer
+        width: 305, // Expanded width ("ትንሽ ሰፋ ይበል")
         child: Column(
           children: [
             // Custom academic header with student information
@@ -4499,7 +4499,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
                   const SizedBox(height: 20),
 
-                  // 2. Security Architecture (8-10 Detailed Mechanisms)
+                  // 2. Security Architecture (10 Detailed Mechanisms)
                   Row(
                     children: [
                       const Icon(Icons.security_rounded, size: 18, color: Color(0xFF10B981)),
