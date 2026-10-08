@@ -12,10 +12,10 @@ class VideoComingSoonScreen extends StatelessWidget {
 
   const VideoComingSoonScreen({
     super.key,
-    required this.grade,
-    required this.subject,
-    required this.unitNumber,
-    required this.unitTitle,
+    this.grade = 9,
+    this.subject = 'General',
+    this.unitNumber = 1,
+    this.unitTitle = 'Lesson Video',
     required this.isDarkMode,
     required this.languageCode,
   });

@@ -136,18 +136,20 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
         if (authResult.isSuccess) {
           setState(() => _isLoading = false);
 
+          final pkgMessage = authResult.packageUpdateMessage ?? 'ምንም አዲስ የፓኬጅ ማሻሻያ (Package Update) የለም - ሁሉም መረጃዎች ዘመናዊ ናቸው።';
+
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white),
+                  const Icon(Icons.info_outline_rounded, color: Colors.white),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      authResult.message ?? 'በተሳካ ሁኔታ ገብተዋል!',
+                      '${authResult.message}\n$pkgMessage',
                       style: GoogleFonts.notoSansEthiopic(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
@@ -156,7 +158,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
               backgroundColor: const Color(0xFF10B981),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              duration: const Duration(seconds: 3),
+              duration: const Duration(seconds: 4),
             ),
           );
 
@@ -165,7 +167,9 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
         } else {
           setState(() {
             _isLoading = false;
-            _errorMessage = result.message;
+            _errorMessage = authResult.isDeviceExpired
+                ? 'ይህ አካውንት/መለያ በሌላ ስልክ ላይ ስለተረጋገጠ በዚህ ስልክ ላይ ጊዜው አልፎበታል (Expired)! በአንድ መለያ በአንድ ስልክ ብቻ ነው መጠቀም የሚቻለው።'
+                : (authResult.message ?? result.message);
           });
         }
       }

@@ -23,6 +23,9 @@ class CredentialAuthResult {
   final String? phoneNumber;
   final String? sessionToken;
   final List<String> unlockedPackages;
+  final bool isDeviceExpired;
+  final bool hasPackageUpdate;
+  final String? packageUpdateMessage;
 
   const CredentialAuthResult({
     required this.status,
@@ -32,6 +35,9 @@ class CredentialAuthResult {
     this.phoneNumber,
     this.sessionToken,
     this.unlockedPackages = const [],
+    this.isDeviceExpired = false,
+    this.hasPackageUpdate = false,
+    this.packageUpdateMessage,
   });
 
   bool get isSuccess => status == CredentialAuthStatus.success;
@@ -231,6 +237,17 @@ class CredentialAuthService {
       await prefs.setInt('user_grade', dbGrade);
       await prefs.setString(_keySessionToken, sessionToken);
 
+      // Package update status notification check
+      bool hasPackageUpdate = false;
+      String packageMsg = 'ምንም አዲስ የፓኬጅ ማሻሻያ የለም - ሁሉም መረጃዎች ዘመናዊ ናቸው።';
+      try {
+        final String? lastPkgUpdate = studentRecord['last_package_update'] as String?;
+        if (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty) {
+          hasPackageUpdate = true;
+          packageMsg = 'አዲስ የትምህርት ፓኬጅ ማሻሻያ ተገኝቷል!';
+        }
+      } catch (_) {}
+
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
         message: 'በተሳካ ሁኔታ ገብተዋል! / Login successful!',
@@ -238,6 +255,8 @@ class CredentialAuthService {
         phoneNumber: cleanPhone,
         sessionToken: sessionToken,
         unlockedPackages: pkgs,
+        hasPackageUpdate: hasPackageUpdate,
+        packageUpdateMessage: packageMsg,
       );
     } catch (e) {
       debugPrint('[Auth] login error: $e');

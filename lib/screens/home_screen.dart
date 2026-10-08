@@ -15,6 +15,7 @@ import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
 import 'developer_profile_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
+import 'video_coming_soon_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../widgets/youtube_video_player_dialog.dart';
@@ -274,9 +275,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _isLoadingHomeVideos = true;
     });
     try {
-      final list = await VideoService.fetchVideos(
-        grade: _selectedGradeForLibraryTab,
-      );
+      final list = await VideoService.fetchTutorialVideosList();
       if (mounted) {
         setState(() {
           _homeFeaturedVideos = list;
@@ -421,21 +420,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ],
       ),
       drawer: Drawer(
-        backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
-        width: 305, // Expanded width ("ትንሽ ሰፋ ይበል")
+        backgroundColor: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+        width: 310,
         child: Column(
           children: [
-            // Custom academic header with student information
+            // 100% Redesigned Vibrant Header with Luxury Glassmorphism & Status Badge
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.only(top: 48, bottom: 18, left: 20, right: 20),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0D2353), // Deep indigo brand color
-                image: DecorationImage(
-                  image: AssetImage('assets/images/education_bg_pattern.png'),
-                  repeat: ImageRepeat.repeat,
-                  opacity: 0.12,
+              padding: const EdgeInsets.only(top: 48, bottom: 20, left: 20, right: 20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isLight
+                      ? [const Color(0xFF0D2353), const Color(0xFF1E3A8A), const Color(0xFF2563EB)]
+                      : [const Color(0xFF0F172A), const Color(0xFF1E293B), const Color(0xFF0284C7)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: const BorderRadius.only(bottomRight: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0D2353).withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,45 +452,55 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        width: 50,
-                        height: 50,
+                        width: 54,
+                        height: 54,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF38BDF8), Color(0xFF3B82F6)],
+                          ),
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),
+                          border: Border.all(color: Colors.white, width: 2.0),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: const Center(
                           child: Icon(
                             Icons.school_rounded,
-                            size: 28,
+                            size: 30,
                             color: Colors.white,
                           ),
                         ),
                       ),
+                      // Status Badge
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                          color: const Color(0xFF10B981).withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF10B981), width: 1),
+                          border: Border.all(color: const Color(0xFF10B981), width: 1.2),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              width: 6,
-                              height: 6,
+                              width: 7,
+                              height: 7,
                               decoration: const BoxDecoration(
                                 color: Color(0xFF10B981),
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            const SizedBox(width: 5),
+                            const SizedBox(width: 6),
                             Text(
-                              widget.languageCode == 'en' ? 'Online/Ready' : 'ዝግጁ',
+                              widget.languageCode == 'en' ? 'Active System' : 'ንቁ / የተረጋገጠ',
                               style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
                                 color: Colors.white,
                               ),
                             ),
@@ -491,36 +509,62 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Text(
                     _isLoggedIn
-                        ? (_userName.trim().isEmpty ? "Unknown Student" : _userName)
+                        ? (_userName.trim().isEmpty ? "Smart Student" : _userName)
                         : "Smart Learn Ethiopia",
-                    style: const TextStyle(
+                    style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w900,
-                      fontSize: 16.5,
+                      fontSize: 18.0,
                       color: Colors.white,
+                      letterSpacing: -0.3,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _isLoggedIn
-                        ? (_userPhoneNumber.trim().isEmpty ? "+251992480372" : _userPhoneNumber)
-                        : (widget.languageCode == 'en'
-                            ? "Ethiopian High School e-Learning"
-                            : "የኢትዮጵያ ሁለተኛ ደረጃ ዲጂታል መማሪያ"),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _isLoggedIn
+                              ? (_userPhoneNumber.trim().isEmpty ? "+251900297614" : _userPhoneNumber)
+                              : (widget.languageCode == 'en'
+                                  ? "High School e-Learning System"
+                                  : "የኢትዮጵያ ሁለተኛ ደረጃ ዲጂታል መማሪያ"),
+                          style: TextStyle(
+                            fontSize: 12.0,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          widget.languageCode == 'en'
+                              ? 'Grade $_selectedGradeForLibraryTab'
+                              : '$_selectedGradeForLibraryTabኛ ክፍል',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 8.0),
+                padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 10.0),
                 physics: const BouncingScrollPhysics(),
                 children: [
                   // 1. Courses Category (Grade 9, 10, 11, 12)
@@ -700,78 +744,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ],
                   ),
 
-                  // 3. Developer & HAB IT Solutions (Direct Phone & Email Integration)
-                  _buildDrawerExpansionTile(
-                    icon: Icons.code_rounded,
+                  // 3. SINGLE Developer Options Tab ("በአንድ tab ብቻ")
+                  _buildDrawerTile(
+                    icon: Icons.developer_mode_rounded,
                     title: widget.languageCode == 'en'
-                        ? 'Developer & Support'
-                        : 'አልሚው (HAB IT Solutions)',
+                        ? 'Developer Options'
+                        : 'የአልሚው መረጃ (Developer Options)',
+                    isSelected: false,
                     isLight: isLight,
-                    initiallyExpanded: true,
-                    iconColor: const Color(0xFF10B981),
-                    children: [
-                      // Direct Phone Call Button (Native Dialer)
-                      _buildDrawerSubTile(
-                        icon: Icons.phone_in_talk_rounded,
-                        title: widget.languageCode == 'en' ? 'Direct Phone Call' : 'ቀጥታ ስልክ መደወያ',
-                        subtitle: '+251 900 297 614',
-                        isLight: isLight,
-                        accentColor: const Color(0xFF10B981),
-                        onTap: () async {
-                          await ContactService.callDeveloper(
-                            context,
-                            isAmharic: widget.languageCode == 'am',
-                          );
-                        },
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF059669)],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      // Direct Email Button (Native Email App)
-                      _buildDrawerSubTile(
-                        icon: Icons.mail_rounded,
-                        title: widget.languageCode == 'en' ? 'Send Official Email' : 'ኢሜይል ላክ',
-                        subtitle: 'habtamu.yifiru.official@gmail.com',
-                        isLight: isLight,
-                        accentColor: const Color(0xFF0284C7),
-                        onTap: () async {
-                          await ContactService.emailDeveloper(
-                            context,
-                            isAmharic: widget.languageCode == 'am',
-                          );
-                        },
+                      child: const Text(
+                        'HAB IT',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
-                      // Direct Telegram
-                      _buildDrawerSubTile(
-                        icon: Icons.send_rounded,
-                        title: widget.languageCode == 'en' ? 'Telegram Direct Chat' : 'ቴሌግራም ቀጥታ',
-                        subtitle: '@habtamuyifiru',
-                        isLight: isLight,
-                        accentColor: const Color(0xFF0088CC),
-                        onTap: () async {
-                          await ContactService.openTelegram(context);
-                        },
-                      ),
-                      // Full Developer Profile
-                      _buildDrawerSubTile(
-                        icon: Icons.person_rounded,
-                        title: widget.languageCode == 'en' ? 'Full Developer Profile' : 'ሙሉ የአልሚው መገለጫ',
-                        subtitle: widget.languageCode == 'en'
-                            ? 'About Habtamu & HAB IT Solutions'
-                            : 'ስለ Habtamu Yifiru እና ድርጅት ዝርዝር',
-                        isLight: isLight,
-                        accentColor: const Color(0xFF6366F1),
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => DeveloperProfileScreen(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DeveloperProfileScreen(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
                   ),
 
                   // 4. About App Tile
@@ -3200,108 +3209,278 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ],
           ),
 
-          const SizedBox(height: 24.0),
-
-          // Featured Videos Section Header
-          _animateItem(
-            index: 7,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.languageCode == 'en' ? 'Featured Video Lessons' : 'ምርጥ የቪዲዮ ትምህርቶች',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: textColor,
+          // App Usage Tutorial Videos Section (Only shown when tutorial videos exist in DB)
+          if (_isLoadingHomeVideos || _homeFeaturedVideos.isNotEmpty) ...[
+            const SizedBox(height: 20.0),
+            _animateItem(
+              index: 7,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF0284C7), size: 18),
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.languageCode == 'en' ? 'App Video Tutorials' : 'የመተግበሪያ አጠቃቀም ተውቶሪያል',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.languageCode == 'en'
-                            ? 'Syllabus courses streamed dynamically from storage'
-                            : 'ከዳታቤዝ እና ከስቶሬጅ በቀጥታ የሚተላለፉ ትምህርቶች',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: subColor,
-                          fontWeight: FontWeight.w500,
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.languageCode == 'en'
+                              ? 'Step-by-step guides on using all features'
+                              : 'አፕሊኬሽኑን እንዴት እንደሚጠቀሙበት ደረጃ በደረጃ የሚያሳይ',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: subColor,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 20, color: Color(0xFFEF4444)),
-                  onPressed: _loadHomeVideos,
-                ),
-              ],
+                  IconButton(
+                    icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF0284C7)),
+                    onPressed: _loadHomeVideos,
+                  ),
+                ],
+              ),
             ),
-          ),
-
-          const SizedBox(height: 12.0),
-
-          // Render home videos list
-          _isLoadingHomeVideos
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24.0),
-                  child: Center(
-                    child: CircularProgressIndicator(color: Color(0xFFEF4444)),
+            const SizedBox(height: 10.0),
+            _isLoadingHomeVideos
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20.0),
+                    child: Center(
+                      child: CircularProgressIndicator(color: Color(0xFF0284C7), strokeWidth: 2.5),
+                    ),
+                  )
+                : Column(
+                    children: _homeFeaturedVideos.map((video) {
+                      return _buildCompactTutorialVideoCard(
+                        video: video,
+                        isLight: isLight,
+                        isAmharic: widget.languageCode == 'am',
+                        textColor: textColor,
+                        subColor: subColor,
+                      );
+                    }).toList(),
                   ),
-                )
-              : Builder(
-                  builder: (context) {
-                    final displayList = _homeFeaturedVideos.isNotEmpty
-                        ? _homeFeaturedVideos
-                        : _getFeaturedFallbackVideos();
-                    return Column(
-                      children: displayList.map((video) {
-                        return _buildCompactVideoCard(
-                          video: video,
-                          isLight: isLight,
-                          isAmharic: widget.languageCode == 'am',
-                          textColor: textColor,
-                          subColor: subColor,
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
+          ],
         ],
       ),
     );
   }
 
-  List<VideoModel> _getFeaturedFallbackVideos() {
-    return [
-      VideoModel(
-        id: 'math_g9_u1_p1',
-        grade: 9,
-        subject: 'Mathematics',
-        unitNumber: 1,
-        partNumber: 1,
-        title: widget.languageCode == 'am'
-            ? 'ሂሳብ ምዕራፍ 1፡ የሪል ነምበር ሲስተም ማጠቃለያ'
-            : 'Unit 1: Real Number System - Rational & Irrational Numbers',
-        youtubeVideoId: 'f0_8q1yCOw8',
-        durationText: '18 mins',
+  void _playVideo(VideoModel video) {
+    if ((video.videoUrl ?? '').isEmpty && (video.youtubeVideoId ?? '').isEmpty) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VideoComingSoonScreen(
+            isDarkMode: widget.isDarkMode,
+            languageCode: widget.languageCode,
+          ),
+        ),
+      );
+      return;
+    }
+    YouTubeVideoPlayerDialog.show(
+      context,
+      video: video,
+      isDarkMode: widget.isDarkMode,
+      languageCode: widget.languageCode,
+    );
+  }
+
+  void _downloadTutorialVideo(VideoModel video) async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.downloading_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                widget.languageCode == 'am'
+                    ? '"${video.title}" በማውረድ ላይ ነው...'
+                    : 'Downloading "${video.title}"...',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFF0284C7),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
       ),
-      VideoModel(
-        id: 'phys_g9_u1_p1',
-        grade: 9,
-        subject: 'Physics',
-        unitNumber: 1,
-        partNumber: 1,
-        title: widget.languageCode == 'am'
-            ? 'ፊዚክስ ምዕራፍ 1፡ ፊዚክስ እና የሰው ልጅ ማህበረሰብ'
-            : 'Unit 1: Physics and Human Society - Historical Milestones',
-        youtubeVideoId: 'S948YreXQ04',
-        durationText: '14 mins',
+    );
+    await OfflineManager.saveOfflineVideo(video);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.languageCode == 'am'
+                ? 'ተውቶሪያል ቪዲዮው በተሳካ ሁኔታ ወርዷል!'
+                : 'Tutorial video downloaded successfully!',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: const Color(0xFF10B981),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Widget _buildCompactTutorialVideoCard({
+    required VideoModel video,
+    required bool isLight,
+    required bool isAmharic,
+    required Color textColor,
+    required Color subColor,
+  }) {
+    final String thumbUrl = video.thumbnailUrl;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12.0),
+      decoration: BoxDecoration(
+        color: isLight ? Colors.white : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(16.0),
+        border: Border.all(
+          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-    ];
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Compact Video Thumbnail (reduced by ~25% height)
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 7.5,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isLight ? const Color(0xFF0F172A) : const Color(0xFF020617),
+                    image: thumbUrl.isNotEmpty
+                        ? DecorationImage(
+                            image: NetworkImage(thumbUrl),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: thumbUrl.isEmpty
+                      ? Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 42),
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              // Play overlay button
+              GestureDetector(
+                onTap: () => _playVideo(video),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.90),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                      )
+                    ],
+                  ),
+                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 26),
+                ),
+              ),
+              // Duration badge
+              Positioned(
+                right: 10,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    video.durationText ?? '5 mins',
+                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // Title & ONLY Download Button below
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 10.0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    video.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                // Download Button ONLY
+                SizedBox(
+                  height: 34,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _downloadTutorialVideo(video),
+                    icon: const Icon(Icons.download_rounded, size: 15),
+                    label: Text(
+                      isAmharic ? 'አውርድ' : 'Download',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0284C7),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
 

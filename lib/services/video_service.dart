@@ -95,7 +95,44 @@ class VideoService {
     );
   }
 
-  /// Helper to get subjects available for a grade
+  /// Fetches list of tutorial videos from database. Returns empty list if none exist.
+  static Future<List<VideoModel>> fetchTutorialVideosList() async {
+    final bool hasConn = await OfflineManager.isNetworkAvailable();
+    if (hasConn) {
+      try {
+        final resp = await _supabase
+            .from('app_tutorials')
+            .select('*')
+            .order('id', ascending: true);
+
+        if (resp.isNotEmpty) {
+          return (resp as List<dynamic>)
+              .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
+      } catch (e) {
+        debugPrint('[VideoService] app_tutorials query note: $e');
+      }
+
+      try {
+        final vResp = await _supabase
+            .from('videos')
+            .select('*')
+            .ilike('subject', '%tutorial%')
+            .order('order_index', ascending: true);
+
+        if (vResp.isNotEmpty) {
+          return (vResp as List<dynamic>)
+              .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
+      } catch (e) {
+        debugPrint('[VideoService] videos tutorial query note: $e');
+      }
+    }
+
+    return [];
+  }
   static List<String> getSubjectsForGrade(int grade) {
     switch (grade) {
       case 9:
