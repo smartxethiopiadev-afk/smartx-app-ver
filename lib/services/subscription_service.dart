@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'credential_auth_service.dart';
 import 'device_service.dart';
 import 'session_service.dart';
 
@@ -430,22 +431,16 @@ class SubscriptionService {
     );
   }
 
-  /// Verifies student subscription directly in `students` table
+  /// Verifies student subscription directly in `students` table using Phone + Password
   static Future<StudentUpgradeResult> verifyAndUpgradeStudent({
     String? fullName,
     String? phoneNumber,
     String? name,
     String? phone,
+    String? password,
   }) async {
-    final cleanName = (fullName ?? name ?? '').trim();
     final cleanPhone = sanitizeEthiopianPhone(phoneNumber ?? phone ?? '');
-
-    if (cleanName.isEmpty) {
-      return const StudentUpgradeResult(
-        isSuccess: false,
-        message: 'እባክዎ ሙሉ ስምዎን ያስገቡ። / Please enter your full name.',
-      );
-    }
+    final cleanPassword = (password ?? '').trim();
 
     if (cleanPhone.isEmpty || cleanPhone.length < 9) {
       return const StudentUpgradeResult(
@@ -477,7 +472,7 @@ class SubscriptionService {
       // Query `students` table directly with both formats
       final res = await supabase
           .from('students')
-          .select('full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active')
+          .select('full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active, password_hash, password_salt')
           .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
           .maybeSingle();
 
@@ -486,7 +481,7 @@ class SubscriptionService {
         _lastFailedAttemptTime = DateTime.now();
         return const StudentUpgradeResult(
           isSuccess: false,
-          message: 'በዚህ ስልክ ቁጥር የተመዘገበ ተማሪ አልተገኘም። እባክዎ ሙሉ ስምዎንና ስልክ ቁጥርዎን በትክክል ያስገቡ።',
+          message: 'በዚህ ስልክ ቁጥር የተመዘገበ ተማሪ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ። / Account not found. Please register first.',
         );
       }
 
@@ -498,6 +493,26 @@ class SubscriptionService {
           message: 'ይህ መለያ በአስተዳዳሪው ታግዷል። እባክዎ አድሚኑን ያነጋግሩ (Contact Admin)።',
         );
       }
+
+      // Check Password if provided and if record has password
+      final dbHash = res['password_hash'] as String?;
+      final dbSalt = res['password_salt'] as String?;
+      if (cleanPassword.isNotEmpty && dbHash != null && dbHash.isNotEmpty && dbSalt != null && dbSalt.isNotEmpty) {
+        final computed = CredentialAuthService.hashPassword(cleanPassword, dbSalt);
+        if (computed != dbHash) {
+          _failedAttemptsCount++;
+          _lastFailedAttemptTime = DateTime.now();
+          return const StudentUpgradeResult(
+            isSuccess: false,
+            message: 'የተሳሳተ የይለፍ ቃል አስገብተዋል። እባክዎ ደግመው ይሞክሩ። / Incorrect password.',
+          );
+        }
+      }
+
+      final studentNameFromDb = (res['full_name'] as String?)?.trim();
+      final cleanName = (studentNameFromDb != null && studentNameFromDb.isNotEmpty)
+          ? studentNameFromDb
+          : (fullName ?? name ?? 'Student').trim();
 
       // Check Expiration
       if (res['subscription_expires_at'] != null) {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../services/contact_service.dart';
 
 class DeveloperProfileScreen extends StatelessWidget {
   final bool isDarkMode;
@@ -13,53 +13,15 @@ class DeveloperProfileScreen extends StatelessWidget {
   });
 
   Future<void> _makePhoneCall(BuildContext context) async {
-    final Uri uri = Uri.parse('tel:+251900297614');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        throw 'Could not launch phone call';
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              languageCode == 'am'
-                  ? 'ስልክ መደወል አልተቻለም፡ +251 900 297 614'
-                  : 'Could not place call to: +251 900 297 614',
-            ),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
-    }
+    await ContactService.callDeveloper(context, isAmharic: languageCode == 'am');
   }
 
   Future<void> _sendEmail(BuildContext context) async {
-    final Uri uri = Uri.parse(
-      'mailto:habtamu.yifiru.official@gmail.com?subject=Inquiry%20from%20Smart%20Learn%20App',
-    );
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        throw 'Could not open mail client';
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              languageCode == 'am'
-                  ? 'ኢሜይል መላክ አልተቻለም፡ habtamu.yifiru.official@gmail.com'
-                  : 'Could not send email to: habtamu.yifiru.official@gmail.com',
-            ),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
-    }
+    await ContactService.emailDeveloper(context, isAmharic: languageCode == 'am');
+  }
+
+  Future<void> _openTelegram(BuildContext context) async {
+    await ContactService.openTelegram(context);
   }
 
   @override
@@ -507,6 +469,62 @@ class DeveloperProfileScreen extends StatelessWidget {
                             ),
                           ),
                           const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF0284C7)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Telegram Button
+                  InkWell(
+                    onTap: () => _openTelegram(context),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0088CC).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFF0088CC).withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF0088CC),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isAm ? 'ቴሌግራም ቀጥታ መልእክት' : 'Telegram Direct Chat',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: subColor,
+                                  ),
+                                ),
+                                Text(
+                                  '@habtamuyifiru',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF0088CC)),
                         ],
                       ),
                     ),

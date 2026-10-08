@@ -3,6 +3,26 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+enum SessionValidationStatus {
+  valid,
+  supersededByNewLogin,
+  accountSuspended,
+  notAuthenticated,
+  networkError,
+}
+
+class SessionValidationResult {
+  final SessionValidationStatus status;
+  final String? message;
+
+  const SessionValidationResult({
+    required this.status,
+    this.message,
+  });
+
+  bool get isValid => status == SessionValidationStatus.valid;
+}
+
 /// Clean Session Token & UUID Management Service
 /// Replaces the legacy hardware device ID locking mechanism with a modern,
 /// cryptographically secure Session Token / UUID system stored on the `students` table.
@@ -155,6 +175,68 @@ class SessionService {
       }
     }
     return false;
+  }
+
+  /// Validates whether the current device still holds the active session token in Supabase.
+  /// If someone else logged into the account on another device with the password, the remote
+  /// session_token will have been rotated, meaning this device is superseded (kill switch).
+  static Future<SessionValidationResult> validateActiveSession(String phoneNumber) async {
+    final cleanPhone = phoneNumber.replaceAll(RegExp(r'\s+'), '').trim();
+    if (cleanPhone.isEmpty) {
+      return const SessionValidationResult(
+        status: SessionValidationStatus.notAuthenticated,
+        message: 'ስልክ ቁጥር አልተገኘም። / No phone number.',
+      );
+    }
+
+    final localToken = await getSessionToken();
+    if (localToken.isEmpty) {
+      return const SessionValidationResult(
+        status: SessionValidationStatus.notAuthenticated,
+        message: 'ምንም ንቁ Session አልተገኘም። / No active session.',
+      );
+    }
+
+    final altPhone = cleanPhone.startsWith('0')
+        ? '+251${cleanPhone.substring(1)}'
+        : cleanPhone;
+
+    try {
+      final supabase = Supabase.instance.client;
+      final res = await supabase
+          .from('students')
+          .select('session_token, is_active')
+          .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
+          .maybeSingle();
+
+      if (res == null) {
+        return const SessionValidationResult(
+          status: SessionValidationStatus.valid,
+        );
+      }
+
+      final bool isActive = res['is_active'] as bool? ?? true;
+      if (!isActive) {
+        return const SessionValidationResult(
+          status: SessionValidationStatus.accountSuspended,
+          message: 'ይህ መለያ በአስተዳዳሪው ታግዷል። / Account suspended.',
+        );
+      }
+
+      final String? remoteToken = res['session_token'] as String?;
+      if (remoteToken != null && remoteToken.isNotEmpty && remoteToken != localToken) {
+        debugPrint('[SessionService] Session mismatch! Local: $localToken vs Remote: $remoteToken');
+        return const SessionValidationResult(
+          status: SessionValidationStatus.supersededByNewLogin,
+          message: 'ይህ መለያ በሌላ ስልክ ወይም ቦታ ላይ አሁን ገብቷል። አንድ መለያ በአንድ ጊዜ በሁለት ሰዎች መጠቀም አይፈቀድም።',
+        );
+      }
+
+      return const SessionValidationResult(status: SessionValidationStatus.valid);
+    } catch (e) {
+      debugPrint('[SessionService] validateActiveSession network notice: $e');
+      return const SessionValidationResult(status: SessionValidationStatus.valid);
+    }
   }
 
   /// Formats a session token for compact preview (e.g. `c4b18c7d...8412`)

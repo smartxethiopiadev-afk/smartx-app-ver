@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/credential_auth_service.dart';
-import '../services/session_service.dart';
 import 'home_screen.dart';
 import 'login_activation_screen.dart';
 
@@ -31,32 +30,27 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   int _selectedGrade = 12; // Default Grade 12
   String _selectedStream = 'Natural'; // Default Stream for Grade 11 & 12
   bool _isLoading = false;
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
   String? _validationErrorBanner;
-  String _previewSessionToken = '';
 
   @override
   void initState() {
     super.initState();
-    _initSessionPreview();
-  }
-
-  Future<void> _initSessionPreview() async {
-    final token = await SessionService.getSessionToken();
-    if (mounted) {
-      setState(() {
-        _previewSessionToken = token;
-      });
-    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -96,6 +90,26 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
     final fullName = _nameController.text.trim();
     final rawPhone = _phoneController.text.trim();
+    final password = _passwordController.text.trim();
+    final confirmPassword = _confirmPasswordController.text.trim();
+
+    if (password.length < 4) {
+      setState(() {
+        _validationErrorBanner = isAm
+            ? 'የይለፍ ቃል ቢያንስ 4 ፊደላት ወይም ቁጥሮች መሆን አለበት'
+            : 'Password must be at least 4 characters long.';
+      });
+      return;
+    }
+
+    if (password != confirmPassword) {
+      setState(() {
+        _validationErrorBanner = isAm
+            ? 'የይለፍ ቃሎቹ አይመሳሰሉም። እባክዎ ደግመው ያረጋግጡ'
+            : 'Passwords do not match. Please verify.';
+      });
+      return;
+    }
 
     if (fullName.length < 3) {
       setState(() {
@@ -146,10 +160,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         debugPrint('[Registration] Check existing notice: $err');
       }
 
-      // 2. Perform student registration using the upgraded CredentialAuthService
+      // 2. Perform student registration using the upgraded CredentialAuthService with Password
       final authResult = await CredentialAuthService.registerStudent(
         fullName: fullName,
         phoneNumber: formattedPhone,
+        password: password,
         grade: _selectedGrade,
         stream: _selectedGrade >= 11 ? _selectedStream : null,
       );
@@ -401,7 +416,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           Divider(height: 1, color: borderColor),
                           const SizedBox(height: 18),
 
-                          // Session Token Info Banner
+                          // Account Security Banner
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             decoration: BoxDecoration(
@@ -413,14 +428,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.fingerprint_rounded, color: Color(0xFF0284C7), size: 22),
+                                const Icon(Icons.shield_outlined, color: Color(0xFF0284C7), size: 22),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        isAm ? 'ደህንነቱ የተጠበቀ Session UUID' : 'Secure Session Token (UUID)',
+                                        isAm ? 'ደህንነቱ የተጠበቀ የተማሪ መለያ' : 'Secure Password Protected Account',
                                         style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w800,
@@ -428,13 +443,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                         ),
                                       ),
                                       Text(
-                                        _previewSessionToken.isNotEmpty
-                                            ? (isAm
-                                                ? 'የተዘጋጀ Session: ${SessionService.formatForDisplay(_previewSessionToken)}'
-                                                : 'Assigned Session: ${SessionService.formatForDisplay(_previewSessionToken)}')
-                                            : (isAm
-                                                ? 'በምዝገባ ወቅት የተረጋገጠ Session UUID በራስ-ሰር ይሰጥዎታል'
-                                                : 'A cryptographic RFC-4122 UUID session is securely generated'),
+                                        isAm
+                                            ? 'መለያዎ በይለፍ ቃል (Password) እና በነጠላ ክፍለ-ጊዜ የተጠበቀ ነው'
+                                            : 'Your account is secured with encrypted password and single-session safety',
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w500,
@@ -714,6 +725,92 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               ],
                             ),
                           ],
+
+                          const SizedBox(height: 18),
+
+                          // 4. Password Input
+                          Text(
+                            isAm ? 'የይለፍ ቃል (Password)' : 'Password',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textColor),
+                            decoration: InputDecoration(
+                              hintText: isAm ? 'ቢያንስ 4 ፊደላት ወይም ቁጥሮች' : 'At least 4 characters',
+                              hintStyle: TextStyle(fontSize: 13, color: subtitleColor),
+                              filled: true,
+                              fillColor: inputFillColor,
+                              prefixIcon: const Icon(Icons.lock_outline_rounded, size: 22, color: Color(0xFF0284C7)),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  color: subtitleColor,
+                                  size: 20,
+                                ),
+                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: borderColor)),
+                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF0284C7), width: 2)),
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().length < 4) {
+                                return isAm ? 'የይለፍ ቃል ቢያንስ 4 ፊደላት ይሁን' : 'Password must be >= 4 chars';
+                              }
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          // 5. Confirm Password Input
+                          Text(
+                            isAm ? 'የይለፍ ቃል ማረጋገጫ' : 'Confirm Password',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: _obscureConfirm,
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textColor),
+                            decoration: InputDecoration(
+                              hintText: isAm ? 'የይለፍ ቃሉን ደግመው ያስገቡ' : 'Re-enter your password',
+                              hintStyle: TextStyle(fontSize: 13, color: subtitleColor),
+                              filled: true,
+                              fillColor: inputFillColor,
+                              prefixIcon: const Icon(Icons.lock_reset_rounded, size: 22, color: Color(0xFF0284C7)),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  color: subtitleColor,
+                                  size: 20,
+                                ),
+                                onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: borderColor)),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: borderColor)),
+                              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF0284C7), width: 2)),
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty) {
+                                return isAm ? 'የይለፍ ቃሉን ደግመው ያስገቡ' : 'Please re-enter password';
+                              }
+                              return null;
+                            },
+                          ),
 
                           const SizedBox(height: 22),
 

@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS public.students (
     full_name TEXT NOT NULL,
     grade INTEGER NOT NULL DEFAULT 9,
     stream TEXT DEFAULT 'Natural',
+    password_hash TEXT, -- SHA-256 salted password hash
+    password_salt TEXT, -- cryptographic salt
     session_token TEXT, -- RFC-4122 UUID v4 Active Student Session Token (Replaces legacy device_id)
     last_login_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
     last_active_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),

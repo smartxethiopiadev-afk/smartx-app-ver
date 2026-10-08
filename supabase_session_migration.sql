@@ -23,8 +23,10 @@ CREATE TABLE IF NOT EXISTS public.students (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 2. Add modern Session Token and timestamps columns to students table
+-- 2. Add modern Session Token, password, and timestamps columns to students table
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS session_token TEXT;
+ALTER TABLE public.students ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE public.students ADD COLUMN IF NOT EXISTS password_salt TEXT;
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now());
 ALTER TABLE public.students ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now());
 

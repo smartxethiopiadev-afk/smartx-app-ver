@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
-import '../services/session_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/friendly_error_card.dart';
 import 'registration_screen.dart';
@@ -58,27 +56,18 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _obscurePassword = true;
   String? _errorMessage;
   bool _showRegisterOption = false;
-  String _activeSessionToken = '';
   bool get _isWelcomeBackMode => widget.isOfflineWelcomeBack;
 
   @override
   void initState() {
     super.initState();
     _loadSavedCredentials();
-    _loadSessionToken();
-  }
-
-  Future<void> _loadSessionToken() async {
-    final token = await SessionService.getSessionToken();
-    if (mounted) {
-      setState(() {
-        _activeSessionToken = token;
-      });
-    }
   }
 
   Future<void> _loadSavedCredentials() async {
@@ -97,6 +86,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -111,12 +101,13 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
 
     final fullName = _nameController.text.trim().isEmpty ? 'Student' : _nameController.text.trim();
     final phone = _phoneController.text.trim();
+    final password = _passwordController.text.trim();
 
-    final result = await CredentialAuthService.loginWithPhoneAndName(
+    final result = await CredentialAuthService.loginWithPhoneAndPassword(
       fullName: fullName,
       phoneNumber: phone,
+      password: password,
       grade: widget.preferredGrade,
-      subject: widget.preferredSubject,
     );
 
     if (!mounted) return;
@@ -154,28 +145,6 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
         }
       });
     }
-  }
-
-  void _copySessionToken() {
-    if (_activeSessionToken.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: _activeSessionToken));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Text(
-              widget.languageCode == 'am' ? 'Session Token ተቀድቷል' : 'Session UUID copied to clipboard',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF0284C7),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   void _navigateToRegistration() {
@@ -263,56 +232,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: textSecondary, height: 1.4),
               ),
-              const SizedBox(height: 20),
-
-              // Active Session Token (UUID) Card
-              if (_activeSessionToken.isNotEmpty) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0B132B)),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.fingerprint_rounded, color: Color(0xFF0284C7), size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isAm ? 'የተማሪ Session UUID' : 'Active Session Token (UUID)',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: textSecondary,
-                              ),
-                            ),
-                            Text(
-                              SessionService.formatForDisplay(_activeSessionToken),
-                              style: GoogleFonts.firaCode(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _copySessionToken,
-                        tooltip: isAm ? 'Session ቅዳ' : 'Copy Session UUID',
-                        icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF0284C7)),
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+              const SizedBox(height: 10),
 
               // Friendly Actionable Error Card
               if (_errorMessage != null) ...[
@@ -398,6 +318,46 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                   filled: true,
                   fillColor: cardBg,
                   prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Password Field
+              Text(
+                isAm ? 'የይለፍ ቃል (Password)' : 'Password',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: textPrimary),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return isAm ? 'እባክዎ የይለፍ ቃልዎን ያስገቡ' : 'Please enter your password';
+                  }
+                  return null;
+                },
+                decoration: InputDecoration(
+                  hintText: isAm ? 'የይለፍ ቃል ያስገቡ' : 'Enter your password',
+                  filled: true,
+                  fillColor: cardBg,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      size: 20,
+                    ),
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: BorderSide(color: borderColor),
