@@ -1,3 +1,4 @@
+import '../screens/video_coming_soon_screen.dart';
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,7 +8,6 @@ import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import 'account_upgrade_dialog.dart';
 import 'embedded_video_player.dart';
-import '../screens/fullscreen_video_player_screen.dart';
 
 class YouTubeVideoPlayerDialog extends StatefulWidget {
   final VideoModel video;
@@ -132,29 +132,28 @@ class _YouTubeVideoPlayerDialogState extends State<YouTubeVideoPlayerDialog> {
         : (widget.video.videoUrl ?? '');
 
     if (streamUrl.isNotEmpty) {
-      await FullscreenVideoPlayerScreen.open(
-        context,
-        videoUrl: streamUrl,
-        title: widget.video.title,
-        subtitle: 'Grade ${widget.video.grade} • ${widget.video.subject} • Unit ${widget.video.unitNumber}',
-        isDarkMode: widget.isDarkMode,
-        languageCode: widget.languageCode,
-      );
+      setState(() {
+        _isLoadingVideo = true;
+      });
+      await Future.delayed(const Duration(milliseconds: 300));
+      if (mounted) {
+        setState(() {
+          _isLoadingVideo = false;
+          _isPlayingInApp = true;
+        });
+      }
       return;
     }
 
-    setState(() {
-      _isLoadingVideo = true;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 400));
-
-    if (mounted) {
-      setState(() {
-        _isLoadingVideo = false;
-        _isPlayingInApp = true;
-      });
-    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VideoComingSoonScreen(
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+        ),
+      ),
+    );
   }
 
   @override
@@ -268,9 +267,7 @@ class _YouTubeVideoPlayerDialogState extends State<YouTubeVideoPlayerDialog> {
                         height: 220,
                         color: Colors.black,
                         child: EmbeddedVideoPlayer(
-                          videoUrl: widget.video.streamUrl.isNotEmpty 
-                              ? widget.video.streamUrl 
-                              : 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+                          videoUrl: widget.video.streamUrl,
                           title: widget.video.title,
                           subtitle: 'Grade ${widget.video.grade} • ${widget.video.subject}',
                           isDarkMode: widget.isDarkMode,
