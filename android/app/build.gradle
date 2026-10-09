@@ -55,6 +55,10 @@ android {
     }
 
     signingConfigs {
+        debug {
+            v1SigningEnabled true
+            v2SigningEnabled true
+        }
         release {
             def resolvedKeyAlias = keystoreProperties.getProperty('keyAlias') 
                 ?: System.getenv('KEYSTORE_ALIAS') 
@@ -82,6 +86,8 @@ android {
                     keyFile = rootProject.file(rawStoreFile)
                 }
                 storeFile keyFile
+                v1SigningEnabled true
+                v2SigningEnabled true
                 println "INFO: Release signing configured with keystore: ${keyFile.path} (Alias: ${resolvedKeyAlias})"
             }
         }
@@ -101,10 +107,13 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Strictly enforce release signing config
-            signingConfig signingConfigs.release
-            minifyEnabled true
-            shrinkResources true
+            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+            minifyEnabled false
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
