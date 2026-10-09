@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 // ignore_for_file: deprecated_member_use, overridden_fields, prefer_const_declarations, use_build_context_synchronously, unused_element
 import 'package:flutter/material.dart';
 import 'dart:async';
@@ -38,7 +40,6 @@ import '../services/contact_service.dart';
 import '../services/short_note_service.dart';
 import '../services/quiz_service.dart';
 import '../models/question_model.dart';
-import '../models/short_note_model.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -1170,9 +1171,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => DownloadsScreen(
-                              isDarkMode: !isLight,
-                              languageCode: widget.languageCode,
+                            builder: (_) => const DownloadsScreen(
                               initialTabIndex: 2, // Videos tab
                             ),
                           ),
@@ -1973,7 +1972,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           MaterialPageRoute(
             builder: (_) => FullscreenVideoPlayerScreen(
               videoUrl: video.localFilePath!,
-              videoTitle: video.title,
+              title: video.title,
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
             ),
           ),
         );
@@ -2775,7 +2776,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _old_buildCompactVideoCard({
+  Widget _oldBuildCompactVideoCard({
     required VideoModel video,
     required bool isLight,
     required bool isAmharic,
@@ -3065,6 +3066,69 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUnifiedSegmentedGradeSelectorForVideos(bool isLight) {
+    final List<int> grades = [9, 10, 11, 12];
+
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(22.0),
+        border: Border.all(
+          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          width: 1.0,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4.0),
+        child: Row(
+          children: grades.map((gradeNum) {
+            final bool isSelected = _selectedGradeForVideosTab == gradeNum;
+            final String title = widget.languageCode == 'en' ? 'G-$gradeNum' : 'ክ-$gradeNum';
+            const Color activeColor = Color(0xFFEF4444);
+
+            return Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _selectedGradeForVideosTab = gradeNum;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  decoration: BoxDecoration(
+                    color: isSelected ? activeColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18.0),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: activeColor.withValues(alpha: 0.3),
+                              blurRadius: 10.0,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                      color: isSelected
+                          ? Colors.white
+                          : (isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8)),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
         ),
       ),
     );
@@ -4295,7 +4359,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    if ((video.videoUrl ?? '').isEmpty && (video.youtubeVideoId ?? '').isEmpty) {
+    if ((video.videoUrl ?? '').isEmpty && video.youtubeVideoId.isEmpty) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -6717,7 +6781,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _showTermsAndConditionsModal(bool isLight) {
     final bool isAmharic = widget.languageCode == 'am';
-    final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
 
     showModalBottomSheet(
       context: context,
@@ -7703,7 +7766,6 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
   bool _hasLoadedData = false;
 
   int? _selectedAnswerIndex;
-  bool _answeredCorrectly = false;
   bool _hasAnsweredPreview = false;
 
   Future<void> _fetchIntegratedData() async {
@@ -8397,7 +8459,6 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                               if (_hasAnsweredPreview) return;
                                               setState(() {
                                                 _selectedAnswerIndex = optIndex;
-                                                _answeredCorrectly = isCorrect;
                                                 _hasAnsweredPreview = true;
                                               });
                                             },

@@ -101,7 +101,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       return;
     }
 
-    if ((video.videoUrl ?? '').isEmpty && (video.youtubeVideoId ?? '').isEmpty) {
+    if ((video.videoUrl ?? '').isEmpty && video.youtubeVideoId.isEmpty) {
       Navigator.push(
         context,
         MaterialPageRoute(

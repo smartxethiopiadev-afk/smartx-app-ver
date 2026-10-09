@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- SMART LEARN ETHIOPIAN - PRODUCTION SUPABASE DATABASE SCHEMA
--- Multi-Grade Curriculum, App Tutorials, Videos & Pure Session Token Security
+-- Direct Video URL & Storage Engine (No YouTube), Pure Session Token Security
 -- ==============================================================================
 
 -- 1. EXTENSIONS
@@ -9,7 +9,6 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ==============================================================================
 -- 2. TABLE: students (Pure Session Token & Single-Session Authentication)
--- "device id ምናምን ቀርቶል አሁን በ session file / session_token ነው"
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.students (
     phone_number TEXT PRIMARY KEY,
@@ -18,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.students (
     stream TEXT CHECK (stream IN ('Natural', 'Social', 'General')),
     password_hash TEXT,
     password_salt TEXT,
-    session_token TEXT, -- Authoritative active RFC-4122 UUID v4 session token (NULL when logged out)
+    session_token TEXT, -- Active RFC-4122 UUID v4 session token (NULL when logged out)
     is_active BOOLEAN NOT NULL DEFAULT true,
     unlocked_packages TEXT[] NOT NULL DEFAULT '{}',
     last_package_update TIMESTAMPTZ,
@@ -36,7 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_students_is_active ON public.students (is_active)
 
 -- ==============================================================================
 -- 3. TABLE: videos (Curriculum Video Lessons for Grades 9, 10, 11, 12)
--- Supports multiple units, multiple videos/parts per unit, thumbnails & offline downloads
+-- Direct MP4/CDN video files & Supabase Storage. Fully downloadable offline.
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.videos (
     id TEXT PRIMARY KEY,
@@ -45,10 +44,9 @@ CREATE TABLE IF NOT EXISTS public.videos (
     unit_number INTEGER NOT NULL DEFAULT 1,
     part_number INTEGER NOT NULL DEFAULT 1,
     title TEXT NOT NULL,
-    video_url TEXT,
-    storage_path TEXT,
-    thumbnail_url TEXT,
-    youtube_video_id TEXT,
+    video_url TEXT, -- Direct MP4 / CDN URL for in-app streaming & offline download
+    storage_path TEXT, -- Storage bucket path (e.g. 'lessons/grade12/math_u1_p1.mp4')
+    thumbnail_url TEXT, -- Direct Image thumbnail URL
     duration_text TEXT NOT NULL DEFAULT '15 mins',
     order_index INTEGER NOT NULL DEFAULT 1,
     is_downloadable BOOLEAN NOT NULL DEFAULT true,
@@ -64,16 +62,15 @@ CREATE INDEX IF NOT EXISTS idx_videos_order ON public.videos (grade, subject, un
 
 -- ==============================================================================
 -- 4. TABLE: app_tutorials (App Overview, "How To Start" and "Motivation" Videos)
--- Distinct from curriculum videos; drives Home Screen and App Tutorial tab
+-- Direct MP4 video streaming & offline caching (Zero YouTube dependency)
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.app_tutorials (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     video_type TEXT NOT NULL CHECK (video_type IN ('how_to_start', 'motivation', 'app_tutorial')),
-    video_url TEXT,
-    storage_path TEXT,
-    thumbnail_url TEXT,
-    youtube_video_id TEXT,
+    video_url TEXT, -- Direct MP4 URL for playback & offline caching
+    storage_path TEXT, -- Storage path if stored in Supabase storage bucket
+    thumbnail_url TEXT, -- Direct Image URL
     duration_text TEXT NOT NULL DEFAULT '5 mins',
     order_index INTEGER NOT NULL DEFAULT 1,
     is_downloadable BOOLEAN NOT NULL DEFAULT true,
@@ -97,15 +94,14 @@ ALTER TABLE public.app_tutorials ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public Read Videos" ON public.videos FOR SELECT USING (true);
 CREATE POLICY "Public Read App Tutorials" ON public.app_tutorials FOR SELECT USING (is_active = true);
 
--- Allow public login and registration for students
+-- Allow student authentication operations
 CREATE POLICY "Allow Student Registration and Login" ON public.students 
     FOR ALL USING (true) WITH CHECK (true);
 
 -- ==============================================================================
--- 6. SAMPLE SEED DATA: app_tutorials
--- Includes "how_to_start", "motivation", and onboarding tutorials
+-- 6. SAMPLE SEED DATA: app_tutorials (Direct MP4 Videos)
 -- ==============================================================================
-INSERT INTO public.app_tutorials (id, title, video_type, video_url, thumbnail_url, youtube_video_id, duration_text, order_index, is_downloadable)
+INSERT INTO public.app_tutorials (id, title, video_type, video_url, thumbnail_url, duration_text, order_index, is_downloadable)
 VALUES 
 (
     'tut_how_to_start_01',
@@ -113,7 +109,6 @@ VALUES
     'how_to_start',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
-    'dQw4w9WgXcQ',
     '4 mins',
     1,
     true
@@ -124,7 +119,6 @@ VALUES
     'motivation',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
-    '3JZ_D3ELwOQ',
     '6 mins',
     2,
     true
@@ -135,7 +129,6 @@ VALUES
     'app_tutorial',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80',
-    'L_LUpnjgPso',
     '5 mins',
     3,
     true
@@ -146,7 +139,6 @@ VALUES
     'app_tutorial',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
     'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&auto=format&fit=crop&q=80',
-    '2Vv-BfVoq4g',
     '3 mins',
     4,
     true
@@ -159,12 +151,11 @@ ON CONFLICT (id) DO UPDATE SET
     updated_at = timezone('utc'::text, now());
 
 -- ==============================================================================
--- 7. SAMPLE SEED DATA: videos (Grade 9, 10, 11, 12 Video Lessons)
--- Multiple units with multiple video parts per unit
+-- 7. SAMPLE SEED DATA: videos (Direct MP4 Videos for Grades 9-12)
 -- ==============================================================================
 
 -- GRADE 9 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, youtube_video_id, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g9_math_u1_p1',
@@ -175,7 +166,6 @@ VALUES
     'Unit 1: Further on Sets - Part 1 (Set Operations & Subsets)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
-    'g9math1',
     '16 mins',
     1,
     true
@@ -189,7 +179,6 @@ VALUES
     'Unit 1: Further on Sets - Part 2 (Venn Diagrams & Problem Solving)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
-    'g9math2',
     '18 mins',
     2,
     false
@@ -203,7 +192,6 @@ VALUES
     'Unit 1: Chemistry and its Importance - Part 1 (Scope & Chemical Industry)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
-    'g9chem1',
     '14 mins',
     1,
     true
@@ -217,7 +205,6 @@ VALUES
     'Unit 1: Physics and Human Society - Part 1 (Branches & Measurement Standards)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
     'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=800&auto=format&fit=crop&q=80',
-    'g9phys1',
     '15 mins',
     1,
     true
@@ -229,7 +216,7 @@ ON CONFLICT (id) DO UPDATE SET
     updated_at = timezone('utc'::text, now());
 
 -- GRADE 10 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, youtube_video_id, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g10_math_u1_p1',
@@ -240,7 +227,6 @@ VALUES
     'Unit 1: Relations and Functions - Part 1 (Domains, Ranges & Graphs)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
-    'g10math1',
     '20 mins',
     1,
     true
@@ -254,7 +240,6 @@ VALUES
     'Unit 1: Chemical Reactions & Stoichiometry - Part 1 (Reaction Balancing)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=800&auto=format&fit=crop&q=80',
-    'g10chem1',
     '17 mins',
     1,
     true
@@ -262,7 +247,7 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- GRADE 11 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, youtube_video_id, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g11_math_u1_p1',
@@ -273,7 +258,6 @@ VALUES
     'Unit 1: Vectors in Two Dimensions - Part 1 (Vector Algebra & Resolving)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
-    'g11math1',
     '22 mins',
     1,
     true
@@ -287,7 +271,6 @@ VALUES
     'Unit 1: Physics and Measurement - Part 1 (Errors, Uncertainty & Dimensions)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=800&auto=format&fit=crop&q=80',
-    'g11phys1',
     '19 mins',
     1,
     true
@@ -295,7 +278,7 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- GRADE 12 VIDEOS (MATRIC PREP)
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, youtube_video_id, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g12_math_u1_p1',
@@ -306,7 +289,6 @@ VALUES
     'Unit 1: Sequences and Series - Part 1 (Arithmetic & Geometric Progressions)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
-    'g12math1',
     '25 mins',
     1,
     true
@@ -320,7 +302,6 @@ VALUES
     'Unit 1: Sequences and Series - Part 2 (Sigma Notation & Matric Questions)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
-    'g12math2',
     '28 mins',
     2,
     false
@@ -334,7 +315,6 @@ VALUES
     'Unit 1: Solutions and Colloids - Part 1 (Concentration Units & Solubility)',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
-    'g12chem1',
     '21 mins',
     1,
     true
@@ -342,10 +322,10 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- ==============================================================================
--- 8. USEFUL ADMINISTRATIVE SQL SCRIPTS
+-- 8. USEFUL ADMINISTRATIVE SQL COMMANDS
 -- ==============================================================================
 
--- A. Reset a student's active session (Allows student to log in on a new device)
+-- A. Reset a student's active session (Permits student to sign in on a fresh phone)
 -- UPDATE public.students SET session_token = NULL WHERE phone_number = '+251900297614';
 
 -- B. Unlock course package for student

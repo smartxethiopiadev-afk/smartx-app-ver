@@ -327,7 +327,7 @@ class VideoService {
 
       for (int u = startUnit; u <= maxUnits; u++) {
         // Multiple videos per unit: Part 1, Part 2, Part 3
-        final int partsCount = 3;
+        const int partsCount = 3;
         for (int p = 1; p <= partsCount; p++) {
           if (part != null && part > 0 && part != p) continue;
 

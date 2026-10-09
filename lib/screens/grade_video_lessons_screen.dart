@@ -212,7 +212,6 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
   }
 
   void _playVideo(VideoModel video) {
-    final bool isAm = widget.languageCode == 'am';
     final bool isUnlocked = video.isUnlocked ||
         video.unitNumber <= 1 ||
         SubscriptionService.isGradeUnlockedSync(widget.grade, subject: video.subject);
@@ -236,7 +235,9 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
           MaterialPageRoute(
             builder: (_) => FullscreenVideoPlayerScreen(
               videoUrl: video.localFilePath!,
-              videoTitle: video.title,
+              title: video.title,
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
             ),
           ),
         );
@@ -844,7 +845,7 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
                             width: 26,
                             height: 26,
                             padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               color: Colors.black87,
                               shape: BoxShape.circle,
                             ),
