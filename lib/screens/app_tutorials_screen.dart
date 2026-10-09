@@ -585,12 +585,12 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Thumbnail with Overlay
+          // 1. YouTube Aspect Ratio (16:9) Thumbnail with Focal Cover
           Stack(
             alignment: Alignment.center,
             children: [
               AspectRatio(
-                aspectRatio: 16 / 8.5,
+                aspectRatio: 16 / 9,
                 child: SizedBox(
                   width: double.infinity,
                   child: thumbUrl.isNotEmpty
@@ -598,7 +598,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                           thumbUrl,
                           fit: BoxFit.cover,
                           gaplessPlayback: true,
-                          errorBuilder: (ctx, err, stack) => _buildPlaceholderThumbnail(video),
+                          errorBuilder: (ctx, err, stack) => _buildPlaceholderThumbnail(video, isAm),
                           loadingBuilder: (ctx, child, progress) {
                             if (progress == null) return child;
                             return Container(
@@ -623,7 +623,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                             );
                           },
                         )
-                      : _buildPlaceholderThumbnail(video),
+                      : _buildPlaceholderThumbnail(video, isAm),
                 ),
               ),
 
@@ -673,6 +673,41 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                 ),
               ),
 
+              // Eye Badge (Top Right) - Distinctly Visible
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.remove_red_eye_rounded, color: Colors.white, size: 13),
+                      const SizedBox(width: 4),
+                      Text(
+                        isAm ? 'እይ' : 'Watch',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
               // Duration / Offline badge (Bottom Right)
               Positioned(
                 right: 10,
@@ -718,104 +753,119 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
             ],
           ),
 
-          // Bottom Info & Download Action
+          // 2. Bottom Info & Direct "Continue" Action
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        isMotivation
-                            ? (isAm ? 'የትምህርት ተነሳሽነት እና የሞራል ምክር' : 'Academic inspiration & motivation')
-                            : (isAm ? 'የመተግበሪያ አጠቃቀም ዝርዝር መመሪያ' : 'Step-by-step application walkthrough'),
-                        style: TextStyle(fontSize: 11, color: subColor),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Offline Download Button
-                SizedBox(
-                  height: 36,
-                  child: isDownloading
-                      ? Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF0284C7)),
-                          ),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  value: progress > 0 ? progress : null,
-                                  strokeWidth: 2,
-                                  color: const Color(0xFF0284C7),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${(progress * 100).toInt()}%',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0284C7),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ElevatedButton.icon(
-                          onPressed: () => _handleDownload(video),
-                          icon: Icon(
-                            isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
-                            size: 16,
-                            color: isDownloaded ? const Color(0xFF10B981) : Colors.white,
-                          ),
-                          label: Text(
-                            isDownloaded
-                                ? (isAm ? 'ወርዷል' : 'Saved')
-                                : (isAm ? 'አውርድ' : 'Download'),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w800,
-                              color: isDownloaded ? const Color(0xFF10B981) : Colors.white,
+                              color: textColor,
                             ),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isDownloaded
-                                ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                : const Color(0xFF0284C7),
-                            foregroundColor: isDownloaded ? const Color(0xFF10B981) : Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: BorderSide(
-                                color: isDownloaded ? const Color(0xFF10B981) : Colors.transparent,
-                                width: 1,
+                          const SizedBox(height: 3),
+                          Text(
+                            isMotivation
+                                ? (isAm ? 'የትምህርት ተነሳሽነት እና የሞራል ምክር' : 'Academic inspiration & motivation')
+                                : (isAm ? 'የመተግበሪያ አጠቃቀም ዝርዝር መመሪያ' : 'Step-by-step application walkthrough'),
+                            style: TextStyle(fontSize: 11, color: subColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // Quick Download Icon Button
+                    if (isDownloading)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFF0284C7)),
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                value: progress > 0 ? progress : null,
+                                strokeWidth: 1.8,
+                                color: const Color(0xFF0284C7),
                               ),
                             ),
-                          ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${(progress * 100).toInt()}%',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                          ],
                         ),
+                      )
+                    else
+                      IconButton(
+                        onPressed: () => _handleDownload(video),
+                        tooltip: isDownloaded ? (isAm ? 'ወርዷል' : 'Saved') : (isAm ? 'አውርድ' : 'Download'),
+                        icon: Icon(
+                          isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                          size: 20,
+                          color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF0284C7),
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: isDownloaded
+                              ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                              : const Color(0xFF0284C7).withValues(alpha: 0.1),
+                          padding: const EdgeInsets.all(7),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Dedicated "Continue" (ቀጥል) Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 38,
+                  child: ElevatedButton(
+                    onPressed: () => _playVideo(video),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0284C7),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          isAm ? 'ቀጥል (ቪዲዮውን ይመልከቱ)' : 'Continue (Watch Video)',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward_rounded, size: 15),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -825,8 +875,10 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
     );
   }
 
-  Widget _buildPlaceholderThumbnail(VideoModel video) {
+  Widget _buildPlaceholderThumbnail(VideoModel video, bool isAm) {
     return Container(
+      width: double.infinity,
+      height: double.infinity,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
@@ -834,8 +886,26 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
           end: Alignment.bottomRight,
         ),
       ),
-      child: const Center(
-        child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 44),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off_rounded, color: Colors.white60, size: 30),
+            const SizedBox(height: 5),
+            Text(
+              isAm ? 'ምስል መጫን አልተቻለም' : 'Thumbnail load failed',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              isAm ? '(ከመስመር ውጭ)' : '(Offline)',
+              style: const TextStyle(color: Colors.white54, fontSize: 9.5),
+            ),
+          ],
+        ),
       ),
     );
   }
