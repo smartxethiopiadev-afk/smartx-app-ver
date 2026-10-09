@@ -12,6 +12,7 @@ class VideoModel {
   final String? customThumbnailUrl;
   final String youtubeVideoId;
   final String? durationText;
+  final String? description;
   final int orderIndex;
   final DateTime? createdAt;
   final String videoType;
@@ -25,6 +26,7 @@ class VideoModel {
     required this.unitNumber,
     this.partNumber = 1,
     required this.title,
+    this.description,
     this.videoUrl,
     this.storagePath,
     this.customThumbnailUrl,
@@ -51,6 +53,9 @@ class VideoModel {
     }
 
     final String title = json['title']?.toString() ?? '';
+    final String? description = json['description']?.toString() ??
+        json['desc']?.toString() ??
+        json['details']?.toString();
     final String parsedType = json['video_type']?.toString() ??
         json['type']?.toString() ??
         json['category']?.toString() ??
@@ -73,6 +78,7 @@ class VideoModel {
           ? json['part_number']
           : int.tryParse(json['part_number']?.toString() ?? '1') ?? 1,
       title: title,
+      description: description,
       videoUrl: vUrl,
       storagePath: sPath,
       customThumbnailUrl: tUrl,
@@ -100,6 +106,7 @@ class VideoModel {
       'unit_number': unitNumber,
       'part_number': partNumber,
       'title': title,
+      'description': description,
       'video_url': videoUrl,
       'storage_path': storagePath,
       'thumbnail_url': customThumbnailUrl,
@@ -119,6 +126,7 @@ class VideoModel {
     int? unitNumber,
     int? partNumber,
     String? title,
+    String? description,
     String? videoUrl,
     String? storagePath,
     String? customThumbnailUrl,
@@ -137,6 +145,7 @@ class VideoModel {
       unitNumber: unitNumber ?? this.unitNumber,
       partNumber: partNumber ?? this.partNumber,
       title: title ?? this.title,
+      description: description ?? this.description,
       videoUrl: videoUrl ?? this.videoUrl,
       storagePath: storagePath ?? this.storagePath,
       customThumbnailUrl: customThumbnailUrl ?? this.customThumbnailUrl,

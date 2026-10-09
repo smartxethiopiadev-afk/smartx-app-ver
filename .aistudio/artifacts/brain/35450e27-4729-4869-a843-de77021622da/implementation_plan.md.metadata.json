@@ -1,0 +1,6 @@
+{
+  "summary":  "Architectural blueprint and implementation plan for the dedicated How to Start tutorial screen, separate Motivation and Tutorial video sections on the Home page, 16:9 offline cover cards with cached thumbnail storage, and full-featured portrait/landscape video playback.",
+  "updatedAt":  "2026-10-09T23:33:46.218266678Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

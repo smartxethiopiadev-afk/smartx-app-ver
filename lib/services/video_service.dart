@@ -108,9 +108,12 @@ class VideoService {
         final resp = await query.order('order_index', ascending: true);
 
         if (resp.isNotEmpty) {
-          return (resp as List<dynamic>)
+          final list = (resp as List<dynamic>)
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
+          // Cache to local storage for instant offline viewing
+          OfflineManager.cacheTutorialsList(list);
+          return list;
         }
       } catch (e) {
         debugPrint('[VideoService] app_tutorials query note: $e');
@@ -121,6 +124,7 @@ class VideoService {
             final list = (resp as List<dynamic>)
                 .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
                 .toList();
+            OfflineManager.cacheTutorialsList(list);
             if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
               return list.where((v) {
                 if (videoType == 'motivation') return v.isMotivation;
@@ -146,16 +150,24 @@ class VideoService {
         final vResp = await vQuery.order('order_index', ascending: true);
 
         if (vResp.isNotEmpty) {
-          return (vResp as List<dynamic>)
+          final list = (vResp as List<dynamic>)
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
+          OfflineManager.cacheTutorialsList(list);
+          return list;
         }
       } catch (e) {
         debugPrint('[VideoService] videos tutorial query note: $e');
       }
     }
 
-    // When offline, seamlessly retrieve downloaded offline videos
+    // When offline or on query failure, retrieve cached tutorials seamlessly
+    final cached = await OfflineManager.getCachedTutorialsList(videoType: videoType);
+    if (cached.isNotEmpty) {
+      return cached;
+    }
+
+    // Secondary fallback: check downloaded offline videos
     final offlineVideos = await OfflineManager.getOfflineVideos();
     if (offlineVideos.isNotEmpty) {
       if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
@@ -169,6 +181,16 @@ class VideoService {
     }
 
     return [];
+  }
+
+  /// Strictly fetches How to Start tutorials (3-5 items)
+  static Future<List<VideoModel>> getHowToStartVideos() async {
+    return fetchTutorialVideosList(videoType: 'how_to_start');
+  }
+
+  /// Strictly fetches Motivation videos (3-5 items)
+  static Future<List<VideoModel>> getMotivationVideos() async {
+    return fetchTutorialVideosList(videoType: 'motivation');
   }
   static List<String> getSubjectsForGrade(int grade) {
     switch (grade) {

@@ -21,6 +21,7 @@ import 'video_coming_soon_screen.dart';
 import 'fullscreen_video_player_screen.dart';
 import 'app_tutorials_screen.dart';
 import 'grade_video_lessons_screen.dart';
+import 'how_to_start_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../widgets/youtube_video_player_dialog.dart';
@@ -112,6 +113,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   int _selectedGradeForLibraryTab = 9;
   List<VideoModel> _homeFeaturedVideos = [];
+  List<VideoModel> _howToStartVideos = [];
+  List<VideoModel> _motivationVideos = [];
   bool _isLoadingHomeVideos = false;
   String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
@@ -286,15 +289,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
     try {
       final list = await VideoService.fetchTutorialVideosList();
+      final hts = await VideoService.getHowToStartVideos();
+      final mot = await VideoService.getMotivationVideos();
       if (mounted) {
         setState(() {
           _homeFeaturedVideos = list;
+          _howToStartVideos = hts;
+          _motivationVideos = mot;
           _isLoadingHomeVideos = false;
         });
       }
     } catch (_) {
+      final cachedHts = await OfflineManager.getCachedTutorialsList(videoType: 'how_to_start');
+      final cachedMot = await OfflineManager.getCachedTutorialsList(videoType: 'motivation');
       if (mounted) {
         setState(() {
+          _howToStartVideos = cachedHts;
+          _motivationVideos = cachedMot;
+          _homeFeaturedVideos = [...cachedHts, ...cachedMot];
           _isLoadingHomeVideos = false;
         });
       }
@@ -4033,13 +4045,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           const SizedBox(height: 8.0),
 
-          // Interactive "How to Start" (እንዴት ልጀምር?) Guide Banner
+          // Interactive "How to Start" (እንዴት ልጀምር?) 16:9 Editorial Cover Card
           _animateItem(
             index: 2,
             child: HowToStartBanner(
+              video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
               isDarkMode: !isLight,
               languageCode: widget.languageCode,
               onGradeSelected: (grade) => _navigateToGradeScreen(grade),
+              onContinuePressed: () => HowToStartScreen.open(
+                context,
+                video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
+                isDarkMode: widget.isDarkMode,
+                languageCode: widget.languageCode,
+                initialCategory: 'how_to_start',
+              ),
             ),
           ),
 
@@ -4140,7 +4160,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ],
           ),
 
-          // App Usage & Motivation Videos Section (Only shown when videos exist in DB)
+          // Dedicated Study Motivation Videos Section (Clarified & Separated from How to Start)
           if (_isLoadingHomeVideos || _homeFeaturedVideos.isNotEmpty) ...[
             const SizedBox(height: 20.0),
             _animateItem(
@@ -4154,10 +4174,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF0284C7), size: 18),
+                            const Icon(Icons.psychology_rounded, color: Color(0xFF8B5CF6), size: 19),
                             const SizedBox(width: 6),
                             Text(
-                              widget.languageCode == 'en' ? 'Tutorials & Motivation' : 'የመተግበሪያ እና የተነሳሽነት ቪዲዮዎች',
+                              widget.languageCode == 'en' ? 'Study Motivation' : 'የትምህርት ተነሳሽነት እና ሞራል',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w900,
@@ -4169,8 +4189,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         const SizedBox(height: 2),
                         Text(
                           widget.languageCode == 'en'
-                              ? 'How to start guides and study motivation'
-                              : 'የአጠቃቀም መመሪያዎች እና የትምህርት ተነሳሽነት ቪዲዮዎች',
+                              ? 'Inspiring guides & academic motivation'
+                              : 'የትምህርት ተነሳሽነት፣ የጥናት ስልቶች እና የፈተና ዝግጅት ስነ-ልቦና',
                           style: TextStyle(
                             fontSize: 10.5,
                             color: subColor,
@@ -4183,7 +4203,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF0284C7)),
+                        icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF8B5CF6)),
                         onPressed: _loadHomeVideos,
                       ),
                       TextButton(
@@ -4191,6 +4211,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           context,
                           isDarkMode: widget.isDarkMode,
                           languageCode: widget.languageCode,
+                          initialFilter: 'motivation',
                         ),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -4204,10 +4225,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0284C7),
+                                color: Color(0xFF8B5CF6),
                               ),
                             ),
-                            const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF0284C7)),
+                            const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF8B5CF6)),
                           ],
                         ),
                       ),
@@ -4221,112 +4242,124 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24.0),
                     child: Center(
-                      child: CircularProgressIndicator(color: Color(0xFF0284C7), strokeWidth: 2.5),
+                      child: CircularProgressIndicator(color: Color(0xFF8B5CF6), strokeWidth: 2.5),
                     ),
                   )
-                : Column(
-                    children: [
-                      // Horizontal scroll row of 2-5 videos (shortened by 15% width)
-                      SizedBox(
-                        height: 172,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: _homeFeaturedVideos.length.clamp(0, 5),
-                          separatorBuilder: (_, __) => const SizedBox(width: 11),
-                          itemBuilder: (context, index) {
-                            return _buildCompactHorizontalVideoCard(
-                              video: _homeFeaturedVideos[index],
-                              isLight: isLight,
-                              isAmharic: widget.languageCode == 'am',
-                              textColor: textColor,
-                              subColor: subColor,
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 10.0),
+                : Builder(
+                    builder: (context) {
+                      final List<VideoModel> motivationList = _motivationVideos.isNotEmpty
+                          ? _motivationVideos
+                          : _homeFeaturedVideos.where((v) => v.isMotivation).toList();
+                      final List<VideoModel> displayList =
+                          motivationList.isNotEmpty ? motivationList : _homeFeaturedVideos;
 
-                      // Prominent "Continue" (ቀጥል) banner leading to full video page
-                      InkWell(
-                        onTap: () => AppTutorialsScreen.open(
-                          context,
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isLight
-                                  ? [const Color(0xFF0284C7), const Color(0xFF0369A1)]
-                                  : [const Color(0xFF0369A1), const Color(0xFF075985)],
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
+                      return Column(
+                        children: [
+                          // Horizontal scroll row of 3-5 16:9 editorial cover cards
+                          SizedBox(
+                            height: 230,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: displayList.length.clamp(0, 5),
+                              separatorBuilder: (_, __) => const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                return _buildCompactHorizontalVideoCard(
+                                  video: displayList[index],
+                                  isLight: isLight,
+                                  isAmharic: widget.languageCode == 'am',
+                                  textColor: textColor,
+                                  subColor: subColor,
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 10.0),
+
+                          // Prominent "Continue" (ቀጥል) banner leading to full video page
+                          InkWell(
+                            onTap: () => HowToStartScreen.open(
+                              context,
+                              video: displayList.isNotEmpty ? displayList.first : null,
+                              isDarkMode: widget.isDarkMode,
+                              languageCode: widget.languageCode,
+                              initialCategory: 'motivation',
                             ),
                             borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.22),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(7),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.2),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(Icons.video_library_rounded, color: Colors.white, size: 17),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.languageCode == 'am'
-                                            ? 'ቀጥል (ሁሉንም ቪዲዮዎች ይመልከቱ)'
-                                            : 'Continue (Explore All Videos)',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                      Text(
-                                        widget.languageCode == 'am'
-                                            ? 'የመተግበሪያ አጠቃቀም እና የሞራል ቪዲዮዎችን ይመልከቱ'
-                                            : 'Guides, tutorials & motivation videos',
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: isLight
+                                      ? [const Color(0xFF7C3AED), const Color(0xFF6D28D9)]
+                                      : [const Color(0xFF6D28D9), const Color(0xFF5B21B6)],
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF7C3AED).withValues(alpha: 0.22),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
                                   ),
                                 ],
                               ),
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.2),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.video_library_rounded, color: Colors.white, size: 17),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            widget.languageCode == 'am'
+                                                ? 'ቀጥል (የትምህርት ተነሳሽነት ቪዲዮዎችን ይመልከቱ)'
+                                                : 'Continue (Explore Motivation Videos)',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                          Text(
+                                            widget.languageCode == 'am'
+                                                ? 'የትምህርት ውጤታማነት እና የጥናት ስልቶችን ይመልከቱ'
+                                                : 'Study motivation & academic guidance videos',
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.all(6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
           ],
         ],
@@ -4335,47 +4368,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _playVideo(VideoModel video) {
-    if (video.localFilePath != null && video.localFilePath!.isNotEmpty) {
-      FullscreenVideoPlayerScreen.open(
-        context,
-        videoUrl: video.localFilePath!,
-        title: video.title,
-        subtitle: widget.languageCode == 'am' ? 'ከመስመር ውጭ የወረደ (Offline)' : 'Offline Downloaded',
-        isDarkMode: widget.isDarkMode,
-        languageCode: widget.languageCode,
-      );
-      return;
-    }
-
-    if (video.hasDirectStream && video.streamUrl.isNotEmpty) {
-      FullscreenVideoPlayerScreen.open(
-        context,
-        videoUrl: video.streamUrl,
-        title: video.title,
-        subtitle: video.videoType,
-        isDarkMode: widget.isDarkMode,
-        languageCode: widget.languageCode,
-      );
-      return;
-    }
-
-    if ((video.videoUrl ?? '').isEmpty && video.youtubeVideoId.isEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VideoComingSoonScreen(
-            isDarkMode: widget.isDarkMode,
-            languageCode: widget.languageCode,
-          ),
-        ),
-      );
-      return;
-    }
-    YouTubeVideoPlayerDialog.show(
+    HowToStartScreen.open(
       context,
       video: video,
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
+      initialCategory: video.videoType,
     );
   }
 
@@ -4415,6 +4413,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           if (idx != -1) {
             _homeFeaturedVideos[idx] = downloadedVideo;
           }
+          final mIdx = _motivationVideos.indexWhere((v) => v.id == video.id);
+          if (mIdx != -1) {
+            _motivationVideos[mIdx] = downloadedVideo;
+          }
+          final hIdx = _howToStartVideos.indexWhere((v) => v.id == video.id);
+          if (hIdx != -1) {
+            _howToStartVideos[hIdx] = downloadedVideo;
+          }
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -4450,6 +4456,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  /// 16:9 Aspect Ratio Editorial Cover Card for Horizontal Video Feed
+  /// Operates as a cover page: Zero in-feed play icon. Direct Continue button to dedicated screen.
   Widget _buildCompactHorizontalVideoCard({
     required VideoModel video,
     required bool isLight,
@@ -4465,12 +4473,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         : (isAmharic ? 'እንዴት ልጀምር' : 'Guide');
     final bool isDownloaded = video.isOfflineDownloaded || OfflineManager.isDownloadedSync(video.id);
 
-    // Card width shortened by 15% (standard was ~245, now 208)
     return Container(
-      width: 208.0,
+      width: 240.0,
       decoration: BoxDecoration(
         color: isLight ? Colors.white : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(15.0),
+        borderRadius: BorderRadius.circular(16.0),
         border: Border.all(
           color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
           width: 1.0,
@@ -4478,186 +4485,203 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
-            blurRadius: 7,
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Video Thumbnail (Clean focal presentation)
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  height: double.infinity,
-                  child: thumbUrl.isNotEmpty
-                      ? Image.network(
-                          thumbUrl,
-                          fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _playVideo(video),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Strict 16:9 Thumbnail Cover (NO in-feed play icon overlay)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    thumbUrl.isNotEmpty
+                        ? Image.network(
+                            thumbUrl,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => _buildOfflineCoverGradient(badgeColor, video.title),
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return _buildOfflineCoverGradient(badgeColor, video.title);
+                            },
+                          )
+                        : _buildOfflineCoverGradient(badgeColor, video.title),
+
+                    // Atmospheric gradient scrim
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.black54, Colors.transparent, Colors.black87],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0.0, 0.45, 1.0],
+                        ),
+                      ),
+                    ),
+
+                    // Category badge (Top Left)
+                    Positioned(
+                      top: 7,
+                      left: 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(alpha: 0.95),
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 3,
                             ),
-                            child: const Center(
-                              child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 36),
+                          ],
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+
+                    // Duration / Downloaded badge (Top Right)
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          video.durationText ?? '8 mins',
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 2. Title, Description Preview & Continue Button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      video.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      (video.description != null && video.description!.isNotEmpty)
+                          ? video.description!
+                          : (isAmharic ? 'የመተግበሪያ አጠቃቀም እና የጥናት መመሪያ' : 'App tutorial and study guide'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: subColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Download button
+                        InkWell(
+                          onTap: () => _downloadTutorialVideo(video),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: isDownloaded
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                                  : badgeColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Icon(
+                              isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                              size: 14,
+                              color: isDownloaded ? const Color(0xFF10B981) : badgeColor,
                             ),
                           ),
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return Container(
-                              color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
-                              child: Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0284C7)),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      isAmharic ? 'ምስል በመጫን ላይ...' : 'Image loading...',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
+                        ),
+
+                        // Prominent "ቀጥል / Continue" Action
+                        InkWell(
+                          onTap: () => _playVideo(video),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: badgeColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isAmharic ? 'ቀጥል' : 'Continue',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                        )
-                      : Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                                const SizedBox(width: 3),
+                                const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 11),
+                              ],
                             ),
                           ),
-                          child: const Center(
-                            child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 36),
-                          ),
-                        ),
-                ),
-
-                // Play overlay button
-                GestureDetector(
-                  onTap: () => _playVideo(video),
-                  child: Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.92),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                        )
-                      ],
-                    ),
-                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
-                  ),
-                ),
-
-                // Category badge (Top Left)
-                Positioned(
-                  top: 6,
-                  left: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: badgeColor,
-                      borderRadius: BorderRadius.circular(6),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 3,
                         ),
                       ],
                     ),
-                    child: Text(
-                      badgeLabel,
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
-                    ),
-                  ),
+                  ],
                 ),
-
-                // Duration / Downloaded badge (Bottom Right)
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      video.durationText ?? '5 mins',
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
 
-          // Bottom Bar: Title & Quick Download Button
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9.0, vertical: 7.0),
-            color: isLight ? Colors.white : const Color(0xFF1E293B),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    video.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                // Quick Download Action
-                InkWell(
-                  onTap: () => _downloadTutorialVideo(video),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.all(4.5),
-                    decoration: BoxDecoration(
-                      color: isDownloaded
-                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(
-                      isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
-                      size: 15,
-                      color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF0284C7),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget _buildOfflineCoverGradient(Color badgeColor, String title) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            badgeColor.withValues(alpha: 0.9),
+            const Color(0xFF0F172A),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.menu_book_rounded,
+          color: Colors.white.withValues(alpha: 0.65),
+          size: 32,
+        ),
       ),
     );
   }

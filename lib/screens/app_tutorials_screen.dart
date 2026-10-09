@@ -6,6 +6,7 @@ import '../services/video_service.dart';
 import '../services/offline_manager.dart';
 import '../widgets/youtube_video_player_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
+import 'how_to_start_screen.dart';
 
 class AppTutorialsScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -276,36 +277,12 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
   }
 
   void _playVideo(VideoModel video) {
-    // If downloaded locally, open in fullscreen player directly
-    if (video.localFilePath != null && video.localFilePath!.isNotEmpty) {
-      FullscreenVideoPlayerScreen.open(
-        context,
-        videoUrl: video.localFilePath!,
-        title: video.title,
-        subtitle: widget.languageCode == 'am' ? 'ከመስመር ውጭ የወረደ (Offline)' : 'Offline Downloaded',
-        isDarkMode: widget.isDarkMode,
-        languageCode: widget.languageCode,
-      );
-      return;
-    }
-
-    if (video.hasDirectStream && video.streamUrl.isNotEmpty) {
-      FullscreenVideoPlayerScreen.open(
-        context,
-        videoUrl: video.streamUrl,
-        title: video.title,
-        subtitle: video.videoType,
-        isDarkMode: widget.isDarkMode,
-        languageCode: widget.languageCode,
-      );
-      return;
-    }
-
-    YouTubeVideoPlayerDialog.show(
+    HowToStartScreen.open(
       context,
       video: video,
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
+      initialCategory: video.videoType,
     );
   }
 
