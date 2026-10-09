@@ -677,7 +677,7 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 0.64,
+                childAspectRatio: 0.74,
               ),
               itemBuilder: (context, vIndex) {
                 final video = videos[vIndex];

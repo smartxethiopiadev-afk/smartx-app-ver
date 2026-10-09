@@ -4226,14 +4226,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   )
                 : Column(
                     children: [
-                      // Horizontal scroll row of 2-5 videos with 16:9 YouTube ratio
+                      // Horizontal scroll row of 2-5 videos (shortened by 15% width)
                       SizedBox(
-                        height: 232,
+                        height: 172,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           physics: const BouncingScrollPhysics(),
                           itemCount: _homeFeaturedVideos.length.clamp(0, 5),
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          separatorBuilder: (_, __) => const SizedBox(width: 11),
                           itemBuilder: (context, index) {
                             return _buildCompactHorizontalVideoCard(
                               video: _homeFeaturedVideos[index],
@@ -4465,141 +4465,111 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         : (isAmharic ? 'እንዴት ልጀምር' : 'Guide');
     final bool isDownloaded = video.isOfflineDownloaded || OfflineManager.isDownloadedSync(video.id);
 
+    // Card width shortened by 15% (standard was ~245, now 208)
     return Container(
-      width: 230.0,
+      width: 208.0,
       decoration: BoxDecoration(
         color: isLight ? Colors.white : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(16.0),
+        borderRadius: BorderRadius.circular(15.0),
         border: Border.all(
           color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
           width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isLight ? 0.05 : 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+            blurRadius: 7,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          // 1. YouTube Aspect Ratio (16:9) Thumbnail with Focal Cover
-          AspectRatio(
-            aspectRatio: 16 / 9,
+          // Video Thumbnail (Clean focal presentation)
+          Expanded(
             child: Stack(
               alignment: Alignment.center,
-              fit: StackFit.expand,
               children: [
-                if (thumbUrl.isNotEmpty)
-                  Image.network(
-                    thumbUrl,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.wifi_off_rounded,
-                              color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                              size: 24,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              isAmharic ? 'ምስል መጫን አልተቻለም' : 'Thumbnail load failed',
-                              style: TextStyle(
-                                fontSize: 9.0,
-                                fontWeight: FontWeight.w700,
-                                color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                SizedBox(
+                  width: double.infinity,
+                  height: double.infinity,
+                  child: thumbUrl.isNotEmpty
+                      ? Image.network(
+                          thumbUrl,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
                             ),
-                            Text(
-                              isAmharic ? '(ከመስመር ውጭ)' : '(Offline)',
-                              style: TextStyle(
-                                fontSize: 8.0,
-                                color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                              ),
+                            child: const Center(
+                              child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 36),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return Container(
-                        color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0284C7)),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                isAmharic ? 'ምስል በመጫን ላይ...' : 'Loading image...',
-                                style: TextStyle(
-                                  fontSize: 9.0,
-                                  color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                                  fontWeight: FontWeight.w500,
+                          ),
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Container(
+                              color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                              child: Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0284C7)),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      isAmharic ? 'ምስል በመጫን ላይ...' : 'Image loading...',
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            );
+                          },
+                        )
+                      : Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 36),
                           ),
                         ),
-                      );
-                    },
-                  )
-                else
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.smart_display_rounded, color: Colors.white70, size: 30),
-                          const SizedBox(height: 3),
-                          Text(
-                            isAmharic ? 'ስማርት ለርን ቪዲዮ' : 'Smart Learn Video',
-                            style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                ),
 
-                // Center Play Button Overlay
-                Center(
-                  child: GestureDetector(
-                    onTap: () => _playVideo(video),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: badgeColor.withValues(alpha: 0.92),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            blurRadius: 8,
-                          )
-                        ],
-                      ),
-                      child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                // Play overlay button
+                GestureDetector(
+                  onTap: () => _playVideo(video),
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.92),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                        )
+                      ],
                     ),
+                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
                   ),
                 ),
 
@@ -4626,31 +4596,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ),
 
-                // Eye Badge (Top Right) - Distinctly Visible
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.5),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.7),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.remove_red_eye_rounded, color: Colors.white, size: 11),
-                        const SizedBox(width: 3),
-                        Text(
-                          isAmharic ? 'እይ' : 'View',
-                          style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
                 // Duration / Downloaded badge (Bottom Right)
                 Positioned(
                   right: 6,
@@ -4658,7 +4603,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.78),
+                      color: Colors.black.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
@@ -4671,49 +4616,41 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
 
-          // 2. Bottom Box: Title & Direct "Continue" (ቀጥል) Action Button
+          // Bottom Bar: Title & Quick Download Button
           Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            padding: const EdgeInsets.symmetric(horizontal: 9.0, vertical: 7.0),
             color: isLight ? Colors.white : const Color(0xFF1E293B),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                Text(
-                  video.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
+                Expanded(
+                  child: Text(
+                    video.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                // Dedicated "Continue" (ቀጥል) Button
-                SizedBox(
-                  height: 30,
-                  child: ElevatedButton(
-                    onPressed: () => _playVideo(video),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0284C7),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                const SizedBox(width: 6),
+                // Quick Download Action
+                InkWell(
+                  onTap: () => _downloadTutorialVideo(video),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.all(4.5),
+                    decoration: BoxDecoration(
+                      color: isDownloaded
+                          ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                          : const Color(0xFF0284C7).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          isAmharic ? 'ቀጥል' : 'Continue',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_rounded, size: 12),
-                      ],
+                    child: Icon(
+                      isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                      size: 15,
+                      color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF0284C7),
                     ),
                   ),
                 ),
