@@ -137,7 +137,7 @@ jobs:
             echo "::error::Missing AndroidManifest.xml!"
             exit 1
           fi
-          grep -q -E "com\.(smartlearn\.ethiopian|smartx\.learning)" "$MANIFEST" || grep -q -E "com\.(smartlearn\.ethiopian|smartx\.learning)" android/app/build.gradle
+          grep -q "com.smartlearn.ethiopian" "$MANIFEST" || grep -q "com.smartlearn.ethiopian" android/app/build.gradle
           echo "✅ Android Manifest and package namespace verified."
 
       - name: 16. Gradle Wrapper Executability & Version Verification

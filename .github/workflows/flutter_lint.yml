@@ -1,0 +1,36 @@
+name: Flutter Linter & Code Quality Check
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  lint:
+    name: Flutter Linting Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Pub Dependencies
+        run: flutter pub get
+
+      - name: Verify Analysis Options
+        run: |
+          if [ -f analysis_options.yaml ]; then
+            echo "analysis_options.yaml found."
+          else
+            echo "No analysis_options.yaml found, generating default..."
+          fi
+
+      - name: Run Linter Audit
+        run: flutter analyze

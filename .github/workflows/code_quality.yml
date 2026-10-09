@@ -1,0 +1,29 @@
+name: Code Quality & Style Inspector
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+
+jobs:
+  code_quality:
+    name: Code Metrics & Formatting Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Verify Code Formatting
+        run: dart format --set-exit-if-changed lib/
+
+      - name: Check Unused Code & Imports
+        run: dart run dart_code_metrics:metrics analyze lib || flutter analyze lib
