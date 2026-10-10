@@ -1,0 +1,43 @@
+name: Delete Specific Release and Tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'ሊጠፋ የሚገባው የ Release Tag (ለምሳሌ፡ v1.0.83 ወይም 83)'
+        required: true
+        default: '83'
+        type: string
+
+jobs:
+  delete_release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check and Delete Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TARGET_TAG: ${{ inputs.tag_name }}
+        run: |
+          echo "Checking if release with tag '$TARGET_TAG' exists..."
+          
+          # 1. ሪሊዙ መኖሩን ቼክ ማድረግ
+          if gh release view "$TARGET_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "Release found! Proceeding to delete..."
+            
+            # 2. ሪሊዙን እና ታጉን ማጥፋት
+            if gh release delete "$TARGET_TAG" --repo "$REPO" --yes --cleanup-tag; then
+              echo "SUCCESS: Release and tag '$TARGET_TAG' have been deleted successfully."
+            else
+              echo "ERROR: Failed to delete release '$TARGET_TAG'." >&2
+              exit 1
+            fi
+          else
+            # 3. ካልተገኘ Error Display ማድረግ
+            echo "ERROR: Release with tag '$TARGET_TAG' does not exist in this repository!" >&2
+            exit 1
+          fi
+          
