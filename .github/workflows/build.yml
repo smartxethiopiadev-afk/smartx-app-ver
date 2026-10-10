@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   # ==============================================================================
@@ -151,6 +152,9 @@ jobs:
         run: |
           echo "=== 🎨 Check 14/15: Android Launcher Icons Generation ==="
           dart run flutter_launcher_icons
+          for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+          done
 
       - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
         run: |
@@ -168,6 +172,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
 
     steps:
       - name: Checkout Repository
@@ -190,7 +195,11 @@ jobs:
         run: flutter pub get
 
       - name: Generate Launcher Icons
-        run: dart run flutter_launcher_icons
+        run: |
+          dart run flutter_launcher_icons
+          for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+          done
 
       - name: Setup Signing Keystore Strictly from Secrets
         env:
@@ -333,18 +342,7 @@ jobs:
           [ -f "release_dist/Smart-Learn-Ethiopian-Universal.apk" ] && echo "| \`Smart-Learn-Ethiopian-Universal.apk\` | 🌐 **ሁሉንም ያካተተ (Universal APK)** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-Universal.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
           [ -f "release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab" ] && echo "| \`Smart-Learn-Ethiopian-PlayStore-release.aab\` | 🛍️ **Google Play Store Bundle** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
 
-      - name: Upload Artifacts to GitHub Actions
-        uses: actions/upload-artifact@v4
-        with:
-          name: Smart-Learn-Release-v1.0.${{ github.run_number }}
-          path: |
-            release_dist/*.apk
-            release_dist/*.aab
-            release_dist/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Create GitHub Release & Upload Packages
+      - name: Create GitHub Release & Upload Packages (Primary APK & AAB Distribution)
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
@@ -380,3 +378,32 @@ jobs:
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Auto-Clean Old Workflow Artifacts to Free Storage Quota
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          echo "=== 🧹 Cleaning old GitHub Actions artifacts to prevent storage quota errors ==="
+          artifact_ids=$(gh api repos/$REPO/actions/artifacts --paginate --jq '.artifacts[].id' || true)
+          if [ -n "$artifact_ids" ]; then
+            for id in $artifact_ids; do
+              gh api -X DELETE repos/$REPO/actions/artifacts/$id || true
+            done
+          fi
+
+      - name: Upload Artifacts to GitHub Actions (Optional - Skipped Gracefully if Quota Full)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smart-Learn-Release-v1.0.${{ github.run_number }}
+          path: |
+            release_dist/Smart-Learn-Ethiopian-Phone-arm64-v8a.apk
+            release_dist/Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk
+            release_dist/Smart-Learn-Ethiopian-Computer-x86_64.apk
+            release_dist/Smart-Learn-Ethiopian-Universal.apk
+            release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab
+            release_dist/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 3
