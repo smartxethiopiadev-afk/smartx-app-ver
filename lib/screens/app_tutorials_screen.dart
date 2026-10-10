@@ -4,8 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../services/offline_manager.dart';
-import '../widgets/youtube_video_player_dialog.dart';
-import 'fullscreen_video_player_screen.dart';
 import 'how_to_start_screen.dart';
 
 class AppTutorialsScreen extends StatefulWidget {

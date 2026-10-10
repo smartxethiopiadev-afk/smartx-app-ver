@@ -75,24 +75,24 @@ class AppVectorLogo extends StatelessWidget {
           spacing: 6,
           children: [
             Text(
-              'Smart Learn',
+              'Ethio',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: size * 0.20,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.2,
-                color: const Color(0xFF0F172A),
+                color: const Color(0xFF006837),
               ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+                  colors: [Color(0xFF006837), Color(0xFF047857)],
                 ),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'Ethiopian',
+                'Concept Center',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: size * 0.18,
                   fontWeight: FontWeight.w900,

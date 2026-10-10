@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#080E1E</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="brand_green">#006837</color>
+    <color name="brand_green_dark">#004D28</color>
+    <color name="brand_green_light">#10B981</color>
+    <color name="brand_gold">#FFD100</color>
+    <color name="brand_red">#EA2839</color>
 </resources>

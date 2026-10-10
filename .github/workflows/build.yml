@@ -1,4 +1,4 @@
-name: Smart Learn Ethiopian - CI, Code Quality & Release Pipeline
+name: Ethio Concept Center - CI, Code Quality & Release Pipeline
 
 on:
   push:
@@ -230,7 +230,7 @@ jobs:
           flutter build appbundle --release
           mkdir -p release_dist
           if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
-            cp build/app/outputs/bundle/release/app-release.aab release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab
+            cp build/app/outputs/bundle/release/app-release.aab release_dist/Ethio-Concept-Center-PlayStore-release.aab
             echo "✅ Google Play Store AAB built successfully."
           else
             echo "::error::CRITICAL: Google Play Store AAB failed to build!"
@@ -245,8 +245,8 @@ jobs:
 
           # APK 1: Phone Type 1 - Modern 64-bit Phones (ARM64-v8a)
           if [ -f build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_dist/Smart-Learn-Ethiopian-Phone-arm64-v8a.apk
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_dist/Smart-Learn-Ethiopian-arm64-v8a.apk
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_dist/Ethio-Concept-Center-Phone-arm64-v8a.apk
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release_dist/Ethio-Concept-Center-arm64-v8a.apk
             echo "✅ APK 1/3 (Phone 64-bit ARM64) generated successfully."
           else
             echo "::error::CRITICAL: app-arm64-v8a-release.apk missing!"
@@ -255,8 +255,8 @@ jobs:
 
           # APK 2: Phone Type 2 - Older / Standard 32-bit Phones (ARMeabi-v7a)
           if [ -f build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release_dist/Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk
-            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release_dist/Smart-Learn-Ethiopian-armeabi-v7a.apk
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release_dist/Ethio-Concept-Center-Phone-armeabi-v7a.apk
+            cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release_dist/Ethio-Concept-Center-armeabi-v7a.apk
             echo "✅ APK 2/3 (Phone 32-bit ARMeabi) generated successfully."
           else
             echo "::error::CRITICAL: app-armeabi-v7a-release.apk missing!"
@@ -265,8 +265,8 @@ jobs:
 
           # APK 3: Computer / PC - Laptops, Desktops & Emulators (x86_64)
           if [ -f build/app/outputs/flutter-apk/app-x86_64-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-x86_64-release.apk release_dist/Smart-Learn-Ethiopian-Computer-x86_64.apk
-            cp build/app/outputs/flutter-apk/app-x86_64-release.apk release_dist/Smart-Learn-Ethiopian-x86_64.apk
+            cp build/app/outputs/flutter-apk/app-x86_64-release.apk release_dist/Ethio-Concept-Center-Computer-x86_64.apk
+            cp build/app/outputs/flutter-apk/app-x86_64-release.apk release_dist/Ethio-Concept-Center-x86_64.apk
             echo "✅ APK 3/3 (Computer x86_64) generated successfully."
           else
             echo "::error::CRITICAL: app-x86_64-release.apk missing!"
@@ -278,7 +278,7 @@ jobs:
           echo "=== 🌐 Building Universal Full APK ==="
           flutter build apk --release
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk release_dist/Smart-Learn-Ethiopian-Universal.apk
+            cp build/app/outputs/flutter-apk/app-release.apk release_dist/Ethio-Concept-Center-Universal.apk
             echo "✅ Universal APK generated successfully."
           else
             echo "::error::CRITICAL: app-release.apk missing!"
@@ -290,11 +290,11 @@ jobs:
           echo "=== 🔍 Strict Verification: Checking All 3 APKs and AAB Files ==="
           FAILED=0
           REQUIRED_FILES=(
-            "Smart-Learn-Ethiopian-Phone-arm64-v8a.apk"
-            "Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk"
-            "Smart-Learn-Ethiopian-Computer-x86_64.apk"
-            "Smart-Learn-Ethiopian-Universal.apk"
-            "Smart-Learn-Ethiopian-PlayStore-release.aab"
+            "Ethio-Concept-Center-Phone-arm64-v8a.apk"
+            "Ethio-Concept-Center-Phone-armeabi-v7a.apk"
+            "Ethio-Concept-Center-Computer-x86_64.apk"
+            "Ethio-Concept-Center-Universal.apk"
+            "Ethio-Concept-Center-PlayStore-release.aab"
           )
           for file in "${REQUIRED_FILES[@]}"; do
             TARGET="release_dist/$file"
@@ -316,27 +316,27 @@ jobs:
       - name: Compute Cryptographic SHA-256 Checksums
         run: |
           cd release_dist
-          sha256sum Smart-Learn-Ethiopian-*.apk Smart-Learn-Ethiopian-*.aab > SHA256SUMS.txt || true
+          sha256sum Ethio-Concept-Center-*.apk Ethio-Concept-Center-*.aab > SHA256SUMS.txt || true
           cat SHA256SUMS.txt || true
 
       - name: Build Report - Publish Markdown Summary to GitHub Actions
         run: |
-          echo "### 🚀 Smart Learn Ethiopian Android & Computer Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "### 🚀 Ethio Concept Center Android & Computer Build Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "ለ 2 አይነት ስልኮች እና ለኮምፒውተር (Computer) የተዘጋጁ 3 የ APK ፋይሎች ዝርዝር፦" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| ፋይል (File Name) | የሚሰራበት መሳሪያ (Target Device) | መጠን (Size) |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          [ -f "release_dist/Smart-Learn-Ethiopian-Phone-arm64-v8a.apk" ] && echo "| \`Smart-Learn-Ethiopian-Phone-arm64-v8a.apk\` | 📱 **ስልክ አይነት 1 (Modern 64-bit Phones)** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-Phone-arm64-v8a.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
-          [ -f "release_dist/Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk" ] && echo "| \`Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk\` | 📱 **ስልክ አይነት 2 (Older 32-bit Phones)** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
-          [ -f "release_dist/Smart-Learn-Ethiopian-Computer-x86_64.apk" ] && echo "| \`Smart-Learn-Ethiopian-Computer-x86_64.apk\` | 💻 **ለኮምፒውተር (PC / Laptop / Emulators)** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-Computer-x86_64.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
-          [ -f "release_dist/Smart-Learn-Ethiopian-Universal.apk" ] && echo "| \`Smart-Learn-Ethiopian-Universal.apk\` | 🌐 **ሁሉንም ያካተተ (Universal APK)** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-Universal.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
-          [ -f "release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab" ] && echo "| \`Smart-Learn-Ethiopian-PlayStore-release.aab\` | 🛍️ **Google Play Store Bundle** | **$(ls -lh release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          [ -f "release_dist/Ethio-Concept-Center-Phone-arm64-v8a.apk" ] && echo "| \`Ethio-Concept-Center-Phone-arm64-v8a.apk\` | 📱 **ስልክ አይነት 1 (Modern 64-bit Phones)** | **$(ls -lh release_dist/Ethio-Concept-Center-Phone-arm64-v8a.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          [ -f "release_dist/Ethio-Concept-Center-Phone-armeabi-v7a.apk" ] && echo "| \`Ethio-Concept-Center-Phone-armeabi-v7a.apk\` | 📱 **ስልክ አይነት 2 (Older 32-bit Phones)** | **$(ls -lh release_dist/Ethio-Concept-Center-Phone-armeabi-v7a.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          [ -f "release_dist/Ethio-Concept-Center-Computer-x86_64.apk" ] && echo "| \`Ethio-Concept-Center-Computer-x86_64.apk\` | 💻 **ለኮምፒውተር (PC / Laptop / Emulators)** | **$(ls -lh release_dist/Ethio-Concept-Center-Computer-x86_64.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          [ -f "release_dist/Ethio-Concept-Center-Universal.apk" ] && echo "| \`Ethio-Concept-Center-Universal.apk\` | 🌐 **ሁሉንም ያካተተ (Universal APK)** | **$(ls -lh release_dist/Ethio-Concept-Center-Universal.apk | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          [ -f "release_dist/Ethio-Concept-Center-PlayStore-release.aab" ] && echo "| \`Ethio-Concept-Center-PlayStore-release.aab\` | 🛍️ **Google Play Store Bundle** | **$(ls -lh release_dist/Ethio-Concept-Center-PlayStore-release.aab | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload Artifacts to GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: Smart-Learn-Release-v1.0.${{ github.run_number }}
+          name: Ethio-Concept-Center-Release-v1.0.${{ github.run_number }}
           path: |
             release_dist/*.apk
             release_dist/*.aab
@@ -349,32 +349,32 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: release-v1.0.${{ github.run_number }}
-          name: Smart Learn Ethiopian Official Release v1.0.${{ github.run_number }}
+          name: Ethio Concept Center Official Release v1.0.${{ github.run_number }}
           body: |
-            ### 📱 Smart Learn Ethiopian (ስማርት ለርን ኢትዮጵያን) Official Build Release v1.0.${{ github.run_number }}
+            ### 📱 Ethio Concept Center (ኢትዮ ኮንሴፕት ሴንተር) Official Build Release v1.0.${{ github.run_number }}
             
-            ይህ ይፋዊ የ Smart Learn Ethiopian መተግበሪያ በ 15 የጥራት እና የደህንነት ማረጋገጫዎች አልፎ የተዘጋጀ የሪሊዝ ፋይሎች ዝርዝር ነው፦
+            ይህ ይፋዊ የ Ethio Concept Center (ኢትዮ ኮንሴፕት ሴንተር - Learn • Practice • Excel) መተግበሪያ በ 15 የጥራት እና የደህንነት ማረጋገጫዎች አልፎ የተዘጋጀ የሪሊዝ ፋይሎች ዝርዝር ነው፦
             
             #### 📱 1. ለ 2 አይነት ስልኮች (For 2 Types of Mobile Phones):
-            1. **`Smart-Learn-Ethiopian-Phone-arm64-v8a.apk`** — **ለ 1ኛው አይነት ስልክ (Modern 64-bit Phones)**፡ ለዘመናዊ ስልኮች (Samsung, Xiaomi, Tecno, Infinix, Oppo, Realme ወዘተ)። አነስተኛ መጠን ያለውና እጅግ ፈጣን።
-            2. **`Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk`** — **ለ 2ኛው አይነት ስልክ (Older 32-bit Phones)**፡ ለቀደምትና ለመካከለኛ 32-bit ስልኮች የሚስማማ።
+            1. **`Ethio-Concept-Center-Phone-arm64-v8a.apk`** — **ለ 1ኛው አይነት ስልክ (Modern 64-bit Phones)**፡ ለዘመናዊ ስልኮች (Samsung, Xiaomi, Tecno, Infinix, Oppo, Realme ወዘተ)። አነስተኛ መጠን ያለውና እጅግ ፈጣን።
+            2. **`Ethio-Concept-Center-Phone-armeabi-v7a.apk`** — **ለ 2ኛው አይነት ስልክ (Older 32-bit Phones)**፡ ለቀደምትና ለመካከለኛ 32-bit ስልኮች የሚስማማ።
             
             #### 💻 2. ለኮምፒውተር (For Computer / PC / Laptops & Emulators):
-            3. **`Smart-Learn-Ethiopian-Computer-x86_64.apk`** — **ለኮምፒውተር (PC / Laptop)**፡ በኮምፒውተር ላይ ለሚሰሩ አንድሮይድ ኢሙሌተሮች (BlueStacks, LDPlayer, Nox, MEmu)፣ ለ ChromeOS እና ለ Windows Subsystem for Android (WSA) በከፍተኛ ጥራት የሚሰራ።
+            3. **`Ethio-Concept-Center-Computer-x86_64.apk`** — **ለኮምፒውተር (PC / Laptop)**፡ በኮምፒውተር ላይ ለሚሰሩ አንድሮይድ ኢሙሌተሮች (BlueStacks, LDPlayer, Nox, MEmu)፣ ለ ChromeOS እና ለ Windows Subsystem for Android (WSA) በከፍተኛ ጥራት የሚሰራ።
             
             #### 🌐 3. ተጨማሪ ይፋዊ ፋይሎች (Universal & Play Store):
-            4. **`Smart-Learn-Ethiopian-Universal.apk`** — **ሁሉንም ያካተተ (Universal Full APK)**፡ በማንኛውም ስልክ ወይም ታብሌት ላይ የሚሰራ።
-            5. **`Smart-Learn-Ethiopian-PlayStore-release.aab`** — **Google Play Store App Bundle (.aab)**
+            4. **`Ethio-Concept-Center-Universal.apk`** — **ሁሉንም ያካተተ (Universal Full APK)**፡ በማንኛውም ስልክ ወይም ታብሌት ላይ የሚሰራ።
+            5. **`Ethio-Concept-Center-PlayStore-release.aab`** — **Google Play Store App Bundle (.aab)**
             6. **`SHA256SUMS.txt`** — የፋይሎቹ ማረጋገጫ ቁጥር (Cryptographic Checksums)
           files: |
-            release_dist/Smart-Learn-Ethiopian-Phone-arm64-v8a.apk
-            release_dist/Smart-Learn-Ethiopian-Phone-armeabi-v7a.apk
-            release_dist/Smart-Learn-Ethiopian-Computer-x86_64.apk
-            release_dist/Smart-Learn-Ethiopian-arm64-v8a.apk
-            release_dist/Smart-Learn-Ethiopian-armeabi-v7a.apk
-            release_dist/Smart-Learn-Ethiopian-x86_64.apk
-            release_dist/Smart-Learn-Ethiopian-Universal.apk
-            release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab
+            release_dist/Ethio-Concept-Center-Phone-arm64-v8a.apk
+            release_dist/Ethio-Concept-Center-Phone-armeabi-v7a.apk
+            release_dist/Ethio-Concept-Center-Computer-x86_64.apk
+            release_dist/Ethio-Concept-Center-arm64-v8a.apk
+            release_dist/Ethio-Concept-Center-armeabi-v7a.apk
+            release_dist/Ethio-Concept-Center-x86_64.apk
+            release_dist/Ethio-Concept-Center-Universal.apk
+            release_dist/Ethio-Concept-Center-PlayStore-release.aab
             release_dist/SHA256SUMS.txt
           draft: false
           prerelease: false

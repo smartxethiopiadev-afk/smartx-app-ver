@@ -348,10 +348,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
       onToggleTheme: toggleTheme,
       onToggleLanguage: toggleLanguage,
       child: MaterialApp(
-        title: 'Smart Learn Ethiopian',
+        title: 'Ethio Concept Center',
         debugShowCheckedModeBanner: false,
         
-        // Modern palette for light & dark modes with transparent splash/highlight to eliminate ugly dark touch overlays
+        // Modern palette for light & dark modes with Ethio Concept Center emerald green branding
         theme: ThemeData(
           useMaterial3: true,
           brightness: Brightness.light,
@@ -367,7 +367,7 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
             hoverColor: Colors.transparent,
           ),
           colorScheme: const ColorScheme.light(
-            primary: Color(0xFF00BFFF),
+            primary: Color(0xFF006837),
             surface: Color(0xFFF1F5F9),
             onPrimary: Colors.white,
             onSurface: Color(0xFF1E2843),
@@ -377,10 +377,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.12);
+                  return const Color(0xFF006837).withValues(alpha: 0.12);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.06);
+                  return const Color(0xFF006837).withValues(alpha: 0.06);
                 }
                 return Colors.transparent;
               }),
@@ -391,10 +391,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.12);
+                  return const Color(0xFF006837).withValues(alpha: 0.12);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.06);
+                  return const Color(0xFF006837).withValues(alpha: 0.06);
                 }
                 return Colors.transparent;
               }),
@@ -419,10 +419,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.12);
+                  return const Color(0xFF006837).withValues(alpha: 0.12);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.06);
+                  return const Color(0xFF006837).withValues(alpha: 0.06);
                 }
                 return Colors.transparent;
               }),
@@ -437,7 +437,7 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
             shadowColor: Colors.transparent,
           ),
           textTheme: const TextTheme(
-            titleLarge: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF00BFFF)),
+            titleLarge: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF006837)),
             bodyLarge: TextStyle(color: Color(0xFF42526E)),
           ),
         ),
@@ -456,7 +456,7 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
             hoverColor: Colors.transparent,
           ),
           colorScheme: const ColorScheme.dark(
-            primary: Color(0xFF00BFFF),
+            primary: Color(0xFF10B981),
             surface: Color(0xFF0F172A),
             onPrimary: Color(0xFF0F172A),
             onSurface: Color(0xFFFAFAFA),
@@ -466,10 +466,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.15);
+                  return const Color(0xFF10B981).withValues(alpha: 0.15);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.08);
+                  return const Color(0xFF10B981).withValues(alpha: 0.08);
                 }
                 return Colors.transparent;
               }),
@@ -480,10 +480,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.15);
+                  return const Color(0xFF10B981).withValues(alpha: 0.15);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.08);
+                  return const Color(0xFF10B981).withValues(alpha: 0.08);
                 }
                 return Colors.transparent;
               }),
@@ -508,10 +508,10 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
               splashFactory: NoSplash.splashFactory,
               overlayColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.pressed)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.15);
+                  return const Color(0xFF10B981).withValues(alpha: 0.15);
                 }
                 if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                  return const Color(0xFF00BFFF).withValues(alpha: 0.08);
+                  return const Color(0xFF10B981).withValues(alpha: 0.08);
                 }
                 return Colors.transparent;
               }),

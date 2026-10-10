@@ -131,8 +131,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
     'en': {
-      'title': 'Smart Learn Ethiopian',
-      'tutorial_desc': 'Watch tutorial: Getting started with Smart Learn Ethiopian',
+      'title': 'Ethio Concept Center',
+      'tutorial_desc': 'Watch tutorial: Getting started with Ethio Concept Center (Learn • Practice • Excel)',
       'explore_title': 'Explore Your Learning Path',
       'explore_sub': 'Select your grade to access courses and resources.',
       'g9_title': 'Grade 9',
@@ -166,8 +166,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'pdf_page_label': 'Page',
     },
     'am': {
-      'title': 'ስማርት ለርን ኢትዮጵያ',
-      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: በስማርት ለርን ኢትዮጵያ መተግበሪያ እንዴት እንደሚጀመር።',
+      'title': 'ኢትዮ ኮንሴፕት ሴንተር',
+      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: በኢትዮ ኮንሴፕት ሴንተር (Ethio Concept Center) መተግበሪያ እንዴት እንደሚጀመር።',
       'explore_title': 'የመማር መንገድዎን ያስሱ',
       'explore_sub': 'ኮርሶችን እና ሀብቶችን ለማግኘት ክፍልዎን ይምረጡ።',
       'g9_title': 'ክፍል 9',
