@@ -520,6 +520,18 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                                 ),
                               ),
                             ),
+                            if (task.speedText.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8.0),
+                                child: Text(
+                                  task.speedText,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF10B981),
+                                  ),
+                                ),
+                              ),
                             Text(
                               '${(task.progress * 100).toInt()}%',
                               style: GoogleFonts.plusJakartaSans(
@@ -548,8 +560,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             },
           ),
 
-          // Top Dual Switcher: Short Note & Question (Replacing old blue box)
-          _buildTopDualSwitcher(isDark, isAm, cardBg, textColor, subColor),
+          // Top Text Tabs: PDF | Quiz | Video with animated underline
+          _buildTopTextTabsBar(isDark, isAm, cardBg, textColor, subColor, borderColor),
 
           // Search Bar
           Padding(
@@ -768,40 +780,43 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
+              // 1. PURE 16:9 FULL COVER THUMBNAIL WITH TOP-RIGHT FAVORITE BUTTON
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: (!kIsWeb &&
-                        video.localThumbnailPath != null &&
-                        video.localThumbnailPath!.isNotEmpty &&
-                        File(video.localThumbnailPath!).existsSync())
-                    ? Image.file(
-                        File(video.localThumbnailPath!),
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Image.network(
-                          coverUrl,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Image.network(
-                        coverUrl,
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: themeColor,
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.smart_display_rounded,
-                            color: Colors.white,
-                            size: 44,
-                          ),
-                        ),
-                      ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    (!kIsWeb &&
+                            video.localThumbnailPath != null &&
+                            video.localThumbnailPath!.isNotEmpty &&
+                            File(video.localThumbnailPath!).existsSync())
+                        ? Image.file(
+                            File(video.localThumbnailPath!),
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm),
+                          )
+                        : (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
+                            ? Image.network(
+                                coverUrl,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm),
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return _buildOfflineVideoCoverBanner(video, themeColor, isAm);
+                                },
+                              )
+                            : _buildOfflineVideoCoverBanner(video, themeColor, isAm),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: _buildFavoriteIconWidget(video.id),
+                    ),
+                  ],
+                ),
               ),
 
               // 2. Clean Footer with Metadata, Delete & Prominent "Continue" Button
@@ -952,165 +967,72 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     );
   }
 
-  Widget _buildTopDualSwitcher(bool isDark, bool isAm, Color cardBg, Color textColor, Color subColor) {
-    final activeIndex = _tabController.index;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Row(
+  Widget _buildOfflineVideoCoverBanner(VideoModel video, Color themeColor, bool isAm) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            themeColor,
+            const Color(0xFF0F172A),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          // 1. Short Note Card
-          Expanded(
-            child: InkWell(
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              onTap: () {
-                _tabController.animateTo(0);
-                setState(() {});
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: activeIndex == 0
-                      ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF))
-                      : cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: activeIndex == 0 ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                    width: activeIndex == 0 ? 2 : 1,
-                  ),
-                  boxShadow: activeIndex == 0
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.16),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          )
-                        ]
-                      : [],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: activeIndex == 0
-                            ? const Color(0xFF2563EB)
-                            : (isDark ? Colors.white12 : const Color(0xFFF1F5F9)),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.picture_as_pdf_rounded,
-                        color: activeIndex == 0 ? Colors.white : subColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isAm ? 'የወረዱ ፒዲኤፎች' : 'Saved PDFs',
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: activeIndex == 0 ? const Color(0xFF2563EB) : textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_allPdfs.length} ${isAm ? "ፒዲኤፎች" : "PDFs"}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          Positioned(
+            right: -10,
+            bottom: -10,
+            child: Icon(
+              Icons.smart_display_rounded,
+              size: 110,
+              color: Colors.white.withValues(alpha: 0.12),
             ),
           ),
-          const SizedBox(width: 12),
-
-          // 2. Question Card
-          Expanded(
-            child: InkWell(
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              onTap: () {
-                _tabController.animateTo(1);
-                setState(() {});
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: activeIndex == 1
-                      ? (isDark ? const Color(0xFF4C1D95).withValues(alpha: 0.4) : const Color(0xFFFAF5FF))
-                      : cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: activeIndex == 1 ? const Color(0xFF9333EA) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                    width: activeIndex == 1 ? 2 : 1,
-                  ),
-                  boxShadow: activeIndex == 1
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF9333EA).withValues(alpha: 0.16),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          )
-                        ]
-                      : [],
-                ),
-                child: Row(
+          Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: activeIndex == 1
-                            ? const Color(0xFF9333EA)
-                            : (isDark ? Colors.white12 : const Color(0xFFF1F5F9)),
-                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(5),
                       ),
-                      child: Icon(
-                        Icons.offline_bolt_rounded,
-                        color: activeIndex == 1 ? Colors.white : subColor,
-                        size: 20,
+                      child: Text(
+                        video.grade > 0 ? (isAm ? '${video.grade}ኛ ክፍል' : 'GRADE ${video.grade}') : video.subject,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          const Icon(Icons.offline_pin_rounded, color: Color(0xFF10B981), size: 11),
+                          const SizedBox(width: 3),
                           Text(
-                            isAm ? 'የወረዱ ፈተናዎች' : 'Offline Quizzes',
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 13,
+                            isAm ? 'ወርዷል' : 'DOWNLOADED',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              color: activeIndex == 1 ? const Color(0xFF9333EA) : textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_allQuestionPkgs.length} ${isAm ? "ፈተናዎች" : "Quizzes"}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
                             ),
                           ),
                         ],
@@ -1118,98 +1040,180 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // 3. Saved Videos Card
-          Expanded(
-            child: InkWell(
-              splashColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              onTap: () {
-                _tabController.animateTo(2);
-                setState(() {});
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                decoration: BoxDecoration(
-                  color: activeIndex == 2
-                      ? (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.4) : const Color(0xFFFEF2F2))
-                      : cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: activeIndex == 2
-                        ? const Color(0xFFEF4444)
-                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                    width: activeIndex == 2 ? 2 : 1,
+                Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
                   ),
-                  boxShadow: activeIndex == 2
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.16),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          )
-                        ]
-                      : [],
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: activeIndex == 2
-                            ? const Color(0xFFEF4444)
-                            : (isDark ? Colors.white12 : const Color(0xFFF1F5F9)),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.smart_display_rounded,
-                        color: activeIndex == 2 ? Colors.white : subColor,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isAm ? 'ቪዲዮዎች' : 'Videos',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: activeIndex == 2 ? const Color(0xFFEF4444) : textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_allVideos.length} ${isAm ? "ቪዲዮ" : "Saved"}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTopTextTabsBar(
+    bool isDark,
+    bool isAm,
+    Color cardBg,
+    Color textColor,
+    Color subColor,
+    Color borderColor,
+  ) {
+    final activeIndex = _tabController.index;
+
+    final tabs = [
+      {
+        'title': isAm ? 'ፒዲኤፍ (PDF)' : 'PDF Notes',
+        'count': _allPdfs.length,
+        'icon': Icons.picture_as_pdf_rounded,
+        'color': const Color(0xFF2563EB),
+      },
+      {
+        'title': isAm ? 'ፈተናዎች (Quiz)' : 'Quizzes',
+        'count': _allQuestionPkgs.length,
+        'icon': Icons.offline_bolt_rounded,
+        'color': const Color(0xFF9333EA),
+      },
+      {
+        'title': isAm ? 'ቪዲዮዎች (Video)' : 'Videos',
+        'count': _allVideos.length,
+        'icon': Icons.smart_display_rounded,
+        'color': const Color(0xFF0284C7),
+      },
+    ];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: List.generate(tabs.length, (index) {
+          final tab = tabs[index];
+          final bool isSelected = activeIndex == index;
+          final Color tabColor = tab['color'] as Color;
+
+          return Expanded(
+            child: InkWell(
+              onTap: () {
+                _tabController.animateTo(index);
+                setState(() {});
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          tab['icon'] as IconData,
+                          size: 15,
+                          color: isSelected ? tabColor : subColor,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            tab['title'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12.5,
+                              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                              color: isSelected ? tabColor : textColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? tabColor.withValues(alpha: 0.15)
+                                : (isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${tab['count']}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: isSelected ? tabColor : subColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    // Animated Underline Indicator
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      height: 3,
+                      width: isSelected ? 48 : 0,
+                      decoration: BoxDecoration(
+                        color: isSelected ? tabColor : Colors.transparent,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildFavoriteIconWidget(String videoId) {
+    final bool isFav = OfflineManager.isVideoFavoriteSync(videoId);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () async {
+          await OfflineManager.toggleFavoriteVideo(videoId);
+          if (mounted) setState(() {});
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.3),
+              width: 0.8,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            size: 16,
+            color: isFav ? const Color(0xFFEF4444) : Colors.white,
+          ),
+        ),
       ),
     );
   }

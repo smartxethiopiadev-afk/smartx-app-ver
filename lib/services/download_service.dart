@@ -35,6 +35,7 @@ class DownloadTaskState {
   final String? errorMessage;
   final int bytesReceived;
   final int totalBytes;
+  final String speedText;
 
   DownloadTaskState({
     required this.taskId,
@@ -48,6 +49,7 @@ class DownloadTaskState {
     this.errorMessage,
     this.bytesReceived = 0,
     this.totalBytes = 0,
+    this.speedText = '',
   });
 
   DownloadTaskState copyWith({
@@ -56,6 +58,7 @@ class DownloadTaskState {
     String? errorMessage,
     int? bytesReceived,
     int? totalBytes,
+    String? speedText,
   }) {
     return DownloadTaskState(
       taskId: taskId,
@@ -69,6 +72,7 @@ class DownloadTaskState {
       errorMessage: errorMessage ?? this.errorMessage,
       bytesReceived: bytesReceived ?? this.bytesReceived,
       totalBytes: totalBytes ?? this.totalBytes,
+      speedText: speedText ?? this.speedText,
     );
   }
 }
@@ -144,15 +148,36 @@ class DownloadService {
       status: DownloadStatus.downloading,
     ));
 
+    int lastTime = DateTime.now().millisecondsSinceEpoch;
+    int lastReceived = 0;
+    String currentSpeed = '';
+
     try {
       final savedVideo = await VideoService.downloadVideo(
         video: video,
         onProgress: (progress, received, total) {
+          final now = DateTime.now().millisecondsSinceEpoch;
+          final timeDelta = (now - lastTime) / 1000.0;
+          if (timeDelta >= 0.25 && received > lastReceived) {
+            final bytesDelta = received - lastReceived;
+            final bps = bytesDelta / timeDelta;
+            if (bps >= 1024 * 1024) {
+              currentSpeed = '${(bps / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+            } else if (bps >= 1024) {
+              currentSpeed = '${(bps / 1024).toStringAsFixed(0)} KB/s';
+            } else {
+              currentSpeed = '${bps.toStringAsFixed(0)} B/s';
+            }
+            lastTime = now;
+            lastReceived = received;
+          }
+
           if (_activeTasks.containsKey(taskId)) {
             _updateTask(_activeTasks[taskId]!.copyWith(
               progress: progress.clamp(0.05, 0.99),
               bytesReceived: received,
               totalBytes: total,
+              speedText: currentSpeed,
             ));
           }
           if (onProgress != null) {

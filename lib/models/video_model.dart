@@ -20,6 +20,7 @@ class VideoModel {
   final String? localFilePath;
   final String? localThumbnailPath;
   final int? fileSize;
+  final bool isFavorite;
 
   VideoModel({
     required this.id,
@@ -41,6 +42,7 @@ class VideoModel {
     this.localFilePath,
     this.localThumbnailPath,
     this.fileSize,
+    this.isFavorite = false,
   });
 
   factory VideoModel.fromJson(Map<String, dynamic> json) {
@@ -108,6 +110,9 @@ class VideoModel {
       fileSize: json['file_size'] is int
           ? json['file_size']
           : int.tryParse(json['file_size']?.toString() ?? ''),
+      isFavorite: json['is_favorite'] == true ||
+          json['isFavorite'] == true ||
+          (json['favorite'] == true),
     );
   }
 
@@ -131,6 +136,7 @@ class VideoModel {
       'local_file_path': localFilePath,
       'local_thumbnail_path': localThumbnailPath,
       'file_size': fileSize,
+      'is_favorite': isFavorite,
     };
   }
 
@@ -154,6 +160,7 @@ class VideoModel {
     String? localFilePath,
     String? localThumbnailPath,
     int? fileSize,
+    bool? isFavorite,
   }) {
     return VideoModel(
       id: id ?? this.id,
@@ -175,6 +182,7 @@ class VideoModel {
       localFilePath: localFilePath ?? this.localFilePath,
       localThumbnailPath: localThumbnailPath ?? this.localThumbnailPath,
       fileSize: fileSize ?? this.fileSize,
+      isFavorite: isFavorite ?? this.isFavorite,
     );
   }
 
@@ -217,7 +225,9 @@ class VideoModel {
     return '';
   }
 
-  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`) or local cache
+  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`) or local cache.
+  /// When offline or unavailable, returns empty string so UI displays "Failed to load / Field loading"
+  /// without injecting random sample stock images.
   String get effectiveCoverUrl {
     if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
       return localThumbnailPath!;
@@ -225,7 +235,10 @@ class VideoModel {
     if (coverImageUrl != null && coverImageUrl!.isNotEmpty) {
       return coverImageUrl!;
     }
-    return thumbnailUrl;
+    if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
+      return customThumbnailUrl!;
+    }
+    return '';
   }
 
   /// Returns the best available thumbnail (prioritizing local offline thumbnail if downloaded)
@@ -240,20 +253,10 @@ class VideoModel {
       return coverImageUrl!;
     }
     String yid = youtubeVideoId;
-    if (yid.isEmpty && videoUrl != null && videoUrl!.isNotEmpty) {
-      final RegExp regExp = RegExp(
-        r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
-        caseSensitive: false,
-      );
-      final match = regExp.firstMatch(videoUrl!);
-      if (match != null && match.groupCount >= 1) {
-        yid = match.group(1) ?? '';
-      }
-    }
     if (yid.isNotEmpty) {
       return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
-    return defaultSubjectCoverUrl(subject);
+    return '';
   }
 
   /// Returns the local offline file path if downloaded, otherwise the stream URL

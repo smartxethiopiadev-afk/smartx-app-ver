@@ -208,7 +208,7 @@ class VideoService {
   static Future<Map<String, String>> fetchSubjectCoverUrls({required int grade}) async {
     final Map<String, String> covers = {};
     for (final s in getSubjectsForGrade(grade)) {
-      covers[s] = VideoModel.defaultSubjectCoverUrl(s);
+      covers[s] = '';
     }
 
     final bool hasConn = await OfflineManager.isNetworkAvailable();
@@ -328,12 +328,6 @@ class VideoService {
 
     final List<VideoModel> results = [];
 
-    const List<String> sampleMp4Streams = [
-      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
-    ];
 
     final Map<String, List<Map<String, String>>> subjectLessons = {
       'Mathematics': [
@@ -602,7 +596,6 @@ class VideoService {
           final videoId = 'vid_g${grade}_${s.toLowerCase()}_u${u}_p$p';
           final titlePrefix = 'Unit $u Part $p:';
           final fullTitle = '$titlePrefix ${lessonInfo['title']}';
-          final streamMp4 = sampleMp4Streams[(orderCounter - 1) % sampleMp4Streams.length];
           final thumbImg = lessonInfo['thumb'] ?? subjectCover;
 
           results.add(
@@ -614,7 +607,7 @@ class VideoService {
               partNumber: p,
               title: fullTitle,
               description: lessonInfo['desc'],
-              videoUrl: streamMp4,
+              videoUrl: null, // Strictly from database/Supabase storage
               customThumbnailUrl: thumbImg,
               coverImageUrl: subjectCover,
               youtubeVideoId: '',

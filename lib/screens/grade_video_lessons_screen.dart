@@ -712,7 +712,17 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
             onTap: () => _playVideo(video, unitVideos: unitVideos),
             child: AspectRatio(
               aspectRatio: 16 / 9,
-              child: _buildThumbnailImage(video, isLight, isAm, subColor),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildThumbnailImage(video, isLight, isAm, subColor),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: _buildFavoriteIconWidget(video.id),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -930,17 +940,60 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school_rounded, size: 26, color: Colors.white54),
-            const SizedBox(height: 2),
+            const Icon(Icons.wifi_off_rounded, size: 22, color: Colors.white54),
+            const SizedBox(height: 4),
             Text(
-              video.subject,
+              isLight ? 'ምስሉን መጫን አልተቻለም' : 'ምስሉን መጫን አልተቻለም (Field loading)',
               style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${video.subject} • ${video.title}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFavoriteIconWidget(String videoId) {
+    final bool isFav = OfflineManager.isVideoFavoriteSync(videoId);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () async {
+          await OfflineManager.toggleFavoriteVideo(videoId);
+          if (mounted) setState(() {});
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.3),
+              width: 0.8,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            size: 16,
+            color: isFav ? const Color(0xFFEF4444) : Colors.white,
+          ),
         ),
       ),
     );

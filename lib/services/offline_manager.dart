@@ -1358,6 +1358,67 @@ class OfflineManager {
       await prefs.setStringList('offline_video_ids', list);
       _notifyListeners();
     } catch (_) {}
+  // --- FAVORITE VIDEOS MANAGEMENT ---
+  static final Set<String> _favoriteVideoIds = <String>{};
+  static bool _favoritesLoaded = false;
+
+  static Future<Set<String>> getFavoriteVideoIds() async {
+    if (!_favoritesLoaded) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final list = prefs.getStringList('favorite_video_ids') ?? [];
+        _favoriteVideoIds.addAll(list);
+        _favoritesLoaded = true;
+      } catch (_) {}
+    }
+    return Set<String>.from(_favoriteVideoIds);
+  }
+
+  static bool isVideoFavoriteSync(String videoId) {
+    return _favoriteVideoIds.contains(videoId);
+  }
+
+  static Future<bool> isVideoFavorite(String videoId) async {
+    await getFavoriteVideoIds();
+    return _favoriteVideoIds.contains(videoId);
+  }
+
+  static Future<bool> toggleFavoriteVideo(String videoId) async {
+    await getFavoriteVideoIds();
+    final bool willBeFav = !_favoriteVideoIds.contains(videoId);
+    if (willBeFav) {
+      _favoriteVideoIds.add(videoId);
+    } else {
+      _favoriteVideoIds.remove(videoId);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('favorite_video_ids', _favoriteVideoIds.toList());
+    } catch (_) {}
+    _syncFavoriteToSupabase(videoId, willBeFav);
+    _notifyListeners();
+    return willBeFav;
+  }
+
+  static void _syncFavoriteToSupabase(String videoId, bool isFav) async {
+    try {
+      final hasConn = await isNetworkAvailable();
+      if (!hasConn) return;
+      final phone = await SubscriptionService.getSavedPhoneNumber();
+      if (phone == null || phone.isEmpty) return;
+      if (isFav) {
+        await Supabase.instance.client.from('video_favorites').upsert({
+          'user_phone': phone,
+          'video_id': videoId,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } else {
+        await Supabase.instance.client
+            .from('video_favorites')
+            .delete()
+            .match({'user_phone': phone, 'video_id': videoId});
+      }
+    } catch (_) {}
   }
 
   /// Caches the tutorial and motivation video list from database for instant offline access
