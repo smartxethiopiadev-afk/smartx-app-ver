@@ -33,7 +33,7 @@ class VideoService {
       subject: 'Tutorial',
       unitNumber: 1,
       partNumber: 1,
-      title: 'Smart Learn Ethiopian - የመተግበሪያ አጠቃቀም መመሪያ',
+      title: 'Ethio Concept Center - የመተግበሪያ አጠቃቀም መመሪያ',
       videoUrl: null,
       storagePath: null,
       customThumbnailUrl: '',
@@ -93,6 +93,57 @@ class VideoService {
       durationText: 'Coming Soon',
       orderIndex: 0,
     );
+  }
+
+  /// Fetches price plan info and payment details directly from `app_tutorials` table.
+  /// Looks for the row with `price_plan_html` or the primary tutorial row.
+  static Future<Map<String, dynamic>> fetchPricePlanInfo() async {
+    final bool hasConn = await OfflineManager.isNetworkAvailable();
+    if (hasConn) {
+      try {
+        final resp = await _supabase
+            .from('app_tutorials')
+            .select('*')
+            .not('price_plan_html', 'is', null)
+            .limit(1)
+            .maybeSingle();
+
+        if (resp != null) {
+          return {
+            'html': resp['price_plan_html']?.toString() ?? '',
+            'bank_info': resp['bank_account_info']?.toString() ?? '',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+          };
+        }
+      } catch (e) {
+        debugPrint('[VideoService] fetchPricePlanInfo specific query: $e');
+      }
+
+      // Try general first tutorial row
+      try {
+        final resp = await _supabase
+            .from('app_tutorials')
+            .select('*')
+            .limit(1)
+            .maybeSingle();
+
+        if (resp != null) {
+          return {
+            'html': resp['price_plan_html']?.toString() ?? '',
+            'bank_info': resp['bank_account_info']?.toString() ?? '',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+          };
+        }
+      } catch (e) {
+        debugPrint('[VideoService] fetchPricePlanInfo fallback query: $e');
+      }
+    }
+
+    return {
+      'html': '',
+      'bank_info': 'CBE Bank: 1000297614234 (Habtamu Yifiru)\nTelebirr: 0900297614 (Habtamu Yifiru)\nAwash Bank: 01425112345600 (Habtamu Yifiru)',
+      'telegram_url': 'https://t.me/habtamuyifiru',
+    };
   }
 
   /// Fetches list of tutorial and motivation videos from database (`app_tutorials`).

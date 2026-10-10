@@ -16,7 +16,7 @@ import 'quiz_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/subscription_service.dart';
-import '../widgets/app_video_popup_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_selection_dialogs.dart';
 import '../data/curriculum_units.dart';
 
@@ -137,16 +137,16 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       return;
     }
 
-    // Show In-Place Video Pop-Up Dialog with Verify & Upgrade + Telegram buttons
-    AppVideoPopupDialog.show(
+    // Show 4-Action Locked Unit Paywall Action Hub
+    LockedUnitPaywallDialog.show(
       context,
       grade: widget.grade,
       subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
       unitNumber: activeUnitNum,
-      customTitle: '🎬 Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
+      customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
       customSubtitle: widget.languageCode == 'am'
-          ? 'ይህ ምዕራፍ የተቆለፈ ነው። ቪዲዮውን ይመልከቱ ወይም አካውንትዎን ያሻሽሉ።'
-          : 'This unit is locked. Watch overview video or upgrade your account.',
+          ? 'ይህ ምዕራፍ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
+          : 'This unit is locked. Select one of the options below to unlock and continue:',
       languageCode: widget.languageCode,
       isDarkMode: AppStateProvider.of(context).isDarkMode,
       onUnlocked: () {

@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
     video_url TEXT, -- Direct MP4 URL for playback & offline caching
     storage_path TEXT, -- Storage path if stored in Supabase storage bucket
     thumbnail_url TEXT, -- Direct Image URL
+    price_plan_html TEXT, -- Dynamic HTML/CSS formatted pricing plan table & packages
+    bank_account_info TEXT, -- Bank account numbers (CBE, Telebirr, Awash, etc.) for easy copying
+    telegram_admin_url TEXT, -- Telegram Admin direct link for receipt submissions
     duration_text TEXT NOT NULL DEFAULT '5 mins',
     order_index INTEGER NOT NULL DEFAULT 1,
     is_downloadable BOOLEAN NOT NULL DEFAULT true,
@@ -90,6 +93,9 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
 
 ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS cover_image_url TEXT;
 ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS price_plan_html TEXT;
+ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS bank_account_info TEXT;
+ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS telegram_admin_url TEXT;
 
 -- Indexes for tutorial video types
 CREATE INDEX IF NOT EXISTS idx_app_tutorials_type ON public.app_tutorials (video_type);
@@ -113,7 +119,7 @@ CREATE POLICY "Allow Student Registration and Login" ON public.students
 -- ==============================================================================
 -- 6. SAMPLE SEED DATA: app_tutorials (Direct MP4 Videos)
 -- ==============================================================================
-INSERT INTO public.app_tutorials (id, title, video_type, video_url, thumbnail_url, duration_text, order_index, is_downloadable)
+INSERT INTO public.app_tutorials (id, title, video_type, video_url, thumbnail_url, duration_text, order_index, is_downloadable, price_plan_html, bank_account_info, telegram_admin_url)
 VALUES 
 (
     'tut_how_to_start_01',
@@ -123,7 +129,10 @@ VALUES
     'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
     '4 mins',
     1,
-    true
+    true,
+    '<div class="pricing-card"><div class="badge">🔥 Popular Choice</div><h2 class="plan-title">ሙሉ የትምህርት ጥቅል (Complete Grade Pack)</h2><p class="price">499 ETB <span class="period">/ አመት (Full Year)</span></p><ul class="features"><li>✓ ሁሉንም ቪዲዮዎች ያካትታል (All Video Lessons)</li><li>✓ 100% ከመስመር ውጭ ማውረድ (Full Offline Download)</li><li>✓ የፈተና ጥያቄዎች እና ማብራሪያ (Full Exam Model Qs)</li><li>✓ አጠቃላይ ማስታወሻዎች (Comprehensive Unit Notes)</li></ul><div class="note">ክፍያ ከፈጸሙ በኋላ ደረሰኙን በቴሌግራም በመላክ በደቂቃዎች ውስጥ አገልግሎቱን ያግኙ!</div></div>',
+    'CBE Bank: 1000297614234 (Habtamu Yifiru)\nTelebirr: 0900297614 (Habtamu Yifiru)\nAwash Bank: 01425112345600 (Habtamu Yifiru)',
+    'https://t.me/habtamuyifiru'
 ),
 (
     'tut_motivation_01',
@@ -133,7 +142,10 @@ VALUES
     'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800&auto=format&fit=crop&q=80',
     '6 mins',
     2,
-    true
+    true,
+    NULL,
+    NULL,
+    'https://t.me/habtamuyifiru'
 ),
 (
     'tut_offline_hub_01',
@@ -143,7 +155,10 @@ VALUES
     'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop&q=80',
     '5 mins',
     3,
-    true
+    true,
+    NULL,
+    NULL,
+    'https://t.me/habtamuyifiru'
 ),
 (
     'tut_cheat_cards_01',
@@ -153,13 +168,19 @@ VALUES
     'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&auto=format&fit=crop&q=80',
     '3 mins',
     4,
-    true
+    true,
+    NULL,
+    NULL,
+    'https://t.me/habtamuyifiru'
 )
 ON CONFLICT (id) DO UPDATE SET
     title = EXCLUDED.title,
     video_type = EXCLUDED.video_type,
     video_url = EXCLUDED.video_url,
     thumbnail_url = EXCLUDED.thumbnail_url,
+    price_plan_html = COALESCE(EXCLUDED.price_plan_html, public.app_tutorials.price_plan_html),
+    bank_account_info = COALESCE(EXCLUDED.bank_account_info, public.app_tutorials.bank_account_info),
+    telegram_admin_url = COALESCE(EXCLUDED.telegram_admin_url, public.app_tutorials.telegram_admin_url),
     updated_at = timezone('utc'::text, now());
 
 -- ==============================================================================

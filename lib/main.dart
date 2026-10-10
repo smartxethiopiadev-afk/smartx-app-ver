@@ -348,7 +348,7 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
       onToggleTheme: toggleTheme,
       onToggleLanguage: toggleLanguage,
       child: MaterialApp(
-        title: 'Smart Learn Ethiopian',
+        title: 'Ethio Concept Center',
         debugShowCheckedModeBanner: false,
         
         // Modern palette for light & dark modes with transparent splash/highlight to eliminate ugly dark touch overlays

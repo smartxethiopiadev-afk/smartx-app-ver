@@ -1,4 +1,4 @@
-name: Smart Learn Ethiopian - CI, Code Quality & Release Pipeline
+name: Ethio Concept Center - CI, Code Quality & Release Pipeline
 
 on:
   push:

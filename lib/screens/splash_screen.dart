@@ -72,10 +72,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   // Sequential message items for dynamic animation
   final List<Map<String, dynamic>> _educationalMessages = [
     {
-      'badge': 'SMART LEARN ETHIOPIAN',
-      'badgeAm': 'ስማርት ለርን ኢትዮጵያን',
-      'title': 'Smart Learn Ethiopian',
-      'titleAm': 'ስማርት ለርን ኢትዮጵያን',
+      'badge': 'ETHIO CONCEPT CENTER',
+      'badgeAm': 'ኢትዮ ኮንሰፕት ሴንተር',
+      'title': 'Ethio Concept Center',
+      'titleAm': 'ኢትዮ ኮንሰፕት ሴንተር',
       'subtitle': 'Comprehensive Ethiopian High School Curriculum Platform',
       'subtitleAm': 'የኢትዮጵያ ሁለተኛ ደረጃ ትምህርት እና የፈተና ዝግጅት መድረክ',
       'accent': const Color(0xFF38BDF8),

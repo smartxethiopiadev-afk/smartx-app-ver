@@ -21,6 +21,9 @@ class VideoModel {
   final String? localThumbnailPath;
   final int? fileSize;
   final bool isFavorite;
+  final String? pricePlanHtml;
+  final String? bankAccountInfo;
+  final String? telegramAdminUrl;
 
   VideoModel({
     required this.id,
@@ -43,6 +46,9 @@ class VideoModel {
     this.localThumbnailPath,
     this.fileSize,
     this.isFavorite = false,
+    this.pricePlanHtml,
+    this.bankAccountInfo,
+    this.telegramAdminUrl,
   });
 
   factory VideoModel.fromJson(Map<String, dynamic> json) {
@@ -113,6 +119,9 @@ class VideoModel {
       isFavorite: json['is_favorite'] == true ||
           json['isFavorite'] == true ||
           (json['favorite'] == true),
+      pricePlanHtml: json['price_plan_html']?.toString() ?? json['pricePlanHtml']?.toString(),
+      bankAccountInfo: json['bank_account_info']?.toString() ?? json['bankAccountInfo']?.toString(),
+      telegramAdminUrl: json['telegram_admin_url']?.toString() ?? json['telegramAdminUrl']?.toString(),
     );
   }
 
@@ -137,6 +146,9 @@ class VideoModel {
       'local_thumbnail_path': localThumbnailPath,
       'file_size': fileSize,
       'is_favorite': isFavorite,
+      'price_plan_html': pricePlanHtml,
+      'bank_account_info': bankAccountInfo,
+      'telegram_admin_url': telegramAdminUrl,
     };
   }
 
