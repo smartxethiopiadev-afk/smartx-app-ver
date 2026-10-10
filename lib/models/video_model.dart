@@ -10,6 +10,7 @@ class VideoModel {
   final String? videoUrl;
   final String? storagePath;
   final String? customThumbnailUrl;
+  final String? coverImageUrl;
   final String youtubeVideoId;
   final String? durationText;
   final String? description;
@@ -17,6 +18,7 @@ class VideoModel {
   final DateTime? createdAt;
   final String videoType;
   final String? localFilePath;
+  final String? localThumbnailPath;
   final int? fileSize;
 
   VideoModel({
@@ -30,20 +32,29 @@ class VideoModel {
     this.videoUrl,
     this.storagePath,
     this.customThumbnailUrl,
+    this.coverImageUrl,
     this.youtubeVideoId = '',
     this.durationText,
     this.orderIndex = 1,
     this.createdAt,
     this.videoType = 'how_to_start',
     this.localFilePath,
+    this.localThumbnailPath,
     this.fileSize,
   });
 
   factory VideoModel.fromJson(Map<String, dynamic> json) {
     final String ytid = json['youtube_video_id']?.toString() ?? '';
     final String? sPath = json['storage_path']?.toString();
-    String? vUrl = json['video_url']?.toString() ?? json['direct_video_url']?.toString() ?? json['hls_url']?.toString();
-    final String? tUrl = json['thumbnail_url']?.toString() ?? json['custom_thumbnail_url']?.toString();
+    String? vUrl = json['video_url']?.toString() ??
+        json['direct_video_url']?.toString() ??
+        json['hls_url']?.toString();
+    final String? cUrl = json['cover_image_url']?.toString() ??
+        json['subject_cover_url']?.toString() ??
+        json['banner_url']?.toString();
+    final String? tUrl = json['thumbnail_url']?.toString() ??
+        json['custom_thumbnail_url']?.toString() ??
+        cUrl;
 
     // If videoUrl is empty but storage_path exists in Supabase Storage
     if ((vUrl == null || vUrl.isEmpty) && sPath != null && sPath.isNotEmpty) {
@@ -82,6 +93,7 @@ class VideoModel {
       videoUrl: vUrl,
       storagePath: sPath,
       customThumbnailUrl: tUrl,
+      coverImageUrl: cUrl ?? tUrl,
       youtubeVideoId: ytid,
       durationText: json['duration_text']?.toString() ?? '15 mins',
       orderIndex: json['order_index'] is int
@@ -92,6 +104,7 @@ class VideoModel {
           : null,
       videoType: parsedType,
       localFilePath: json['local_file_path']?.toString() ?? json['localPath']?.toString(),
+      localThumbnailPath: json['local_thumbnail_path']?.toString() ?? json['localThumbnailPath']?.toString(),
       fileSize: json['file_size'] is int
           ? json['file_size']
           : int.tryParse(json['file_size']?.toString() ?? ''),
@@ -110,11 +123,13 @@ class VideoModel {
       'video_url': videoUrl,
       'storage_path': storagePath,
       'thumbnail_url': customThumbnailUrl,
+      'cover_image_url': coverImageUrl ?? customThumbnailUrl,
       'youtube_video_id': youtubeVideoId,
       'duration_text': durationText,
       'order_index': orderIndex,
       'video_type': videoType,
       'local_file_path': localFilePath,
+      'local_thumbnail_path': localThumbnailPath,
       'file_size': fileSize,
     };
   }
@@ -130,12 +145,14 @@ class VideoModel {
     String? videoUrl,
     String? storagePath,
     String? customThumbnailUrl,
+    String? coverImageUrl,
     String? youtubeVideoId,
     String? durationText,
     int? orderIndex,
     DateTime? createdAt,
     String? videoType,
     String? localFilePath,
+    String? localThumbnailPath,
     int? fileSize,
   }) {
     return VideoModel(
@@ -149,12 +166,14 @@ class VideoModel {
       videoUrl: videoUrl ?? this.videoUrl,
       storagePath: storagePath ?? this.storagePath,
       customThumbnailUrl: customThumbnailUrl ?? this.customThumbnailUrl,
+      coverImageUrl: coverImageUrl ?? this.coverImageUrl,
       youtubeVideoId: youtubeVideoId ?? this.youtubeVideoId,
       durationText: durationText ?? this.durationText,
       orderIndex: orderIndex ?? this.orderIndex,
       createdAt: createdAt ?? this.createdAt,
       videoType: videoType ?? this.videoType,
       localFilePath: localFilePath ?? this.localFilePath,
+      localThumbnailPath: localThumbnailPath ?? this.localThumbnailPath,
       fileSize: fileSize ?? this.fileSize,
     );
   }
@@ -181,7 +200,9 @@ class VideoModel {
   bool get isUnlocked => unitNumber <= 1;
 
   /// Returns true if this video has a direct secure streaming URL (MP4, HLS, Supabase Storage)
-  bool get hasDirectStream => (videoUrl != null && videoUrl!.isNotEmpty) || (storagePath != null && storagePath!.isNotEmpty);
+  bool get hasDirectStream =>
+      (videoUrl != null && videoUrl!.isNotEmpty) ||
+      (storagePath != null && storagePath!.isNotEmpty);
 
   /// Returns the streaming URL, resolving Supabase Storage bucket if necessary
   String get streamUrl {
@@ -196,10 +217,27 @@ class VideoModel {
     return '';
   }
 
-  /// Returns the best available thumbnail
+  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`) or local cache
+  String get effectiveCoverUrl {
+    if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
+      return localThumbnailPath!;
+    }
+    if (coverImageUrl != null && coverImageUrl!.isNotEmpty) {
+      return coverImageUrl!;
+    }
+    return thumbnailUrl;
+  }
+
+  /// Returns the best available thumbnail (prioritizing local offline thumbnail if downloaded)
   String get thumbnailUrl {
+    if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
+      return localThumbnailPath!;
+    }
     if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
       return customThumbnailUrl!;
+    }
+    if (coverImageUrl != null && coverImageUrl!.isNotEmpty) {
+      return coverImageUrl!;
     }
     String yid = youtubeVideoId;
     if (yid.isEmpty && videoUrl != null && videoUrl!.isNotEmpty) {
@@ -215,6 +253,48 @@ class VideoModel {
     if (yid.isNotEmpty) {
       return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
-    return '';
+    return defaultSubjectCoverUrl(subject);
+  }
+
+  /// Curated high-resolution 16:9 cover images per subject when database cover_image_url is not yet set
+  static String defaultSubjectCoverUrl(String subjectName) {
+    final s = subjectName.toLowerCase();
+    if (s.contains('math')) {
+      return 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('phys')) {
+      return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('chem')) {
+      return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('bio')) {
+      return 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('civ')) {
+      return 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('eng')) {
+      return 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('agri')) {
+      return 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('econ')) {
+      return 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('geog') || s.contains('geo')) {
+      return 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('hist')) {
+      return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('ict') || s.contains('comp')) {
+      return 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (s.contains('motiv') || s.contains('ሞራል')) {
+      return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
+    }
+    return 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=1200&auto=format&fit=crop&q=85';
   }
 }

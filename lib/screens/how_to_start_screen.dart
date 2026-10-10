@@ -1,12 +1,14 @@
-// ignore_for_file: deprecated_member_use, unused_field
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import '../models/video_model.dart';
+import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/video_service.dart';
 
@@ -335,8 +337,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     });
 
     try {
-      final downloaded = await OfflineManager.downloadAndSaveVideo(
-        _currentVideo,
+      final downloaded = await DownloadService.downloadVideo(
+        video: _currentVideo,
         onProgress: (p, _, __) {
           if (mounted) setState(() => _downloadProgress = p);
         },
@@ -1027,7 +1029,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     );
   }
 
-  /// 16:9 Aspect Ratio Editorial Card for Related Guides
+  /// 16:9 Aspect Ratio Zero-Shadow Cover Card for Related Guides with Continue button
   Widget _buildRelatedVideoCard({
     required VideoModel rel,
     required Color surfaceColor,
@@ -1040,81 +1042,131 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   }) {
     final bool isRelMotivation = rel.isMotivation;
     final Color relBadgeColor = isRelMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
-    final String thumbUrl = rel.thumbnailUrl;
+    final String thumbUrl = rel.effectiveCoverUrl;
 
-    return Material(
-      color: surfaceColor,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: () => _switchVideo(rel),
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor),
-          ),
-          child: Row(
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _switchVideo(rel),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 16:9 Thumbnail Cover
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  width: 116,
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: thumbUrl.isNotEmpty
+              // PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: (!kIsWeb &&
+                        rel.localThumbnailPath != null &&
+                        rel.localThumbnailPath!.isNotEmpty &&
+                        File(rel.localThumbnailPath!).existsSync())
+                    ? Image.file(
+                        File(rel.localThumbnailPath!),
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _buildFallbackThumbnail(relBadgeColor, rel.title),
+                      )
+                    : (thumbUrl.isNotEmpty
                         ? Image.network(
                             thumbUrl,
+                            width: double.infinity,
+                            height: double.infinity,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => _buildFallbackThumbnail(relBadgeColor, rel.title),
                           )
-                        : _buildFallbackThumbnail(relBadgeColor, rel.title),
-                  ),
-                ),
+                        : _buildFallbackThumbnail(relBadgeColor, rel.title)),
               ),
-              const SizedBox(width: 12),
 
-              // Title, Category & Duration
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Clean Footer with Category Badge, Title & Continue Button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Row(
                   children: [
-                    Text(
-                      isRelMotivation
-                          ? (isAm ? 'ተነሳሽነት' : 'Motivation')
-                          : (isAm ? 'መመሪያ' : 'Guide'),
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: relBadgeColor,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: relBadgeColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  isRelMotivation
+                                      ? (isAm ? 'ተነሳሽነት' : 'Motivation')
+                                      : (isAm ? 'መመሪያ' : 'Guide'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: relBadgeColor,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                rel.durationText ?? '6 mins',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            rel.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      rel.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: textPrimary,
-                        height: 1.25,
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: () => _switchVideo(rel),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: relBadgeColor,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      rel.durationText ?? '8 mins',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: textSecondary,
-                        fontWeight: FontWeight.w500,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isAm ? 'ቀጥል' : 'Continue',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_forward_rounded, size: 13),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: textSecondary),
             ],
           ),
         ),

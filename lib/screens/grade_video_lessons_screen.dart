@@ -4,13 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
+import '../services/download_service.dart';
 import '../services/video_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
-import '../widgets/youtube_video_player_dialog.dart';
 import '../widgets/account_upgrade_dialog.dart';
-import 'fullscreen_video_player_screen.dart';
-import 'video_coming_soon_screen.dart';
+import 'video_lesson_screen.dart';
 
 class GradeVideoLessonsScreen extends StatefulWidget {
   final int grade;
@@ -147,8 +146,8 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
     );
 
     try {
-      final downloaded = await OfflineManager.downloadAndSaveVideo(
-        video,
+      final downloaded = await DownloadService.downloadVideo(
+        video: video,
         onProgress: (progress, received, total) {
           if (mounted) {
             setState(() {
@@ -164,7 +163,6 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
           _downloadProgress.remove(video.id);
           _downloadedIds.add(video.id);
 
-          // Update video in list with local file path
           final idx = _allVideos.indexWhere((v) => v.id == video.id);
           if (idx != -1) {
             _allVideos[idx] = downloaded;
@@ -211,7 +209,7 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
     }
   }
 
-  void _playVideo(VideoModel video) {
+  void _playVideo(VideoModel video, {List<VideoModel>? unitVideos}) {
     final bool isUnlocked = video.isUnlocked ||
         video.unitNumber <= 1 ||
         SubscriptionService.isGradeUnlockedSync(widget.grade, subject: video.subject);
@@ -226,41 +224,10 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
       return;
     }
 
-    // If local file path exists and file exists, play via fullscreen player
-    if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
-      final file = File(video.localFilePath!);
-      if (file.existsSync()) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => FullscreenVideoPlayerScreen(
-              videoUrl: video.localFilePath!,
-              title: video.title,
-              isDarkMode: widget.isDarkMode,
-              languageCode: widget.languageCode,
-            ),
-          ),
-        );
-        return;
-      }
-    }
-
-    if ((video.videoUrl ?? '').isEmpty && (video.youtubeVideoId).isEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => VideoComingSoonScreen(
-            isDarkMode: widget.isDarkMode,
-            languageCode: widget.languageCode,
-          ),
-        ),
-      );
-      return;
-    }
-
-    YouTubeVideoPlayerDialog.show(
+    VideoLessonScreen.openVideo(
       context,
       video: video,
+      playlist: unitVideos ?? _allVideos.where((v) => v.subject == video.subject).toList(),
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
     );
@@ -666,31 +633,25 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
             ),
           ),
 
-          // Multiple Videos in this Unit (Side-by-Side 2 Columns or List)
+          // 16:9 Subject/Unit Cover Cards (Zero inner shadow + Continue & Download)
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: videos.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 0.74,
-              ),
-              itemBuilder: (context, vIndex) {
-                final video = videos[vIndex];
-                return _buildVideoBoxCard(
-                  video: video,
-                  isLight: isLight,
-                  isAm: isAm,
-                  textColor: textColor,
-                  subColor: subColor,
-                  borderColor: borderColor,
-                  gradeThemeColor: gradeThemeColor,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: videos.map((video) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildVideoBoxCard(
+                    video: video,
+                    unitVideos: videos,
+                    isLight: isLight,
+                    isAm: isAm,
+                    textColor: textColor,
+                    subColor: subColor,
+                    borderColor: borderColor,
+                    gradeThemeColor: gradeThemeColor,
+                  ),
                 );
-              },
+              }).toList(),
             ),
           ),
         ],
@@ -719,6 +680,7 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
 
   Widget _buildVideoBoxCard({
     required VideoModel video,
+    required List<VideoModel> unitVideos,
     required bool isLight,
     required bool isAm,
     required Color textColor,
@@ -728,225 +690,183 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
   }) {
     final bool isDownloaded = _downloadedIds.contains(video.id) || video.isOfflineDownloaded;
     final bool isDownloading = _downloadingIds.contains(video.id);
-    final double? progress = _downloadProgress[video.id];
+    final double progress = _downloadProgress[video.id] ?? 0.0;
 
     return Container(
       decoration: BoxDecoration(
         color: isLight ? Colors.white : const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDownloaded
               ? const Color(0xFF10B981).withValues(alpha: 0.6)
               : borderColor,
-          width: isDownloaded ? 1.4 : 1.0,
+          width: isDownloaded ? 1.5 : 1.1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Thumbnail Box with Database URL & Offline Fallback
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
-            child: SizedBox(
-              height: 98,
-              width: double.infinity,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _buildThumbnailImage(video, isLight, isAm, subColor),
-                  // Dark Overlay
-                  Container(
-                    color: Colors.black.withValues(alpha: 0.32),
-                  ),
-
-                  // Center Play Action
-                  Center(
-                    child: InkWell(
-                      onTap: () => _playVideo(video),
-                      borderRadius: BorderRadius.circular(22),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.95),
-                          shape: BoxShape.circle,
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black38,
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Top-Left: Part Badge
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        isAm ? 'ክፍል ${video.partNumber}' : 'Part ${video.partNumber}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Top-Right: Duration
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        video.durationText ?? '15 mins',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Bottom-Right: Download Status / Action
-                  Positioned(
-                    bottom: 6,
-                    right: 6,
-                    child: isDownloading
-                        ? Container(
-                            width: 26,
-                            height: 26,
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.black87,
-                              shape: BoxShape.circle,
-                            ),
-                            child: CircularProgressIndicator(
-                              value: progress,
-                              strokeWidth: 2.2,
-                              color: const Color(0xFF0284C7),
-                            ),
-                          )
-                        : InkWell(
-                            onTap: () => _downloadVideo(video),
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              padding: const EdgeInsets.all(4.5),
-                              decoration: BoxDecoration(
-                                color: isDownloaded
-                                    ? const Color(0xFF10B981)
-                                    : Colors.black.withValues(alpha: 0.75),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                isDownloaded
-                                    ? Icons.check_circle_rounded
-                                    : Icons.download_rounded,
-                                color: Colors.white,
-                                size: 14,
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
+          // 1. PURE 16:9 FULL COVER THUMBNAIL (NO INNER SHADOW OR DARK OVERLAY)
+          GestureDetector(
+            onTap: () => _playVideo(video, unitVideos: unitVideos),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _buildThumbnailImage(video, isLight, isAm, subColor),
             ),
           ),
 
-          // 2. Video Title & Info
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        video.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${video.subject} • Unit ${video.unitNumber}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: subColor,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+          if (isDownloading)
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: borderColor,
+              color: const Color(0xFF10B981),
+            ),
 
-                  // Status line
-                  Row(
-                    children: [
-                      if (isDownloaded) ...[
-                        const Icon(Icons.offline_pin_rounded, size: 12, color: Color(0xFF10B981)),
-                        const SizedBox(width: 3),
-                        Text(
-                          isAm ? 'ወርዷል' : 'Offline',
+          // 2. Clean Footer below 16:9 Cover with Download & Continue Button
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: gradeThemeColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${video.subject} • ${isAm ? 'ክፍል ${video.partNumber}' : 'Part ${video.partNumber}'}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: gradeThemeColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.schedule_rounded, size: 13, color: subColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      video.durationText ?? '15:00',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: subColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (isDownloaded)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isAm ? 'ወርዷል' : 'Offline Ready',
                           style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
                             color: Color(0xFF10B981),
                           ),
                         ),
-                      ] else ...[
-                        Icon(Icons.video_collection_rounded, size: 11, color: subColor),
-                        const SizedBox(width: 3),
-                        Text(
-                          isAm ? 'ቪዲዮ' : 'Lesson',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w600,
-                            color: subColor,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  video.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                    height: 1.3,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _downloadVideo(video),
+                      icon: isDownloading
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF10B981),
+                              ),
+                            )
+                          : Icon(
+                              isDownloaded
+                                  ? Icons.download_done_rounded
+                                  : Icons.download_rounded,
+                              size: 16,
+                              color: isDownloaded
+                                  ? const Color(0xFF10B981)
+                                  : textColor,
+                            ),
+                      label: Text(
+                        isDownloading
+                            ? '${(progress * 100).toInt()}%'
+                            : (isDownloaded
+                                ? (isAm ? 'ወርዷል' : 'Downloaded')
+                                : (isAm ? 'አውርድ' : 'Download')),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: isDownloaded
+                              ? const Color(0xFF10B981)
+                              : textColor,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: isDownloaded
+                              ? const Color(0xFF10B981)
+                              : borderColor,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => _playVideo(video, unitVideos: unitVideos),
+                        icon: const Icon(Icons.play_circle_fill_rounded, size: 18),
+                        label: Text(
+                          isAm ? 'ቀጥል (Continue)' : 'Continue',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: gradeThemeColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
@@ -955,41 +875,25 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
   }
 
   Widget _buildThumbnailImage(VideoModel video, bool isLight, bool isAm, Color subColor) {
-    // Check if thumbnail is a local file
-    if (!kIsWeb && video.thumbnailUrl.isNotEmpty && (video.thumbnailUrl.startsWith('/') || video.thumbnailUrl.startsWith('file://'))) {
-      final file = File(video.thumbnailUrl.replaceFirst('file://', ''));
+    if (!kIsWeb && video.localThumbnailPath != null && video.localThumbnailPath!.isNotEmpty) {
+      final file = File(video.localThumbnailPath!);
       if (file.existsSync()) {
-        return Image.file(file, fit: BoxFit.cover);
+        return Image.file(
+          file,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        );
       }
     }
 
-    if (video.thumbnailUrl.isNotEmpty && video.thumbnailUrl.startsWith('http')) {
+    final String coverUrl = video.effectiveCoverUrl;
+    if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
       return Image.network(
-        video.thumbnailUrl,
+        coverUrl,
+        width: double.infinity,
+        height: double.infinity,
         fit: BoxFit.cover,
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 1.8, color: Color(0xFF0284C7)),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isAm ? 'ምስል በመጫን ላይ...' : 'Loading image...',
-                    style: TextStyle(fontSize: 8.5, color: subColor),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
         errorBuilder: (_, __, ___) => _buildPlaceholderThumb(video, isLight),
       );
     }

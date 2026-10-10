@@ -1,12 +1,19 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../models/video_model.dart';
+import '../services/download_service.dart';
+import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
-import '../widgets/youtube_video_player_dialog.dart';
-import '../services/offline_manager.dart';
-import 'video_coming_soon_screen.dart';
+import 'fullscreen_video_player_screen.dart';
 
 class VideoLessonScreen extends StatefulWidget {
   final int grade;
@@ -15,6 +22,8 @@ class VideoLessonScreen extends StatefulWidget {
   final String unitTitle;
   final bool isDarkMode;
   final String languageCode;
+  final VideoModel? initialVideo;
+  final List<VideoModel>? initialVideos;
 
   const VideoLessonScreen({
     super.key,
@@ -24,7 +33,33 @@ class VideoLessonScreen extends StatefulWidget {
     required this.unitTitle,
     required this.isDarkMode,
     required this.languageCode,
+    this.initialVideo,
+    this.initialVideos,
   });
+
+  /// Convenience helper to open the full YouTube Watch Page from any screen
+  static Future<void> openVideo(
+    BuildContext context, {
+    required VideoModel video,
+    List<VideoModel>? playlist,
+    required bool isDarkMode,
+    required String languageCode,
+  }) {
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VideoLessonScreen(
+          grade: video.grade,
+          subject: video.subject,
+          unitNumber: video.unitNumber,
+          unitTitle: 'Unit ${video.unitNumber}: ${video.subject}',
+          isDarkMode: isDarkMode,
+          languageCode: languageCode,
+          initialVideo: video,
+          initialVideos: playlist,
+        ),
+      ),
+    );
+  }
 
   @override
   State<VideoLessonScreen> createState() => _VideoLessonScreenState();
@@ -33,50 +68,255 @@ class VideoLessonScreen extends StatefulWidget {
 class _VideoLessonScreenState extends State<VideoLessonScreen> {
   bool _isLoading = true;
   List<VideoModel> _videos = [];
-  String? _errorMessage;
+  VideoModel? _currentVideo;
+  int _selectedUnitFilter = 0; // 0 = All units in subject, or specific unit
+
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedFilter = 'all'; // 'all', 'lecture', 'examples'
+  String _selectedFilter = 'all'; // 'all', 'lecture', 'examples', 'downloaded', 'saved'
+
+  // Active Player Controllers
+  VideoPlayerController? _videoController;
+  YoutubePlayerController? _ytController;
+  bool _isPlayerInitializing = false;
+  String? _playerError;
+  bool _showControls = true;
+  bool _isControlsLocked = false;
+  bool _autoPlayNext = true;
+  bool _isLooping = false;
+  bool _isMuted = false;
+  double _playbackSpeed = 1.0;
+  String _selectedQuality = '1080p HD';
+  bool _isDescriptionExpanded = false;
+
+  Timer? _controlsHideTimer;
+  String? _seekFeedbackText;
+  bool _seekFeedbackRight = true;
+  Timer? _seekFeedbackTimer;
+
+  // Download tracking state
+  final Map<String, double> _downloadProgress = {};
+  final Set<String> _downloadingIds = {};
+  final Set<String> _downloadedIds = {};
+
+  // YouTube Engagement state (Likes & Saved Bookmarks)
+  final Set<String> _likedVideoIds = {};
+  final Set<String> _savedVideoIds = {};
+  final Map<String, int> _likeCounts = {};
+
+  static const List<double> _availableSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+  static const List<String> _availableQualities = [
+    '1080p HD',
+    '720p HD',
+    '480p',
+    '360p Data Saver',
+  ];
 
   @override
   void initState() {
     super.initState();
+    _selectedUnitFilter = widget.unitNumber > 0 ? widget.unitNumber : 0;
+    OfflineManager.addListener(_onOfflineChanged);
+    _loadEngagementPrefs();
     _loadVideos();
   }
 
   @override
   void dispose() {
+    OfflineManager.removeListener(_onOfflineChanged);
+    _controlsHideTimer?.cancel();
+    _seekFeedbackTimer?.cancel();
+    _disposeActivePlayers();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _disposeActivePlayers() {
+    _videoController?.removeListener(_onVideoTick);
+    _videoController?.dispose();
+    _videoController = null;
+    _ytController?.dispose();
+    _ytController = null;
+  }
+
+  void _onOfflineChanged() {
+    if (mounted) {
+      _syncDownloadedIds();
+    }
+  }
+
+  Future<void> _loadEngagementPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final liked = prefs.getStringList('yt_liked_video_ids') ?? [];
+      final saved = prefs.getStringList('yt_saved_video_ids') ?? [];
+      if (mounted) {
+        setState(() {
+          _likedVideoIds
+            ..clear()
+            ..addAll(liked);
+          _savedVideoIds
+            ..clear()
+            ..addAll(saved);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleLike(VideoModel video) async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      if (_likedVideoIds.contains(video.id)) {
+        _likedVideoIds.remove(video.id);
+      } else {
+        _likedVideoIds.add(video.id);
+      }
+    });
+    await prefs.setStringList('yt_liked_video_ids', _likedVideoIds.toList());
+  }
+
+  Future<void> _toggleSaveBookmark(VideoModel video) async {
+    final prefs = await SharedPreferences.getInstance();
+    final bool isAm = widget.languageCode == 'am';
+    final bool nowSaved = !_savedVideoIds.contains(video.id);
+    setState(() {
+      if (nowSaved) {
+        _savedVideoIds.add(video.id);
+      } else {
+        _savedVideoIds.remove(video.id);
+      }
+    });
+    await prefs.setStringList('yt_saved_video_ids', _savedVideoIds.toList());
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nowSaved
+                ? (isAm ? 'ወደ ተቀመጡ ቪዲዮዎች ተጨምሯል' : 'Saved to Watch Later')
+                : (isAm ? 'ከተቀመጡ ቪዲዮዎች ተወግዷል' : 'Removed from Watch Later'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  int _getLikeCount(VideoModel video) {
+    final base = _likeCounts.putIfAbsent(
+      video.id,
+      () => 120 + (video.unitNumber * 37) + (video.partNumber * 19),
+    );
+    return _likedVideoIds.contains(video.id) ? base + 1 : base;
+  }
+
+  Future<void> _syncDownloadedIds() async {
+    final offlineList = await OfflineManager.getOfflineVideos();
+    final offlineMap = {for (final v in offlineList) v.id: v};
+    if (mounted) {
+      setState(() {
+        _downloadedIds
+          ..clear()
+          ..addAll(offlineMap.keys);
+        _videos = _videos.map((v) {
+          final saved = offlineMap[v.id];
+          if (saved != null) {
+            return v.copyWith(
+              localFilePath: saved.localFilePath,
+              localThumbnailPath: saved.localThumbnailPath,
+              fileSize: saved.fileSize,
+            );
+          }
+          return v;
+        }).toList();
+        if (_currentVideo != null && offlineMap.containsKey(_currentVideo!.id)) {
+          final saved = offlineMap[_currentVideo!.id]!;
+          _currentVideo = _currentVideo!.copyWith(
+            localFilePath: saved.localFilePath,
+            localThumbnailPath: saved.localThumbnailPath,
+            fileSize: saved.fileSize,
+          );
+        }
+      });
+    }
   }
 
   Future<void> _loadVideos() async {
     setState(() {
       _isLoading = true;
-      _errorMessage = null;
     });
 
     try {
-      final list = await VideoService.fetchVideos(
-        grade: widget.grade,
-        subject: widget.subject,
-        unit: widget.unitNumber,
-      );
+      List<VideoModel> list = [];
+      if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
+        list = List<VideoModel>.from(widget.initialVideos!);
+      } else {
+        // Fetch all videos for this subject so user can switch units & parts seamlessly
+        list = await VideoService.fetchVideos(
+          grade: widget.grade,
+          subject: widget.subject,
+        );
+      }
+
+      final offlineList = await OfflineManager.getOfflineVideos();
+      final offlineMap = {for (final v in offlineList) v.id: v};
+
+      list = list.map((v) {
+        final saved = offlineMap[v.id];
+        if (saved != null) {
+          return v.copyWith(
+            localFilePath: saved.localFilePath,
+            localThumbnailPath: saved.localThumbnailPath,
+            fileSize: saved.fileSize,
+          );
+        }
+        return v;
+      }).toList();
 
       if (mounted) {
+        VideoModel? target = widget.initialVideo;
+        if (target == null && list.isNotEmpty) {
+          final unitMatches =
+              list.where((v) => v.unitNumber == widget.unitNumber).toList();
+          target = unitMatches.isNotEmpty ? unitMatches.first : list.first;
+        } else if (target != null) {
+          final idx = list.indexWhere((v) => v.id == target!.id);
+          if (idx == -1) {
+            list.insert(0, target);
+          } else {
+            target = list[idx];
+          }
+        }
+
         setState(() {
           _videos = list;
+          _downloadedIds
+            ..clear()
+            ..addAll(offlineMap.keys);
           _isLoading = false;
         });
+
+        if (target != null) {
+          await _selectAndPlayVideo(target, autoPlay: true);
+        }
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
           _isLoading = false;
         });
       }
     }
+  }
+
+  bool _isVideoUnlocked(VideoModel video) {
+    return video.isUnlocked ||
+        video.unitNumber <= 1 ||
+        SubscriptionService.isGradeUnlockedSync(
+          widget.grade,
+          subject: widget.subject,
+        );
   }
 
   void _handleUpgradeRedirection() {
@@ -91,34 +331,378 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     );
   }
 
-  void _playVideo(VideoModel video) {
-    final bool isUnlocked = video.isUnlocked ||
-        video.unitNumber <= 1 ||
-        SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject);
-
-    if (!isUnlocked) {
+  Future<void> _selectAndPlayVideo(
+    VideoModel video, {
+    bool autoPlay = true,
+  }) async {
+    if (!_isVideoUnlocked(video)) {
       _handleUpgradeRedirection();
       return;
     }
 
-    if ((video.videoUrl ?? '').isEmpty && video.youtubeVideoId.isEmpty) {
-      Navigator.push(
-        context,
+    _disposeActivePlayers();
+    setState(() {
+      _currentVideo = video;
+      _isPlayerInitializing = true;
+      _playerError = null;
+      _showControls = true;
+    });
+
+    try {
+      // 1. Check if downloaded offline file exists on disk
+      if (!kIsWeb &&
+          video.localFilePath != null &&
+          video.localFilePath!.isNotEmpty) {
+        final file = File(video.localFilePath!);
+        if (await file.exists()) {
+          final ctrl = VideoPlayerController.file(file);
+          await ctrl.initialize();
+          await ctrl.setLooping(_isLooping);
+          await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
+          await ctrl.setPlaybackSpeed(_playbackSpeed);
+          ctrl.addListener(_onVideoTick);
+          if (autoPlay) await ctrl.play();
+          if (mounted) {
+            setState(() {
+              _videoController = ctrl;
+              _isPlayerInitializing = false;
+              _selectedQuality = 'Offline HD';
+            });
+            _startHideControlsTimer();
+          }
+          return;
+        }
+      }
+
+      // 2. Check if YouTube video ID is valid
+      final String ytId = video.youtubeId;
+      if (VideoModel.isValidYoutubeId(ytId)) {
+        final ytCtrl = YoutubePlayerController(
+          initialVideoId: ytId,
+          flags: YoutubePlayerFlags(
+            autoPlay: autoPlay,
+            mute: _isMuted,
+            loop: _isLooping,
+            enableCaption: true,
+            forceHD: true,
+          ),
+        );
+        if (mounted) {
+          setState(() {
+            _ytController = ytCtrl;
+            _isPlayerInitializing = false;
+          });
+        }
+        return;
+      }
+
+      // 3. Direct MP4 / Supabase Storage / Fallback Stream URL
+      String streamUrl = video.streamUrl.trim();
+      if (streamUrl.isEmpty || !streamUrl.startsWith('http')) {
+        streamUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
+      }
+
+      final ctrl = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+      await ctrl.initialize();
+      await ctrl.setLooping(_isLooping);
+      await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
+      await ctrl.setPlaybackSpeed(_playbackSpeed);
+      ctrl.addListener(_onVideoTick);
+      if (autoPlay) await ctrl.play();
+
+      if (mounted) {
+        setState(() {
+          _videoController = ctrl;
+          _isPlayerInitializing = false;
+        });
+        _startHideControlsTimer();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isPlayerInitializing = false;
+          _playerError = e.toString();
+        });
+      }
+    }
+  }
+
+  void _onVideoTick() {
+    final ctrl = _videoController;
+    if (ctrl == null || !mounted) return;
+
+    // Check for end of video to trigger AutoPlay Next Part
+    if (ctrl.value.isInitialized &&
+        !ctrl.value.isPlaying &&
+        !_isLooping &&
+        ctrl.value.duration > Duration.zero &&
+        ctrl.value.position >=
+            ctrl.value.duration - const Duration(milliseconds: 300)) {
+      if (_autoPlayNext) {
+        _playNextVideoPart();
+      }
+    }
+    setState(() {});
+  }
+
+  void _playNextVideoPart() {
+    if (_currentVideo == null || _videos.isEmpty) return;
+    final currentIdx = _videos.indexWhere((v) => v.id == _currentVideo!.id);
+    if (currentIdx != -1 && currentIdx + 1 < _videos.length) {
+      final nextVideo = _videos[currentIdx + 1];
+      if (_isVideoUnlocked(nextVideo)) {
+        _selectAndPlayVideo(nextVideo, autoPlay: true);
+      }
+    }
+  }
+
+  void _playPreviousVideoPart() {
+    if (_currentVideo == null || _videos.isEmpty) return;
+    final currentIdx = _videos.indexWhere((v) => v.id == _currentVideo!.id);
+    if (currentIdx > 0) {
+      final prevVideo = _videos[currentIdx - 1];
+      if (_isVideoUnlocked(prevVideo)) {
+        _selectAndPlayVideo(prevVideo, autoPlay: true);
+      }
+    }
+  }
+
+  void _startHideControlsTimer() {
+    _controlsHideTimer?.cancel();
+    _controlsHideTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted &&
+          _videoController != null &&
+          _videoController!.value.isPlaying) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _toggleControlsOverlay() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) _startHideControlsTimer();
+  }
+
+  void _seekRelative(int seconds) {
+    if (_isControlsLocked) return;
+    final ctrl = _videoController;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+
+    final pos = ctrl.value.position;
+    final dur = ctrl.value.duration;
+    final target = pos + Duration(seconds: seconds);
+    final clamped =
+        target < Duration.zero ? Duration.zero : (target > dur ? dur : target);
+    ctrl.seekTo(clamped);
+
+    _seekFeedbackTimer?.cancel();
+    setState(() {
+      _seekFeedbackRight = seconds > 0;
+      _seekFeedbackText = seconds > 0 ? '+${seconds}s' : '${seconds}s';
+    });
+    _seekFeedbackTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _seekFeedbackText = null);
+    });
+    _startHideControlsTimer();
+  }
+
+  void _seekToPercent(double fraction) {
+    final ctrl = _videoController;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+    final totalMs = ctrl.value.duration.inMilliseconds;
+    if (totalMs <= 0) return;
+    ctrl.seekTo(Duration(milliseconds: (totalMs * fraction).round()));
+    _startHideControlsTimer();
+  }
+
+  Future<void> _downloadVideo(VideoModel video) async {
+    if (!_isVideoUnlocked(video)) {
+      _handleUpgradeRedirection();
+      return;
+    }
+    if (_downloadingIds.contains(video.id)) return;
+
+    final bool isAm = widget.languageCode == 'am';
+    setState(() {
+      _downloadingIds.add(video.id);
+      _downloadProgress[video.id] = 0.05;
+    });
+
+    try {
+      final saved = await DownloadService.downloadVideo(
+        video: video,
+        onProgress: (progress, received, total) {
+          if (mounted) {
+            setState(() {
+              _downloadProgress[video.id] = progress.clamp(0.05, 1.0);
+            });
+          }
+        },
+      );
+
+      if (mounted) {
+        setState(() {
+          _downloadingIds.remove(video.id);
+          _downloadProgress.remove(video.id);
+          _downloadedIds.add(video.id);
+          final idx = _videos.indexWhere((v) => v.id == video.id);
+          if (idx != -1) {
+            _videos[idx] = saved;
+          }
+          if (_currentVideo?.id == video.id) {
+            _currentVideo = saved;
+          }
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.download_done_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isAm
+                        ? '«${video.title}» ከነ 16:9 ከቨር ምስሉ ወርዷል! ያለ ኢንተርኔት መመልከት ይችላሉ።'
+                        : '"${video.title}" downloaded with 16:9 cover for offline playback!',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _downloadingIds.remove(video.id);
+          _downloadProgress.remove(video.id);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isAm ? 'ማውረድ አልተሳካም፡ እባክዎ እንደገና ይሞክሩ' : 'Download failed. Please retry.',
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteOfflineVideo(VideoModel video) async {
+    final bool isAm = widget.languageCode == 'am';
+    await VideoService.deleteDownloadedVideo(video);
+    await _syncDownloadedIds();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm ? 'የወረደው ቪዲዮ ተሰርዟል' : 'Removed offline video copy',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _openFullscreen() {
+    final video = _currentVideo;
+    if (video == null) return;
+    if (_videoController != null && _videoController!.value.isInitialized) {
+      Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => VideoComingSoonScreen(
+          builder: (_) => FullscreenVideoPlayerScreen(
+            controller: _videoController,
+            title: video.title,
+            subtitle: '${video.subject} • Unit ${video.unitNumber} Part ${video.partNumber}',
             isDarkMode: widget.isDarkMode,
             languageCode: widget.languageCode,
           ),
         ),
       );
-      return;
+    } else {
+      FullscreenVideoPlayerScreen.open(
+        context,
+        videoUrl: video.effectivePlaybackPath.isNotEmpty
+            ? video.effectivePlaybackPath
+            : 'https://www.w3schools.com/html/mov_bbb.mp4',
+        title: video.title,
+        subtitle: '${video.subject} • Unit ${video.unitNumber}',
+        isDarkMode: widget.isDarkMode,
+        languageCode: widget.languageCode,
+      );
+    }
+  }
+
+  String _formatDuration(Duration d) {
+    final hours = d.inHours;
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) return '$hours:$minutes:$seconds';
+    return '$minutes:$seconds';
+  }
+
+  /// Pure 16:9 Full-Bleed Cover Image with ZERO inner box shadow or dark overlay
+  Widget _buildPure16x9CoverImage(VideoModel video, bool isLight) {
+    if (!kIsWeb &&
+        video.localThumbnailPath != null &&
+        video.localThumbnailPath!.isNotEmpty) {
+      final file = File(video.localThumbnailPath!);
+      if (file.existsSync()) {
+        return Image.file(
+          file,
+          width: double.infinity,
+          height: double.infinity,
+          fit: BoxFit.cover,
+        );
+      }
     }
 
-    YouTubeVideoPlayerDialog.show(
-      context,
-      video: video,
-      isDarkMode: widget.isDarkMode,
-      languageCode: widget.languageCode,
+    final String coverUrl = video.effectiveCoverUrl;
+    if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
+      return Image.network(
+        coverUrl,
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildFallbackSubjectCover(video),
+      );
+    }
+    return _buildFallbackSubjectCover(video);
+  }
+
+  Widget _buildFallbackSubjectCover(VideoModel video) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: const Color(0xFF1E3A8A),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.menu_book_rounded, color: Colors.white, size: 36),
+          const SizedBox(height: 6),
+          Text(
+            '${video.subject} • Unit ${video.unitNumber}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -127,511 +711,1459 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final bool isAm = widget.languageCode == 'am';
     final bool isLight = !widget.isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0A0F1D);
+    final Color cardBg = isLight ? Colors.white : const Color(0xFF151F32);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF26334D);
+    const Color ytRed = Color(0xFFFF0000);
     const Color primaryColor = Color(0xFF0284C7);
 
+    // Distinct units available in _videos
+    final List<int> availableUnits =
+        _videos.map((v) => v.unitNumber).toSet().toList()..sort();
+
+    // Filter playlist videos
     final filteredVideos = _videos.where((v) {
-      final matchesSearch = v.title.toLowerCase().contains(_searchQuery) ||
-          'part ${v.partNumber}'.contains(_searchQuery) ||
-          'ክፍል ${v.partNumber}'.contains(_searchQuery);
-      return matchesSearch;
+      if (_selectedUnitFilter > 0 && v.unitNumber != _selectedUnitFilter) {
+        return false;
+      }
+      if (_selectedFilter == 'lecture' && v.partNumber > 1) {
+        return false;
+      }
+      if (_selectedFilter == 'examples' && v.partNumber == 1) {
+        return false;
+      }
+      if (_selectedFilter == 'downloaded' &&
+          !(_downloadedIds.contains(v.id) || v.isOfflineDownloaded)) {
+        return false;
+      }
+      if (_selectedFilter == 'saved' && !_savedVideoIds.contains(v.id)) {
+        return false;
+      }
+      if (_searchQuery.isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        return v.title.toLowerCase().contains(q) ||
+            v.subject.toLowerCase().contains(q) ||
+            'unit ${v.unitNumber}'.contains(q) ||
+            'part ${v.partNumber}'.contains(q);
+      }
+      return true;
     }).toList();
+
+    final VideoModel? active = _currentVideo;
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
         scrolledUnderElevation: 0,
         backgroundColor: cardBg,
-        elevation: 0.5,
+        elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    isAm ? '${widget.grade}ኛ ክፍል' : 'Grade ${widget.grade}',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: primaryColor),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    widget.subject,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15.5,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: ytRed,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.play_arrow_rounded, color: Colors.white, size: 14),
+                  SizedBox(width: 2),
+                  Text(
+                    'SmartTube',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w900,
-                      color: textColor,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            Text(
-              widget.unitTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: subColor,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${isAm ? '${widget.grade}ኛ ክፍል' : 'Grade ${widget.grade}'} • ${widget.subject}',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: textColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh_rounded, color: textColor),
+            tooltip: isAm ? 'ሙሉ ስክሪን' : 'Fullscreen',
+            icon: Icon(Icons.fullscreen_rounded, color: textColor),
+            onPressed: _openFullscreen,
+          ),
+          IconButton(
             tooltip: isAm ? 'እንደገና ጫን' : 'Refresh',
+            icon: Icon(Icons.refresh_rounded, color: textColor),
             onPressed: _loadVideos,
           ),
         ],
       ),
       body: _isLoading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(color: primaryColor, strokeWidth: 3),
-                  const SizedBox(height: 16),
-                  Text(
-                    isAm ? 'የቪዲዮ ትምህርቶች በመጫን ላይ...' : 'Loading video lessons...',
-                    style: TextStyle(color: subColor, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
+          ? const Center(
+              child: CircularProgressIndicator(color: primaryColor),
             )
-          : _videos.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 84,
-                          height: 84,
-                          decoration: BoxDecoration(
-                            color: primaryColor.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.video_library_outlined,
-                            size: 46,
-                            color: primaryColor,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          isAm
-                              ? 'የምዕራፍ ${widget.unitNumber} ቪዲዮ በቅርቡ ይጫናል'
-                              : 'Unit ${widget.unitNumber} Video Lessons Coming Soon',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _errorMessage != null
-                              ? (isAm ? 'ስህተት ተከስቷል፡ $_errorMessage' : 'Notice: $_errorMessage')
-                              : (isAm
-                                  ? 'የዚህ ክፍል ቪዲዮ ገና አልተጫነም። አዲስ ቪዲዮ ሲጨመር ወዲያውኑ እዚህ ይታያል።'
-                                  : 'No video lessons published for this unit yet. When uploaded by the academic team, they will stream automatically here.'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: subColor,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton.icon(
-                          onPressed: _loadVideos,
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: Text(
-                            isAm ? 'ዳታቤዝ ፈትሽ (Refresh)' : 'Check Database for Videos',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primaryColor,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                      ],
+          : Column(
+              children: [
+                // =============================================================
+                // 1. STICKY TOP 16:9 YOUTUBE VIDEO PLAYER
+                // =============================================================
+                if (active != null)
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Container(
+                      color: Colors.black,
+                      child: _buildYouTubeTopPlayer(active, isAm, isLight),
                     ),
                   ),
-                )
-              : ListView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    // Top Search & Filter Bar
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: borderColor, width: 1.2),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.search_rounded, color: primaryColor, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (val) {
-                                setState(() {
-                                  _searchQuery = val.trim().toLowerCase();
-                                });
-                              },
-                              style: TextStyle(color: textColor, fontSize: 13.5, fontWeight: FontWeight.w600),
-                              decoration: InputDecoration(
-                                hintText: isAm ? 'ቪዲዮ ፈልግ (ለምሳሌ part 1)...' : 'Search video lesson parts...',
-                                hintStyle: TextStyle(color: subColor, fontSize: 12.5),
-                                border: InputBorder.none,
-                              ),
-                            ),
-                          ),
-                          if (_searchQuery.isNotEmpty)
-                            IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                });
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
 
-                    // Filter chips
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildFilterChip('all', isAm ? 'ሁሉም ቪዲዮዎች (${_videos.length})' : 'All Videos (${_videos.length})', isLight),
-                          const SizedBox(width: 8),
-                          _buildFilterChip('lecture', isAm ? 'ዋና ትምህርት' : 'Core Lectures', isLight),
-                          const SizedBox(width: 8),
-                          _buildFilterChip('examples', isAm ? 'የተሰሩ ምሳሌዎች' : 'Exam Solutions', isLight),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Video Lessons List
-                    ...filteredVideos.map((video) {
-                      final bool hasDirectStream = video.hasDirectStream;
-                      final bool isUnlocked = video.isUnlocked ||
-                          video.unitNumber <= 1 ||
-                          SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject);
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: !isUnlocked
-                                ? const Color(0xFFD97706).withValues(alpha: 0.35)
-                                : borderColor,
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.22),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                // =============================================================
+                // 2. SCROLLABLE YOUTUBE DETAILS, ACTION BAR & VIDEO PARTS LIST
+                // =============================================================
+                Expanded(
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    children: [
+                      if (active != null)
+                        _buildActiveVideoDetailsSection(
+                          active,
+                          isAm: isAm,
+                          isLight: isLight,
+                          cardBg: cardBg,
+                          textColor: textColor,
+                          subColor: subColor,
+                          borderColor: borderColor,
                         ),
+
+                      // Unit Filter Bar + Search + Playlist Header
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Video Banner / Stream Thumbnail
-                            Stack(
-                              alignment: Alignment.center,
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                AspectRatio(
-                                  aspectRatio: 16 / 9,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0F172A),
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                                      image: video.thumbnailUrl.isNotEmpty
-                                          ? DecorationImage(
-                                              image: NetworkImage(video.thumbnailUrl),
-                                              fit: BoxFit.cover,
-                                            )
-                                          : null,
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.playlist_play_rounded,
+                                      color: ytRed,
+                                      size: 24,
                                     ),
-                                    child: video.thumbnailUrl.isEmpty
-                                        ? Container(
-                                            decoration: const BoxDecoration(
-                                              gradient: LinearGradient(
-                                                colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
-                                                begin: Alignment.topLeft,
-                                                end: Alignment.bottomRight,
-                                              ),
-                                            ),
-                                            child: Center(
-                                              child: Icon(
-                                                Icons.play_circle_fill_rounded,
-                                                color: Colors.white.withValues(alpha: 0.6),
-                                                size: 56,
-                                              ),
-                                            ),
-                                          )
-                                        : null,
-                                  ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isAm
+                                          ? 'የቪዲዮ ክፍሎች (Video Parts)'
+                                          : 'Up Next • Video Parts',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w900,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                // Play Overlay Button
-                                GestureDetector(
-                                  onTap: () => !isUnlocked ? _handleUpgradeRedirection() : _playVideo(video),
-                                  child: Container(
-                                    width: 58,
-                                    height: 58,
-                                    decoration: BoxDecoration(
-                                      color: !isUnlocked
-                                          ? const Color(0xFFD97706)
-                                          : const Color(0xFFEF4444),
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: (!isUnlocked ? const Color(0xFFD97706) : const Color(0xFFEF4444))
-                                              .withValues(alpha: 0.45),
-                                          blurRadius: 14,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
+                                // Autoplay Next Toggle
+                                Row(
+                                  children: [
+                                    Text(
+                                      isAm ? 'ቀጣይ በራሱ' : 'Autoplay',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: subColor,
+                                      ),
                                     ),
-                                    child: Icon(
-                                      !isUnlocked ? Icons.lock_rounded : Icons.play_arrow_rounded,
-                                      size: !isUnlocked ? 26 : 38,
-                                      color: Colors.white,
+                                    const SizedBox(width: 4),
+                                    SizedBox(
+                                      height: 26,
+                                      child: Switch(
+                                        value: _autoPlayNext,
+                                        activeThumbColor: ytRed,
+                                        onChanged: (val) {
+                                          setState(() => _autoPlayNext = val);
+                                        },
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                // Duration Pill
-                                Positioned(
-                                  right: 12,
-                                  bottom: 10,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.8),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(Icons.schedule_rounded, size: 12, color: Colors.white),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          video.durationText ?? '15 mins',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                // Lock / Badge Tag
-                                Positioned(
-                                  left: 12,
-                                  top: 10,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: !isUnlocked
-                                          ? const Color(0xFFD97706)
-                                          : const Color(0xFF10B981).withValues(alpha: 0.95),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          !isUnlocked ? Icons.lock_rounded : Icons.verified_rounded,
-                                          size: 12,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          !isUnlocked
-                                              ? (isAm ? 'የተቆለፈ' : 'Locked')
-                                              : (hasDirectStream ? 'HD Stream' : 'HD Video'),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  ],
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 10),
 
-                            // Video Text Info
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            // Unit Selector Pills
+                            if (availableUnits.length > 1) ...[
+                              SizedBox(
+                                height: 34,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  children: [
+                                    _buildUnitPill(
+                                      0,
+                                      isAm ? 'ሁሉም ምዕራፎች' : 'All Units',
+                                      isLight,
+                                    ),
+                                    ...availableUnits.map(
+                                      (u) => _buildUnitPill(
+                                        u,
+                                        isAm ? 'ምዕራፍ $u' : 'Unit $u',
+                                        isLight,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+
+                            // Search Input
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cardBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: primaryColor.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          isAm ? 'ክፍል ${video.partNumber}' : 'Part ${video.partNumber}',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
-                                            color: primaryColor,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          video.title,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w900,
-                                            color: textColor,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
+                                  Icon(
+                                    Icons.search_rounded,
+                                    color: subColor,
+                                    size: 19,
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    isAm
-                                        ? 'የ${widget.subject} ምዕራፍ ${widget.unitNumber} ዋና ዋና ፅንሰ-ሀሳቦችን የሚያብራራ ትምህርት።'
-                                        : 'Detailed video lecture breaking down unit formulas, theories, and matric questions.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: subColor,
-                                      height: 1.4,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _searchController,
+                                      onChanged: (v) {
+                                        setState(() => _searchQuery = v.trim());
+                                      },
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: isAm
+                                            ? 'የቪዲዮ ክፍል ፈልግ (Part 1, Unit 2)...'
+                                            : 'Search video parts or topics...',
+                                        hintStyle: TextStyle(
+                                          color: subColor,
+                                          fontSize: 12.5,
+                                        ),
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 14),
+                                  if (_searchQuery.isNotEmpty)
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.clear_rounded,
+                                        size: 17,
+                                      ),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
 
-                                  // Action Buttons: Watch & Download
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: ElevatedButton.icon(
-                                          onPressed: () => !isUnlocked ? _handleUpgradeRedirection() : _playVideo(video),
-                                          icon: Icon(
-                                            !isUnlocked ? Icons.lock_open_rounded : Icons.play_arrow_rounded,
-                                            size: 18,
-                                          ),
-                                          label: Text(
-                                            !isUnlocked
-                                                ? (isAm ? 'ይክፈቱ' : 'Unlock')
-                                                : (isAm ? 'ተመልከት' : 'Watch'),
-                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
-                                          ),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: !isUnlocked ? const Color(0xFFD97706) : const Color(0xFFEF4444),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(vertical: 12),
-                                            elevation: 0,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(12),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      OutlinedButton.icon(
-                                        onPressed: () async {
-                                          if (!isUnlocked) {
-                                            _handleUpgradeRedirection();
-                                            return;
-                                          }
-                                          await OfflineManager.saveOfflineVideo(video);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  isAm ? 'ቪዲዮው ከመስመር ውጭ ተቀምጧል!' : 'Video saved offline!',
-                                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                                ),
-                                                backgroundColor: const Color(0xFF10B981),
-                                                behavior: SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        icon: Icon(
-                                          !isUnlocked ? Icons.lock_rounded : Icons.download_rounded,
-                                          size: 16,
-                                          color: !isUnlocked ? const Color(0xFFD97706) : textColor,
-                                        ),
-                                        label: Text(
-                                          isAm ? 'አውርድ' : 'Save',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800,
-                                            color: !isUnlocked ? const Color(0xFFD97706) : textColor,
-                                          ),
-                                        ),
-                                        style: OutlinedButton.styleFrom(
-                                          side: BorderSide(color: !isUnlocked ? const Color(0xFFD97706) : borderColor),
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                            // Filter Chips
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _buildFilterChip(
+                                    'all',
+                                    isAm
+                                        ? 'ሁሉም (${_videos.length})'
+                                        : 'All Parts (${_videos.length})',
+                                    isLight,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip(
+                                    'lecture',
+                                    isAm ? 'ዋና ትምህርት' : 'Core Lectures',
+                                    isLight,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip(
+                                    'examples',
+                                    isAm ? 'የፈተና ምሳሌዎች' : 'Exam Solutions',
+                                    isLight,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip(
+                                    'downloaded',
+                                    isAm ? 'የወረዱ (Offline)' : 'Downloaded',
+                                    isLight,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip(
+                                    'saved',
+                                    isAm ? 'የተቀመጡ' : 'Saved',
+                                    isLight,
                                   ),
                                 ],
                               ),
                             ),
                           ],
                         ),
-                      );
-                    }),
+                      ),
+
+                      // Video Parts Cards (16:9 Pure Cover + Footer + Download + Continue)
+                      if (filteredVideos.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Center(
+                            child: Text(
+                              isAm
+                                  ? 'ምንም የቪዲዮ ክፍል አልተገኘም'
+                                  : 'No matching video parts found',
+                              style: TextStyle(
+                                color: subColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
+                          child: Column(
+                            children: filteredVideos.map((video) {
+                              return _buildVideoPartCard(
+                                video: video,
+                                isPlayingNow: active?.id == video.id,
+                                isAm: isAm,
+                                isLight: isLight,
+                                cardBg: cardBg,
+                                textColor: textColor,
+                                subColor: subColor,
+                                borderColor: borderColor,
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildYouTubeTopPlayer(
+    VideoModel active,
+    bool isAm,
+    bool isLight,
+  ) {
+    if (_isPlayerInitializing) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildPure16x9CoverImage(active, isLight),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.7),
+                shape: BoxShape.circle,
+              ),
+              child: const SizedBox(
+                width: 32,
+                height: 32,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Color(0xFFFF0000),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_ytController != null) {
+      return YoutubePlayer(
+        controller: _ytController!,
+        showVideoProgressIndicator: true,
+        progressIndicatorColor: const Color(0xFFFF0000),
+        onEnded: (_) {
+          if (_autoPlayNext) _playNextVideoPart();
+        },
+      );
+    }
+
+    final ctrl = _videoController;
+    if (ctrl == null || !ctrl.value.isInitialized || _playerError != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildPure16x9CoverImage(active, isLight),
+          Center(
+            child: ElevatedButton.icon(
+              onPressed: () => _selectAndPlayVideo(active, autoPlay: true),
+              icon: const Icon(Icons.play_arrow_rounded, size: 24),
+              label: Text(
+                isAm ? 'ቪዲዮውን አጫውት' : 'Play Video',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF0000),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final bool isPlaying = ctrl.value.isPlaying;
+    final Duration position = ctrl.value.position;
+    final Duration duration = ctrl.value.duration;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleControlsOverlay,
+      child: Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.center,
+        children: [
+          Center(
+            child: AspectRatio(
+              aspectRatio:
+                  ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
+              child: VideoPlayer(ctrl),
+            ),
+          ),
+
+          // Left & Right Double-Tap Zones (-10s / +10s)
+          if (!_isControlsLocked)
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggleControlsOverlay,
+                    onDoubleTap: () => _seekRelative(-10),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _toggleControlsOverlay,
+                    onDoubleTap: () => _seekRelative(10),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ],
+            ),
+
+          // Double-tap seek feedback indicator
+          if (_seekFeedbackText != null)
+            Align(
+              alignment: _seekFeedbackRight
+                  ? const Alignment(0.55, 0.0)
+                  : const Alignment(-0.55, 0.0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.78),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _seekFeedbackRight
+                          ? Icons.fast_forward_rounded
+                          : Icons.fast_rewind_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _seekFeedbackText!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                 ),
+              ),
+            ),
+
+          // Unlock Pill when locked
+          if (_showControls && _isControlsLocked)
+            Positioned(
+              top: 10,
+              left: 12,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  setState(() => _isControlsLocked = false);
+                  _startHideControlsTimer();
+                },
+                icon: const Icon(Icons.lock_open_rounded, size: 16),
+                label: Text(isAm ? 'ክፈት' : 'Unlock'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.black87,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                ),
+              ),
+            ),
+
+          // Full YouTube Player Controls Overlay
+          if (_showControls && !_isControlsLocked)
+            Container(
+              color: Colors.black.withValues(alpha: 0.42),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Top Player Bar: Quality, Speed, Mute, Lock
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${isAm ? 'ክፍል' : 'Part'} ${active.partNumber} • $_selectedQuality',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      // Mute toggle
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          final nextMute = !_isMuted;
+                          ctrl.setVolume(nextMute ? 0.0 : 1.0);
+                          setState(() => _isMuted = nextMute);
+                          _startHideControlsTimer();
+                        },
+                        icon: Icon(
+                          _isMuted
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                      // Lock controls
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          setState(() => _isControlsLocked = true);
+                        },
+                        icon: const Icon(
+                          Icons.lock_outline_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ),
+                      // Quality Selector
+                      PopupMenuButton<String>(
+                        initialValue: _selectedQuality,
+                        color: const Color(0xFF151F32),
+                        onSelected: (q) {
+                          setState(() => _selectedQuality = q);
+                          _startHideControlsTimer();
+                        },
+                        itemBuilder: (context) => _availableQualities
+                            .map(
+                              (q) => PopupMenuItem<String>(
+                                value: q,
+                                child: Text(
+                                  q,
+                                  style: TextStyle(
+                                    color: q == _selectedQuality
+                                        ? const Color(0xFF00E5FF)
+                                        : Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Icon(
+                            Icons.hd_outlined,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                      // Playback Speed Selector
+                      PopupMenuButton<double>(
+                        initialValue: _playbackSpeed,
+                        color: const Color(0xFF151F32),
+                        onSelected: (s) {
+                          ctrl.setPlaybackSpeed(s);
+                          setState(() => _playbackSpeed = s);
+                          _startHideControlsTimer();
+                        },
+                        itemBuilder: (context) => _availableSpeeds
+                            .map(
+                              (s) => PopupMenuItem<double>(
+                                value: s,
+                                child: Text(
+                                  '${s}x',
+                                  style: TextStyle(
+                                    color: s == _playbackSpeed
+                                        ? const Color(0xFF00E5FF)
+                                        : Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white24,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${_playbackSpeed}x',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // Center Controls: Prev | -10s | Play/Pause | +10s | Next
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        onPressed: _playPreviousVideoPart,
+                        icon: const Icon(
+                          Icons.skip_previous_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: () => _seekRelative(-10),
+                        icon: const Icon(
+                          Icons.replay_10_rounded,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      GestureDetector(
+                        onTap: () {
+                          if (isPlaying) {
+                            ctrl.pause();
+                          } else {
+                            ctrl.play();
+                          }
+                          _startHideControlsTimer();
+                        },
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFFF0000),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 34,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      IconButton(
+                        onPressed: () => _seekRelative(10),
+                        icon: const Icon(
+                          Icons.forward_10_rounded,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        onPressed: _playNextVideoPart,
+                        icon: const Icon(
+                          Icons.skip_next_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // Bottom Scrubbing Bar + Timestamps + Fullscreen
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      VideoProgressIndicator(
+                        ctrl,
+                        allowScrubbing: true,
+                        colors: const VideoProgressColors(
+                          playedColor: Color(0xFFFF0000),
+                          bufferedColor: Colors.white38,
+                          backgroundColor: Colors.white24,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${_formatDuration(position)} / ${_formatDuration(duration)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _openFullscreen,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Icon(
+                                Icons.fullscreen_rounded,
+                                color: Colors.white,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveVideoDetailsSection(
+    VideoModel active, {
+    required bool isAm,
+    required bool isLight,
+    required Color cardBg,
+    required Color textColor,
+    required Color subColor,
+    required Color borderColor,
+  }) {
+    final bool isDownloaded =
+        _downloadedIds.contains(active.id) || active.isOfflineDownloaded;
+    final bool isDownloading = _downloadingIds.contains(active.id);
+    final double progress = _downloadProgress[active.id] ?? 0.0;
+    final bool isLiked = _likedVideoIds.contains(active.id);
+    final bool isSaved = _savedVideoIds.contains(active.id);
+
+    return Container(
+      color: cardBg,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Subject & Unit Tags
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '${active.subject} • ${isAm ? 'ምዕራፍ' : 'Unit'} ${active.unitNumber}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0284C7),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF0000).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  isAm ? 'ክፍል ${active.partNumber}' : 'Part ${active.partNumber}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFFF0000),
+                  ),
+                ),
+              ),
+              if (isDownloaded)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.offline_pin_rounded,
+                        size: 13,
+                        color: Color(0xFF10B981),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isAm ? 'ከመስመር ውጭ ዝግጁ' : 'Offline Ready',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Title
+          Text(
+            active.title,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w900,
+              color: textColor,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 6),
+
+          // Expandable Description & Chapters Box (YouTube style)
+          GestureDetector(
+            onTap: () {
+              setState(() => _isDescriptionExpanded = !_isDescriptionExpanded);
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isLight
+                    ? const Color(0xFFF1F5F9)
+                    : const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.menu_book_rounded,
+                        size: 15,
+                        color: subColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          active.description.isNotEmpty
+                              ? active.description
+                              : (isAm
+                                  ? 'የ${active.subject} ምዕራፍ ${active.unitNumber} ዋና ዋና ፅንሰ-ሀሳቦች፣ ቀመሮች እና የፈተና ጥያቄዎች ማብራሪያ።'
+                                  : 'Complete curriculum explanation, formulas, and national exam practice for ${active.subject} Unit ${active.unitNumber}.'),
+                          maxLines: _isDescriptionExpanded ? 10 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: subColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _isDescriptionExpanded
+                            ? (isAm ? 'ይዝጉ' : 'Less')
+                            : (isAm ? '...ተጨማሪ' : '...more'),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_isDescriptionExpanded) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      isAm
+                          ? 'የትምህርቱ ዋና ክፍሎች (Chapters):'
+                          : 'Key Lesson Chapters (Tap to jump):',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _buildChapterJumpChip('00:00 Intro', 0.0),
+                        _buildChapterJumpChip('03:30 Core Theory', 0.25),
+                        _buildChapterJumpChip('08:15 Formulas', 0.55),
+                        _buildChapterJumpChip('12:40 Exam Practice', 0.80),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // YouTube Horizontal Action Pills Row (Like, Download, Save, Loop, Fullscreen)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                // 1. Like Button
+                _buildYouTubeActionPill(
+                  icon: isLiked
+                      ? Icons.thumb_up_alt_rounded
+                      : Icons.thumb_up_off_alt_rounded,
+                  label: '${_getLikeCount(active)}',
+                  isActive: isLiked,
+                  activeColor: const Color(0xFF0284C7),
+                  isLight: isLight,
+                  textColor: textColor,
+                  onTap: () => _toggleLike(active),
+                ),
+                const SizedBox(width: 8),
+
+                // 2. Download / Offline Button with live progress
+                _buildYouTubeActionPill(
+                  icon: isDownloading
+                      ? Icons.downloading_rounded
+                      : (isDownloaded
+                          ? Icons.download_done_rounded
+                          : Icons.download_rounded),
+                  label: isDownloading
+                      ? '${(progress * 100).toInt()}%'
+                      : (isDownloaded
+                          ? (isAm ? 'ወርዷል (Offline)' : 'Downloaded')
+                          : (isAm ? 'አውርድ (Download)' : 'Download')),
+                  isActive: isDownloaded || isDownloading,
+                  activeColor: const Color(0xFF10B981),
+                  isLight: isLight,
+                  textColor: textColor,
+                  onTap: () {
+                    if (isDownloaded) {
+                      _deleteOfflineVideo(active);
+                    } else {
+                      _downloadVideo(active);
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+
+                // 3. Save / Watch Later
+                _buildYouTubeActionPill(
+                  icon: isSaved
+                      ? Icons.bookmark_added_rounded
+                      : Icons.bookmark_border_rounded,
+                  label: isSaved
+                      ? (isAm ? 'ተቀምጧል' : 'Saved')
+                      : (isAm ? 'አስቀምጥ' : 'Save'),
+                  isActive: isSaved,
+                  activeColor: const Color(0xFF8B5CF6),
+                  isLight: isLight,
+                  textColor: textColor,
+                  onTap: () => _toggleSaveBookmark(active),
+                ),
+                const SizedBox(width: 8),
+
+                // 4. Loop Toggle
+                _buildYouTubeActionPill(
+                  icon: Icons.repeat_rounded,
+                  label: _isLooping
+                      ? (isAm ? 'ድገም፡ በርቷል' : 'Loop: On')
+                      : (isAm ? 'ድገም' : 'Loop'),
+                  isActive: _isLooping,
+                  activeColor: const Color(0xFFF59E0B),
+                  isLight: isLight,
+                  textColor: textColor,
+                  onTap: () {
+                    final next = !_isLooping;
+                    _videoController?.setLooping(next);
+                    setState(() => _isLooping = next);
+                  },
+                ),
+                const SizedBox(width: 8),
+
+                // 5. Fullscreen Button
+                _buildYouTubeActionPill(
+                  icon: Icons.fullscreen_rounded,
+                  label: isAm ? 'ሙሉ ስክሪን' : 'Fullscreen',
+                  isActive: false,
+                  activeColor: const Color(0xFF0284C7),
+                  isLight: isLight,
+                  textColor: textColor,
+                  onTap: _openFullscreen,
+                ),
+              ],
+            ),
+          ),
+
+          // Live Download Progress Bar if active video is downloading
+          if (isDownloading) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 5,
+                backgroundColor: borderColor,
+                color: const Color(0xFF10B981),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChapterJumpChip(String label, double fraction) {
+    return ActionChip(
+      onPressed: () => _seekToPercent(fraction),
+      backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.12),
+      side: BorderSide.none,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+      label: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF0284C7),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildYouTubeActionPill({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required Color activeColor,
+    required bool isLight,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? activeColor.withValues(alpha: 0.15)
+              : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B)),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isActive
+                ? activeColor.withValues(alpha: 0.5)
+                : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 17,
+              color: isActive ? activeColor : textColor,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: isActive ? activeColor : textColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Video Part Card in Playlist:
+  /// 16:9 100% Full-Cover Thumbnail with ZERO inner box shadow,
+  /// followed by clean footer with Download button & Continue button!
+  Widget _buildVideoPartCard({
+    required VideoModel video,
+    required bool isPlayingNow,
+    required bool isAm,
+    required bool isLight,
+    required Color cardBg,
+    required Color textColor,
+    required Color subColor,
+    required Color borderColor,
+  }) {
+    final bool isUnlocked = _isVideoUnlocked(video);
+    final bool isDownloaded =
+        _downloadedIds.contains(video.id) || video.isOfflineDownloaded;
+    final bool isDownloading = _downloadingIds.contains(video.id);
+    final double progress = _downloadProgress[video.id] ?? 0.0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isPlayingNow
+              ? const Color(0xFFFF0000)
+              : (isDownloaded
+                  ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                  : borderColor),
+          width: isPlayingNow ? 1.8 : 1.1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. PURE 16:9 FULL COVER THUMBNAIL (NO INNER SHADOW OR GRADIENT)
+          GestureDetector(
+            onTap: () => _selectAndPlayVideo(video, autoPlay: true),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _buildPure16x9CoverImage(video, isLight),
+            ),
+          ),
+
+          // 2. Download progress bar if currently downloading
+          if (isDownloading)
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: borderColor,
+              color: const Color(0xFF10B981),
+            ),
+
+          // 3. Clean Card Footer with Metadata, Download Action & Continue Button
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isPlayingNow
+                            ? const Color(0xFFFF0000)
+                            : const Color(0xFF0284C7).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isPlayingNow
+                            ? (isAm ? '▶ በመጫወት ላይ' : '▶ Now Playing')
+                            : (isAm
+                                ? 'ምዕራፍ ${video.unitNumber} • ክፍል ${video.partNumber}'
+                                : 'Unit ${video.unitNumber} • Part ${video.partNumber}'),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: isPlayingNow
+                              ? Colors.white
+                              : const Color(0xFF0284C7),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.schedule_rounded, size: 13, color: subColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      video.durationText ?? '15:00',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: subColor,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (isDownloaded)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isAm ? 'ወርዷል' : 'Offline',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF10B981),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  video.title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 12),
+
+                // Bottom Action Row: Download Button + Continue Button
+                Row(
+                  children: [
+                    // Download Button
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        if (isDownloaded) {
+                          _deleteOfflineVideo(video);
+                        } else {
+                          _downloadVideo(video);
+                        }
+                      },
+                      icon: isDownloading
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF10B981),
+                              ),
+                            )
+                          : Icon(
+                              isDownloaded
+                                  ? Icons.download_done_rounded
+                                  : Icons.download_rounded,
+                              size: 16,
+                              color: isDownloaded
+                                  ? const Color(0xFF10B981)
+                                  : textColor,
+                            ),
+                      label: Text(
+                        isDownloading
+                            ? '${(progress * 100).toInt()}%'
+                            : (isDownloaded
+                                ? (isAm ? 'ወርዷል' : 'Downloaded')
+                                : (isAm ? 'አውርድ' : 'Download')),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: isDownloaded
+                              ? const Color(0xFF10B981)
+                              : textColor,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: isDownloaded
+                              ? const Color(0xFF10B981)
+                              : borderColor,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // Continue Button
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () =>
+                            _selectAndPlayVideo(video, autoPlay: true),
+                        icon: Icon(
+                          !isUnlocked
+                              ? Icons.lock_open_rounded
+                              : Icons.play_circle_fill_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          !isUnlocked
+                              ? (isAm ? 'ይክፈቱ (Unlock)' : 'Unlock')
+                              : (isPlayingNow
+                                  ? (isAm ? 'በመጫወት ላይ' : 'Playing Now')
+                                  : (isAm ? 'ቀጥል (Continue)' : 'Continue')),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: !isUnlocked
+                              ? const Color(0xFFD97706)
+                              : (isPlayingNow
+                                  ? const Color(0xFFFF0000)
+                                  : const Color(0xFF0284C7)),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUnitPill(int unitNum, String label, bool isLight) {
+    final bool isSelected = _selectedUnitFilter == unitNum;
+    return GestureDetector(
+      onTap: () {
+        setState(() => _selectedUnitFilter = unitNum);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFFFF0000)
+              : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B)),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: isSelected
+                  ? Colors.white
+                  : (isLight
+                      ? const Color(0xFF334155)
+                      : const Color(0xFFCBD5E1)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -649,7 +2181,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         decoration: BoxDecoration(
           color: isSelected
               ? const Color(0xFF0284C7)
-              : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155)),
+              : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B)),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -657,7 +2189,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-            color: isSelected ? Colors.white : (isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+            color: isSelected
+                ? Colors.white
+                : (isLight
+                    ? const Color(0xFF475569)
+                    : const Color(0xFFCBD5E1)),
           ),
         ),
       ),

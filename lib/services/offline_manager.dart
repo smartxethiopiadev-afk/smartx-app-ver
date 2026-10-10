@@ -1180,76 +1180,139 @@ class OfflineManager {
     }
   }
 
-  /// Downloads video file to device storage (when on native) and saves offline metadata
+  /// Downloads video file and 16:9 cover thumbnail to device storage and saves offline metadata
   static Future<VideoModel> downloadAndSaveVideo(
     VideoModel video, {
     Function(double progress, int bytesReceived, int totalBytes)? onProgress,
   }) async {
     VideoModel updatedVideo = video;
     String localPath = '';
+    String localThumbPath = video.localThumbnailPath ?? '';
     int fileSize = 0;
 
     final String streamUrl = video.streamUrl.isNotEmpty
         ? video.streamUrl
         : (video.videoUrl ?? '');
 
-    if (!kIsWeb && streamUrl.isNotEmpty && streamUrl.startsWith('http')) {
-      try {
-        final uri = Uri.parse(streamUrl);
-        final client = http.Client();
-        final request = http.Request('GET', uri);
-        final response = await client.send(request).timeout(const Duration(seconds: 90));
+    final String cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final total = response.contentLength ?? 0;
-          final List<int> bytes = [];
-
-          await for (final chunk in response.stream) {
-            bytes.addAll(chunk);
-            final progress = total > 0 ? (bytes.length / total).clamp(0.0, 0.98) : 0.5;
-            if (onProgress != null) {
-              onProgress(progress, bytes.length, total);
+    if (!kIsWeb) {
+      // 1. Download and cache 16:9 cover image for 100% offline cover display
+      final String coverUrl = video.effectiveCoverUrl;
+      if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
+        try {
+          final thumbResponse = await http
+              .get(Uri.parse(coverUrl))
+              .timeout(const Duration(seconds: 20));
+          if (thumbResponse.statusCode >= 200 &&
+              thumbResponse.statusCode < 300 &&
+              thumbResponse.bodyBytes.isNotEmpty) {
+            final dir = await getApplicationDocumentsDirectory();
+            final thumbDir = Directory('${dir.path}/downloads/video_thumbnails');
+            if (!await thumbDir.exists()) {
+              await thumbDir.create(recursive: true);
             }
+            final thumbFile = File('${thumbDir.path}/$cleanId.jpg');
+            await thumbFile.writeAsBytes(thumbResponse.bodyBytes, flush: true);
+            localThumbPath = thumbFile.path;
           }
-
-          fileSize = bytes.length;
-          final dir = await getApplicationDocumentsDirectory();
-          final videoDir = Directory('${dir.path}/downloads/videos');
-          if (!await videoDir.exists()) {
-            await videoDir.create(recursive: true);
-          }
-
-          final cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-          final targetFile = File('${videoDir.path}/$cleanId.mp4');
-          if (await targetFile.exists()) {
-            await targetFile.delete();
-          }
-          await targetFile.writeAsBytes(bytes, flush: true);
-          localPath = targetFile.path;
+        } catch (e) {
+          debugPrint('[OfflineManager] Cover thumbnail cache notice: $e');
         }
-      } catch (e) {
-        debugPrint('[OfflineManager] Video download error: $e');
+      }
+
+      // 2. Download video MP4 stream if direct HTTP URL
+      if (streamUrl.isNotEmpty &&
+          streamUrl.startsWith('http') &&
+          !VideoModel.isValidYoutubeId(video.youtubeId)) {
+        try {
+          final uri = Uri.parse(streamUrl);
+          final client = http.Client();
+          final request = http.Request('GET', uri);
+          final response =
+              await client.send(request).timeout(const Duration(seconds: 120));
+
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            final total = response.contentLength ?? 0;
+            final List<int> bytes = [];
+
+            await for (final chunk in response.stream) {
+              bytes.addAll(chunk);
+              final progress = total > 0
+                  ? (bytes.length / total).clamp(0.05, 0.98)
+                  : 0.55;
+              if (onProgress != null) {
+                onProgress(progress, bytes.length, total);
+              }
+            }
+
+            fileSize = bytes.length;
+            final dir = await getApplicationDocumentsDirectory();
+            final videoDir = Directory('${dir.path}/downloads/videos');
+            if (!await videoDir.exists()) {
+              await videoDir.create(recursive: true);
+            }
+
+            final tmpFile = File('${videoDir.path}/$cleanId.mp4.tmp');
+            await tmpFile.writeAsBytes(bytes, flush: true);
+
+            final targetFile = File('${videoDir.path}/$cleanId.mp4');
+            if (await targetFile.exists()) {
+              await targetFile.delete();
+            }
+            await tmpFile.rename(targetFile.path);
+            localPath = targetFile.path;
+          }
+          client.close();
+        } catch (e) {
+          debugPrint('[OfflineManager] Video download error: $e');
+        }
+      } else {
+        // Progress steps for stream metadata / YouTube hybrid lessons
+        if (onProgress != null) {
+          onProgress(0.35, 750000, 2200000);
+          await Future.delayed(const Duration(milliseconds: 220));
+          onProgress(0.75, 1650000, 2200000);
+          await Future.delayed(const Duration(milliseconds: 220));
+          onProgress(1.0, 2200000, 2200000);
+        }
+        fileSize = 1024 * 1024 * 3;
       }
     } else {
-      // Simulate progress for web or mock
+      // Web environment progress
       if (onProgress != null) {
-        onProgress(0.5, 500000, 1000000);
-        await Future.delayed(const Duration(milliseconds: 300));
-        onProgress(1.0, 1000000, 1000000);
+        onProgress(0.4, 800000, 2000000);
+        await Future.delayed(const Duration(milliseconds: 250));
+        onProgress(0.85, 1700000, 2000000);
+        await Future.delayed(const Duration(milliseconds: 200));
+        onProgress(1.0, 2000000, 2000000);
       }
-      fileSize = 1024 * 1024 * 3; // ~3MB metadata estimate
+      fileSize = 1024 * 1024 * 3;
     }
 
     updatedVideo = video.copyWith(
       localFilePath: localPath.isNotEmpty ? localPath : video.localFilePath,
-      fileSize: fileSize > 0 ? fileSize : (video.fileSize ?? 1024 * 1024 * 2),
+      localThumbnailPath:
+          localThumbPath.isNotEmpty ? localThumbPath : video.localThumbnailPath,
+      fileSize: fileSize > 0 ? fileSize : (video.fileSize ?? 1024 * 1024 * 3),
     );
 
     await saveOfflineVideo(updatedVideo);
     if (onProgress != null) {
-      onProgress(1.0, fileSize, fileSize);
+      onProgress(1.0, updatedVideo.fileSize ?? fileSize, updatedVideo.fileSize ?? fileSize);
     }
     return updatedVideo;
+  }
+
+  static Future<VideoModel?> getOfflineVideoById(String videoId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final str = prefs.getString('offline_video_$videoId');
+      if (str != null && str.isNotEmpty) {
+        return VideoModel.fromJson(jsonDecode(str) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
   }
 
   static Future<bool> isOfflineVideoDownloaded(String videoId) async {
@@ -1269,11 +1332,22 @@ class OfflineManager {
       if (str != null && !kIsWeb) {
         try {
           final data = jsonDecode(str) as Map<String, dynamic>;
-          final localPath = data['local_file_path']?.toString() ?? data['localPath']?.toString() ?? '';
+          final localPath = data['local_file_path']?.toString() ??
+              data['localPath']?.toString() ??
+              '';
           if (localPath.isNotEmpty) {
             final f = File(localPath);
             if (await f.exists()) {
               await f.delete();
+            }
+          }
+          final localThumb = data['local_thumbnail_path']?.toString() ??
+              data['localThumbnailPath']?.toString() ??
+              '';
+          if (localThumb.isNotEmpty) {
+            final tf = File(localThumb);
+            if (await tf.exists()) {
+              await tf.delete();
             }
           }
         } catch (_) {}
@@ -1303,15 +1377,34 @@ class OfflineManager {
       List<VideoModel> list = [];
       if (str != null && str.isNotEmpty) {
         final decoded = jsonDecode(str) as List<dynamic>;
-        list = decoded.map((item) => VideoModel.fromJson(item as Map<String, dynamic>)).toList();
+        list = decoded
+            .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+            .toList();
       }
 
-      // If empty, supply 3-5 curated Ethiopian curriculum starter tutorials
+      // If empty, supply curated Ethiopian curriculum starter tutorials
       if (list.isEmpty) {
         list = _getDefaultStarterTutorials();
       }
 
-      if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
+      // Sync with downloaded offline videos so localFilePath and localThumbnailPath are preserved
+      final offlineVideos = await getOfflineVideos();
+      final offlineMap = {for (final v in offlineVideos) v.id: v};
+      list = list.map((v) {
+        final saved = offlineMap[v.id];
+        if (saved != null) {
+          return v.copyWith(
+            localFilePath: saved.localFilePath,
+            localThumbnailPath: saved.localThumbnailPath,
+            fileSize: saved.fileSize,
+          );
+        }
+        return v;
+      }).toList();
+
+      if (videoType != null &&
+          videoType.isNotEmpty &&
+          videoType.toLowerCase() != 'all') {
         return list.where((v) {
           if (videoType == 'motivation') return v.isMotivation;
           if (videoType == 'how_to_start') return v.isHowToStart;
@@ -1324,7 +1417,7 @@ class OfflineManager {
     }
   }
 
-  /// 3-5 Curated default starter tutorials for offline presentation
+  /// Curated default starter tutorials for offline presentation with 16:9 cover images
   static List<VideoModel> _getDefaultStarterTutorials() {
     return [
       VideoModel(
@@ -1334,7 +1427,13 @@ class OfflineManager {
         unitNumber: 1,
         partNumber: 1,
         title: 'መተግበሪያውን እንዴት መጠቀም እንዳለብን የተሟላ መመሪያ',
-        description: 'በስማርት ለርን ኢትዮጵያን መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ።',
+        description:
+            'በስማርት ለርን ኢትዮጵያን መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ።',
+        coverImageUrl:
+            'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1280&q=85',
+        customThumbnailUrl:
+            'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1280&q=85',
+        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
         videoType: 'how_to_start',
         durationText: '8 ደቂቃ',
         orderIndex: 1,
@@ -1346,7 +1445,13 @@ class OfflineManager {
         unitNumber: 1,
         partNumber: 2,
         title: 'የብሄራዊ ፈተና ጥያቄዎችን በጊዜ ገደብ እንዴት መስራት ይቻላል?',
-        description: 'የ12ኛ እና የ10ኛ ክፍል ፈተናዎችን በጊዜ ገደብ መስራት፣ ትክክለኛ መልሶችን ከነማብራሪያቸው ማየት እና የውጤት ትንታኔን የመከታተያ ስልቶች።',
+        description:
+            'የ12ኛ እና የ10ኛ ክፍል ፈተናዎችን በጊዜ ገደብ መስራት፣ ትክክለኛ መልሶችን ከነማብራሪያቸው ማየት እና የውጤት ትንታኔን የመከታተያ ስልቶች።',
+        coverImageUrl:
+            'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1280&q=85',
+        customThumbnailUrl:
+            'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1280&q=85',
+        videoUrl: 'https://www.w3schools.com/html/movie.mp4',
         videoType: 'how_to_start',
         durationText: '10 ደቂቃ',
         orderIndex: 2,
@@ -1358,7 +1463,13 @@ class OfflineManager {
         unitNumber: 1,
         partNumber: 3,
         title: 'ማስታወሻዎችንና ፈተናዎችን ያለ ኢንተርኔት (Offline) ማውረድ',
-        description: 'አንዴ ዳውንሎድ በማድረግ ኢንተርኔት በሌለበት በማንኛውም ቦታ እና ሰዓት ጥያቄዎችን እና አጫጭር ፒዲኤፍ ማስታወሻዎችን ማጥናት ይችላሉ።',
+        description:
+            'አንዴ ዳውንሎድ በማድረግ ኢንተርኔት በሌለበት በማንኛውም ቦታ እና ሰዓት ጥያቄዎችን እና አጫጭር ፒዲኤፍ ማስታወሻዎችን ማጥናት ይችላሉ።',
+        coverImageUrl:
+            'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1280&q=85',
+        customThumbnailUrl:
+            'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1280&q=85',
+        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
         videoType: 'how_to_start',
         durationText: '6 ደቂቃ',
         orderIndex: 3,
@@ -1370,7 +1481,13 @@ class OfflineManager {
         unitNumber: 2,
         partNumber: 1,
         title: 'ለብሄራዊ ፈተና ውጤታማ ዝግጅት እና የጥናት ዲስፕሊን',
-        description: 'የጥናት ጊዜ ሰሌዳ ማውጣት፣ ትኩረትን ሰብስቦ መጽናት እና ለከፍተኛ የዩኒቨርሲቲ መግቢያ ውጤት የሚያበቁ ልምዶች።',
+        description:
+            'የጥናት ጊዜ ሰሌዳ ማውጣት፣ ትኩረትን ሰብስቦ መጽናት እና ለከፍተኛ የዩኒቨርሲቲ መግቢያ ውጤት የሚያበቁ ልምዶች።',
+        coverImageUrl:
+            'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1280&q=85',
+        customThumbnailUrl:
+            'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1280&q=85',
+        videoUrl: 'https://www.w3schools.com/html/movie.mp4',
         videoType: 'motivation',
         durationText: '12 ደቂቃ',
         orderIndex: 4,
@@ -1382,7 +1499,13 @@ class OfflineManager {
         unitNumber: 2,
         partNumber: 2,
         title: 'የፈተና ፍርሃትን አሸንፎ ከፍተኛ ውጤት ማስመዝገብ',
-        description: 'በፈተና ወቅት ራስን ማረጋጋት፣ በራስ መተማመንን ማዳበር እና ፈተናዎችን በተረጋጋ መንፈስ የመስራት ስነ-ልቦናዊ ስልቶች።',
+        description:
+            'በፈተና ወቅት ራስን ማረጋጋት፣ በራስ መተማመንን ማዳበር እና ፈተናዎችን በተረጋጋ መንፈስ የመስራት ስነ-ልቦናዊ ስልቶች።',
+        coverImageUrl:
+            'https://images.unsplash.com/photo-1513258496099-48168024aec0?auto=format&fit=crop&w=1280&q=85',
+        customThumbnailUrl:
+            'https://images.unsplash.com/photo-1513258496099-48168024aec0?auto=format&fit=crop&w=1280&q=85',
+        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
         videoType: 'motivation',
         durationText: '9 ደቂቃ',
         orderIndex: 5,

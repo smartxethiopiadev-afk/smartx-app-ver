@@ -4,13 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import '../models/offline_package_model.dart';
+import '../models/video_model.dart';
 import 'offline_manager.dart';
 import 'quiz_service.dart';
 import 'short_note_service.dart';
+import 'video_service.dart';
 
 enum DownloadType {
   pdfNote,
   questionPackage,
+  videoLesson,
 }
 
 enum DownloadStatus {
@@ -100,6 +103,84 @@ class DownloadService {
     final pkg = await OfflineManager.getQuestionPackage(unitId);
     if (pkg != null && pkg.totalQuestions > 0) return true;
     return await OfflineManager.hasOfflineQuestions(unitId);
+  }
+
+  /// Checks if a video lesson is already stored offline
+  static Future<bool> isVideoDownloaded(String videoId) async {
+    return await OfflineManager.isOfflineVideoDownloaded(videoId);
+  }
+
+  /// Download Video Lesson + 16:9 Cover Image with real-time task state tracking
+  static Future<VideoModel> downloadVideo({
+    required VideoModel video,
+    Function(double progress, int receivedBytes, int totalBytes)? onProgress,
+  }) async {
+    final taskId = 'vid_${video.id}';
+
+    // Check if already downloaded with valid local file
+    final existing = await OfflineManager.getOfflineVideoById(video.id);
+    if (existing != null &&
+        existing.localFilePath != null &&
+        existing.localFilePath!.isNotEmpty &&
+        !kIsWeb) {
+      final file = File(existing.localFilePath!);
+      if (await file.exists()) {
+        if (onProgress != null) {
+          final sz = existing.fileSize ?? 1024 * 1024 * 3;
+          onProgress(1.0, sz, sz);
+        }
+        return existing;
+      }
+    }
+
+    _updateTask(DownloadTaskState(
+      taskId: taskId,
+      type: DownloadType.videoLesson,
+      title: video.title,
+      subject: video.subject,
+      grade: video.grade,
+      unit: video.unitNumber,
+      progress: 0.05,
+      status: DownloadStatus.downloading,
+    ));
+
+    try {
+      final savedVideo = await VideoService.downloadVideo(
+        video: video,
+        onProgress: (progress, received, total) {
+          if (_activeTasks.containsKey(taskId)) {
+            _updateTask(_activeTasks[taskId]!.copyWith(
+              progress: progress.clamp(0.05, 0.99),
+              bytesReceived: received,
+              totalBytes: total,
+            ));
+          }
+          if (onProgress != null) {
+            onProgress(progress, received, total);
+          }
+        },
+      );
+
+      if (_activeTasks.containsKey(taskId)) {
+        _updateTask(_activeTasks[taskId]!.copyWith(
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ));
+      }
+
+      await Future.delayed(const Duration(milliseconds: 350));
+      _removeTask(taskId);
+      return savedVideo;
+    } catch (e) {
+      if (_activeTasks.containsKey(taskId)) {
+        _updateTask(_activeTasks[taskId]!.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: e.toString(),
+        ));
+      }
+      debugPrint('[DownloadService] Video download error: $e');
+      rethrow;
+    }
   }
 
   /// Download Short Note PDF in background with progress callbacks

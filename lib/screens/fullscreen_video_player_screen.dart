@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:chewie/chewie.dart';
 import 'package:flutter/foundation.dart';
@@ -6,9 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
-/// Fullscreen in-app video player utilizing `video_player` and `chewie`
-/// to stream direct Supabase Storage and MP4 URLs with full playback controls.
+/// Fullscreen YouTube-style video player supporting both an existing
+/// `VideoPlayerController` or a direct `videoUrl` (MP4/CDN/local offline file).
 class FullscreenVideoPlayerScreen extends StatefulWidget {
+  final VideoPlayerController? controller;
   final String videoUrl;
   final String title;
   final String? subtitle;
@@ -18,7 +20,8 @@ class FullscreenVideoPlayerScreen extends StatefulWidget {
 
   const FullscreenVideoPlayerScreen({
     super.key,
-    required this.videoUrl,
+    this.controller,
+    this.videoUrl = '',
     required this.title,
     this.subtitle,
     this.isDarkMode = true,
@@ -51,14 +54,23 @@ class FullscreenVideoPlayerScreen extends StatefulWidget {
   }
 
   @override
-  State<FullscreenVideoPlayerScreen> createState() => _FullscreenVideoPlayerScreenState();
+  State<FullscreenVideoPlayerScreen> createState() =>
+      _FullscreenVideoPlayerScreenState();
 }
 
-class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScreen> {
-  VideoPlayerController? _videoPlayerController;
+class _FullscreenVideoPlayerScreenState
+    extends State<FullscreenVideoPlayerScreen> {
+  VideoPlayerController? _ownedController;
   ChewieController? _chewieController;
   bool _isLoading = true;
   String? _errorMessage;
+  bool _isLocked = false;
+  String? _seekFeedbackText;
+  bool _seekFeedbackRight = true;
+  Timer? _seekFeedbackTimer;
+
+  VideoPlayerController? get _activeController =>
+      widget.controller ?? _ownedController;
 
   @override
   void initState() {
@@ -77,41 +89,51 @@ class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScree
       _errorMessage = null;
     });
 
-    final String trimmedUrl = widget.videoUrl.trim();
-    if (trimmedUrl.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = widget.languageCode == 'am'
-              ? 'የቪዲዮ አድራሻ አልተገኘም። እባክዎ እንደገና ይሞክሩ።'
-              : 'Video URL not found. Please try again.';
-        });
-      }
-      return;
-    }
-
     try {
-      if (!kIsWeb && (trimmedUrl.startsWith('/') || !trimmedUrl.startsWith('http'))) {
-        final localFile = File(trimmedUrl);
-        if (await localFile.exists()) {
-          _videoPlayerController = VideoPlayerController.file(localFile);
-        } else {
-          _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
+      if (widget.controller != null) {
+        if (!widget.controller!.value.isInitialized) {
+          await widget.controller!.initialize();
         }
       } else {
-        _videoPlayerController = VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
-      }
-      await _videoPlayerController!.initialize();
+        final String trimmedUrl = widget.videoUrl.trim();
+        if (trimmedUrl.isEmpty) {
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              _errorMessage = widget.languageCode == 'am'
+                  ? 'የቪዲዮ አድራሻ አልተገኘም። እባክዎ እንደገና ይሞክሩ።'
+                  : 'Video URL not found. Please try again.';
+            });
+          }
+          return;
+        }
 
-      final double aspect = _videoPlayerController!.value.isInitialized &&
-              _videoPlayerController!.value.aspectRatio > 0
-          ? _videoPlayerController!.value.aspectRatio
-          : 16 / 9;
+        if (!kIsWeb &&
+            (trimmedUrl.startsWith('/') || !trimmedUrl.startsWith('http'))) {
+          final localFile = File(trimmedUrl);
+          if (await localFile.exists()) {
+            _ownedController = VideoPlayerController.file(localFile);
+          } else {
+            _ownedController =
+                VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
+          }
+        } else {
+          _ownedController =
+              VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
+        }
+        await _ownedController!.initialize();
+      }
+
+      final active = _activeController!;
+      final double aspect =
+          active.value.isInitialized && active.value.aspectRatio > 0
+              ? active.value.aspectRatio
+              : 16 / 9;
 
       _chewieController = ChewieController(
-        videoPlayerController: _videoPlayerController!,
+        videoPlayerController: active,
         autoPlay: widget.autoPlay,
-        looping: false,
+        looping: active.value.isLooping,
         aspectRatio: aspect,
         autoInitialize: true,
         showControls: true,
@@ -120,53 +142,17 @@ class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScree
         allowPlaybackSpeedChanging: true,
         playbackSpeeds: const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0],
         materialProgressColors: ChewieProgressColors(
-          playedColor: const Color(0xFF00BFFF),
-          handleColor: const Color(0xFF00BFFF),
-          bufferedColor: Colors.white30,
+          playedColor: const Color(0xFFFF0000),
+          handleColor: const Color(0xFFFF0000),
+          bufferedColor: Colors.white38,
           backgroundColor: Colors.white12,
         ),
         cupertinoProgressColors: ChewieProgressColors(
-          playedColor: const Color(0xFF00BFFF),
-          handleColor: const Color(0xFF00BFFF),
-          bufferedColor: Colors.white30,
+          playedColor: const Color(0xFFFF0000),
+          handleColor: const Color(0xFFFF0000),
+          bufferedColor: Colors.white38,
           backgroundColor: Colors.white12,
         ),
-        errorBuilder: (context, errorMsg) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.cloud_off_rounded, color: Color(0xFFEF4444), size: 48),
-                  const SizedBox(height: 12),
-                  Text(
-                    widget.languageCode == 'am'
-                        ? 'ቪዲዮውን መጫን አልተቻለም። እባክዎ የበይነመረብ ግንኙነትዎን ያረጋግጡ።'
-                        : 'Could not stream video. Please check your internet connection.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.notoSansEthiopic(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: _initializePlayer,
-                    icon: const Icon(Icons.refresh_rounded, size: 16),
-                    label: Text(widget.languageCode == 'am' ? 'እንደገና ሞክር' : 'Retry'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00BFFF),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       );
 
       if (mounted) {
@@ -186,17 +172,35 @@ class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScree
     }
   }
 
+  void _seekRelative(int seconds) {
+    final ctrl = _activeController;
+    if (_isLocked || ctrl == null || !ctrl.value.isInitialized) return;
+    final pos = ctrl.value.position;
+    final dur = ctrl.value.duration;
+    final target = pos + Duration(seconds: seconds);
+    final clamped =
+        target < Duration.zero ? Duration.zero : (target > dur ? dur : target);
+    ctrl.seekTo(clamped);
+
+    _seekFeedbackTimer?.cancel();
+    setState(() {
+      _seekFeedbackRight = seconds > 0;
+      _seekFeedbackText = seconds > 0 ? '+${seconds}s' : '${seconds}s';
+    });
+    _seekFeedbackTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _seekFeedbackText = null);
+    });
+  }
+
   @override
   void dispose() {
+    _seekFeedbackTimer?.cancel();
     _chewieController?.dispose();
-    _videoPlayerController?.dispose();
-    // Restore orientation and system UI overlays
+    _ownedController?.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
     ]);
     super.dispose();
   }
@@ -271,9 +275,71 @@ class _FullscreenVideoPlayerScreenState extends State<FullscreenVideoPlayerScree
                           ),
                         )
                       : (_chewieController != null &&
-                              _videoPlayerController != null &&
-                              _videoPlayerController!.value.isInitialized)
-                          ? Chewie(controller: _chewieController!)
+                              _activeController != null &&
+                              _activeController!.value.isInitialized)
+                          ? Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Chewie(controller: _chewieController!),
+                                Positioned(
+                                  left: 0,
+                                  top: 60,
+                                  bottom: 60,
+                                  width: 120,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onDoubleTap: () => _seekRelative(-10),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 0,
+                                  top: 60,
+                                  bottom: 60,
+                                  width: 120,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onDoubleTap: () => _seekRelative(10),
+                                  ),
+                                ),
+                                if (_seekFeedbackText != null)
+                                  Align(
+                                    alignment: _seekFeedbackRight
+                                        ? const Alignment(0.55, 0.0)
+                                        : const Alignment(-0.55, 0.0),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 18,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.75),
+                                        borderRadius: BorderRadius.circular(24),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            _seekFeedbackRight
+                                                ? Icons.fast_forward_rounded
+                                                : Icons.fast_rewind_rounded,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _seekFeedbackText!,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            )
                           : const SizedBox.shrink(),
             ),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/curriculum_units.dart';
+import '../models/video_model.dart';
 import '../services/subscription_service.dart';
 import '../widgets/app_video_popup_dialog.dart';
 import 'video_lesson_screen.dart';
@@ -22,7 +23,8 @@ class VideoUnitSelectionScreen extends StatefulWidget {
   });
 
   @override
-  State<VideoUnitSelectionScreen> createState() => _VideoUnitSelectionScreenState();
+  State<VideoUnitSelectionScreen> createState() =>
+      _VideoUnitSelectionScreenState();
 }
 
 class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
@@ -66,7 +68,6 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     );
     if (list.isNotEmpty) return list;
 
-    // Fallback standard curriculum units if subject isn't explicitly in CurriculumUnits
     return List.generate(6, (index) {
       final uNum = index + 1;
       return {
@@ -74,7 +75,8 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
         'grade': widget.grade,
         'enUnit': 'Unit $uNum: ${widget.subject} Fundamentals Part $uNum',
         'amUnit': 'ክፍል $uNum: የ${widget.subject} መሰረታዊ ትምህርቶች $uNum',
-        'enDesc': 'Core syllabus concepts, lecture breakdown, formulas and exercises.',
+        'enDesc':
+            'Core syllabus concepts, lecture breakdown, formulas and exercises.',
         'amDesc': 'የትምህርቱ ዋና ዋና ነጥቦች፣ ማብራሪያዎች እና የፈተና ጥያቄዎች።',
       };
     });
@@ -99,7 +101,8 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
         grade: widget.grade,
         subject: widget.subject,
         unitNumber: unitNumber,
-        customTitle: '🎬 Grade ${widget.grade} ${widget.subject} - Unit $unitNumber',
+        customTitle:
+            '🎬 Grade ${widget.grade} ${widget.subject} - Unit $unitNumber',
         customSubtitle: widget.languageCode == 'am'
             ? 'ይህ የቪዲዮ ትምህርት የተቆለፈ ነው። አጠቃላይ ገለጻውን ይመልከቱ ወይም አካውንትዎን ያሻሽሉ።'
             : 'This video lesson is locked. Watch overview or upgrade your account.',
@@ -130,13 +133,18 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     final bool isEn = widget.languageCode == 'en';
     final bool isLight = !widget.isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     final units = _getUnits();
+    final String subjectCoverUrl =
+        VideoModel.defaultCoverForSubject(widget.subject);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -152,7 +160,9 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isEn ? 'Grade ${widget.grade} • ${widget.subject}' : '${widget.grade}ኛ ክፍል • ${widget.subject}',
+              isEn
+                  ? 'Grade ${widget.grade} • ${widget.subject}'
+                  : '${widget.grade}ኛ ክፍል • ${widget.subject}',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -160,7 +170,9 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
               ),
             ),
             Text(
-              isEn ? 'Select a unit to view lessons' : 'የቪዲዮ ትምህርቶችን ለመምረጥ ዩኒቱን ይጫኑ',
+              isEn
+                  ? 'Tap any 16:9 cover banner or Continue to open Video Parts'
+                  : 'የቪዲዮ ክፍሎችን ለመክፈት 16:9 ከቨሩን ወይም ቀጥል የሚለውን ይጫኑ',
               style: TextStyle(
                 fontSize: 11.5,
                 color: subColor,
@@ -169,69 +181,12 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
           ],
         ),
         centerTitle: false,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(color: borderColor, height: 1.0),
-        ),
       ),
       body: SafeArea(
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.all(16),
           children: [
-            // Educational Overview Header
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: widget.subjectColor.withValues(alpha: isLight ? 0.08 : 0.16),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: widget.subjectColor.withValues(alpha: isLight ? 0.25 : 0.4),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: widget.subjectColor.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.play_lesson_rounded, color: widget.subjectColor, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isEn ? 'Curriculum Video Lessons' : 'የስርዓተ-ትምህርት ቪዲዮ ትምህርቶች',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isEn
-                              ? 'Stream video explanations and solved examples directly from database.'
-                              : 'ከዳታቤዝ በቀጥታ የሚተላለፉ የመማሪያ ቪዲዮዎችን እና የተሰሩ ምሳሌዎችን ይመልከቱ።',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: subColor,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Units List
             ...units.asMap().entries.map((entry) {
               final int index = entry.key;
               final unit = entry.value;
@@ -254,145 +209,178 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                   );
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 18),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: !isUnlocked
-                        ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
                         : borderColor,
-                    width: !isUnlocked ? 1.2 : 1.0,
+                    width: 1.2,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isLight ? 0.03 : 0.18),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _onUnitTap(
-                      unitNumber: unitNumber,
-                      unitTitle: unitTitle,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. PURE 16:9 FULL COVER THUMBNAIL (NO INNER SHADOW OR GRADIENT)
+                    GestureDetector(
+                      onTap: () => _onUnitTap(
+                        unitNumber: unitNumber,
+                        unitTitle: unitTitle,
+                      ),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.network(
+                          subjectCoverUrl,
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: widget.subjectColor,
+                            alignment: Alignment.center,
+                            child: Text(
+                              '${widget.subject} • Unit $unitNumber',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
+
+                    // 2. Clean Unit Footer + Continue Button
+                    Padding(
+                      padding: const EdgeInsets.all(15),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Unit Number Avatar
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: isUnlocked
-                                  ? (isUnitFree
-                                      ? const Color(0xFF10B981).withValues(alpha: isLight ? 0.15 : 0.25)
-                                      : widget.subjectColor.withValues(alpha: isLight ? 0.15 : 0.25))
-                                  : const Color(0xFFF59E0B).withValues(alpha: isLight ? 0.15 : 0.25),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Center(
-                              child: isUnlocked
-                                  ? Text(
-                                      '$unitNumber',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w900,
-                                        color: isUnitFree ? const Color(0xFF10B981) : widget.subjectColor,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.lock_rounded,
-                                      color: Color(0xFFF59E0B),
-                                      size: 20,
-                                    ),
-                            ),
-                          ),
-
-                          const SizedBox(width: 14),
-
-                          // Unit Text Content
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        unitTitle,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    // Free / Locked Badge
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: isUnitFree
-                                            ? const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.25)
-                                            : (isUnlocked
-                                                ? const Color(0xFF0084FF).withValues(alpha: isLight ? 0.12 : 0.25)
-                                                : const Color(0xFFF59E0B).withValues(alpha: isLight ? 0.12 : 0.25)),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        isUnitFree
-                                            ? (isEn ? 'FREE' : 'ነጻ')
-                                            : (isUnlocked
-                                                ? (isEn ? 'UNLOCKED' : 'ክፍት')
-                                                : (isEn ? 'LOCKED' : 'ዝግ')),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w900,
-                                          color: isUnitFree
-                                              ? const Color(0xFF10B981)
-                                              : (isUnlocked
-                                                  ? const Color(0xFF0084FF)
-                                                  : const Color(0xFFD97706)),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                                if (unitDesc.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    unitDesc,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: subColor,
-                                      height: 1.35,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: widget.subjectColor
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isEn ? 'Unit $unitNumber' : 'ምዕራፍ $unitNumber',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: widget.subjectColor,
                                   ),
-                                ],
-                              ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isUnitFree
+                                      ? const Color(0xFF10B981)
+                                          .withValues(alpha: 0.14)
+                                      : (isUnlocked
+                                          ? const Color(0xFF0084FF)
+                                              .withValues(alpha: 0.14)
+                                          : const Color(0xFFF59E0B)
+                                              .withValues(alpha: 0.14)),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  isUnitFree
+                                      ? (isEn ? 'FREE' : 'ነጻ')
+                                      : (isUnlocked
+                                          ? (isEn ? 'UNLOCKED' : 'ክፍት')
+                                          : (isEn ? 'LOCKED' : 'ዝግ')),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: isUnitFree
+                                        ? const Color(0xFF10B981)
+                                        : (isUnlocked
+                                            ? const Color(0xFF0084FF)
+                                            : const Color(0xFFD97706)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            unitTitle,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: textColor,
                             ),
                           ),
-
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: subColor.withValues(alpha: 0.6),
-                            size: 22,
+                          if (unitDesc.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              unitDesc,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: subColor,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _onUnitTap(
+                                unitNumber: unitNumber,
+                                unitTitle: unitTitle,
+                              ),
+                              icon: Icon(
+                                !isUnlocked
+                                    ? Icons.lock_open_rounded
+                                    : Icons.play_circle_fill_rounded,
+                                size: 19,
+                              ),
+                              label: Text(
+                                !isUnlocked
+                                    ? (isEn ? 'Unlock Unit' : 'ምዕራፉን ይክፈቱ')
+                                    : (isEn
+                                        ? 'Continue to Video Parts'
+                                        : 'ወደ ቪዲዮ ክፍሎች ቀጥል (Continue)'),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: !isUnlocked
+                                    ? const Color(0xFFD97706)
+                                    : widget.subjectColor,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
               );
             }),

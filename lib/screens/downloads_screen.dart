@@ -1,12 +1,17 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../main.dart';
 import '../models/offline_package_model.dart';
+import '../models/video_model.dart';
 import '../services/offline_manager.dart';
 import '../services/download_service.dart';
 import '../services/quiz_service.dart';
 import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
+import 'video_lesson_screen.dart';
+import 'how_to_start_screen.dart';
 
 class DownloadsHubScreen extends StatefulWidget {
   final int? initialGrade;
@@ -40,6 +45,9 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   List<OfflineQuestionPackage> _allQuestionPkgs = [];
   List<OfflineQuestionPackage> _filteredQuestionPkgs = [];
 
+  List<VideoModel> _allVideos = [];
+  List<VideoModel> _filteredVideos = [];
+
   bool _isLoading = true;
   String _searchQuery = '';
   int? _selectedGradeFilter;
@@ -52,9 +60,9 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 2,
+      length: 3,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 1),
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
     );
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -82,12 +90,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
     final pdfs = await OfflineManager.getAllOfflinePdfs();
     final pkgs = await OfflineManager.getAllQuestionPackages();
+    final videos = await OfflineManager.getOfflineVideos();
     final storage = await OfflineManager.getStorageUsageBytes();
 
     if (mounted) {
       setState(() {
         _allPdfs = pdfs;
         _allQuestionPkgs = pkgs;
+        _allVideos = videos;
         _totalPdfBytes = storage['pdfBytes'] ?? 0;
         _totalQuestionBytes = storage['questionBytes'] ?? 0;
         _applyFilters();
@@ -132,9 +142,26 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       }).toList();
     }
 
+    // 3. Filter Downloaded Videos
+    List<VideoModel> videoResults = List.from(_allVideos);
+    if (_selectedGradeFilter != null) {
+      videoResults = videoResults
+          .where((item) => item.grade == _selectedGradeFilter || item.grade == 0)
+          .toList();
+    }
+    if (query.isNotEmpty) {
+      videoResults = videoResults.where((item) {
+        final tMatch = item.title.toLowerCase().contains(query);
+        final sMatch = item.subject.toLowerCase().contains(query);
+        final uMatch = 'unit ${item.unitNumber}'.contains(query);
+        return tMatch || sMatch || uMatch;
+      }).toList();
+    }
+
     setState(() {
       _filteredPdfs = pdfResults;
       _filteredQuestionPkgs = pkgResults;
+      _filteredVideos = videoResults;
     });
   }
 
@@ -390,7 +417,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                 ),
               ),
               actions: [
-                if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty)
+                if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
                   IconButton(
                     tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All Downloads',
                     icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444)),
@@ -647,6 +674,39 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                                 return _buildQuestionPackageCard(pkg, cardBg, textColor, subColor, borderColor);
                               },
                             ),
+
+                      // Tab 3: Downloaded Videos List (16:9 Zero-Shadow Cover Cards)
+                      _filteredVideos.isEmpty
+                          ? _buildEmptyState(
+                              icon: Icons.smart_display_outlined,
+                              title: _allVideos.isEmpty
+                                  ? (isAm ? 'ምንም የወረደ ቪዲዮ የለም' : 'No Downloaded Videos')
+                                  : (isAm ? 'ምንም ተዛማጅ ቪዲዮ አልተገኘም' : 'No Matching Videos Found'),
+                              description: _allVideos.isEmpty
+                                  ? (isAm
+                                      ? 'ያለ ኢንተርኔት ለመመልከት ከቪዲዮ ገጽ ላይ የሚፈልጉትን ትምህርት ያውርዱ።'
+                                      : 'Download curriculum video lessons or tutorials from the Video Page to watch 100% offline.')
+                                  : 'Try adjusting your search query or grade filter.',
+                              textColor: textColor,
+                              subColor: subColor,
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              itemCount: _filteredVideos.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 14),
+                              itemBuilder: (context, index) {
+                                final video = _filteredVideos[index];
+                                return _buildOfflineVideoCard(
+                                  video,
+                                  isDark,
+                                  isAm,
+                                  cardBg,
+                                  textColor,
+                                  subColor,
+                                  borderColor,
+                                );
+                              },
+                            ),
                     ],
                   ),
           ),
@@ -655,6 +715,242 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     ),
   );
 }
+
+  Widget _buildOfflineVideoCard(
+    VideoModel video,
+    bool isDark,
+    bool isAm,
+    Color cardBg,
+    Color textColor,
+    Color subColor,
+    Color borderColor,
+  ) {
+    final Color themeColor = _getSubjectColor(video.subject);
+    final String coverUrl = video.effectiveCoverUrl;
+
+    void openVideoWatchPage() {
+      if (video.isHowToStart || video.isMotivation) {
+        HowToStartScreen.open(
+          context,
+          video: video,
+          isDarkMode: isDark,
+          languageCode: isAm ? 'am' : 'en',
+          initialCategory: video.videoType,
+        );
+      } else {
+        VideoLessonScreen.openVideo(
+          context,
+          video: video,
+          isDarkMode: isDark,
+          languageCode: isAm ? 'am' : 'en',
+        );
+      }
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: openVideoWatchPage,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: (!kIsWeb &&
+                        video.localThumbnailPath != null &&
+                        video.localThumbnailPath!.isNotEmpty &&
+                        File(video.localThumbnailPath!).existsSync())
+                    ? Image.file(
+                        File(video.localThumbnailPath!),
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Image.network(
+                          coverUrl,
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : Image.network(
+                        coverUrl,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          color: themeColor,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.smart_display_rounded,
+                            color: Colors.white,
+                            size: 44,
+                          ),
+                        ),
+                      ),
+              ),
+
+              // 2. Clean Footer with Metadata, Delete & Prominent "Continue" Button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: themeColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            video.grade > 0
+                                ? 'Grade ${video.grade} • ${video.subject}'
+                                : video.subject,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: themeColor,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.offline_pin_rounded, size: 12, color: Color(0xFF10B981)),
+                              const SizedBox(width: 3),
+                              Text(
+                                'Unit ${video.unitNumber} • Part ${video.partNumber}',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF10B981),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        if (video.fileSize != null && video.fileSize! > 0)
+                          Text(
+                            _formatBytes(video.fileSize!),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: subColor,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      video.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await OfflineManager.removeOfflineVideo(video.id);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Removed from offline storage',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
+                          label: Text(
+                            isAm ? 'ሰርዝ' : 'Delete',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFFEF4444),
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: const Color(0xFFEF4444).withValues(alpha: 0.35)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: openVideoWatchPage,
+                            icon: const Icon(Icons.play_circle_fill_rounded, size: 17, color: Colors.white),
+                            label: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isAm ? 'ቀጥል (Continue)' : 'Continue',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
+                              ],
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: themeColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildTopDualSwitcher(bool isDark, bool isAm, Color cardBg, Color textColor, Color subColor) {
     final activeIndex = _tabController.index;
@@ -813,6 +1109,94 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                             '${_allQuestionPkgs.length} ${isAm ? "ፈተናዎች" : "Quizzes"}',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: subColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // 3. Saved Videos Card
+          Expanded(
+            child: InkWell(
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              onTap: () {
+                _tabController.animateTo(2);
+                setState(() {});
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                decoration: BoxDecoration(
+                  color: activeIndex == 2
+                      ? (isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.4) : const Color(0xFFFEF2F2))
+                      : cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: activeIndex == 2
+                        ? const Color(0xFFEF4444)
+                        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    width: activeIndex == 2 ? 2 : 1,
+                  ),
+                  boxShadow: activeIndex == 2
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.16),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          )
+                        ]
+                      : [],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: activeIndex == 2
+                            ? const Color(0xFFEF4444)
+                            : (isDark ? Colors.white12 : const Color(0xFFF1F5F9)),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.smart_display_rounded,
+                        color: activeIndex == 2 ? Colors.white : subColor,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isAm ? 'ቪዲዮዎች' : 'Videos',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: activeIndex == 2 ? const Color(0xFFEF4444) : textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_allVideos.length} ${isAm ? "ቪዲዮ" : "Saved"}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                               color: subColor,
                             ),

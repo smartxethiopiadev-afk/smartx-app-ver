@@ -36,6 +36,7 @@ CREATE INDEX IF NOT EXISTS idx_students_is_active ON public.students (is_active)
 -- ==============================================================================
 -- 3. TABLE: videos (Curriculum Video Lessons for Grades 9, 10, 11, 12)
 -- Direct MP4/CDN video files & Supabase Storage. Fully downloadable offline.
+-- Includes cover_image_url for 16:9 Subject Cover Page banners.
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.videos (
     id TEXT PRIMARY KEY,
@@ -44,9 +45,11 @@ CREATE TABLE IF NOT EXISTS public.videos (
     unit_number INTEGER NOT NULL DEFAULT 1,
     part_number INTEGER NOT NULL DEFAULT 1,
     title TEXT NOT NULL,
+    description TEXT, -- Detailed syllabus breakdown, formulas & timestamps
+    cover_image_url TEXT, -- 16:9 Subject Cover Banner URL for the Video Subject Cover Page
     video_url TEXT, -- Direct MP4 / CDN URL for in-app streaming & offline download
     storage_path TEXT, -- Storage bucket path (e.g. 'lessons/grade12/math_u1_p1.mp4')
-    thumbnail_url TEXT, -- Direct Image thumbnail URL
+    thumbnail_url TEXT, -- Direct Image thumbnail URL (16:9 full cover)
     duration_text TEXT NOT NULL DEFAULT '15 mins',
     order_index INTEGER NOT NULL DEFAULT 1,
     is_downloadable BOOLEAN NOT NULL DEFAULT true,
@@ -54,6 +57,10 @@ CREATE TABLE IF NOT EXISTS public.videos (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+-- Safe migration for existing databases to add cover_image_url and description
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS cover_image_url TEXT;
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS description TEXT;
 
 -- Indexes for curriculum filtering and fast query performance
 CREATE INDEX IF NOT EXISTS idx_videos_grade_subject ON public.videos (grade, subject);
@@ -67,7 +74,9 @@ CREATE INDEX IF NOT EXISTS idx_videos_order ON public.videos (grade, subject, un
 CREATE TABLE IF NOT EXISTS public.app_tutorials (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
+    description TEXT,
     video_type TEXT NOT NULL CHECK (video_type IN ('how_to_start', 'motivation', 'app_tutorial')),
+    cover_image_url TEXT, -- 16:9 Clean Cover Banner URL
     video_url TEXT, -- Direct MP4 URL for playback & offline caching
     storage_path TEXT, -- Storage path if stored in Supabase storage bucket
     thumbnail_url TEXT, -- Direct Image URL
@@ -78,6 +87,9 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS cover_image_url TEXT;
+ALTER TABLE public.app_tutorials ADD COLUMN IF NOT EXISTS description TEXT;
 
 -- Indexes for tutorial video types
 CREATE INDEX IF NOT EXISTS idx_app_tutorials_type ON public.app_tutorials (video_type);
@@ -155,7 +167,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- ==============================================================================
 
 -- GRADE 9 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, cover_image_url, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g9_math_u1_p1',
@@ -164,6 +176,7 @@ VALUES
     1,
     1,
     'Unit 1: Further on Sets - Part 1 (Set Operations & Subsets)',
+    'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
     '16 mins',
@@ -177,6 +190,7 @@ VALUES
     1,
     2,
     'Unit 1: Further on Sets - Part 2 (Venn Diagrams & Problem Solving)',
+    'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
     '18 mins',
@@ -190,6 +204,7 @@ VALUES
     1,
     1,
     'Unit 1: Chemistry and its Importance - Part 1 (Scope & Chemical Industry)',
+    'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
     '14 mins',
@@ -203,6 +218,7 @@ VALUES
     1,
     1,
     'Unit 1: Physics and Human Society - Part 1 (Branches & Measurement Standards)',
+    'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
     'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=800&auto=format&fit=crop&q=80',
     '15 mins',
@@ -211,12 +227,13 @@ VALUES
 )
 ON CONFLICT (id) DO UPDATE SET
     title = EXCLUDED.title,
+    cover_image_url = EXCLUDED.cover_image_url,
     video_url = EXCLUDED.video_url,
     thumbnail_url = EXCLUDED.thumbnail_url,
     updated_at = timezone('utc'::text, now());
 
 -- GRADE 10 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, cover_image_url, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g10_math_u1_p1',
@@ -225,6 +242,7 @@ VALUES
     1,
     1,
     'Unit 1: Relations and Functions - Part 1 (Domains, Ranges & Graphs)',
+    'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
     '20 mins',
@@ -238,16 +256,19 @@ VALUES
     1,
     1,
     'Unit 1: Chemical Reactions & Stoichiometry - Part 1 (Reaction Balancing)',
+    'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=800&auto=format&fit=crop&q=80',
     '17 mins',
     1,
     true
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    cover_image_url = EXCLUDED.cover_image_url,
+    thumbnail_url = EXCLUDED.thumbnail_url;
 
 -- GRADE 11 VIDEOS
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, cover_image_url, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g11_math_u1_p1',
@@ -256,6 +277,7 @@ VALUES
     1,
     1,
     'Unit 1: Vectors in Two Dimensions - Part 1 (Vector Algebra & Resolving)',
+    'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
     '22 mins',
@@ -269,16 +291,19 @@ VALUES
     1,
     1,
     'Unit 1: Physics and Measurement - Part 1 (Errors, Uncertainty & Dimensions)',
+    'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=800&auto=format&fit=crop&q=80',
     '19 mins',
     1,
     true
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    cover_image_url = EXCLUDED.cover_image_url,
+    thumbnail_url = EXCLUDED.thumbnail_url;
 
 -- GRADE 12 VIDEOS (MATRIC PREP)
-INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, video_url, thumbnail_url, duration_text, order_index, is_free)
+INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, cover_image_url, video_url, thumbnail_url, duration_text, order_index, is_free)
 VALUES
 (
     'g12_math_u1_p1',
@@ -287,6 +312,7 @@ VALUES
     1,
     1,
     'Unit 1: Sequences and Series - Part 1 (Arithmetic & Geometric Progressions)',
+    'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
     '25 mins',
@@ -300,6 +326,7 @@ VALUES
     1,
     2,
     'Unit 1: Sequences and Series - Part 2 (Sigma Notation & Matric Questions)',
+    'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
     'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop&q=80',
     '28 mins',
@@ -313,13 +340,16 @@ VALUES
     1,
     1,
     'Unit 1: Solutions and Colloids - Part 1 (Concentration Units & Solubility)',
+    'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
     'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=800&auto=format&fit=crop&q=80',
     '21 mins',
     1,
     true
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    cover_image_url = EXCLUDED.cover_image_url,
+    thumbnail_url = EXCLUDED.thumbnail_url;
 
 -- ==============================================================================
 -- 8. USEFUL ADMINISTRATIVE SQL COMMANDS

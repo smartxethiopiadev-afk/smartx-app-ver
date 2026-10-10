@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ethio_concept_center/models/video_model.dart';
+import 'package:smart_learn_ethiopian/models/video_model.dart';
 
 void main() {
   group('VideoModel & Tutorial Tests (Anti-Crash Verification)', () {
@@ -58,6 +58,27 @@ void main() {
       expect(json['subject'], equals('Mathematics'));
       expect(json['unit_number'], equals(2));
       expect(json['part_number'], equals(3));
+    });
+
+    test('VideoModel supports cover_image_url column and effectiveCoverUrl for 16:9 Subject Cover Page', () {
+      final json = {
+        'id': 'vid_math_cover_1',
+        'grade': 12,
+        'subject': 'Mathematics',
+        'unit_number': 1,
+        'part_number': 1,
+        'title': 'Unit 1: Sequences and Series - Part 1',
+        'cover_image_url': 'https://example.com/math_cover_16_9.jpg',
+        'video_url': 'https://example.com/math_u1_p1.mp4',
+      };
+
+      final model = VideoModel.fromJson(json);
+      expect(model.coverImageUrl, equals('https://example.com/math_cover_16_9.jpg'));
+      expect(model.effectiveCoverUrl, equals('https://example.com/math_cover_16_9.jpg'));
+      expect(model.toJson()['cover_image_url'], equals('https://example.com/math_cover_16_9.jpg'));
+
+      final fallbackCover = VideoModel.defaultSubjectCoverUrl('Physics');
+      expect(fallbackCover, isNotEmpty);
     });
   });
 }

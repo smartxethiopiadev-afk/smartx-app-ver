@@ -196,12 +196,49 @@ class VideoService {
     switch (grade) {
       case 9:
       case 10:
-        return ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Civics', 'English'];
+        return ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Civics', 'English', 'Geography', 'History', 'ICT'];
       case 11:
       case 12:
       default:
-        return ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Agriculture', 'Civics'];
+        return ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Agriculture', 'Economics', 'English', 'Geography', 'History', 'ICT'];
     }
+  }
+
+  /// Fetches subject cover banners from the `videos` table (`cover_image_url`) for the 16:9 Subject Cover Page.
+  static Future<Map<String, String>> fetchSubjectCoverUrls({required int grade}) async {
+    final Map<String, String> covers = {};
+    for (final s in getSubjectsForGrade(grade)) {
+      covers[s] = VideoModel.defaultSubjectCoverUrl(s);
+    }
+
+    final bool hasConn = await OfflineManager.isNetworkAvailable();
+    if (hasConn) {
+      try {
+        final response = await _supabase
+            .from('videos')
+            .select('subject, cover_image_url, thumbnail_url')
+            .eq('grade', grade)
+            .order('order_index', ascending: true);
+
+        if (response.isNotEmpty) {
+          for (final row in (response as List<dynamic>)) {
+            final map = row as Map<String, dynamic>;
+            final rawSubj = map['subject']?.toString() ?? '';
+            if (rawSubj.isEmpty) continue;
+            final normSubj = _normalizeSubject(rawSubj);
+            final coverUrl = map['cover_image_url']?.toString() ??
+                map['thumbnail_url']?.toString() ??
+                '';
+            if (coverUrl.isNotEmpty) {
+              covers[normSubj] = coverUrl;
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[VideoService] fetchSubjectCoverUrls notice: $e');
+      }
+    }
+    return covers;
   }
 
   /// Fetches video lessons from database. Returns curriculum lessons if database has no entries.
@@ -238,13 +275,14 @@ class VideoService {
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
 
-          // Sync with any local offline downloads
+          // Sync with any local offline downloads (both video file & local thumbnail)
           return dbVideos.map((v) {
             final matching = offlineVideos.where((o) => o.id == v.id).firstOrNull;
-            if (matching != null && matching.localFilePath != null) {
+            if (matching != null) {
               return v.copyWith(
-                localFilePath: matching.localFilePath,
-                fileSize: matching.fileSize,
+                localFilePath: matching.localFilePath ?? v.localFilePath,
+                localThumbnailPath: matching.localThumbnailPath ?? v.localThumbnailPath,
+                fileSize: matching.fileSize ?? v.fileSize,
               );
             }
             return v;
@@ -266,10 +304,11 @@ class VideoService {
     // Merge any offline downloaded state
     return fallbackList.map((v) {
       final matching = offlineVideos.where((o) => o.id == v.id).firstOrNull;
-      if (matching != null && matching.localFilePath != null) {
+      if (matching != null) {
         return v.copyWith(
-          localFilePath: matching.localFilePath,
-          fileSize: matching.fileSize,
+          localFilePath: matching.localFilePath ?? v.localFilePath,
+          localThumbnailPath: matching.localThumbnailPath ?? v.localThumbnailPath,
+          fileSize: matching.fileSize ?? v.fileSize,
         );
       }
       return v;
@@ -289,54 +328,257 @@ class VideoService {
 
     final List<VideoModel> results = [];
 
+    const List<String> sampleMp4Streams = [
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+      'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+    ];
+
     final Map<String, List<Map<String, String>>> subjectLessons = {
       'Mathematics': [
-        {'title': 'Further on Sets & Venn Diagrams', 'dur': '18:40', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Cartesian Product and Binary Relations', 'dur': '22:15', 'yt': '2e_76B7k2yM'},
-        {'title': 'Set Operations & Solved Practice', 'dur': '15:10', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'The Real Number System & Radicals', 'dur': '19:30', 'yt': '2e_76B7k2yM'},
-        {'title': 'Laws of Exponents & Scientific Form', 'dur': '16:45', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Solving Linear & Quadratic Equations', 'dur': '24:00', 'yt': '2e_76B7k2yM'},
+        {
+          'title': 'Further on Sets & Venn Diagrams',
+          'dur': '18:40',
+          'thumb': 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Complete breakdown of set notation, subsets, union, intersection, symmetric difference, and Venn diagram word problems.'
+        },
+        {
+          'title': 'Cartesian Product and Binary Relations',
+          'dur': '22:15',
+          'thumb': 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Ordered pairs, domain, range, inverse relations, and graphing linear inequalities.'
+        },
+        {
+          'title': 'Set Operations & Solved Matric Questions',
+          'dur': '15:10',
+          'thumb': 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Step-by-step solutions to past Ethiopian National Exam questions on sets and logic.'
+        },
+        {
+          'title': 'The Real Number System & Radicals',
+          'dur': '19:30',
+          'thumb': 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Rationalizing denominators, properties of exponents, scientific notation, and upper/lower bounds.'
+        },
+        {
+          'title': 'Laws of Exponents & Logarithmic Functions',
+          'dur': '16:45',
+          'thumb': 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Mastering exponential growth, mantissa, characteristic, and logarithmic equations.'
+        },
+        {
+          'title': 'Solving Linear & Quadratic Equations',
+          'dur': '24:00',
+          'thumb': 'https://images.unsplash.com/photo-1596495578065-6e0763fa1178?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Factorization, completing the square, quadratic formula, and discriminant analysis.'
+        },
       ],
       'Chemistry': [
-        {'title': 'Structure of the Atom & Subatomic Particles', 'dur': '20:15', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Atomic Models & Electron Configuration', 'dur': '23:40', 'yt': '2e_76B7k2yM'},
-        {'title': 'Periodic Trends: Electronegativity & Ionization', 'dur': '17:50', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Chemical Bonding: Ionic & Covalent Molecules', 'dur': '25:10', 'yt': '2e_76B7k2yM'},
-        {'title': 'Stoichiometry & Mole Calculations', 'dur': '21:30', 'yt': 'PkZNo7MFNFg'},
+        {
+          'title': 'Structure of the Atom & Subatomic Particles',
+          'dur': '20:15',
+          'thumb': 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Discovery of electrons, protons, neutrons, isotopes, and relative atomic mass calculations.'
+        },
+        {
+          'title': 'Atomic Models & Electron Configuration',
+          'dur': '23:40',
+          'thumb': 'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Bohr model, quantum mechanical numbers, Aufbau principle, Pauli exclusion, and Hund rule.'
+        },
+        {
+          'title': 'Periodic Trends: Electronegativity & Ionization',
+          'dur': '17:50',
+          'thumb': 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Periodic classification, atomic radius, ionization energy, electron affinity, and metallic character.'
+        },
+        {
+          'title': 'Chemical Bonding: Ionic & Covalent Molecules',
+          'dur': '25:10',
+          'thumb': 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Lewis structures, VSEPR molecular geometry, hybridization, and intermolecular forces.'
+        },
+        {
+          'title': 'Stoichiometry & Mole Calculations',
+          'dur': '21:30',
+          'thumb': 'https://images.unsplash.com/photo-1603126857599-f6e157fa2fe6?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Balancing redox equations, limiting reagents, percentage yield, and molarity solutions.'
+        },
       ],
       'Physics': [
-        {'title': 'Vectors in Two Dimensions & Components', 'dur': '19:20', 'yt': '2e_76B7k2yM'},
-        {'title': 'Vector Addition, Subtraction & Dot Product', 'dur': '22:45', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Uniform Acceleration & Equations of Motion', 'dur': '26:10', 'yt': '2e_76B7k2yM'},
-        {'title': 'Newton Laws of Motion & Friction Forces', 'dur': '21:05', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Work, Energy, and Power Conservation', 'dur': '18:55', 'yt': '2e_76B7k2yM'},
+        {
+          'title': 'Vectors in Two Dimensions & Components',
+          'dur': '19:20',
+          'thumb': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Resolving vectors into perpendicular components, unit vectors, and graphical vector addition.'
+        },
+        {
+          'title': 'Vector Addition, Scalar & Cross Product',
+          'dur': '22:45',
+          'thumb': 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Dot product, cross product, angle between vectors, and physics exam problem applications.'
+        },
+        {
+          'title': 'Uniform Acceleration & Equations of Motion',
+          'dur': '26:10',
+          'thumb': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Kinematics equations, displacement-time graphs, free fall, and projectile motion.'
+        },
+        {
+          'title': 'Newton Laws of Motion & Friction Forces',
+          'dur': '21:05',
+          'thumb': 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Free-body diagrams, static and kinetic friction, inclined planes, and tension systems.'
+        },
+        {
+          'title': 'Work, Energy, and Power Conservation',
+          'dur': '18:55',
+          'thumb': 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Work-energy theorem, elastic & inelastic collisions, and conservation of momentum.'
+        },
       ],
       'Biology': [
-        {'title': 'Cell Biology: Organelles & Microscope Theory', 'dur': '16:40', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Cell Division: Mitosis & Meiosis Comparison', 'dur': '22:15', 'yt': '2e_76B7k2yM'},
-        {'title': 'Human Physiology: Digestive & Circulatory System', 'dur': '24:30', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Genetics & Mendelian Inheritance Principles', 'dur': '19:50', 'yt': '2e_76B7k2yM'},
+        {
+          'title': 'Cell Biology: Organelles & Microscope Theory',
+          'dur': '16:40',
+          'thumb': 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Prokaryotic vs eukaryotic cells, fluid mosaic membrane model, osmosis, and active transport.'
+        },
+        {
+          'title': 'Cell Division: Mitosis & Meiosis Comparison',
+          'dur': '22:15',
+          'thumb': 'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Stages of cell cycle, crossing over, genetic variation, and cellular respiration.'
+        },
+        {
+          'title': 'Human Physiology: Digestive & Circulatory System',
+          'dur': '24:30',
+          'thumb': 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Enzymatic digestion, heart structure, blood vessels, and gas exchange in alveoli.'
+        },
+        {
+          'title': 'Genetics & Mendelian Inheritance Principles',
+          'dur': '19:50',
+          'thumb': 'https://images.unsplash.com/photo-1576086213369-97a306d36557?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'DNA replication, protein synthesis, monohybrid & dihybrid crosses, and Punnett squares.'
+        },
       ],
       'Civics': [
-        {'title': 'Building Democratic Systems in Ethiopia', 'dur': '14:20', 'yt': '2e_76B7k2yM'},
-        {'title': 'Rule of Law, Constitutionalism & Human Rights', 'dur': '18:10', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Patriotism, Civic Duties & Community Progress', 'dur': '15:35', 'yt': '2e_76B7k2yM'},
+        {
+          'title': 'Building Democratic Systems in Ethiopia',
+          'dur': '14:20',
+          'thumb': 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Principles of democracy, human rights, obligations of citizens, and state branches.'
+        },
+        {
+          'title': 'Rule of Law, Constitutionalism & Human Rights',
+          'dur': '18:10',
+          'thumb': 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Supremacy of the constitution, equality, justice, and conflict resolution.'
+        },
+        {
+          'title': 'Patriotism, Civic Duties & Community Progress',
+          'dur': '15:35',
+          'thumb': 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Modern patriotism, voluntarism, industriousness, and self-reliance.'
+        },
       ],
       'English': [
-        {'title': 'Advanced Grammar: Tenses & Active vs Passive', 'dur': '17:15', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Reading Comprehension Strategies & Vocabulary', 'dur': '21:00', 'yt': '2e_76B7k2yM'},
-        {'title': 'Academic Essay & Formal Writing Mastery', 'dur': '19:40', 'yt': 'PkZNo7MFNFg'},
+        {
+          'title': 'Advanced Grammar: Tenses & Active vs Passive',
+          'dur': '17:15',
+          'thumb': 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Conditional clauses, reported speech, modal verbs, and matric grammar traps.'
+        },
+        {
+          'title': 'Reading Comprehension Strategies & Vocabulary',
+          'dur': '21:00',
+          'thumb': 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Skimming, scanning, contextual vocabulary inference, and discourse markers.'
+        },
+        {
+          'title': 'Academic Essay & Formal Writing Mastery',
+          'dur': '19:40',
+          'thumb': 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Paragraph coherence, thesis statements, punctuation rules, and exam composition.'
+        },
       ],
       'Agriculture': [
-        {'title': 'Ethiopian Agricultural Systems & Soil Types', 'dur': '18:30', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'Crop Production Technologies & Irrigation', 'dur': '20:45', 'yt': '2e_76B7k2yM'},
-        {'title': 'Animal Husbandry & Sustainable Practices', 'dur': '16:50', 'yt': 'PkZNo7MFNFg'},
+        {
+          'title': 'Ethiopian Agricultural Systems & Soil Types',
+          'dur': '18:30',
+          'thumb': 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Soil conservation, fertility management, crop rotation, and agro-ecological zones.'
+        },
+        {
+          'title': 'Crop Production Technologies & Irrigation',
+          'dur': '20:45',
+          'thumb': 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Cereal and pulse cultivation, pest management, and modern irrigation methods.'
+        },
+        {
+          'title': 'Animal Husbandry & Sustainable Practices',
+          'dur': '16:50',
+          'thumb': 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Livestock nutrition, breeding, disease prevention, and sustainable forestry.'
+        },
       ],
       'Economics': [
-        {'title': 'Theory of Consumer Choice & Demand Elasticity', 'dur': '21:30', 'yt': '2e_76B7k2yM'},
-        {'title': 'Market Structures: Perfect Competition vs Monopoly', 'dur': '24:15', 'yt': 'PkZNo7MFNFg'},
-        {'title': 'National Income Accounting (GDP & GNP Models)', 'dur': '19:40', 'yt': '2e_76B7k2yM'},
+        {
+          'title': 'Theory of Consumer Choice & Demand Elasticity',
+          'dur': '21:30',
+          'thumb': 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Cardinal and ordinal utility, indifference curves, budget lines, and price elasticity.'
+        },
+        {
+          'title': 'Market Structures: Perfect Competition vs Monopoly',
+          'dur': '24:15',
+          'thumb': 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Profit maximization, marginal cost, oligopoly, and monopolistic competition.'
+        },
+        {
+          'title': 'National Income Accounting (GDP & GNP Models)',
+          'dur': '19:40',
+          'thumb': 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Expenditure and income approaches, inflation, unemployment, and fiscal policy.'
+        },
+      ],
+      'Geography': [
+        {
+          'title': 'Topographic Maps, Relief & GIS Fundamentals',
+          'dur': '18:20',
+          'thumb': 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Contour lines, gradient calculation, drainage patterns, and map projections.'
+        },
+        {
+          'title': 'Climate Zones of Africa & Horn of Africa',
+          'dur': '20:10',
+          'thumb': 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'ITCZ movement, agro-climatic zones of Ethiopia (Kolla, Woina Dega, Dega), and drought mitigation.'
+        },
+      ],
+      'History': [
+        {
+          'title': 'Ancient Civilizations & Aksumite Heritage',
+          'dur': '19:15',
+          'thumb': 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'Pre-Aksumite states, Aksumite trade and architecture, Zagwe dynasty, and Gondarine period.'
+        },
+        {
+          'title': 'Modern Ethiopian History & Victory of Adwa',
+          'dur': '22:00',
+          'thumb': 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1000&auto=format&fit=crop&q=85',
+          'desc': '19th-century state formation, anti-colonial resistance, and global historical movements.'
+        },
+      ],
+      'ICT': [
+        {
+          'title': 'Information Systems, Networking & Internet',
+          'dur': '17:45',
+          'thumb': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1000&auto=format&fit=crop&q=85',
+          'desc': 'LAN/WAN topologies, OSI model, IP addressing, database management, and web programming.'
+        },
       ],
     };
 
@@ -344,6 +586,7 @@ class VideoService {
 
     for (final s in subjects) {
       final lessons = subjectLessons[s] ?? subjectLessons['Mathematics']!;
+      final String subjectCover = VideoModel.defaultSubjectCoverUrl(s);
       final int maxUnits = (unit != null && unit > 0) ? unit : 4;
       final int startUnit = (unit != null && unit > 0) ? unit : 1;
 
@@ -359,6 +602,8 @@ class VideoService {
           final videoId = 'vid_g${grade}_${s.toLowerCase()}_u${u}_p$p';
           final titlePrefix = 'Unit $u Part $p:';
           final fullTitle = '$titlePrefix ${lessonInfo['title']}';
+          final streamMp4 = sampleMp4Streams[(orderCounter - 1) % sampleMp4Streams.length];
+          final thumbImg = lessonInfo['thumb'] ?? subjectCover;
 
           results.add(
             VideoModel(
@@ -368,7 +613,10 @@ class VideoService {
               unitNumber: u,
               partNumber: p,
               title: fullTitle,
-              videoUrl: null,
+              description: lessonInfo['desc'],
+              videoUrl: streamMp4,
+              customThumbnailUrl: thumbImg,
+              coverImageUrl: subjectCover,
               youtubeVideoId: '',
               durationText: lessonInfo['dur'] ?? '18 mins',
               orderIndex: orderCounter++,

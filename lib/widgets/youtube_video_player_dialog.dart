@@ -1,4 +1,5 @@
 import '../screens/video_coming_soon_screen.dart';
+import '../screens/video_lesson_screen.dart';
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,19 +25,17 @@ class YouTubeVideoPlayerDialog extends StatefulWidget {
   static void show(
     BuildContext context, {
     required VideoModel video,
+    List<VideoModel>? playlist,
     required bool isDarkMode,
     required String languageCode,
   }) {
     AnalyticsService.logTelegramBannerClicked(source: 'video_play_${video.id}');
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => YouTubeVideoPlayerDialog(
-        video: video,
-        isDarkMode: isDarkMode,
-        languageCode: languageCode,
-      ),
+    VideoLessonScreen.openVideo(
+      context,
+      video: video,
+      playlist: playlist,
+      isDarkMode: isDarkMode,
+      languageCode: languageCode,
     );
   }
 
