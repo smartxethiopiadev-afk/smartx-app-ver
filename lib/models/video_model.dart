@@ -256,6 +256,40 @@ class VideoModel {
     return defaultSubjectCoverUrl(subject);
   }
 
+  /// Returns the local offline file path if downloaded, otherwise the stream URL
+  String get effectivePlaybackPath {
+    if (localFilePath != null && localFilePath!.isNotEmpty) {
+      return localFilePath!;
+    }
+    return streamUrl;
+  }
+
+  /// Returns the extracted 11-character YouTube Video ID if present
+  String get youtubeId {
+    if (youtubeVideoId.isNotEmpty) return youtubeVideoId;
+    if (videoUrl != null && videoUrl!.isNotEmpty) {
+      final RegExp regExp = RegExp(
+        r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
+        caseSensitive: false,
+      );
+      final match = regExp.firstMatch(videoUrl!);
+      if (match != null && match.groupCount >= 1) {
+        return match.group(1) ?? '';
+      }
+    }
+    return '';
+  }
+
+  /// Returns true if the given string is a valid 11-character YouTube ID
+  static bool isValidYoutubeId(String? id) {
+    if (id == null || id.trim().isEmpty) return false;
+    return RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(id.trim());
+  }
+
+  /// Alias for defaultSubjectCoverUrl used across subject & unit cover screens
+  static String defaultCoverForSubject(String subjectName) =>
+      defaultSubjectCoverUrl(subjectName);
+
   /// Curated high-resolution 16:9 cover images per subject when database cover_image_url is not yet set
   static String defaultSubjectCoverUrl(String subjectName) {
     final s = subjectName.toLowerCase();

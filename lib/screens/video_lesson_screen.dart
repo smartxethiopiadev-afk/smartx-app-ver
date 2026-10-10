@@ -2,11 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../models/video_model.dart';
 import '../services/download_service.dart';
 import '../services/offline_manager.dart';
@@ -77,7 +75,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   // Active Player Controllers
   VideoPlayerController? _videoController;
-  YoutubePlayerController? _ytController;
   bool _isPlayerInitializing = false;
   String? _playerError;
   bool _showControls = true;
@@ -135,8 +132,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     _videoController?.removeListener(_onVideoTick);
     _videoController?.dispose();
     _videoController = null;
-    _ytController?.dispose();
-    _ytController = null;
   }
 
   void _onOfflineChanged() {
@@ -374,31 +369,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         }
       }
 
-      // 2. Check if YouTube video ID is valid
-      final String ytId = video.youtubeId;
-      if (VideoModel.isValidYoutubeId(ytId)) {
-        final ytCtrl = YoutubePlayerController(
-          initialVideoId: ytId,
-          flags: YoutubePlayerFlags(
-            autoPlay: autoPlay,
-            mute: _isMuted,
-            loop: _isLooping,
-            enableCaption: true,
-            forceHD: true,
-          ),
-        );
-        if (mounted) {
-          setState(() {
-            _ytController = ytCtrl;
-            _isPlayerInitializing = false;
-          });
-        }
-        return;
-      }
-
-      // 3. Direct MP4 / Supabase Storage / Fallback Stream URL
+      // 2. Direct MP4 / Supabase Storage / Fallback Stream URL
       String streamUrl = video.streamUrl.trim();
-      if (streamUrl.isEmpty || !streamUrl.startsWith('http')) {
+      if (streamUrl.isEmpty ||
+          !streamUrl.startsWith('http') ||
+          VideoModel.isValidYoutubeId(video.youtubeId)) {
         streamUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
       }
 
@@ -1113,17 +1088,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       );
     }
 
-    if (_ytController != null) {
-      return YoutubePlayer(
-        controller: _ytController!,
-        showVideoProgressIndicator: true,
-        progressIndicatorColor: const Color(0xFFFF0000),
-        onEnded: (_) {
-          if (_autoPlayNext) _playNextVideoPart();
-        },
-      );
-    }
-
     final ctrl = _videoController;
     if (ctrl == null || !ctrl.value.isInitialized || _playerError != null) {
       return Stack(
@@ -1657,8 +1621,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          active.description.isNotEmpty
-                              ? active.description
+                          (active.description != null &&
+                                  active.description!.isNotEmpty)
+                              ? active.description!
                               : (isAm
                                   ? 'የ${active.subject} ምዕራፍ ${active.unitNumber} ዋና ዋና ፅንሰ-ሀሳቦች፣ ቀመሮች እና የፈተና ጥያቄዎች ማብራሪያ።'
                                   : 'Complete curriculum explanation, formulas, and national exam practice for ${active.subject} Unit ${active.unitNumber}.'),

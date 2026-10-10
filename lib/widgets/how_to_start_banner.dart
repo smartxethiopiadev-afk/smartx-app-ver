@@ -100,139 +100,87 @@ class HowToStartBanner extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Strict 16:9 Cover Thumbnail Card (Zero In-Feed Play Icon)
+              // 1. Strict 16:9 Full-Bleed Cover Thumbnail (Zero Inner Shadow, Zero Play Icon)
               AspectRatio(
                 aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
+                child: thumbUrl.isNotEmpty
+                    ? Image.network(
+                        thumbUrl,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, __, ___) => _buildOfflineCoverArt(isAm),
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return _buildOfflineCoverArt(isAm);
+                        },
+                      )
+                    : _buildOfflineCoverArt(isAm),
+              ),
+
+              // 2. Clean Metadata Footer & Prominent Continue Button Bar
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Dynamic Database Thumbnail or Offline Gradient Art
-                    thumbUrl.isNotEmpty
-                        ? Image.network(
-                            thumbUrl,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, __, ___) => _buildOfflineCoverArt(isAm),
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return _buildOfflineCoverArt(isAm);
-                            },
-                          )
-                        : _buildOfflineCoverArt(isAm),
-
-                    // Atmospheric Scrim Gradient for text contrast
-                    Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.black54,
-                            Colors.transparent,
-                            Colors.black87,
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0.0, 0.45, 1.0],
-                        ),
-                      ),
-                    ),
-
-                    // Top Left: Category Badge & Duration
-                    Positioned(
-                      top: 10,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 4,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.school_rounded, color: Colors.white, size: 12),
-                            const SizedBox(width: 5),
-                            Text(
-                              isAm ? 'የአጠቃቀም መመሪያ' : 'App Guide',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.school_rounded, color: Color(0xFF0284C7), size: 12),
+                              const SizedBox(width: 4),
+                              Text(
+                                isAm ? 'የአጠቃቀም መመሪያ' : 'App Guide',
+                                style: const TextStyle(
+                                  color: Color(0xFF0284C7),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-
-                    // Top Right: Duration Pill
-                    Positioned(
-                      top: 10,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
+                        const SizedBox(width: 8),
+                        Icon(Icons.schedule_rounded, size: 13, color: textSecondary),
+                        const SizedBox(width: 4),
+                        Text(
                           durationLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      displayTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: textPrimary,
+                        height: 1.25,
                       ),
                     ),
-
-                    // Bottom Overlay: Title Banner inside the 16:9 Cover
-                    Positioned(
-                      left: 14,
-                      right: 14,
-                      bottom: 12,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            displayTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              height: 1.25,
-                              shadows: const [
-                                Shadow(color: Colors.black87, blurRadius: 6),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 2. Metadata & Prominent Continue Button Bar
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Description preview
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
+                    const SizedBox(height: 6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        // Description preview
+                        Expanded(
+                          child: Text(
                             displayDesc,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -243,49 +191,49 @@ class HowToStartBanner extends StatelessWidget {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-
-                    // Beautiful "ቀጥል / Continue" Button
-                    ElevatedButton(
-                      onPressed: () {
-                        if (onContinuePressed != null) {
-                          onContinuePressed!();
-                        } else {
-                          openTutorialScreen(
-                            context,
-                            video: video,
-                            isDarkMode: isDarkMode,
-                            languageCode: languageCode,
-                            category: video?.videoType ?? 'how_to_start',
-                          );
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0284C7),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isAm ? 'ቀጥል' : 'Continue',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                        const SizedBox(width: 12),
+
+                        // Prominent "ቀጥል / Continue" Button
+                        ElevatedButton(
+                          onPressed: () {
+                            if (onContinuePressed != null) {
+                              onContinuePressed!();
+                            } else {
+                              openTutorialScreen(
+                                context,
+                                video: video,
+                                isDarkMode: isDarkMode,
+                                languageCode: languageCode,
+                                category: video?.videoType ?? 'how_to_start',
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0284C7),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.arrow_forward_rounded, size: 14),
-                        ],
-                      ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isAm ? 'ቀጥል' : 'Continue',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.arrow_forward_rounded, size: 14),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

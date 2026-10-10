@@ -629,4 +629,20 @@ class VideoService {
 
     return results;
   }
+
+  /// Downloads a video lesson and its 16:9 cover thumbnail for offline playback
+  static Future<VideoModel> downloadVideo({
+    required VideoModel video,
+    Function(double progress, int bytesReceived, int totalBytes)? onProgress,
+  }) {
+    return OfflineManager.downloadAndSaveVideo(
+      video,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Deletes a downloaded offline video copy and its cached thumbnail
+  static Future<void> deleteDownloadedVideo(VideoModel video) {
+    return OfflineManager.removeOfflineVideo(video.id);
+  }
 }

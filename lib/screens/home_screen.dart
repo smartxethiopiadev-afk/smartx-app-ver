@@ -2843,11 +2843,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           builder: (_) => VideoLessonScreen(
             grade: grade,
             subject: subject,
-            subjectAm: amTitle,
             unitNumber: 1,
-            unitTitleEn: 'Unit 1',
-            unitTitleAm: 'ምዕራፍ 1',
-            accentColor: accentColor,
+            unitTitle: isAmharic ? 'ምዕራፍ 1 • $amTitle' : 'Unit 1 • $subject',
             isDarkMode: widget.isDarkMode,
             languageCode: widget.languageCode,
             initialVideo: firstVideo,
@@ -2865,8 +2862,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           builder: (_) => VideoUnitSelectionScreen(
             grade: grade,
             subject: subject,
-            subjectAm: amTitle,
-            accentColor: accentColor,
+            subjectColor: accentColor,
             isDarkMode: widget.isDarkMode,
             languageCode: widget.languageCode,
           ),

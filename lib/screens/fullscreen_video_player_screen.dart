@@ -64,7 +64,6 @@ class _FullscreenVideoPlayerScreenState
   ChewieController? _chewieController;
   bool _isLoading = true;
   String? _errorMessage;
-  bool _isLocked = false;
   String? _seekFeedbackText;
   bool _seekFeedbackRight = true;
   Timer? _seekFeedbackTimer;
@@ -174,7 +173,7 @@ class _FullscreenVideoPlayerScreenState
 
   void _seekRelative(int seconds) {
     final ctrl = _activeController;
-    if (_isLocked || ctrl == null || !ctrl.value.isInitialized) return;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
     final pos = ctrl.value.position;
     final dur = ctrl.value.duration;
     final target = pos + Duration(seconds: seconds);
