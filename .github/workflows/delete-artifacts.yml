@@ -1,13 +1,7 @@
-name: Delete Specific Release and Tag
+name: Auto Delete Latest Release and Tag
 
 on:
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: 'ሊጠፋ የሚገባው የ Release Tag (ለምሳሌ፡ v1.0.83 ወይም 83)'
-        required: true
-        default: '83'
-        type: string
 
 jobs:
   delete_release:
@@ -16,28 +10,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check and Delete Release
+      - name: Find and Delete Latest Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          TARGET_TAG: ${{ inputs.tag_name }}
         run: |
-          echo "Checking if release with tag '$TARGET_TAG' exists..."
+          echo "Fetching the latest release..."
           
-          # 1. ሪሊዙ መኖሩን ቼክ ማድረግ
-          if gh release view "$TARGET_TAG" --repo "$REPO" > /dev/null 2>&1; then
-            echo "Release found! Proceeding to delete..."
-            
-            # 2. ሪሊዙን እና ታጉን ማጥፋት
-            if gh release delete "$TARGET_TAG" --repo "$REPO" --yes --cleanup-tag; then
-              echo "SUCCESS: Release and tag '$TARGET_TAG' have been deleted successfully."
-            else
-              echo "ERROR: Failed to delete release '$TARGET_TAG'." >&2
-              exit 1
-            fi
+          # 1. የቅርብ ጊዜውን ሪሊዝ ታግ በራሱ መፈለግ
+          LATEST_TAG=$(gh release list --repo "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
+          
+          if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
+            echo "ERROR: No releases found in this repository!" >&2
+            exit 1
+          fi
+          
+          echo "Found latest release: $LATEST_TAG. Deleting..."
+          
+          # 2. የተገኘውን ሪሊዝ እና ታግ በስኬት ማጥፋት
+          if gh release delete "$LATEST_TAG" --repo "$REPO" --yes --cleanup-tag; then
+            echo "SUCCESS: Release '$LATEST_TAG' has been deleted successfully."
           else
-            # 3. ካልተገኘ Error Display ማድረግ
-            echo "ERROR: Release with tag '$TARGET_TAG' does not exist in this repository!" >&2
+            echo "ERROR: Failed to delete release '$LATEST_TAG'." >&2
             exit 1
           fi
           
