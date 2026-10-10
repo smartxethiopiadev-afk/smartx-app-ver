@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
+import '../screens/video_lesson_screen.dart';
 
-/// Modern, pure vector icon banner carousel for the Home Screen of Smart Learn Ethiopian.
-/// Designed with rich gradients, ambient glow, and crisp academic iconography.
+/// Ethio Concept Center Home Banner Showcase Carousel.
+/// Displays all 4 academic achievement banners (All Subjects 95/100, Mathematics A+,
+/// History 95/100, Chemistry 95/100) with wide panoramic framing, smooth auto-sliding,
+/// and interactive full-screen preview + direct subject deep-linking on tap.
 class ImageSliderCarousel extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
+  final int selectedGrade;
 
   const ImageSliderCarousel({
     super.key,
     required this.isDarkMode,
     required this.languageCode,
+    this.selectedGrade = 12,
   });
 
   @override
@@ -23,58 +28,198 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
 
   final List<Map<String, dynamic>> _slidesData = [
     {
-      'titleEn': 'Smart Learn Ethiopian Hub',
-      'titleAm': 'ስማርት ለርን ኢትዮጵያን የመማሪያ ማዕከል',
-      'descEn': 'Master Grade 9-12 curriculum with concise unit notes, formulas & quizzes.',
-      'descAm': 'የ9-12ኛ ክፍል አዲሱ ካሪኩለም ማጠቃለያ ማስታወሻዎች፣ ፎርሙላዎችና ጥያቄዎች።',
-      'primaryColor': const Color(0xFF0284C7),
-      'secondaryColor': const Color(0xFF0369A1),
-      'darkBaseColor': const Color(0xFF0C243C),
-      'tagEn': 'SMART LEARN ETHIOPIAN',
-      'tagAm': 'ስማርት ለርን ኢትዮጵያን',
-      'icon': Icons.auto_stories_rounded,
+      'subject': 'Mathematics',
+      'scoreBadge': '95/100 • A+',
+      'titleEn': 'Ethio Concept Center • Grade 9–12',
+      'titleAm': 'ኢትዮ ኮንเซፕት ሴንተር • ከ9–12ኛ ክፍል',
+      'descEn': 'Learn • Practice • Excel — Short notes, national exam banks & HD video lessons.',
+      'descAm': 'ይማሩ • ይለማመዱ • ይለቁ — አጫጭር ማስታወሻዎች፣ የማትሪክ ጥያቄዎችና የቪዲዮ ትምህርቶች።',
+      'primaryColor': const Color(0xFF006837),
+      'secondaryColor': const Color(0xFF059669),
+      'darkBaseColor': const Color(0xFF062E1B),
+      'tagEn': 'ETHIO CONCEPT CENTER',
+      'tagAm': 'ኢትዮ ኮንሴፕት ሴንተር',
+      'icon': Icons.workspace_premium_rounded,
       'badgeIcon': Icons.school_rounded,
     },
     {
-      'titleEn': 'National Exam Question Bank',
-      'titleAm': 'የብሔራዊ ፈተና ጥያቄዎችና ሞዴሎች',
-      'descEn': 'Timed matric practice tests with detailed step-by-step explanations.',
-      'descAm': 'ለማትሪክ ፈተና ከፍተኛ ውጤት የሚያዘጋጁ የፈተና ጥያቄዎችና የተብራሩ መልሶች።',
-      'primaryColor': const Color(0xFFF59E0B),
-      'secondaryColor': const Color(0xFFD97706),
-      'darkBaseColor': const Color(0xFF332007),
-      'tagEn': 'MATRIC READY',
-      'tagAm': 'ለፈተና ዝግጁ',
-      'icon': Icons.quiz_rounded,
-      'badgeIcon': Icons.workspace_premium_rounded,
+      'subject': 'Mathematics',
+      'scoreBadge': 'MATH A+',
+      'titleEn': 'Mathematics A+ • Dream, Study, Achieve',
+      'titleAm': 'ሂሳብ (Mathematics A+) • ፎርሙላዎችና ምሳሌዎች',
+      'descEn': 'Step-by-step calculus, algebra, geometry & national matric exam solutions.',
+      'descAm': 'ካልኩለስ፣ አልጀብራ፣ ጂኦሜትሪ እና የብሔራዊ ፈተና ጥያቄዎች ከነሙሉ ማብራሪያቸው።',
+      'primaryColor': const Color(0xFF1D4ED8),
+      'secondaryColor': const Color(0xFF0284C7),
+      'darkBaseColor': const Color(0xFF0C1E3E),
+      'tagEn': 'MATHEMATICS STREAM',
+      'tagAm': 'የሂሳብ ትምህርት ክፍል',
+      'icon': Icons.functions_rounded,
+      'badgeIcon': Icons.calculate_rounded,
     },
     {
-      'titleEn': '100% Offline Study Mode',
-      'titleAm': 'ያለ ኢንተርኔት 100% ከመስመር ውጭ',
-      'descEn': 'Download your chapters once and study anywhere without internet connection.',
-      'descAm': 'የትምህርት ክፍሎችን አንዴ በማውረድ ያለ ኢንተርኔት በየትኛውም ቦታ ያጥኑ።',
-      'primaryColor': const Color(0xFF10B981),
-      'secondaryColor': const Color(0xFF059669),
-      'darkBaseColor': const Color(0xFF0A291C),
-      'tagEn': 'OFFLINE READY',
-      'tagAm': 'ያለ ኢንተርኔት',
-      'icon': Icons.offline_bolt_rounded,
-      'badgeIcon': Icons.download_done_rounded,
+      'subject': 'History',
+      'scoreBadge': '95/100',
+      'titleEn': 'History 95/100 • Historical Thinking',
+      'titleAm': 'ታሪክ (History 95/100) • የኢትዮጵያና የዓለም ታሪክ',
+      'descEn': 'Master Ethiopian, African & World History timelines, summaries & model exams.',
+      'descAm': 'የኢትዮጵያ፣ የአፍሪካ እና የዓለም ታሪክ ዋና ዋና ነጥቦችና የፈተና ጥያቄዎች።',
+      'primaryColor': const Color(0xFFD97706),
+      'secondaryColor': const Color(0xFFB45309),
+      'darkBaseColor': const Color(0xFF331D06),
+      'tagEn': 'HISTORY EXCELLENCE',
+      'tagAm': 'የታሪክ ትምህርት ክፍል',
+      'icon': Icons.history_edu_rounded,
+      'badgeIcon': Icons.museum_rounded,
     },
     {
-      'titleEn': 'Performance & Quiz Analytics',
-      'titleAm': 'የትምህርት እድገት እና የውጤት ትንታኔ',
-      'descEn': 'Track study speed, test ratings, and chapter mastery progression in real time.',
-      'descAm': 'የጥናት ፍጥነትዎን፣ የፈተና ውጤቶችን እና ያለቁ ምዕራፎችን በቀላሉ ይከታተሉ።',
-      'primaryColor': const Color(0xFF8B5CF6),
-      'secondaryColor': const Color(0xFF6D28D9),
-      'darkBaseColor': const Color(0xFF231145),
-      'tagEn': 'SMART ANALYTICS',
-      'tagAm': 'የውጤት ትንታኔ',
-      'icon': Icons.insights_rounded,
-      'badgeIcon': Icons.analytics_rounded,
+      'subject': 'Chemistry',
+      'scoreBadge': '95/100',
+      'titleEn': 'Chemistry 95/100 • Quality Lessons',
+      'titleAm': 'ኬሚስትሪ (Chemistry 95/100) • ጥራት ያለው ትምህርት',
+      'descEn': 'Organic chemistry, atomic structure, reactions & laboratory exam preparation.',
+      'descAm': 'ኦርጋኒክ ኬሚስትሪ፣ አቶሚክ መዋቅር እና ኬሚካላዊ ግብረ-መልሶች የተሟላ ማብራሪያ።',
+      'primaryColor': const Color(0xFF0D9488),
+      'secondaryColor': const Color(0xFF0F766E),
+      'darkBaseColor': const Color(0xFF082F2C),
+      'tagEn': 'CHEMISTRY MASTERY',
+      'tagAm': 'የኬሚስትሪ ትምህርት ክፍል',
+      'icon': Icons.science_rounded,
+      'badgeIcon': Icons.biotech_rounded,
     },
   ];
+
+  void _openBannerPreviewModal(Map<String, dynamic> slide) {
+    final bool isEn = widget.languageCode == 'en';
+    final String title = isEn ? slide['titleEn'] as String : slide['titleAm'] as String;
+    final String desc = isEn ? slide['descEn'] as String : slide['descAm'] as String;
+    final String tag = isEn ? slide['tagEn'] as String : slide['tagAm'] as String;
+    final String subject = slide['subject'] as String;
+    final String scoreBadge = slide['scoreBadge'] as String;
+    final Color primaryColor = slide['primaryColor'] as Color;
+    final IconData badgeIcon = slide['badgeIcon'] as IconData;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final bool isLight = !widget.isDarkMode;
+        final Color sheetBg = isLight ? Colors.white : const Color(0xFF1E293B);
+        final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+        final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: subColor.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(badgeIcon, color: primaryColor, size: 26),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$tag • $scoreBadge',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: primaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: textColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: subColor,
+                    height: 1.45,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => VideoLessonScreen(
+                            grade: widget.selectedGrade,
+                            subject: subject,
+                            unitNumber: 1,
+                            unitTitle: 'Unit 1 • $subject',
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.play_circle_fill_rounded, size: 20),
+                    label: Text(
+                      isEn ? 'Continue to $subject Video Parts' : 'ወደ $subject ቪዲዮ ክፍሎች ቀጥል',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +231,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
           carouselController: _carouselController,
           itemCount: _slidesData.length,
           options: CarouselOptions(
-            height: 148.0,
+            height: 152.0,
             autoPlay: true,
             autoPlayInterval: const Duration(seconds: 5),
             autoPlayAnimationDuration: const Duration(milliseconds: 700),
@@ -104,150 +249,172 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
             final String title = widget.languageCode == 'en' ? slide['titleEn']! : slide['titleAm']!;
             final String desc = widget.languageCode == 'en' ? slide['descEn']! : slide['descAm']!;
             final String tag = widget.languageCode == 'en' ? slide['tagEn']! : slide['tagAm']!;
+            final String scoreBadge = slide['scoreBadge'] as String;
             final Color primaryColor = slide['primaryColor']!;
             final Color secondaryColor = slide['secondaryColor']!;
             final Color darkBaseColor = slide['darkBaseColor']!;
             final IconData icon = slide['icon']!;
             final IconData badgeIcon = slide['badgeIcon']!;
 
-            return Container(
-              margin: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 1.0),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryColor.withValues(alpha: isLight ? 0.20 : 0.35),
-                    blurRadius: 16.0,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18.0),
-                child: Stack(
-                  children: [
-                    // Dynamic Rich Vector Gradient Background
-                    Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: isLight
-                                ? [
-                                    primaryColor,
-                                    secondaryColor,
-                                    const Color(0xFF0F172A),
-                                  ]
-                                : [
-                                    primaryColor.withValues(alpha: 0.85),
-                                    secondaryColor.withValues(alpha: 0.95),
-                                    darkBaseColor,
-                                    const Color(0xFF070B14),
-                                  ],
-                            stops: isLight ? const [0.0, 0.55, 1.0] : const [0.0, 0.40, 0.75, 1.0],
-                          ),
-                        ),
-                      ),
+            return GestureDetector(
+              onTap: () => _openBannerPreviewModal(slide),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 1.0),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18.0),
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryColor.withValues(alpha: isLight ? 0.20 : 0.35),
+                      blurRadius: 16.0,
+                      offset: const Offset(0, 5),
                     ),
-
-                    // Ambient Decorative Glow Shapes
-                    Positioned(
-                      right: -30,
-                      top: -30,
-                      child: Container(
-                        width: 140,
-                        height: 140,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 40,
-                      bottom: -40,
-                      child: Container(
-                        width: 110,
-                        height: 110,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: primaryColor.withValues(alpha: 0.25),
-                        ),
-                      ),
-                    ),
-
-                    // Multi-layer deep overlay for crystal readability
-                    Positioned.fill(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              const Color(0xFF070C16).withValues(alpha: 0.88),
-                              const Color(0xFF070C16).withValues(alpha: 0.70),
-                              Colors.transparent,
-                            ],
-                            stops: const [0.0, 0.60, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Large Vector Icon Silhouette Watermark on the Right
-                    Positioned(
-                      right: 12,
-                      bottom: -10,
-                      child: Opacity(
-                        opacity: 0.16,
-                        child: Icon(
-                          icon,
-                          size: 120,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-
-                    // Right Vector Icon Badge
-                    Positioned(
-                      right: 18,
-                      top: 0,
-                      bottom: 0,
-                      child: Center(
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18.0),
+                  child: Stack(
+                    children: [
+                      // Dynamic Rich Vector Gradient Background
+                      Positioned.fill(
                         child: Container(
-                          width: 58,
-                          height: 58,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: isLight
+                                  ? [
+                                      primaryColor,
+                                      secondaryColor,
+                                      const Color(0xFF0F172A),
+                                    ]
+                                  : [
+                                      primaryColor.withValues(alpha: 0.85),
+                                      secondaryColor.withValues(alpha: 0.95),
+                                      darkBaseColor,
+                                      const Color(0xFF070B14),
+                                    ],
+                              stops: isLight ? const [0.0, 0.55, 1.0] : const [0.0, 0.40, 0.75, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Ambient Decorative Glow Shapes
+                      Positioned(
+                        right: -30,
+                        top: -30,
+                        child: Container(
+                          width: 140,
+                          height: 140,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.12),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              width: 1.5,
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 40,
+                        bottom: -40,
+                        child: Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: primaryColor.withValues(alpha: 0.25),
+                          ),
+                        ),
+                      ),
+
+                      // Multi-layer deep overlay for crystal readability
+                      Positioned.fill(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                const Color(0xFF070C16).withValues(alpha: 0.88),
+                                const Color(0xFF070C16).withValues(alpha: 0.70),
+                                Colors.transparent,
+                              ],
+                              stops: const [0.0, 0.60, 1.0],
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: primaryColor.withValues(alpha: 0.4),
-                                blurRadius: 12,
-                                spreadRadius: 2,
+                          ),
+                        ),
+                      ),
+
+                      // Large Vector Icon Silhouette Watermark on the Right
+                      Positioned(
+                        right: 12,
+                        bottom: -10,
+                        child: Opacity(
+                          opacity: 0.16,
+                          child: Icon(
+                            icon,
+                            size: 120,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+
+                      // Right Score & Logo Badge
+                      Positioned(
+                        right: 16,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.asset(
+                                  'assets/images/app_logo.png',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(
+                                    badgeIcon,
+                                    color: Colors.white,
+                                    size: 28,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFACC15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  scoreBadge,
+                                  style: const TextStyle(
+                                    color: Color(0xFF0F172A),
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                          child: Icon(
-                            badgeIcon,
-                            color: Colors.white,
-                            size: 30,
-                          ),
                         ),
                       ),
-                    ),
 
-                    // Content text & badges
-                    Positioned(
-                      left: 18.0,
-                      top: 16.0,
-                      bottom: 16.0,
-                      right: 86.0,
+                      // Content text & badges
+                      Positioned(
+                        left: 18.0,
+                        top: 14.0,
+                        bottom: 14.0,
+                        right: 88.0,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -325,7 +492,8 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                   ],
                 ),
               ),
-            );
+            ),
+          );
           },
         ),
         const SizedBox(height: 8.0),
