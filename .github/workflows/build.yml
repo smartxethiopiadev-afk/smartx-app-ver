@@ -1,4 +1,4 @@
-name: Smart Learn Ethiopian - CI, Code Quality & Release Pipeline
+name: Ethio Concept Center - CI, Code Quality & Release Pipeline
 
 on:
   push:
@@ -85,6 +85,10 @@ jobs:
       - name: 11. Compilation AST & Syntax Tree Verification
         run: |
           echo "=== ⚙️ Check 8/15: Dart AST Compilation Validation ==="
+          PKG_NAME=$(grep '^name:' pubspec.yaml | head -n 1 | awk '{print $2}')
+          echo "Current package name: $PKG_NAME"
+          # Ensure any legacy package import references in test files are synced with pubspec.yaml
+          find test/ -name "*.dart" -exec sed -i "s|package:smart_learn_ethiopian/|package:$PKG_NAME/|g" {} +
           dart analyze lib/ test/
 
       - name: 12. Asset File Integrity Audit (Prevents Runtime Crash on Launch)
@@ -149,7 +153,12 @@ jobs:
 
       - name: 17. Launcher Icons Generation Verification
         run: |
-          echo "=== 🎨 Check 14/15: Android Launcher Icons Generation ==="
+          echo "=== 🎨 Check 14/15: Android Launcher Icons Generation from assets/image/ ==="
+          if [ -f "assets/image/logo.png" ] && [ ! -f "assets/image/app_logo.png" ]; then
+            cp assets/image/logo.png assets/image/app_logo.png
+          elif [ -f "assets/image/app_logo.png" ] && [ ! -f "assets/image/logo.png" ]; then
+            cp assets/image/app_logo.png assets/image/logo.png
+          fi
           dart run flutter_launcher_icons
 
       - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
@@ -190,7 +199,13 @@ jobs:
         run: flutter pub get
 
       - name: Generate Launcher Icons
-        run: dart run flutter_launcher_icons
+        run: |
+          if [ -f "assets/image/logo.png" ] && [ ! -f "assets/image/app_logo.png" ]; then
+            cp assets/image/logo.png assets/image/app_logo.png
+          elif [ -f "assets/image/app_logo.png" ] && [ ! -f "assets/image/logo.png" ]; then
+            cp assets/image/app_logo.png assets/image/logo.png
+          fi
+          dart run flutter_launcher_icons
 
       - name: Setup Signing Keystore Strictly from Secrets
         env:

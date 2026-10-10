@@ -388,7 +388,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ),
                                 child: ClipOval(
                                   child: Image.asset(
-                                    'assets/images/app_logo.png',
+                                    'assets/image/app_logo.png',
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => const Icon(
                                       Icons.school_rounded,

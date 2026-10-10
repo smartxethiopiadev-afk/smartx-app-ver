@@ -19,7 +19,7 @@ class SafeNetworkImage extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
-    this.fallbackAssetPath = 'assets/images/app_icon.png',
+    this.fallbackAssetPath = 'assets/image/app_logo.png',
     this.placeholder,
     this.showOfflineBadge = false,
     this.borderRadius,

@@ -24,8 +24,8 @@ jobs:
           LATEST_TAG=$(gh release list --repo "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
           
           if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
-            echo "ERROR: No releases found in this repository!" >&2
-            exit 1
+            echo "ℹ️ No releases found in this repository. Nothing to delete."
+            exit 0
           fi
           
           echo "Found latest release: $LATEST_TAG. Deleting..."
