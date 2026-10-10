@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ethio_concept_center/services/session_service.dart';
+import 'package:smart_learn_ethiopian/services/session_service.dart';
 
 void main() {
   group('SessionService UUID Tests', () {

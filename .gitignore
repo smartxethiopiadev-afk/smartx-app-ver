@@ -73,14 +73,6 @@ build/
 !android/gradle/wrapper/gradle-wrapper.jar
 !android/gradle/wrapper/gradle-wrapper.properties
 
-# Auto-generated launcher icons (built dynamically on CI via flutter_launcher_icons)
-android/app/src/main/res/mipmap-hdpi/
-android/app/src/main/res/mipmap-mdpi/
-android/app/src/main/res/mipmap-xhdpi/
-android/app/src/main/res/mipmap-xxhdpi/
-android/app/src/main/res/mipmap-xxxhdpi/
-android/app/src/main/res/drawable-*/ic_launcher*
-
 # ------------------------------------------------------------------------------
 # 4. IOS / MACOS ARTIFACTS
 # ------------------------------------------------------------------------------

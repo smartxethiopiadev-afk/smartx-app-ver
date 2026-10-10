@@ -45,7 +45,7 @@ class SmartXVectorLogo extends StatelessWidget {
             ),
           ClipOval(
             child: Image.asset(
-              'assets/image/app_logo.png',
+              'assets/images/app_logo.png',
               width: size,
               height: size,
               fit: BoxFit.cover,

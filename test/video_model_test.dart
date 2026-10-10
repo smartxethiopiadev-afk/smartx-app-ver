@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ethio_concept_center/models/video_model.dart';
+import 'package:smart_learn_ethiopian/models/video_model.dart';
 
 void main() {
   group('VideoModel & Tutorial Tests (Anti-Crash Verification)', () {

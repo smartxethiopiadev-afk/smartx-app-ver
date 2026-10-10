@@ -878,6 +878,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               height: double.infinity,
               decoration: BoxDecoration(
                 color: isLight ? const Color(0xFFF5F7FA) : const Color(0xFF111827),
+                image: DecorationImage(
+                        image: const AssetImage('assets/images/education_bg_pattern.png'),
+                        repeat: ImageRepeat.repeat,
+                        opacity: isLight ? 0.09 : 0.03,
+                        colorFilter: isLight ? null : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
+                      ),
               ),
               child: _buildCurrentTab(isLight),
             ),
@@ -3645,6 +3651,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       height: double.infinity,
       decoration: BoxDecoration(
         color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+        image: DecorationImage(
+          image: const AssetImage('assets/images/education_bg_pattern.png'),
+          repeat: ImageRepeat.repeat,
+          opacity: isLight ? 0.08 : 0.03,
+          colorFilter: isLight ? null : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
+        ),
       ),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
@@ -5984,6 +5996,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       height: double.infinity,
       decoration: BoxDecoration(
         color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+        image: DecorationImage(
+          image: const AssetImage('assets/images/education_bg_pattern.png'),
+          repeat: ImageRepeat.repeat,
+          opacity: isLight ? 0.08 : 0.03,
+          colorFilter: isLight ? null : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
+        ),
       ),
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),

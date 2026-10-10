@@ -1387,6 +1387,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
         height: double.infinity,
         decoration: BoxDecoration(
           color: bgColor,
+          image: DecorationImage(
+            image: const AssetImage('assets/images/education_bg_pattern.png'),
+            repeat: ImageRepeat.repeat,
+            opacity: isLight ? 0.09 : 0.03,
+            colorFilter: isLight ? null : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
+          ),
         ),
         child: SafeArea(
           child: SingleChildScrollView(
