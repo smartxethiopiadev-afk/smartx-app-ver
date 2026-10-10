@@ -3,6 +3,10 @@ name: Auto Delete Latest Release and Tag
 on:
   workflow_dispatch:
 
+# ፈቃዱን እዚህ ጋር እናስተካክለዋለን
+permissions:
+  contents: write
+
 jobs:
   delete_release:
     runs-on: ubuntu-latest
@@ -17,7 +21,6 @@ jobs:
         run: |
           echo "Fetching the latest release..."
           
-          # 1. የቅርብ ጊዜውን ሪሊዝ ታግ በራሱ መፈለግ
           LATEST_TAG=$(gh release list --repo "$REPO" --limit 1 --json tagName --jq '.[0].tagName')
           
           if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
@@ -27,7 +30,6 @@ jobs:
           
           echo "Found latest release: $LATEST_TAG. Deleting..."
           
-          # 2. የተገኘውን ሪሊዝ እና ታግ በስኬት ማጥፋት
           if gh release delete "$LATEST_TAG" --repo "$REPO" --yes --cleanup-tag; then
             echo "SUCCESS: Release '$LATEST_TAG' has been deleted successfully."
           else
