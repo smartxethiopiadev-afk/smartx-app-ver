@@ -48,7 +48,6 @@ class HowToStartBanner extends StatelessWidget {
 
     final Color cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final Color borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final String displayTitle = (video?.title != null && video!.title.isNotEmpty)

@@ -60,8 +60,6 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   VideoPlayerController? _videoController;
   bool _isPlayerInitialized = false;
   bool _isPlayerLoading = false;
-  bool _hasPlayerError = false;
-  String _playerErrorMessage = '';
   bool _showControls = true;
   Timer? _hideControlsTimer;
   double _playbackSpeed = 1.0;
@@ -157,9 +155,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   Future<void> _initPlayerForVideo(VideoModel video) async {
     setState(() {
       _isPlayerLoading = true;
-      _hasPlayerError = false;
       _isPlayerInitialized = false;
-      _playerErrorMessage = '';
     });
 
     String? targetStream;
@@ -198,8 +194,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         if (mounted) {
           setState(() {
             _isPlayerLoading = false;
-            _hasPlayerError = true;
-            _playerErrorMessage = e.toString();
+            _isPlayerInitialized = false;
           });
         }
       }
