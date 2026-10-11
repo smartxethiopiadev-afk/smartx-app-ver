@@ -320,7 +320,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   children: [
                     const Spacer(flex: 3),
 
-                    // Prominent Text Logo "Smart Learn Ethiopian" (Replaces circular image icon)
+                    // Prominent Text Logo "Ethio Concept Center" (Replaces circular image icon)
                     AnimatedBuilder(
                       animation: _pulseController,
                       builder: (context, child) {
@@ -328,7 +328,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Smart Learn\nEthiopian',
+                              'Ethio Concept\nCenter',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 44,

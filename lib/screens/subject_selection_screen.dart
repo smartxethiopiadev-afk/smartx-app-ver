@@ -34,6 +34,7 @@ class SubjectSelectionScreen extends StatefulWidget {
 class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   late int _selectedGrade;
   late String _libraryMode; // 'qa' or 'notes'
+  String _selectedStream = 'all'; // 'all', 'natural', 'social' for Grades 11 and 12
 
   @override
   void initState() {
@@ -65,20 +66,15 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'Mathematics',
         'amTitle': 'ሂሳብ',
         'enTitle': 'Mathematics',
+        'stream': 'common',
         'color': const Color(0xFF3B82F6),
         'illustration': const DraftingGeometryWidget(),
-      },
-      {
-        'id': 'Biology',
-        'amTitle': 'ስነ-ህይወት',
-        'enTitle': 'Biology',
-        'color': const Color(0xFF10B981),
-        'illustration': const CellBiologyWidget(),
       },
       {
         'id': 'Physics',
         'amTitle': 'ፊዚክስ',
         'enTitle': 'Physics',
+        'stream': 'natural',
         'color': const Color(0xFFDC2626),
         'illustration': const AtomPhysicsWidget(),
       },
@@ -86,8 +82,25 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'Chemistry',
         'amTitle': 'ኬሚስትሪ',
         'enTitle': 'Chemistry',
+        'stream': 'natural',
         'color': const Color(0xFFEA580C),
         'illustration': const ChemistryFlaskWidget(),
+      },
+      {
+        'id': 'Biology',
+        'amTitle': 'ስነ-ህይወት',
+        'enTitle': 'Biology',
+        'stream': 'natural',
+        'color': const Color(0xFF10B981),
+        'illustration': const CellBiologyWidget(),
+      },
+      {
+        'id': 'English',
+        'amTitle': 'እንግሊዝኛ',
+        'enTitle': 'English',
+        'stream': 'common',
+        'color': const Color(0xFF7C3AED),
+        'illustration': const EnglishBookWidget(),
       },
     ];
 
@@ -97,6 +110,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'Civics',
         'amTitle': 'የዜግነት ትምህርት',
         'enTitle': 'Civics',
+        'stream': 'common',
         'color': const Color(0xFF1E88E5),
         'illustration': const CivicsGavelWidget(),
       });
@@ -108,17 +122,19 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'Agriculture',
         'amTitle': 'ግብርና',
         'enTitle': 'Agriculture',
+        'stream': 'natural',
         'color': const Color(0xFF16A34A),
         'illustration': const AgricultureSproutWidget(),
       });
     }
 
-    // Common subjects across curricula
+    // Common and Social science subjects
     subjects.addAll([
       {
         'id': 'Geography',
         'amTitle': 'ጂኦግራፊ',
         'enTitle': 'Geography',
+        'stream': 'social',
         'color': const Color(0xFF8E24AA),
         'illustration': const WorldMapGeographyWidget(),
       },
@@ -126,6 +142,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'History',
         'amTitle': 'ታሪክ',
         'enTitle': 'History',
+        'stream': 'social',
         'color': const Color(0xFFD97706),
         'illustration': const AksumObeliskWidget(),
       },
@@ -133,6 +150,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'Economics',
         'amTitle': 'ኢኮኖሚክስ',
         'enTitle': 'Economics',
+        'stream': 'social',
         'color': const Color(0xFF0F766E),
         'illustration': const EconomicsChartWidget(),
       },
@@ -140,10 +158,20 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         'id': 'ICT',
         'amTitle': 'ኢንፎርሜሽን ቴክኖሎጂ (ICT)',
         'enTitle': 'ICT',
+        'stream': 'common',
         'color': const Color(0xFF0284C7),
         'illustration': const IctComputerWidget(),
       },
     ]);
+
+    // Stream-based Filtering for Grades 11 and 12
+    if (_selectedGrade == 11 || _selectedGrade == 12) {
+      if (_selectedStream == 'natural') {
+        return subjects.where((s) => s['stream'] == 'natural' || s['stream'] == 'common').toList();
+      } else if (_selectedStream == 'social') {
+        return subjects.where((s) => s['stream'] == 'social' || s['stream'] == 'common').toList();
+      }
+    }
 
     return subjects;
   }
@@ -346,6 +374,142 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
+  Widget _buildStreamSelector(bool isLight, bool isAmharic, Color subColor) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          width: 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          // 1. All (ሁሉም)
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _selectedStream = 'all');
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedStream == 'all'
+                      ? (isLight ? Colors.white : const Color(0xFF0284C7))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _selectedStream == 'all'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(
+                  child: Text(
+                    isAmharic ? 'ሁሉም (All)' : 'All Subjects',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: _selectedStream == 'all' ? FontWeight.w900 : FontWeight.w600,
+                      color: _selectedStream == 'all'
+                          ? (_selectedGrade == 11 ? const Color(0xFFEA580C) : const Color(0xFF8B5CF6))
+                          : subColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // 2. Natural Science (የተፈጥሮ ሳይንስ)
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _selectedStream = 'natural');
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedStream == 'natural'
+                      ? (isLight ? Colors.white : const Color(0xFF10B981))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _selectedStream == 'natural'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(
+                  child: Text(
+                    isAmharic ? 'የተፈጥሮ ሳይንስ' : 'Natural Science',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: _selectedStream == 'natural' ? FontWeight.w900 : FontWeight.w600,
+                      color: _selectedStream == 'natural'
+                          ? const Color(0xFF10B981)
+                          : subColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // 3. Social Science (የማህበራዊ ሳይንስ)
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _selectedStream = 'social');
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: _selectedStream == 'social'
+                      ? (isLight ? Colors.white : const Color(0xFFEA580C))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: _selectedStream == 'social'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Center(
+                  child: Text(
+                    isAmharic ? 'የማህበራዊ ሳይንስ' : 'Social Science',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: _selectedStream == 'social' ? FontWeight.w900 : FontWeight.w600,
+                      color: _selectedStream == 'social'
+                          ? const Color(0xFFEA580C)
+                          : subColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppStateProvider.of(context);
@@ -473,9 +637,46 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 _buildUnifiedSegmentedGradeSelector(isLight, currentLang),
                 const SizedBox(height: 14.0),
 
-                // Mode Selector: Q&A Quizzes vs Short Notes
-                _buildModeSelector(isLight, isAmharic, subColor),
-                const SizedBox(height: 18.0),
+                // Stream Selector (Natural Science vs Social Science) for Grades 11 and 12
+                if (_selectedGrade == 11 || _selectedGrade == 12) ...[
+                  _buildStreamSelector(isLight, isAmharic, subColor),
+                ],
+
+                // Mode Selector: Only displayed if NOT already in automated Short Notes mode!
+                if (!widget.isShortNotesMode) ...[
+                  _buildModeSelector(isLight, isAmharic, subColor),
+                  const SizedBox(height: 18.0),
+                ] else ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.menu_book_rounded, color: Color(0xFF10B981), size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isAmharic
+                                ? 'አጭር ማስታወሻዎች እና ኖቶች (Short Notes Mode)'
+                                : 'Direct Short Notes & Curriculum Summaries',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 // Subject Cards Grid (100% matched with Library page: 2 columns, childAspectRatio: 0.92)
                 GridView.builder(

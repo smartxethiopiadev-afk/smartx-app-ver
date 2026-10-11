@@ -1,6 +1,6 @@
 {
-  "summary":  "Comprehensive architectural implementation plan for rebranding the mobile application to Ethio Concept Center, replacing the locked-unit video popup with a 4-action paywall modal (View Price Plan with database HTML/CSS, Login, How to Start, Send Receipt to Telegram), adding price_plan_html to app_tutorials, and adjusting Android adaptive launcher icon padding with a 20% safe margin.",
-  "updatedAt":  "2026-10-10T23:24:24.110629670Z",
+  "summary":  "Comprehensive implementation plan for Ethio Concept Center mobile application updates:\n1. Rebrand all remaining text to 'Ethio Concept Center' (ኢትዮ ኮንሰፕት ሴንተር).\n2. Automate short notes navigation without redundant mode selection, and add Stream (Natural/Social) toggle for Grades 11-12.\n3. Bank account and pricing plan as responsive HTML/CSS with sample templates and explanation.\n4. Richer Account Analysis screen (learning stats, streaks, quiz averages, notes read, video hours, offline storage).\n5. Clean up Supabase SQL schema to only active mobile app tables with flexible subscription flags (all-access, video-only, notes-only) and explanation of the stream column.\n6. Enforce Video Unit 1 free, Unit 2+ locked paywall rule, cover tap navigating to unit list, 3-5 videos per unit with 'Coming Soon' placeholder.\n7. Implement distinct Offline UX with 'Check Data / Wi-Fi & Retry' prompt instead of 'Coming Soon' across Videos, Short Notes, and Worksheets.",
+  "updatedAt":  "2026-10-10T23:46:34.485455408Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

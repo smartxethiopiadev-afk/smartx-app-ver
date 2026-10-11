@@ -115,7 +115,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
     }
 
     final String message =
-        'ሰላም Smart Learn Admin, በመተግበሪያው ላይ ፓኬጅ ማስከፈት እፈልጋለሁ:\n'
+        'ሰላም Ethio Concept Center Admin, በመተግበሪያው ላይ ፓኬጅ ማስከፈት እፈልጋለሁ:\n'
         '• የተመረጠው ፓኬጅ: $tierName\n'
         '• የተማሪ ስም: $name\n'
         '• ስልክ ቁጥር: $phone\n'

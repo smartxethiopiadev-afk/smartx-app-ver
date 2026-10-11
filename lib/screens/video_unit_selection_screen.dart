@@ -89,7 +89,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     final bool isUnitFree = unitNumber <= 1;
     final bool isUnlocked = isUnitFree ||
         _isGradeUnlocked ||
-        SubscriptionService.isUnitAccessibleSync(
+        SubscriptionService.isVideoUnitAccessibleSync(
           widget.grade,
           unitNumber,
           subject: widget.subject,
@@ -202,7 +202,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
               final bool isUnitFree = unitNumber <= 1;
               final bool isUnlocked = isUnitFree ||
                   _isGradeUnlocked ||
-                  SubscriptionService.isUnitAccessibleSync(
+                  SubscriptionService.isVideoUnitAccessibleSync(
                     widget.grade,
                     unitNumber,
                     subject: widget.subject,

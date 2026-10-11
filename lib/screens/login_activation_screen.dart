@@ -220,7 +220,7 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
             const SizedBox(height: 12),
             Text(
               isAm
-                  ? 'በSmart Learn የደህንነት ስርዓት መሰረት አንድ ስልክ ቁጥር በአንድ ጊዜ በአንድ ስልክ ብቻ ነው መጠቀም የሚፈቀደው።\n\nስልክ ከቀየሩ ወይም የቀድሞውን ስልክ ያጡ እንደሆነ እባክዎ ከአስተዳዳሪው (Admin) ጋር ተነጋግረው መለያዎን ያስተካክሉ።'
+                  ? 'በEthio Concept Center የደህንነት ስርዓት መሰረት አንድ ስልክ ቁጥር በአንድ ጊዜ በአንድ ስልክ ብቻ ነው መጠቀም የሚፈቀደው።\n\nስልክ ከቀየሩ ወይም የቀድሞውን ስልክ ያጡ እንደሆነ እባክዎ ከአስተዳዳሪው (Admin) ጋር ተነጋግረው መለያዎን ያስተካክሉ።'
                   : 'For security and single-device protection, only one device is allowed per account at a time.\n\nIf you changed phones or lost your previous phone, please contact the Admin to reset your active device.',
               style: TextStyle(
                 fontSize: 12.5,

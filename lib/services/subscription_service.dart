@@ -300,6 +300,116 @@ class SubscriptionService {
     return false;
   }
 
+  /// Synchronous check if full access (both video and PDF/notes) is unlocked
+  static bool hasFullAccessSync({int? grade}) {
+    if (isSubscriptionExpiredSync()) return false;
+    if (_unlockedPackages.contains('pkg_all_grades') ||
+        _unlockedPackages.contains('all_grades') ||
+        _unlockedPackages.contains('all_inclusive') ||
+        _unlockedPackages.contains('pkg_all_inclusive')) {
+      return true;
+    }
+    if (grade != null) {
+      if (_unlockedPackages.contains('pkg_grade_$grade') ||
+          _unlockedPackages.contains('grade_$grade') ||
+          _unlockedPackages.contains('pkg_all_inclusive_g$grade')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Synchronous check if Video Lessons are unlocked for a grade/subject
+  static bool hasVideoAccessSync({int? grade, String? subject}) {
+    if (isSubscriptionExpiredSync()) return false;
+    if (hasFullAccessSync(grade: grade)) return true;
+
+    // Check video-specific unlocked packages
+    if (_unlockedPackages.contains('video_all') ||
+        _unlockedPackages.contains('pkg_video_all') ||
+        _unlockedPackages.contains('pkg_all_videos')) {
+      return true;
+    }
+
+    if (grade != null) {
+      if (_unlockedPackages.contains('pkg_video_grade_$grade') ||
+          _unlockedPackages.contains('video_grade_$grade') ||
+          _unlockedPackages.contains('pkg_video_g$grade')) {
+        return true;
+      }
+    }
+
+    if (grade != null && subject != null && subject.trim().isNotEmpty) {
+      final slug = normalizeSubjectSlug(subject);
+      if (_unlockedPackages.contains('pkg_g${grade}_${slug}_video') ||
+          _unlockedPackages.contains('${slug}_video')) {
+        return true;
+      }
+    }
+
+    return isGradeUnlockedSync(grade ?? 0, subject: subject);
+  }
+
+  /// Synchronous check if PDF Short Notes, Worksheets, and Questions are unlocked
+  static bool hasPdfAccessSync({int? grade, String? subject}) {
+    if (isSubscriptionExpiredSync()) return false;
+    if (hasFullAccessSync(grade: grade)) return true;
+
+    // Check PDF/Short-note specific unlocked packages
+    if (_unlockedPackages.contains('pdf_all') ||
+        _unlockedPackages.contains('pkg_pdf_all') ||
+        _unlockedPackages.contains('notes_all') ||
+        _unlockedPackages.contains('pkg_notes_all')) {
+      return true;
+    }
+
+    if (grade != null) {
+      if (_unlockedPackages.contains('pkg_pdf_grade_$grade') ||
+          _unlockedPackages.contains('pdf_grade_$grade') ||
+          _unlockedPackages.contains('notes_grade_$grade') ||
+          _unlockedPackages.contains('pkg_notes_g$grade')) {
+        return true;
+      }
+    }
+
+    if (grade != null && subject != null && subject.trim().isNotEmpty) {
+      final slug = normalizeSubjectSlug(subject);
+      if (_unlockedPackages.contains('pkg_g${grade}_${slug}_pdf') ||
+          _unlockedPackages.contains('${slug}_pdf') ||
+          _unlockedPackages.contains('${slug}_notes')) {
+        return true;
+      }
+    }
+
+    return isGradeUnlockedSync(grade ?? 0, subject: subject);
+  }
+
+  /// Check if a video unit is accessible (Unit 1 is free, Unit 2+ requires video or full subscription)
+  static bool isVideoUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return hasVideoAccessSync(grade: grade, subject: subject);
+  }
+
+  /// Check if a PDF short note / worksheet unit is accessible (Unit 1 is free, Unit 2+ requires PDF or full subscription)
+  static bool isPdfUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return hasPdfAccessSync(grade: grade, subject: subject);
+  }
+
+  /// Async check for video unit accessibility
+  static Future<bool> isVideoUnitAccessible(int grade, int unitNumber, {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return hasVideoAccessSync(grade: grade, subject: subject);
+  }
+
+  /// Async check for PDF unit accessibility
+  static Future<bool> isPdfUnitAccessible(int grade, int unitNumber, {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return hasPdfAccessSync(grade: grade, subject: subject);
+  }
+
   /// Synchronous check if a specific unit is accessible
   static bool isUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
     if (unitNumber <= 1) {

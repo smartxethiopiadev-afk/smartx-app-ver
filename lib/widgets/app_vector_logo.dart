@@ -75,7 +75,7 @@ class AppVectorLogo extends StatelessWidget {
           spacing: 6,
           children: [
             Text(
-              'Smart Learn',
+              'Ethio Concept',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: size * 0.20,
                 fontWeight: FontWeight.w800,
@@ -92,7 +92,7 @@ class AppVectorLogo extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'Ethiopian',
+                'Center',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: size * 0.18,
                   fontWeight: FontWeight.w900,

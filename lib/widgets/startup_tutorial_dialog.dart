@@ -66,7 +66,7 @@ class _StartupTutorialDialogState extends State<StartupTutorialDialog> {
       FullscreenVideoPlayerScreen.open(
         context,
         videoUrl: streamUrl,
-        title: video.title.isNotEmpty ? video.title : 'Smart Learn Ethiopian - Tutorial',
+        title: video.title.isNotEmpty ? video.title : 'Ethio Concept Center - Tutorial',
         subtitle: widget.languageCode == 'am' ? 'የመተግበሪያ አጠቃቀም መመሪያ' : 'App Overview & User Guide',
         isDarkMode: widget.isDarkMode,
         languageCode: widget.languageCode,
@@ -144,7 +144,7 @@ class _StartupTutorialDialogState extends State<StartupTutorialDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isAmharic ? 'እንኳን ደህና መጡ!' : 'Welcome to Smart Learn!',
+                            isAmharic ? 'እንኳን ደህና መጡ!' : 'Welcome to Ethio Concept Center!',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -295,7 +295,7 @@ class _StartupTutorialDialogState extends State<StartupTutorialDialog> {
                                               ? video.title
                                               : (isAmharic
                                                   ? 'የመተግበሪያው አጠቃቀም እና የትምህርት አሰጣጥ ገለፃ'
-                                                  : 'Smart Learn Ethiopian Master Tutorial'),
+                                                  : 'Ethio Concept Center Master Tutorial'),
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: GoogleFonts.plusJakartaSans(

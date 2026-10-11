@@ -44,6 +44,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
   String _effectivePdfUrl = '';
   bool _isLoading = true;
   bool _hasError = false;
+  bool _isOffline = false;
   String _errorMessage = '';
 
   int _totalPages = 0;
@@ -146,10 +147,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
       }
 
       if (url.isEmpty) {
+        final bool hasNet = await OfflineManager.isNetworkAvailable();
         if (mounted) {
           setState(() {
             _hasError = true;
-            _errorMessage = 'ለዚህ ምዕራፍ የተዘጋጀው የትምህርት ማጠቃለያ አጭር ማስታወሻ (Short Note) በዳታቤዝ ውስጥ ገና አልተጫነም። አዘጋጆቻችን እያዘጋጁት ሲሆን በቅርቡ የሚጫን ይሆናል!';
+            _isOffline = !hasNet;
+            if (!hasNet) {
+              _errorMessage = 'የኢንተርኔት ግንኙነት አልተገኘም። እባክዎ የሞባይል ዳታ ወይም ዋይፋይ (WiFi) አብርተው እንደገና ይሞክሩ።';
+            } else {
+              _errorMessage = 'ለዚህ ምዕራፍ የተዘጋጀው የትምህርት ማጠቃለያ አጭር ማስታወሻ (Short Note) በዳታቤዝ ውስጥ ገና አልተጫነም። አዘጋጆቻችን እያዘጋጁት ሲሆን በቅርቡ የሚጫን ይሆናል!';
+            }
             _isLoading = false;
           });
         }
@@ -851,34 +858,41 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                  color: (_isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7))
+                      .withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.hourglass_top_rounded, size: 48, color: Color(0xFF0284C7)),
+                child: Icon(
+                  _isOffline ? Icons.wifi_off_rounded : Icons.menu_book_rounded,
+                  size: 44,
+                  color: _isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
+                ),
               ),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                  color: (_isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7)).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  unitLabel,
-                  style: const TextStyle(
+                  _isOffline ? (isAm ? 'ግንኙነት አልተገኘም' : 'Offline') : unitLabel,
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0284C7),
+                    color: _isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
-                isAm ? "ማስታወሻ በቅርቡ ይጫናል (Coming Soon)" : "Short Note Coming Soon",
+                _isOffline
+                    ? (isAm ? "የኢንተርኔት ግንኙነት አልተገኘም" : "No Internet Connection")
+                    : (isAm ? "ማስታወሻ በቅርቡ ይጫናል (Coming Soon)" : "Short Note Coming Soon"),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.notoSansEthiopic(
                   fontWeight: FontWeight.w900,
-                  fontSize: 19,
+                  fontSize: 18,
                   color: textColor,
                 ),
               ),
@@ -930,7 +944,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
               TextButton.icon(
                 onPressed: () async {
                   final msg = Uri.encodeComponent(
-                      'ሰላም ስማርት ለርን አድሚን፣ የ $unitLabel አጭር ማስታወሻ ፒዲኤፍ እንዲጫንልኝ እፈልጋለሁ።');
+                      'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ የ $unitLabel አጭር ማስታወሻ ፒዲኤፍ እንዲጫንልኝ እፈልጋለሁ።');
                   final uri = Uri.parse('https://t.me/smart_x_help?text=$msg');
                   if (await canLaunchUrl(uri)) {
                     await launchUrl(uri, mode: LaunchMode.externalApplication);

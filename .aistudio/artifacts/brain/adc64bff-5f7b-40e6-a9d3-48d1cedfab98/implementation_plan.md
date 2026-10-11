@@ -1,140 +1,120 @@
-# Ethio Concept Center: Rebranding, Locked Unit Action Hub & Adaptive Icon Architecture
+# Implementation Plan: Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) Complete System Update
 
-Rebrand the application to "Ethio Concept Center", replace the locked unit video popup with a 4-action Paywall Modal (View Price Plan via database HTML/CSS, In-App Login, How to Start Tutorial, and Send Receipt to Telegram Admin), and optimize the Android adaptive launcher icon with 20% safe-margin padding to eliminate circular mask cropping.
-
-## User Review & Critical Decisions
-
-> [!IMPORTANT]
-> The following architectural decisions were clarified and confirmed in Phase 1:
-
-- **Confirmed Decision 1 (Telegram Admin Action)**: The "Send Receipt" action will open the official Telegram admin link (`https://t.me/ethio_concept_admin`) with automated app-level fallback handling, directly routing the student to send their payment screenshot.
-- **Confirmed Decision 2 (Price Plan HTML Rendering)**: The "View Price Plan" feature will load dynamic `price_plan_html` directly from the `app_tutorials` database table and display it in an interactive responsive sheet with copyable bank accounts (CBE, Telebirr, Awash Bank, etc.), account owner names, and one-tap copy buttons.
-- **Confirmed Decision 3 (Icon Safe-Zone Padding)**: Android launcher icons will be regenerated with a 20% safe-zone margin on a crisp `#FFFFFF` background to ensure the circular mask (`ic_launcher_round`) never clips the logo typography or emblem boundaries.
+This plan outlines the architecture, code changes, and database updates requested to elevate the mobile application into a unified, robust e-learning platform.
 
 ---
 
-## 1. Overview & Core Concept
-
-- **What It Does**:
-  1. **Comprehensive Rebranding**: Updates all mobile and web touchpoints—from Android application labels, APK/AAB build outputs, and `index.html` headers down to in-app app bars and drawer headers—to "Ethio Concept Center".
-  2. **Locked Unit Action Paywall**: When students tap on a locked unit (Units 2+ without active subscription), instead of triggering a video popup, the app displays a modern, high-conversion action hub presenting 4 dedicated actions:
-     - **View Price Plan**: Loads custom HTML & CSS pricing content from the database with interactive account copy triggers.
-     - **Login**: Direct navigation to student authentication.
-     - **How to Start**: Direct routing to the video tutorial catalog.
-     - **Send Receipt**: Direct launch to the Telegram administrator to submit payment confirmation.
-  3. **Adaptive Icon Safe-Zone**: Solves circular masking issues by re-centering and scaling the app emblem with a 20% safety margin.
-
-- **Target Audience / Persona**:
-  Ethiopian high school students (Grades 9–12) preparing for national exams, matric tests, and unit mastery who need transparent payment information and seamless onboarding.
-
-- **Key Value**:
-  Replaces an intrusive video popup with a high-utility, friction-free paywall workflow where students can immediately view pricing, copy bank details, login, or contact the admin with one tap.
+## 1. Complete Rebranding to "Ethio Concept Center" (ኢትዮ ኮንሰፕት ሴንተር)
+- **Objective**: Ensure 100% of the mobile application reflects the name **Ethio Concept Center** (ኢትዮ ኮንሰፕት ሴንተር).
+- **Files to Update**:
+  - `lib/screens/home_screen.dart` (Drawer titles, headers, branding cards, about dialogs).
+  - `lib/screens/profile_screen.dart` & `account_screen.dart` (Profile header and card branding).
+  - `lib/screens/splash_screen.dart` (Splash texts and badges).
+  - `lib/widgets/upgrade_telegram_modal.dart` & `account_upgrade_dialog.dart`.
+  - `android/app/src/main/res/values/strings.xml` (Ensure `app_name` is "Ethio Concept Center").
+  - `web/manifest.json` & `web/index.html`.
 
 ---
 
-## 2. User Experience & Visual Design
-
-### Key User Flows
-
-```
-[ Locked Unit Card Tapped ]
-           │
-           ▼
-[ Unit Paywall Action Sheet / Modal ]
-   ├── 1. "View Price Plan" ──► Fetches `price_plan_html` from DB ──► Renders interactive HTML modal with 1-tap Copy Bank Info
-   ├── 2. "Login"           ──► Pushes Auth / Login Screen
-   ├── 3. "How to Start"    ──► Pushes Video / Tutorial Overview Screen
-   └── 4. "Send Receipt"    ──► Launches Telegram Admin link (t.me/ethio_concept_admin)
-```
-
-### Visual Identity & Theme
-
-- **Aesthetic Direction**: Clean, authoritative, Ethiopian educational aesthetic utilizing deep emerald green (`#006837`), slate surfaces, and high-contrast typography.
-- **Color Palette & Tokens**:
-  - Dominant Canvas: Light mode `#F8FAFC`, Dark mode `#0F172A`
-  - Primary Accent: Ethiopian Emerald (`#006837` / `#059669`)
-  - Secondary Accents: Telebirr Blue (`#0084FF`) & Telegram Cyan (`#229ED9`)
-  - Border & Hairlines: Subtle 1px dividers (`rgba(255, 255, 255, 0.08)` in dark mode, `#E2E8F0` in light mode)
-- **Typography & Hierarchy**:
-  - Header & Display: Plus Jakarta Sans with Noto Sans Ethiopic fallback for Amharic text (`font-extrabold tracking-tight`).
-  - Action Badges & Copy Triggers: Clean unboxed metadata with mono numbers for account digits (`tabular-nums font-mono`).
-- **Interactive Feedback**:
-  - Tapping "Copy Account" triggers haptic vibration and an immediate confirmation snackbar ("Account number copied to clipboard!").
-  - Locked Unit Modal enters via a smooth spring curve (`cubic-bezier(0.16, 1, 0.3, 1)`).
+## 2. Subject & Short Notes Automated Navigation & Stream Selector
+- **Objective**:
+  1. When navigating from the Home screen or Short Notes tab, **automate** the view: do not display the "Quiz vs Short Note" mode selector button again. Directly open the subject short notes/units.
+  2. For **Grade 11 and Grade 12**, implement a clean **Stream Tab Switcher** (`Natural Science` vs `Social Science`) that automatically filters the subject list.
+- **Clarification on the `stream` Column**:
+  - In the Ethiopian educational curriculum, 9th and 10th grades follow a general syllabus.
+  - In 11th and 12th grades, students branch into:
+    - **`natural`** (Natural Science: Physics, Chemistry, Biology, Mathematics for Natural Science, Agriculture, ICT, English).
+    - **`social`** (Social Science: Geography, History, Economics, Mathematics for Social Science, Civics, ICT, English).
+    - **`common`** (Applicable to both streams, e.g. English, ICT).
+- **Files to Update**:
+  - `lib/screens/subject_selection_screen.dart`:
+    - Add stream toggle for grades 11 and 12.
+    - Conditionally hide `_buildModeSelector` when `widget.isShortNotesMode` is active.
+  - `lib/screens/home_screen.dart`:
+    - Pass `isShortNotesMode: true` cleanly from the Short Notes buttons.
 
 ---
 
-## 3. Key Product Decisions & Trade-Offs
-
-- **Decision 1: Removal of Unit Video Popup in Favor of 4-Action Paywall**
-  - *Chosen Approach*: Replace `AppVideoPopupDialog.show(...)` with `LockedUnitActionDialog.show(...)`.
-  - *Why*: Video popups create cognitive friction and unexpected data usage for students looking to unlock content. The 4 action buttons provide direct paths to payment, authentication, or orientation.
-  - *Alternatives Considered*: Retaining a mini-video preview inside the paywall modal; dismissed because user explicitly requested removing the popup video.
-
-- **Decision 2: Dynamic `price_plan_html` in `app_tutorials` Database Table**
-  - *Chosen Approach*: Add `price_plan_html TEXT` column to `app_tutorials` with a rich, responsive default template containing CBE, Telebirr, and Awash Bank details.
-  - *Why*: Allows the app owner to update subscription fees, bank accounts, and promotional notes at any time via Supabase without needing to release an APK update.
-  - *Alternatives Considered*: Hardcoded JSON pricing table; dismissed because user explicitly requested running custom HTML/CSS code like a website.
-
-- **Decision 3: Android Adaptive Icon Foreground Scaling**
-  - *Chosen Approach*: Generate an adaptive foreground icon with a 20% safe-padding margin placed on an `#FFFFFF` background.
-  - *Why*: Android adaptive launcher icons apply circular and squirclish masks that cut off outer edges if the artwork touches canvas borders.
+## 3. Bank Account & Price Plan via Responsive HTML/CSS
+- **Objective**:
+  - Instead of managing a rigid SQL table with separate bank columns, the price plan and bank transfer instructions are rendered as rich, responsive HTML/CSS loaded dynamically from the `app_tutorials.price_plan_html` column (with offline fallback).
+  - The UI provides copy-to-clipboard buttons for CBE, Telebirr, Awash Bank, Bank of Abyssinia, etc.
+- **Sample HTML/CSS Template**:
+  - Deliver a modern, dark/light responsive HTML/CSS code snippet that the admin can paste into the database.
+  - Includes:
+    - Package pricing tiers (All-Access, Video-Only, Short Notes & Worksheet-Only).
+    - Account numbers with one-tap copy functionality.
+    - Instructions on taking a screenshot receipt and sending it to the Telegram Admin.
 
 ---
 
-## 4. Technical Architecture & Data Strategy
+## 4. Rich Account Analysis & Learning Performance Hub
+- **Objective**: Transform the Account / Profile screen into an engaging, comprehensive student dashboard.
+- **New Features & Metrics**:
+  - **Learning Streak (የጥናት ቀናት ቅደም ተከተል)**: Daily consecutive study days with fire badge.
+  - **Total Study Hours & Time Spent**: Tracked active minutes spent watching videos and reading notes.
+  - **Quiz Performance Analytics**: Total quizzes taken, questions answered, and average mastery percentage (%).
+  - **Curriculum Completion Bar**: Units completed per subject and grade.
+  - **Offline Storage Breakdown**: Exact MBs consumed by downloaded videos vs PDF short notes, with a quick cache-cleanup button.
+  - **Active Entitlements Badge**: Explicit visual badges for active packages:
+    - 🟢 Full Access (All-Access: Videos + Notes + Quizzes)
+    - 🔵 Video Only Access
+    - 🟡 Notes & Worksheets Only Access
+    - ⚪ Free Tier (Unit 1 Free)
 
-### Architecture & Component Diagram
+---
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Ethio Concept Center                             │
-├────────────────────────────────────────────────────────────────────────┤
-│                                                                        │
-│   Video Unit Selection Screen / Grade Video Lessons Screen             │
-│   ┌──────────────────────────────────────────────────────────────┐     │
-│   │ Locked Unit Card [Unit 2 - 6] (isUnlocked == false)          │     │
-│   └──────────────────────────────┬───────────────────────────────┘     │
-│                                  │ onUnitTap()                         │
-│                                  ▼                                     │
-│   ┌──────────────────────────────────────────────────────────────┐     │
-│   │           LockedUnitActionDialog / Paywall Sheet              │     │
-│   │  - Header: Unit Title & Lock Badge                           │     │
-│   │  - Action 1: [ View Price Plan ]                             │     │
-│   │  - Action 2: [ Login / Sign In ]                             │     │
-│   │  - Action 3: [ How to Start Video ]                          │     │
-│   │  - Action 4: [ Send Receipt (Telegram) ]                     │     │
-│   └──────┬──────────────┬──────────────┬──────────────┬──────────┘     │
-│          │              │              │              │                │
-│          ▼              ▼              ▼              ▼                │
-│   ┌──────────────┐┌───────────┐ ┌────────────┐ ┌────────────────────┐  │
-│   │ PricePlan    ││ Login     │ │ Video      │ │ url_launcher       │  │
-│   │ HtmlSheet    ││ Screen    │ │ Tutorial   │ │ (Telegram Admin    │  │
-│   │ (Supabase DB)││ (Auth)    │ │ Screen     │ │  t.me/admin)       │  │
-│   └──────────────┘└───────────┘ └────────────┘ └────────────────────┘  │
-│                                                                        │
-└────────────────────────────────────────────────────────────────────────┘
-```
+## 5. Clean, Minimal Supabase SQL Schema (`supabase_schema.sql`)
+- **Objective**: Update `supabase_schema.sql` to include **ONLY** the tables and columns currently used by the mobile application, eliminating legacy tables.
+- **Active Tables**:
+  1. `app_tutorials`:
+     - Tutorial video, `price_plan_html` (HTML/CSS for pricing & bank accounts), and `telegram_admin_url`.
+  2. `videos`:
+     - `id`, `grade`, `subject`, `unit_number`, `part_number`, `title`, `video_url`, `thumbnail_url`, `duration_text`, `stream` (`'natural' | 'social' | 'common'`), `is_free`.
+  3. `short_notes`:
+     - `id`, `grade`, `subject`, `unit_number`, `title`, `stream`, `content_markdown`, `pdf_url`, `summary`.
+  4. `quizzes` & `questions`:
+     - Unit practice quizzes, choices, correct answers, and explanations.
+  5. `user_subscriptions` & `activation_codes`:
+     - Flexible activation flags: `has_all_access`, `has_video_access`, `has_pdf_access`, `expires_at`, `device_id`.
+  6. `user_study_stats`:
+     - Study time, streak, and quiz scores.
 
-### Data Model & Database Schema Changes
+---
 
-1. **`app_tutorials` Schema Update (`supabase_schema.sql`)**:
-   ```sql
-   ALTER TABLE public.app_tutorials 
-   ADD COLUMN IF NOT EXISTS price_plan_html TEXT;
-   ```
-2. **Seed Data Insertion**:
-   Add comprehensive default HTML content for `tut_how_to_start_01` featuring:
-   - Commercial Bank of Ethiopia (CBE) account number & holder name
-   - Telebirr Merchant / Phone number
-   - Awash Bank account number
-   - Step-by-step receipt submission instructions
-   - Native copy triggers
+## 6. Academic Video Unit Locking & Unit Flow
+- **Objective**:
+  - Motivation & App Tutorial videos are **free** for all users.
+  - Academic videos: **Unit 1 is 100% Free**; **Unit 2 and onwards are Locked**.
+  - Tapping a subject cover banner in the Home or Videos tab opens the **Subject's Unit List** (`VideoUnitSelectionScreen`).
+  - Unit 1 can be watched freely.
+  - Tapping Unit 2+ opens the **Locked Unit Action Hub** (`LockedUnitPaywallDialog`) with 4 distinct options:
+    1. **View Price Plan** (Renders HTML/CSS with bank info).
+    2. **Login / Activate Code**.
+    3. **How to Start** (Plays tutorial video).
+    4. **Send Receipt** (Opens Telegram admin link).
+- **Multi-Video Support**:
+  - Units can contain 3–5 videos (Part 1, Part 2, Part 3, etc.).
+  - If a unit has 0 videos, show a friendly **"Coming Soon" (በቅርቡ ይለቀቃል)** placeholder card displaying the Grade, Subject, and Unit metadata.
 
-### Component & State Mapping
+---
 
-- `LockedUnitActionDialog`:
-  - `onViewPricePlan()`: Calls `VideoService.fetchPricePlanHtml()` and renders `PricePlanWebSheet` with copyable fields.
-  - `onLogin()`: Closes dialog and pushes `LoginScreen`.
-  - `onHowToStart()`: Closes dialog and navigates to `VideoSubjectSelectionScreen` or opens how-to-start tutorial.
-  - `onSendReceipt()`: Invokes `launchUrl(Uri.parse('https://t.me/ethio_concept_admin'), mode: LaunchMode.externalApplication)`.
+## 7. Smart Offline Detection vs. "Coming Soon" State
+- **Objective**:
+  - If the user has **no internet connection** and **no offline cached content**:
+    - **DO NOT** display "Coming Soon"!
+    - Instead, display a dedicated friendly **Offline Connection Card**:
+      > *"እባክዎ ዳታ ወይም ዋይፋይ (Data / Wi-Fi) አብርተው እንደገና ይሞክሩ"*
+      > *"Please check your internet connection and try again."*
+    - Provide an interactive **"እንደገና ሞክር (Retry)"** button.
+  - Apply this distinction consistently across **Videos**, **Short Notes**, and **Worksheet/Quiz** sections.
+
+---
+
+## Verification & Testing Plan
+1. **Compilation Check**: Run `compile_applet` to ensure zero compilation or syntax errors across Flutter/Dart files.
+2. **Branding Audit**: Verify all labels and strings across screens show "Ethio Concept Center".
+3. **Navigation & Mode Automation Test**: Verify selecting Short Notes goes directly to notes without mode selection prompts.
+4. **Stream Filtering Test**: Test Grade 11 & 12 stream switcher for Natural vs Social subjects.
+5. **Locking & Paywall Test**: Verify Unit 1 is free, Unit 2+ launches paywall, and all 4 actions work smoothly.
+6. **Offline State Test**: Verify offline detection displays connection card rather than "Coming Soon".

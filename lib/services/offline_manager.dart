@@ -1489,7 +1489,7 @@ class OfflineManager {
         partNumber: 1,
         title: 'መተግበሪያውን እንዴት መጠቀም እንዳለብን የተሟላ መመሪያ',
         description:
-            'በስማርት ለርን ኢትዮጵያን መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ።',
+            'በኢትዮ ኮንሰፕት ሴንተር መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ።',
         coverImageUrl:
             'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1280&q=85',
         customThumbnailUrl:

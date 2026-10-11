@@ -88,9 +88,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
           partNumber: 1,
           title: widget.languageCode == 'am'
               ? 'መተግበሪያውን እንዴት መጠቀም እንዳለብን የተሟላ መመሪያ'
-              : 'How to Use Smart Learn Platform Complete Guide',
+              : 'How to Use Ethio Concept Center Platform Complete Guide',
           description: widget.languageCode == 'am'
-              ? 'በዚህ መመሪያ ውስጥ በስማርት ለርን ኢትዮጵያን መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ ተካቷል።'
+              ? 'በዚህ መመሪያ ውስጥ በኢትዮ ኮንሰፕት ሴንተር መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ ተካቷል።'
               : 'Complete walkthrough on navigating classes, taking timed practice tests, downloading curriculum notes and using the platform completely offline.',
           videoType: widget.initialCategory,
           durationText: '8 ደቂቃ',

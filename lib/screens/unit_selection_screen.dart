@@ -132,7 +132,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     }
 
     // Fast synchronous local check: proceed immediately if already unlocked
-    if (_isPackageUnlocked || SubscriptionService.isUnitAccessibleSync(widget.grade, activeUnitNum, subject: widget.enTitle)) {
+    if (_isPackageUnlocked || SubscriptionService.isPdfUnitAccessibleSync(widget.grade, activeUnitNum, subject: widget.enTitle)) {
       onSuccess();
       return;
     }

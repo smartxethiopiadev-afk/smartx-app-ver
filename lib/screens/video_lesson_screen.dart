@@ -65,6 +65,7 @@ class VideoLessonScreen extends StatefulWidget {
 
 class _VideoLessonScreenState extends State<VideoLessonScreen> {
   bool _isLoading = true;
+  bool _isOffline = false;
   List<VideoModel> _videos = [];
   VideoModel? _currentVideo;
   int _selectedUnitFilter = 0; // 0 = All units in subject, or specific unit
@@ -238,8 +239,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   Future<void> _loadVideos() async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
     setState(() {
       _isLoading = true;
+      _isOffline = !hasNet;
     });
 
     try {
@@ -1018,16 +1021,86 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       // Video Parts Cards (16:9 Pure Cover + Footer + Download + Continue)
                       if (filteredVideos.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Center(
-                            child: Text(
-                              isAm
-                                  ? 'ምንም የቪዲዮ ክፍል አልተገኘም'
-                                  : 'No matching video parts found',
-                              style: TextStyle(
-                                color: subColor,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+                          child: Container(
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: borderColor, width: 1.2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.25),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: (_isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7))
+                                        .withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _isOffline ? Icons.wifi_off_rounded : Icons.video_library_rounded,
+                                    size: 34,
+                                    color: _isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  _isOffline
+                                      ? (isAm ? 'የኢንተርኔት ግንኙነት አልተገኘም' : 'No Internet Connection')
+                                      : (isAm ? 'በቅርቡ ይጫናል (Coming Soon)' : 'Coming Soon • Video Lessons'),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: textColor,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _isOffline
+                                      ? (isAm
+                                          ? 'እባክዎ የሞባይል ዳታ ወይም ዋይፋይ (Wi-Fi) አብርተው እንደገና ይሞክሩ። የወረዱ ቪዲዮዎችን በDownloads ማግኘት ይችላሉ።'
+                                          : 'Please turn on your Mobile Data or Wi-Fi to load lessons. Downloaded lessons are accessible in Downloads.')
+                                      : (isAm
+                                          ? 'ለዚህ ክፍል እና ምዕራፍ የተዘጋጁ የቪዲዮ ትምህርቶች በአስተማሪዎቻችን በከፍተኛ ጥራት እየተዘጋጁ ሲሆን በቅርቡ የሚለቀቁ ይሆናል።'
+                                          : 'Video lectures for this unit are in active production and will be released in the upcoming update.'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: subColor,
+                                    height: 1.45,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 18),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: _loadVideos,
+                                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                                    label: Text(
+                                      isAm ? 'እንደገና ሞክር (Retry)' : 'Retry Loading',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _isOffline ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         )

@@ -570,7 +570,7 @@ class _YouTubeVideoPlayerDialogState extends State<YouTubeVideoPlayerDialog> {
                     child: ElevatedButton.icon(
                       onPressed: () async {
                         final msg = Uri.encodeComponent(
-                            'ሰላም ስማርት ለርን አድሚን፣ ስለ Grade ${widget.video.grade} ${widget.video.subject} Unit ${widget.video.unitNumber} Part ${widget.video.partNumber} (${widget.video.title}) ጥያቄ አለኝ።');
+                            'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ ስለ Grade ${widget.video.grade} ${widget.video.subject} Unit ${widget.video.unitNumber} Part ${widget.video.partNumber} (${widget.video.title}) ጥያቄ አለኝ።');
                         final uri = Uri.parse(
                             'https://t.me/smart_x_help?text=$msg');
                         if (await canLaunchUrl(uri)) {

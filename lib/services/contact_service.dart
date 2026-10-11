@@ -62,7 +62,7 @@ class ContactService {
   /// Launches native email client app with pre-filled recipient and subject
   static Future<void> emailDeveloper(
     BuildContext context, {
-    String subject = 'Smart Learn Ethiopia Inquiry',
+    String subject = 'Ethio Concept Center Inquiry',
     bool isAmharic = true,
   }) async {
     final Uri uri = Uri(

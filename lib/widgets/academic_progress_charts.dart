@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/subscription_service.dart';
 
 class AcademicProgressCharts extends StatefulWidget {
   final bool isDarkMode;
@@ -307,6 +308,172 @@ class _AcademicProgressChartsState extends State<AcademicProgressCharts> {
             ],
           ),
 
+          const SizedBox(height: 16),
+
+          // ----------------------------------------------------
+          // Active Subscription & Learning Status Hub
+          // ----------------------------------------------------
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: borderColor,
+                width: 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isAm ? 'የይዘት ፈቃድ ሁኔታ (Active Packages)' : 'Subscription Feature Status',
+                      style: GoogleFonts.notoSansEthiopic(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isAm ? 'ቅጽበታዊ ሁኔታ' : 'Live Status',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    // Video Access Badge
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: SubscriptionService.hasVideoAccessSync(grade: widget.currentGrade)
+                                ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                                : const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.play_circle_filled_rounded,
+                              size: 18,
+                              color: SubscriptionService.hasVideoAccessSync(grade: widget.currentGrade)
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFF59E0B),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isAm ? 'ቪዲዮ ትምህርቶች' : 'Video Lessons',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor,
+                                    ),
+                                    maxLines: 1,
+                                  ),
+                                  Text(
+                                    SubscriptionService.hasVideoAccessSync(grade: widget.currentGrade)
+                                        ? (isAm ? 'ንቁ (Active)' : 'Unlocked')
+                                        : (isAm ? 'Unit 1 Free' : 'Unit 1 Free'),
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: SubscriptionService.hasVideoAccessSync(grade: widget.currentGrade)
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFFF59E0B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // PDF / Short Notes Access Badge
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: SubscriptionService.hasPdfAccessSync(grade: widget.currentGrade)
+                                ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                                : const Color(0xFF0084FF).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.menu_book_rounded,
+                              size: 18,
+                              color: SubscriptionService.hasPdfAccessSync(grade: widget.currentGrade)
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF0084FF),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isAm ? 'ኖቶች እና ጥያቄዎች' : 'PDF & Notes',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor,
+                                    ),
+                                    maxLines: 1,
+                                  ),
+                                  Text(
+                                    SubscriptionService.hasPdfAccessSync(grade: widget.currentGrade)
+                                        ? (isAm ? 'ንቁ (Active)' : 'Unlocked')
+                                        : (isAm ? 'Unit 1 Free' : 'Unit 1 Free'),
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: SubscriptionService.hasPdfAccessSync(grade: widget.currentGrade)
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF0084FF),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
           const SizedBox(height: 20),
 
           // ----------------------------------------------------
@@ -361,6 +528,45 @@ class _AcademicProgressChartsState extends State<AcademicProgressCharts> {
                   )
                 : null,
             child: _buildQuizTradeChart(isLight, isAm, textColor, subColor),
+            isLight: isLight,
+            borderColor: borderColor,
+          ),
+
+          const SizedBox(height: 18),
+
+          // ----------------------------------------------------
+          // 4. National Exam Readiness & Concept Index (Item 4)
+          // ----------------------------------------------------
+          _buildChartCard(
+            title: isAm ? '4. የፈተና ዝግጁነት መለኪያ (Exam Readiness Index)' : '4. Exam Readiness & Mastery Index',
+            subtitle: isAm ? 'የትምህርት ሽፋን እና የማትሪክ ፈተና ዝግጁነት ግምት' : 'Curriculum coverage and exam predictability',
+            child: _buildExamReadinessSection(isLight, isAm, textColor, subColor),
+            isLight: isLight,
+            borderColor: borderColor,
+          ),
+
+          const SizedBox(height: 18),
+
+          // ----------------------------------------------------
+          // 5. Academic Badges & Milestone Achievements (Item 5)
+          // ----------------------------------------------------
+          _buildChartCard(
+            title: isAm ? '5. የትምህርት ሜዳሊያዎች (Earned Badges & Milestones)' : '5. Academic Badges & Milestones',
+            subtitle: isAm ? 'በጥናትዎ ያገኟቸው ሽልማቶች እና ደረጃዎች' : 'Unlocked learning achievements and honors',
+            child: _buildBadgesSection(isLight, isAm, textColor, subColor),
+            isLight: isLight,
+            borderColor: borderColor,
+          ),
+
+          const SizedBox(height: 18),
+
+          // ----------------------------------------------------
+          // 6. Smart Study Recommendations (Item 6)
+          // ----------------------------------------------------
+          _buildChartCard(
+            title: isAm ? '6. ብልህ የጥናት ምክሮች (Smart Recommendations)' : '6. Personalized Study Recommendations',
+            subtitle: isAm ? 'ውጤትዎን የበለጠ ለማሻሻል የተሰጡ ምክሮች' : 'Actionable tips to boost your grades',
+            child: _buildSmartTipsSection(isLight, isAm, textColor, subColor),
             isLight: isLight,
             borderColor: borderColor,
           ),
@@ -670,6 +876,346 @@ class _AcademicProgressChartsState extends State<AcademicProgressCharts> {
           ],
         ),
       ),
+    );
+  }
+
+  /// 4. National Exam Readiness & Concept Index
+  Widget _buildExamReadinessSection(bool isLight, bool isAm, Color textColor, Color subColor) {
+    final int readinessPercent = _completedQuizzes > 0
+        ? ((_masterQuizScore * 0.7) + (_completedQuizzes * 3.0).clamp(0, 30)).round().clamp(15, 98)
+        : 25;
+
+    final Color statusColor = readinessPercent >= 80
+        ? const Color(0xFF10B981)
+        : (readinessPercent >= 50 ? const Color(0xFF0284C7) : const Color(0xFFF59E0B));
+
+    final String statusLabel = isAm
+        ? (readinessPercent >= 80
+            ? 'በጣም ጥሩ ዝግጁነት (Excellent)'
+            : (readinessPercent >= 50 ? 'ጥሩ እድገት (On Track)' : 'ተጨማሪ ልምምድ ያስፈልጋል (Needs Practice)'))
+        : (readinessPercent >= 80
+            ? 'Excellent Preparedness'
+            : (readinessPercent >= 50 ? 'On Track for Success' : 'Keep Practicing'));
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            // Circular Doughnut Gauge
+            SizedBox(
+              width: 80,
+              height: 80,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: const Size(80, 80),
+                    painter: ChartJsDoughnutChartPainter(
+                      scorePercentage: readinessPercent / 100.0,
+                      primaryColor: statusColor,
+                      isDarkMode: !isLight,
+                    ),
+                  ),
+                  Text(
+                    '$readinessPercent%',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isAm
+                        ? 'በጥናትዎና በፈተና ውጤትዎ ላይ የተመሰረተ የብቃት መለኪያ'
+                        : 'Readiness calculated from your quiz scores and completed topics.',
+                    style: TextStyle(fontSize: 11.5, color: subColor, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Mini Progress breakdown metrics
+        Row(
+          children: [
+            _buildMetricPill(
+              title: isAm ? 'ፅንሰ-ሀሳብ (Concept)' : 'Concept Mastery',
+              value: _masterQuizScore > 0 ? '$_masterQuizScore%' : '35%',
+              color: const Color(0xFF0084FF),
+              isLight: isLight,
+            ),
+            const SizedBox(width: 8),
+            _buildMetricPill(
+              title: isAm ? 'የፈተና ፍጥነት' : 'Quiz Speed',
+              value: _completedQuizzes > 0 ? '${(_completedQuizzes * 1.5).clamp(1, 15).toInt()} m/q' : '--',
+              color: const Color(0xFF10B981),
+              isLight: isLight,
+            ),
+            const SizedBox(width: 8),
+            _buildMetricPill(
+              title: isAm ? 'ሽፋን (Coverage)' : 'Coverage',
+              value: '${(_completedQuizzes * 8).clamp(10, 95)}%',
+              color: const Color(0xFF8B5CF6),
+              isLight: isLight,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetricPill({
+    required String title,
+    required String value,
+    required Color color,
+    required bool isLight,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: isLight ? 0.07 : 0.14),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 5. Academic Badges & Milestones
+  Widget _buildBadgesSection(bool isLight, bool isAm, Color textColor, Color subColor) {
+    final List<Map<String, dynamic>> badges = [
+      {
+        'icon': Icons.stars_rounded,
+        'titleAm': 'የመጀመሪያ እርምጃ',
+        'titleEn': 'First Step',
+        'descAm': '1+ ፈተና ተጠናቋል',
+        'descEn': '1+ Quizzes solved',
+        'unlocked': _completedQuizzes >= 1,
+        'color': const Color(0xFF0084FF),
+      },
+      {
+        'icon': Icons.bolt_rounded,
+        'titleAm': 'ፈጣን አሳቢ',
+        'titleEn': 'Speed Thinker',
+        'descAm': 'ውጤት 75%+',
+        'descEn': 'Score 75%+',
+        'unlocked': _highestScore >= 75,
+        'color': const Color(0xFFF59E0B),
+      },
+      {
+        'icon': Icons.menu_book_rounded,
+        'titleAm': 'የምዕራፍ አዋቂ',
+        'titleEn': 'Unit Master',
+        'descAm': '5+ ፈተናዎች',
+        'descEn': '5+ Quizzes solved',
+        'unlocked': _completedQuizzes >= 5,
+        'color': const Color(0xFF10B981),
+      },
+      {
+        'icon': Icons.military_tech_rounded,
+        'titleAm': 'የላቀ ተማሪ',
+        'titleEn': 'Ethio Scholar',
+        'descAm': 'የማትሪክ ዝግጁ',
+        'descEn': 'Matric Ready',
+        'unlocked': _completedQuizzes >= 10 || _highestScore >= 90,
+        'color': const Color(0xFF8B5CF6),
+      },
+    ];
+
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: badges.map((badge) {
+        final bool unlocked = badge['unlocked'] as bool;
+        final Color badgeColor = badge['color'] as Color;
+
+        return Container(
+          width: 140,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: isLight
+                ? (unlocked ? Colors.white : const Color(0xFFF1F5F9))
+                : (unlocked ? const Color(0xFF1E293B) : const Color(0xFF0F172A)),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: unlocked ? badgeColor.withValues(alpha: 0.5) : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+              width: unlocked ? 1.4 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: unlocked ? badgeColor.withValues(alpha: 0.15) : Colors.grey.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      badge['icon'] as IconData,
+                      size: 18,
+                      color: unlocked ? badgeColor : Colors.grey,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (unlocked)
+                    const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF10B981))
+                  else
+                    const Icon(Icons.lock_outline_rounded, size: 14, color: Colors.grey),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isAm ? badge['titleAm'] as String : badge['titleEn'] as String,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: unlocked ? textColor : subColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isAm ? badge['descAm'] as String : badge['descEn'] as String,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: subColor,
+                ),
+                maxLines: 1,
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  /// 6. Smart Study Recommendations
+  Widget _buildSmartTipsSection(bool isLight, bool isAm, Color textColor, Color subColor) {
+    final List<Map<String, dynamic>> tips = [
+      {
+        'icon': Icons.lightbulb_outline_rounded,
+        'color': const Color(0xFFF59E0B),
+        'titleAm': 'የማስታወሻ እና ኖት ቅድሚያ',
+        'titleEn': 'Read Notes Before Quizzes',
+        'descAm': 'ፈተና ከመጀመርዎ በፊት የክፍሉን አጭር ማጠቃለያ (Short Notes) ማንበብ ውጤትዎን በ 40% ያሳድጋል።',
+        'descEn': 'Reviewing unit short notes before answering questions boosts retention by 40%.',
+      },
+      {
+        'icon': Icons.video_collection_rounded,
+        'color': const Color(0xFF0084FF),
+        'titleAm': 'ፅንሰ-ሀሳብን በቪዲዮ ማየት',
+        'titleEn': 'Conceptual Video Lectures',
+        'descAm': 'በሂሳብ እና ፊዚክስ ያሉ አስቸጋሪ ቀመሮችን በቪዲዮ ትምህርቶች በማየት የበለጠ ይረዱ።',
+        'descEn': 'Watch animated and step-by-step video lectures to master formulas and concepts.',
+      },
+      {
+        'icon': Icons.repeat_rounded,
+        'color': const Color(0xFF10B981),
+        'titleAm': 'ቀጣይነት ያለው ልምምድ (Consistency)',
+        'titleEn': 'Daily Consistent Practice',
+        'descAm': 'በቀን ቢያንስ 15 ደቂቃ ጥያቄዎችን መስራት ለማትሪክ ፈተና ሙሉ በሙሉ ያዘጋጅዎታል።',
+        'descEn': 'Practicing at least 15 minutes every day establishes strong exam memory.',
+      },
+    ];
+
+    return Column(
+      children: tips.map((tip) {
+        final Color tipColor = tip['color'] as Color;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: isLight ? Colors.white : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: tipColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(tip['icon'] as IconData, size: 18, color: tipColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAm ? tip['titleAm'] as String : tip['titleEn'] as String,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      isAm ? tip['descAm'] as String : tip['descEn'] as String,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: subColor,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }

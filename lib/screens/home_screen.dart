@@ -134,8 +134,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
     'en': {
-      'title': 'Smart Learn Ethiopian',
-      'tutorial_desc': 'Watch tutorial: Getting started with Smart Learn Ethiopian',
+      'title': 'Ethio Concept Center',
+      'tutorial_desc': 'Watch tutorial: Getting started with Ethio Concept Center',
       'explore_title': 'Explore Your Learning Path',
       'explore_sub': 'Select your grade to access courses and resources.',
       'g9_title': 'Grade 9',
@@ -169,8 +169,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'pdf_page_label': 'Page',
     },
     'am': {
-      'title': 'ስማርት ለርን ኢትዮጵያ',
-      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: በስማርት ለርን ኢትዮጵያ መተግበሪያ እንዴት እንደሚጀመር።',
+      'title': 'ኢትዮ ኮንሰፕት ሴንተር',
+      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: በኢትዮ ኮንሰፕት ሴንተር መተግበሪያ እንዴት እንደሚጀመር።',
       'explore_title': 'የመማር መንገድዎን ያስሱ',
       'explore_sub': 'ኮርሶችን እና ሀብቶችን ለማግኘት ክፍልዎን ይምረጡ።',
       'g9_title': 'ክፍል 9',
@@ -540,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Text(
                     _isLoggedIn
                         ? (_userName.trim().isEmpty ? "Student" : _userName)
-                        : "Smart Learn Ethiopia",
+                        : "Ethio Concept Center",
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w900,
                       fontSize: 17.0,
@@ -1502,7 +1502,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         children: [
           // 1. PURE 16:9 SUBJECT COVER BANNER (Zero Inner Shadow)
           GestureDetector(
-            onTap: () => _openSubjectLessons(subjectId, title, grade),
+            onTap: () => _openSubjectUnits(subjectId, subjectColor, grade),
             child: AspectRatio(
               aspectRatio: 16 / 9,
               child: Stack(
@@ -1801,18 +1801,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _openSubjectLessons(String subjectId, String displayTitle, int grade) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VideoLessonScreen(
-          grade: grade,
-          subject: subjectId,
-          unitNumber: 1,
-          unitTitle: '$displayTitle • All Video Parts',
-          isDarkMode: widget.isDarkMode,
-          languageCode: widget.languageCode,
-        ),
-      ),
-    );
+    _openSubjectUnits(subjectId, _getSubjectColor(subjectId), grade);
   }
 
   void _openSubjectUnits(String subjectId, Color subjectColor, int grade) {
@@ -3222,7 +3211,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             onPressed: () async {
                               final unitStr = _selectedUnitForVideosTab > 0 ? 'Unit $_selectedUnitForVideosTab' : '';
                               final msg = Uri.encodeComponent(
-                                  'ሰላም ስማርት ለርን አድሚን፣ Grade $_selectedGradeForVideosTab $_selectedSubjectForVideosTab $unitStr ቪዲዮ እንዲጫንልኝ እፈልጋለሁ።');
+                                  'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ Grade $_selectedGradeForVideosTab $_selectedSubjectForVideosTab $unitStr ቪዲዮ እንዲጫንልኝ እፈልጋለሁ።');
                               final uri = Uri.parse('https://t.me/smart_x_help?text=$msg');
                               if (await canLaunchUrl(uri)) {
                                 await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -3933,7 +3922,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           GestureDetector(
                             onTap: () async {
                               final msg = Uri.encodeComponent(
-                                  'ሰላም ስማርት ለርን አድሚን፣ ስለ Grade ${video.grade} ${video.subject} Unit ${video.unitNumber} (${video.title}) ጥያቄ አለኝ።');
+                                  'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ ስለ Grade ${video.grade} ${video.subject} Unit ${video.unitNumber} (${video.title}) ጥያቄ አለኝ።');
                               final uri = Uri.parse('https://t.me/smart_x_help?text=$msg');
                               if (await canLaunchUrl(uri)) {
                                 await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -7273,7 +7262,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Smart Learn Ethiopia',
+                                'Ethio Concept Center',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
@@ -7687,7 +7676,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               const SizedBox(height: 2),
                               Text(
                                 isAmharic
-                                    ? 'የስማርት ለርን ኢትዮጵያ ህጋዊ የአጠቃቀም ደንቦች'
+                                    ? 'የኢትዮ ኮንሰፕት ሴንተር ህጋዊ የአጠቃቀም ደንቦች'
                                     : 'Official Usage Agreement & Student Policies',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -8535,7 +8524,7 @@ class HelpSupportScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Smart Learn Ethiopia Community',
+                            'Ethio Concept Center Community',
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w900,

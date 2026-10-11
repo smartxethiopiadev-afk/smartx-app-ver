@@ -22,7 +22,7 @@ class VideoComingSoonScreen extends StatelessWidget {
 
   Future<void> _launchTelegram(BuildContext context) async {
     final String msg = Uri.encodeComponent(
-      'ሰላም Smart Learn Ethiopia, Grade $grade $subject Unit $unitNumber የቪዲዮ ትምህርት መቼ እንደሚለቀቅ ለማወቅ እና ቻናሉን ለመቀላቀል ፈልጌ ነው።',
+      'ሰላም Ethio Concept Center, Grade $grade $subject Unit $unitNumber የቪዲዮ ትምህርት መቼ እንደሚለቀቅ ለማወቅ እና ቻናሉን ለመቀላቀል ፈልጌ ነው።',
     );
     final Uri telegramUri = Uri.parse('https://t.me/SmartX_Discussion?text=$msg');
     try {
@@ -202,8 +202,8 @@ class VideoComingSoonScreen extends StatelessWidget {
                   children: [
                     Text(
                       isEn
-                          ? 'High quality animated and conceptual video lectures are in active production by educators at Smart Learn Ethiopian and will be released in the upcoming update.'
-                          : 'ለዚህ ዩኒት ጥራት ያላቸው የቪዲዮ ማብራሪያዎች በስማርት ለርን ኢትዮጵያን መምህራን በከፍተኛ ጥራት እየተዘጋጁ ሲሆን በቅርቡ ይለቀቃሉ።',
+                          ? 'High quality animated and conceptual video lectures are in active production by educators at Ethio Concept Center and will be released in the upcoming update.'
+                          : 'ለዚህ ዩኒት ጥራት ያላቸው የቪዲዮ ማብራሪያዎች በኢትዮ ኮንሰፕት ሴንተር መምህራን በከፍተኛ ጥራት እየተዘጋጁ ሲሆን በቅርቡ ይለቀቃሉ።',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,

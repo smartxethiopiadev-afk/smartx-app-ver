@@ -404,7 +404,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Smart Learn Ethiopian',
+                                      'Ethio Concept Center',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w900,
@@ -847,7 +847,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     const Icon(Icons.info_outline_rounded, color: Color(0xFF0284C7), size: 20),
                                     const SizedBox(width: 8),
                                     Text(
-                                      isAm ? 'የስማርት ለርን ፓኬጅ መረጃ' : 'Smart Learn Package Information',
+                                      isAm ? 'የኢትዮ ኮንሰፕት ሴንተር ፓኬጅ መረጃ' : 'Ethio Concept Center Package Information',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w800,

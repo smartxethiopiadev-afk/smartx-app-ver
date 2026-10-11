@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 
-/// Modern, pure vector icon video carousel banner tailored for Smart Learn Ethiopian
+/// Modern, pure vector icon video carousel banner tailored for Ethio Concept Center
 class VideoSliderCarousel extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -25,15 +25,15 @@ class _VideoSliderCarouselState extends State<VideoSliderCarousel> {
 
   final List<Map<String, dynamic>> _videoBanners = [
     {
-      'titleEn': 'Smart Learn Ethiopian Video Hub',
-      'titleAm': 'ስማርት ለርን የቪዲዮ ትምህርቶች (Grade 9-12)',
+      'titleEn': 'Ethio Concept Center Video Hub',
+      'titleAm': 'ኢትዮ ኮንሰፕት ሴንተር የቪዲዮ ትምህርቶች (Grade 9-12)',
       'descEn': 'High-definition chapter walkthroughs tailored for Ethiopian national curricula.',
       'descAm': 'በአዲሱ ሥርዓተ ትምህርት መሠረት በክፍል፣ በትምህርት ዓይነት እና በዩኒት የተደራጁ።',
       'accentColor': Color(0xFF0284C7),
       'secondaryColor': Color(0xFF0369A1),
       'darkBaseColor': Color(0xFF0C243C),
-      'tagEn': 'SMART LEARN ETHIOPIAN',
-      'tagAm': 'ስማርት ለርን ኢትዮጵያን',
+      'tagEn': 'ETHIO CONCEPT CENTER',
+      'tagAm': 'ኢትዮ ኮንሰፕት ሴንተር',
       'icon': Icons.ondemand_video_rounded,
       'badgeIcon': Icons.play_arrow_rounded,
     },

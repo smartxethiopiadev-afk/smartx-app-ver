@@ -17,8 +17,8 @@ class AiTutorComingSoonScreen extends StatelessWidget {
     final bool isAm = languageCode == 'am';
     final String msg = Uri.encodeComponent(
       isAm
-          ? 'ሰላም Smart Learn AI Team! የ SmartX AI Tutor አዲስ ፊቸር መቼ እንደሚለቀቅ ለማወቅ እና የቅድመ-ሙከራ (Early Beta) ተሳታፊ ለመሆን ፈልጌ ነው።'
-          : 'Hello Smart Learn Team! I would like to join the Early Access Beta for SmartX AI Tutor.',
+          ? 'ሰላም Ethio Concept Center AI Team! የ AI Tutor አዲስ ፊቸር መቼ እንደሚለቀቅ ለማወቅ እና የቅድመ-ሙከራ (Early Beta) ተሳታፊ ለመሆን ፈልጌ ነው።'
+          : 'Hello Ethio Concept Center Team! I would like to join the Early Access Beta for AI Tutor.',
     );
     final Uri telegramUri = Uri.parse('https://t.me/SmartX_Discussion?text=$msg');
     try {

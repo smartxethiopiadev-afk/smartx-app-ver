@@ -105,7 +105,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
 
     if (mounted) {
       setState(() {
-        _studentName = name.isNotEmpty ? name : 'Smart Learn Student';
+        _studentName = name.isNotEmpty ? name : 'Ethio Concept Student';
         _studentPhone = phone;
         _deviceId = devId;
         _isLoading = false;
@@ -134,7 +134,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
     final String selectedPkgTitle = _selectedPackage.title;
 
     final String message =
-        "ሰላም ስማርት ለርን አድሚን፣ $selectedPkgTitle ክፍያ ፈጽሜ ማስከፈት እፈልጋለሁ። የተማሪ ስም: $cleanName፣ ስልክ ቁጥር: $cleanPhone፣ የተማሪ Session Token (UUID): $_deviceId።";
+        "ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ $selectedPkgTitle ክፍያ ፈጽሜ ማስከፈት እፈልጋለሁ። የተማሪ ስም: $cleanName፣ ስልክ ቁጥር: $cleanPhone፣ የተማሪ Session Token (UUID): $_deviceId።";
 
     final encodedMsg = Uri.encodeComponent(message);
     final Uri directTelegramUri = Uri.parse("https://t.me/smart_x_help?text=$encodedMsg");
