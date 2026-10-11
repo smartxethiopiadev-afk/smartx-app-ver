@@ -515,6 +515,16 @@ class SubscriptionService {
     return false;
   }
 
+  /// Returns the saved student phone number from local preferences
+  static Future<String?> getSavedPhoneNumber() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Unlocks a specific grade package
   static Future<void> unlockGrade(int grade) async {
     await unlockPackage('pkg_grade_$grade');

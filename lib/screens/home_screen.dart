@@ -1539,7 +1539,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Positioned(
                     top: 10,
                     right: 10,
-                    child: _buildFavoriteIconWidget('subject_${grade}_${subjectId}'),
+                    child: _buildFavoriteIconWidget('subject_${grade}_$subjectId'),
                   ),
                 ],
               ),
@@ -1798,6 +1798,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ],
       ),
     );
+  }
+
+  Color _getSubjectColor(String subjectId) {
+    final sub = subjectId.toLowerCase();
+    if (sub.contains('math')) return const Color(0xFF2563EB);
+    if (sub.contains('phys')) return const Color(0xFF7C3AED);
+    if (sub.contains('chem')) return const Color(0xFFEA580C);
+    if (sub.contains('bio')) return const Color(0xFF16A34A);
+    if (sub.contains('eng')) return const Color(0xFFDC2626);
+    if (sub.contains('civ')) return const Color(0xFF0D9488);
+    if (sub.contains('geo')) return const Color(0xFF059669);
+    if (sub.contains('hist')) return const Color(0xFFD97706);
+    if (sub.contains('econ')) return const Color(0xFF0F766E);
+    if (sub.contains('ict') || sub.contains('tech')) return const Color(0xFF4F46E5);
+    return const Color(0xFF2563EB);
   }
 
   void _openSubjectLessons(String subjectId, String displayTitle, int grade) {

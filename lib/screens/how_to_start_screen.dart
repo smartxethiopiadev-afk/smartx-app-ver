@@ -120,9 +120,20 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   Future<void> _loadRelatedVideos() async {
     try {
-      final list = await VideoService.fetchTutorialVideosList(
-        videoType: widget.initialCategory,
-      );
+      List<VideoModel> list = [];
+      if (_currentVideo.grade > 0 &&
+          _currentVideo.subject.isNotEmpty &&
+          _currentVideo.subject != 'መተግበሪያ አጠቃቀም' &&
+          _currentVideo.subject != 'የትምህርት ተነሳሽነት') {
+        list = await VideoService.fetchVideos(
+          grade: _currentVideo.grade,
+          subject: _currentVideo.subject,
+        );
+      } else {
+        list = await VideoService.fetchTutorialVideosList(
+          videoType: widget.initialCategory,
+        );
+      }
       if (mounted) {
         setState(() {
           _relatedVideos = list.where((v) => v.id != _currentVideo.id).toList();
@@ -406,10 +417,20 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     final Color textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final bool isMotivation = _currentVideo.isMotivation;
-    final Color accentColor = isMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
-    final String categoryLabel = isMotivation
-        ? (isAm ? 'የትምህርት ተነሳሽነት' : 'Study Motivation')
-        : (isAm ? 'የመተግበሪያ አጠቃቀም መመሪያ' : 'App Tutorial Guide');
+    final bool isGradeLesson = _currentVideo.grade > 0 &&
+        _currentVideo.subject.isNotEmpty &&
+        _currentVideo.subject != 'መተግበሪያ አጠቃቀም' &&
+        _currentVideo.subject != 'የትምህርት ተነሳሽነት';
+    final Color accentColor = isGradeLesson
+        ? const Color(0xFFEA580C)
+        : (isMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7));
+    final String categoryLabel = isGradeLesson
+        ? (isAm
+            ? '${_currentVideo.grade}ኛ ክፍል • ${_currentVideo.subject}'
+            : 'Grade ${_currentVideo.grade} • ${_currentVideo.subject}')
+        : (isMotivation
+            ? (isAm ? 'የትምህርት ተነሳሽነት' : 'Study Motivation')
+            : (isAm ? 'የመተግበሪያ አጠቃቀም መመሪያ' : 'App Tutorial Guide'));
 
     // Landscape Fullscreen View
     if (_isLandscape) {
@@ -450,7 +471,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          isAm ? 'የመተግበሪያ አጠቃቀም እና መመሪያ' : 'How to Start Guide',
+          isGradeLesson
+              ? '${widget.languageCode == "am" ? "${_currentVideo.grade}ኛ ክፍል • " : "Grade ${_currentVideo.grade} • "}${_currentVideo.subject}'
+              : (isAm ? 'የመተግበሪያ አጠቃቀም እና መመሪያ' : 'How to Start Guide'),
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16,
             fontWeight: FontWeight.w800,

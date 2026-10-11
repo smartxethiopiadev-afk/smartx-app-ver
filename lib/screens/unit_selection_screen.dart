@@ -17,6 +17,7 @@ import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../widgets/app_video_popup_dialog.dart';
 import '../widgets/quiz_selection_dialogs.dart';
 import '../data/curriculum_units.dart';
 
