@@ -1521,101 +1521,12 @@ class OfflineManager {
     }
   }
 
-  /// Curated default starter tutorials for offline presentation with 16:9 cover images
+  /// Returns empty list if no offline tutorials have been downloaded yet.
+  /// All tutorials are dynamically fetched from the database (`app_tutorials` table).
   static List<VideoModel> _getDefaultStarterTutorials() {
-    return [
-      VideoModel(
-        id: 'tutorial_how_to_start_app',
-        grade: 12,
-        subject: 'መተግበሪያ አጠቃቀም',
-        unitNumber: 1,
-        partNumber: 1,
-        title: 'መተግበሪያውን እንዴት መጠቀም እንዳለብን የተሟላ መመሪያ',
-        description:
-            'በኢትዮ ኮንሰፕት ሴንተር መተግበሪያ ውስጥ የክፍል መምረጫ፣ የፈተና እና ጥያቄዎች አሰራር፣ አጫጭር ማስታወሻዎችን (PDF) ማውረድ እና ያለ ኢንተርኔት ከመስመር ውጭ የመጠቀም ሙሉ መመሪያ።',
-        coverImageUrl:
-            'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1280&q=85',
-        customThumbnailUrl:
-            'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1280&q=85',
-        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
-        videoType: 'how_to_start',
-        durationText: '8 ደቂቃ',
-        orderIndex: 1,
-      ),
-      VideoModel(
-        id: 'tutorial_exam_practice_guide',
-        grade: 12,
-        subject: 'የፈተና ልምምድ',
-        unitNumber: 1,
-        partNumber: 2,
-        title: 'የብሄራዊ ፈተና ጥያቄዎችን በጊዜ ገደብ እንዴት መስራት ይቻላል?',
-        description:
-            'የ12ኛ እና የ10ኛ ክፍል ፈተናዎችን በጊዜ ገደብ መስራት፣ ትክክለኛ መልሶችን ከነማብራሪያቸው ማየት እና የውጤት ትንታኔን የመከታተያ ስልቶች።',
-        coverImageUrl:
-            'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1280&q=85',
-        customThumbnailUrl:
-            'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1280&q=85',
-        videoUrl: 'https://www.w3schools.com/html/movie.mp4',
-        videoType: 'how_to_start',
-        durationText: '10 ደቂቃ',
-        orderIndex: 2,
-      ),
-      VideoModel(
-        id: 'tutorial_offline_download_guide',
-        grade: 11,
-        subject: 'ከመስመር ውጭ አጠቃቀም',
-        unitNumber: 1,
-        partNumber: 3,
-        title: 'ማስታወሻዎችንና ፈተናዎችን ያለ ኢንተርኔት (Offline) ማውረድ',
-        description:
-            'አንዴ ዳውንሎድ በማድረግ ኢንተርኔት በሌለበት በማንኛውም ቦታ እና ሰዓት ጥያቄዎችን እና አጫጭር ፒዲኤፍ ማስታወሻዎችን ማጥናት ይችላሉ።',
-        coverImageUrl:
-            'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1280&q=85',
-        customThumbnailUrl:
-            'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1280&q=85',
-        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
-        videoType: 'how_to_start',
-        durationText: '6 ደቂቃ',
-        orderIndex: 3,
-      ),
-      VideoModel(
-        id: 'motivation_study_discipline',
-        grade: 12,
-        subject: 'የትምህርት ሞራል',
-        unitNumber: 2,
-        partNumber: 1,
-        title: 'ለብሄራዊ ፈተና ውጤታማ ዝግጅት እና የጥናት ዲስፕሊን',
-        description:
-            'የጥናት ጊዜ ሰሌዳ ማውጣት፣ ትኩረትን ሰብስቦ መጽናት እና ለከፍተኛ የዩኒቨርሲቲ መግቢያ ውጤት የሚያበቁ ልምዶች።',
-        coverImageUrl:
-            'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1280&q=85',
-        customThumbnailUrl:
-            'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1280&q=85',
-        videoUrl: 'https://www.w3schools.com/html/movie.mp4',
-        videoType: 'motivation',
-        durationText: '12 ደቂቃ',
-        orderIndex: 4,
-      ),
-      VideoModel(
-        id: 'motivation_exam_success_mindset',
-        grade: 12,
-        subject: 'የትምህርት ተነሳሽነት',
-        unitNumber: 2,
-        partNumber: 2,
-        title: 'የፈተና ፍርሃትን አሸንፎ ከፍተኛ ውጤት ማስመዝገብ',
-        description:
-            'በፈተና ወቅት ራስን ማረጋጋት፣ በራስ መተማመንን ማዳበር እና ፈተናዎችን በተረጋጋ መንፈስ የመስራት ስነ-ልቦናዊ ስልቶች።',
-        coverImageUrl:
-            'https://images.unsplash.com/photo-1513258496099-48168024aec0?auto=format&fit=crop&w=1280&q=85',
-        customThumbnailUrl:
-            'https://images.unsplash.com/photo-1513258496099-48168024aec0?auto=format&fit=crop&w=1280&q=85',
-        videoUrl: 'https://www.w3schools.com/html/mov_bbb.mp4',
-        videoType: 'motivation',
-        durationText: '9 ደቂቃ',
-        orderIndex: 5,
-      ),
-    ];
+    return [];
   }
+
 
   static Future<List<VideoModel>> getOfflineVideos() async {
     try {

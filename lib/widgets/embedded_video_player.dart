@@ -232,9 +232,9 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Video Surface with 16:9 Aspect Ratio
+          // Video Surface with Aspect Ratio (Height shortened by ~12% as requested)
           AspectRatio(
-            aspectRatio: 16 / 9,
+            aspectRatio: 16 / (9 * 0.88),
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -246,7 +246,7 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
                       child: AspectRatio(
                         aspectRatio: _controller!.value.aspectRatio > 0
                             ? _controller!.value.aspectRatio
-                            : 16 / 9,
+                            : 16 / (9 * 0.88),
                         child: VideoPlayer(_controller!),
                       ),
                     ),

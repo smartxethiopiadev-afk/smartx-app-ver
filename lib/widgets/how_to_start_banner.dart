@@ -60,26 +60,27 @@ class HowToStartBanner extends StatelessWidget {
 
     final String durationLabel = video?.durationText ?? (isAm ? '8 ደቂቃ' : '8 mins');
 
+    // The user strictly requested: White color background for How to Start button
+    const Color cardBg = Colors.white;
+    const Color textColor = Color(0xFF0F172A);
+    const Color subTextColor = Color(0xFF475569);
+    const Color borderColor = Color(0xFFE2E8F0);
+    const Color accentColor = Color(0xFF0284C7);
+
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6.0),
+      margin: const EdgeInsets.symmetric(vertical: 8.0),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E3A8A)]
-              : [const Color(0xFF1E3A8A), const Color(0xFF0284C7)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16.0),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18.0),
         border: Border.all(
-          color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.4 : 0.35),
+          color: borderColor,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.35 : 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -101,22 +102,22 @@ class HowToStartBanner extends StatelessWidget {
             }
           },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 13.0),
             child: Row(
               children: [
-                // Left Icon Badge
+                // Left Icon Badge with vibrant gradient & play icon
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF38BDF8), Color(0xFF2563EB)],
+                      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                        color: accentColor.withValues(alpha: 0.35),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -140,24 +141,24 @@ class HowToStartBanner extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
+                              color: accentColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
                               isAm ? 'የመተግበሪያ መመሪያ' : 'APP GUIDE',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: accentColor,
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
+                                letterSpacing: 0.4,
                               ),
                             ),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             durationLabel,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.8),
+                            style: const TextStyle(
+                              color: Color(0xFF64748B),
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                             ),
@@ -168,7 +169,7 @@ class HowToStartBanner extends StatelessWidget {
                       Text(
                         displayTitle,
                         style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white,
+                          color: textColor,
                           fontSize: 14.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.2,
@@ -176,11 +177,11 @@ class HowToStartBanner extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
                         displayDesc,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.82),
+                        style: const TextStyle(
+                          color: subTextColor,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -192,17 +193,21 @@ class HowToStartBanner extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
 
-                // Right Prominent Action Button
+                // Right Prominent Action Button in Crisp Primary Style
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
+                        color: accentColor.withValues(alpha: 0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
@@ -212,7 +217,7 @@ class HowToStartBanner extends StatelessWidget {
                       Text(
                         isAm ? 'መመሪያውን እይ' : 'Watch',
                         style: const TextStyle(
-                          color: Color(0xFF1E3A8A),
+                          color: Colors.white,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w900,
                         ),
@@ -220,7 +225,7 @@ class HowToStartBanner extends StatelessWidget {
                       const SizedBox(width: 4),
                       const Icon(
                         Icons.arrow_forward_rounded,
-                        color: Color(0xFF1E3A8A),
+                        color: Colors.white,
                         size: 13,
                       ),
                     ],

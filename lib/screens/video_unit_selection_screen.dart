@@ -232,24 +232,71 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                       ),
                       child: AspectRatio(
                         aspectRatio: 16 / 9,
-                        child: Image.network(
-                          subjectCoverUrl,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: widget.subjectColor,
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${widget.subject} • Unit $unitNumber',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
+                        child: subjectCoverUrl.isNotEmpty
+                            ? Image.network(
+                                subjectCoverUrl,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return Container(
+                                    color: widget.subjectColor.withValues(alpha: 0.15),
+                                    alignment: Alignment.center,
+                                    child: const CircularProgressIndicator(strokeWidth: 2.2),
+                                  );
+                                },
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [widget.subjectColor, widget.subjectColor.withValues(alpha: 0.8)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.school_rounded, color: Colors.white, size: 36),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '${widget.subject} • Unit $unitNumber',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [widget.subjectColor, widget.subjectColor.withValues(alpha: 0.8)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.school_rounded, color: Colors.white, size: 36),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${widget.subject} • Unit $unitNumber',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
                       ),
                     ),
 

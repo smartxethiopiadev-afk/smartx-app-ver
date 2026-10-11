@@ -372,12 +372,20 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         }
       }
 
-      // 2. Direct MP4 / Supabase Storage / Fallback Stream URL
+      // 2. Direct MP4 / Supabase Storage / Stream URL
       String streamUrl = video.streamUrl.trim();
-      if (streamUrl.isEmpty ||
-          !streamUrl.startsWith('http') ||
-          VideoModel.isValidYoutubeId(video.youtubeId)) {
-        streamUrl = 'https://www.w3schools.com/html/mov_bbb.mp4';
+      if (streamUrl.isEmpty || !streamUrl.startsWith('http')) {
+        if (!VideoModel.isValidYoutubeId(video.youtubeId)) {
+          if (mounted) {
+            setState(() {
+              _playerError = widget.languageCode == 'am'
+                  ? 'ይህ ቪዲዮ በቅርቡ ይጫናል (Coming Soon)'
+                  : 'Video lesson coming soon to Ethio Concept Center!';
+              _isPlayerInitializing = false;
+            });
+          }
+          return;
+        }
       }
 
       final ctrl = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
@@ -610,11 +618,23 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         ),
       );
     } else {
+      if (video.effectivePlaybackPath.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.languageCode == 'am'
+                  ? 'ይህ ቪዲዮ በቅርቡ ይጫናል (Coming Soon)'
+                  : 'Video lesson coming soon to Ethio Concept Center!',
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
       FullscreenVideoPlayerScreen.open(
         context,
-        videoUrl: video.effectivePlaybackPath.isNotEmpty
-            ? video.effectivePlaybackPath
-            : 'https://www.w3schools.com/html/mov_bbb.mp4',
+        videoUrl: video.effectivePlaybackPath,
         title: video.title,
         subtitle: '${video.subject} • Unit ${video.unitNumber}',
         isDarkMode: widget.isDarkMode,
@@ -654,6 +674,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         width: double.infinity,
         height: double.infinity,
         fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return _buildFallbackSubjectCover(video);
+        },
         errorBuilder: (_, __, ___) => _buildFallbackSubjectCover(video),
       );
     }
@@ -661,22 +685,32 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   Widget _buildFallbackSubjectCover(VideoModel video) {
+    final bool isAm = widget.languageCode == 'am';
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: const Color(0xFF1E3A8A),
+      color: const Color(0xFF0F172A),
       alignment: Alignment.center,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.menu_book_rounded, color: Colors.white, size: 36),
-          const SizedBox(height: 6),
+          const Icon(Icons.image_outlined, color: Color(0xFF38BDF8), size: 30),
+          const SizedBox(height: 4),
           Text(
             '${video.subject} • Unit ${video.unitNumber}',
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
-              fontSize: 13,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            isAm ? 'ምስል በመጫን ላይ (Coming Soon)' : 'Image Loading • Coming Soon',
+            style: const TextStyle(
+              color: Color(0xFF94A3B8),
+              fontWeight: FontWeight.w600,
+              fontSize: 10,
             ),
           ),
         ],
@@ -803,16 +837,39 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           : Column(
               children: [
                 // =============================================================
-                // 1. STICKY TOP 16:9 YOUTUBE VIDEO PLAYER
+                // 1. STICKY TOP YOUTUBE VIDEO PLAYER (~12% height reduced)
                 // =============================================================
-                if (active != null)
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Container(
-                      color: Colors.black,
-                      child: _buildYouTubeTopPlayer(active, isAm, isLight),
-                    ),
+                AspectRatio(
+                  aspectRatio: 16 / (9 * 0.88), // Shortened height by ~12%
+                  child: Container(
+                    color: Colors.black,
+                    child: active != null
+                        ? _buildYouTubeTopPlayer(active, isAm, isLight)
+                        : Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.video_library_rounded,
+                                  size: 38,
+                                  color: Color(0xFFEF4444),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  isAm
+                                      ? 'ቪዲዮ በቅርቡ ይጫናል (Coming Soon)'
+                                      : 'Video lessons coming soon!',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                   ),
+                ),
 
                 // =============================================================
                 // 2. SCROLLABLE YOUTUBE DETAILS, ACTION BAR & VIDEO PARTS LIST
@@ -1206,7 +1263,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           Center(
             child: AspectRatio(
               aspectRatio:
-                  ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
+                  ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / (9 * 0.88),
               child: VideoPlayer(ctrl),
             ),
           ),
@@ -1966,11 +2023,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. PURE 16:9 FULL COVER THUMBNAIL (NO INNER SHADOW OR GRADIENT)
+          // 1. PURE FULL COVER THUMBNAIL (~12% height reduced)
           GestureDetector(
             onTap: () => _selectAndPlayVideo(video, autoPlay: true),
             child: AspectRatio(
-              aspectRatio: 16 / 9,
+              aspectRatio: 16 / (9 * 0.88),
               child: _buildPure16x9CoverImage(video, isLight),
             ),
           ),

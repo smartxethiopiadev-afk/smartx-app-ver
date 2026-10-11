@@ -1079,134 +1079,70 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // 1. Top Header Banner
+          // 1. Sleek Top Bar with Offline Downloads button (Curriculum Video Lessons banner removed as requested)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isLight
-                        ? [const Color(0xFFF8FAFC), Colors.white]
-                        : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isLight ? 0.03 : 0.18),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isAmharic ? 'ክፍል ይምረጡ' : 'Select Grade',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                      letterSpacing: -0.3,
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const DownloadsScreen(
+                            initialTabIndex: 2, // Videos tab
+                          ),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFEF4444), Color(0xFFDC2626)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
+                        color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.22),
                         borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.35),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.video_library_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isAmharic ? 'የቪዲዮ ትምህርቶች' : 'Curriculum Video Lessons',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                              color: textColor,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isAmharic
-                                ? 'ክፍል 9፣ 10፣ 11 እና 12 የተመረጡ ቪዲዮዎች (በስልክ ማውረድ ይቻላል)'
-                                : 'Grades 9, 10, 11 & 12 • Stream & Fast Offline Downloads',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: subColor,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const DownloadsScreen(
-                              initialTabIndex: 2, // Videos tab
-                            ),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.22),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                          ),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.35),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.download_done_rounded,
-                              size: 15,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.download_done_rounded,
+                            size: 15,
+                            color: Color(0xFF10B981),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isAmharic ? 'የወረዱ ቪዲዮዎች' : 'Offline Videos',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
                               color: Color(0xFF10B981),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isAmharic ? 'የወረዱ' : 'Offline',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
 
-          // 2. Grade Selection Segment Tabs
+          // 2. Large, Beautiful Grade Selection Tabs (Enlarged and styled as requested)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
@@ -1234,7 +1170,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
                   return Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: GestureDetector(
                         onTap: () {
                           setState(() {
@@ -1242,47 +1178,67 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           });
                         },
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(
                             gradient: isSelected
                                 ? LinearGradient(
-                                    colors: [gColor, gColor.withValues(alpha: 0.82)],
+                                    colors: [gColor, gColor.withValues(alpha: 0.85)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   )
                                 : null,
                             color: isSelected
                                 ? null
-                                : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B)),
-                            borderRadius: BorderRadius.circular(12),
+                                : (isLight ? Colors.white : const Color(0xFF1E293B)),
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: isSelected
                                   ? gColor
                                   : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
-                              width: isSelected ? 1.4 : 1.0,
+                              width: isSelected ? 1.8 : 1.2,
                             ),
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: gColor.withValues(alpha: 0.35),
+                                      color: gColor.withValues(alpha: 0.4),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ]
+                                : [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: isLight ? 0.03 : 0.15),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
-                                  ]
-                                : null,
+                                  ],
                           ),
-                          child: Center(
-                            child: Text(
-                              isAmharic ? '$gኛ ክፍል' : 'Grade $g',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                                color: isSelected
-                                    ? Colors.white
-                                    : (isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$g',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isLight ? const Color(0xFF0F172A) : Colors.white),
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isAmharic ? 'ክፍል $g' : 'Grade $g',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white.withValues(alpha: 0.95)
+                                      : (isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1976,14 +1932,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
 
-              // See All System
+              // See All System (Links directly to Unit selection & video playback)
               InkWell(
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => GradeVideoLessonsScreen(
+                      builder: (_) => VideoUnitSelectionScreen(
                         grade: gradeNum,
-                        initialSubject: currentSubject,
+                        subject: currentSubject,
+                        subjectColor: primaryColor,
                         isDarkMode: !isLight,
                         languageCode: widget.languageCode,
                       ),
@@ -2158,14 +2115,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           const SizedBox(height: 12),
 
-          // 4. Continue Button (Leads to full Unit walkthroughs & multiple videos per unit)
+          // 4. Continue Button (Leads to full Unit selection & videos)
           InkWell(
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => GradeVideoLessonsScreen(
+                  builder: (_) => VideoUnitSelectionScreen(
                     grade: gradeNum,
-                    initialSubject: currentSubject,
+                    subject: currentSubject,
+                    subjectColor: primaryColor,
                     isDarkMode: !isLight,
                     languageCode: widget.languageCode,
                   ),
@@ -4910,25 +4868,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
 
-          // Dedicated "How to Start" (እንዴት ልጀምር?) Hero Action Button Banner below greeting
-          _animateItem(
-            index: 1,
-            child: HowToStartBanner(
-              video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
-              isDarkMode: !isLight,
-              languageCode: widget.languageCode,
-              onGradeSelected: (grade) => _navigateToGradeScreen(grade),
-              onContinuePressed: () => HowToStartScreen.open(
-                context,
-                video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
-                isDarkMode: widget.isDarkMode,
-                languageCode: widget.languageCode,
-                initialCategory: 'how_to_start',
-              ),
-            ),
-          ),
-          const SizedBox(height: 6.0),
-
           // Search results if student is querying
           if (_homeSearchQuery.isNotEmpty) ...[
             Container(
@@ -5004,7 +4943,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ],
 
-          // 1. EXISTING: Image Carousel Slider
+          // 1. App Feature Display (ImageSliderCarousel)
           _animateItem(
             index: 1,
             child: ImageSliderCarousel(
@@ -5013,17 +4952,37 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
 
-          const SizedBox(height: 12.0),
+          const SizedBox(height: 10.0),
 
-          // Section Title: Grade selection
+          // 2. Dedicated "How to Start" (እንዴት ልጀምር?) Action Banner (Placed below Carousel & above Grade buttons with White style)
+          _animateItem(
+            index: 2,
+            child: HowToStartBanner(
+              video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
+              isDarkMode: !isLight,
+              languageCode: widget.languageCode,
+              onGradeSelected: (grade) => _navigateToGradeScreen(grade),
+              onContinuePressed: () => HowToStartScreen.open(
+                context,
+                video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
+                isDarkMode: widget.isDarkMode,
+                languageCode: widget.languageCode,
+                initialCategory: 'how_to_start',
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 14.0),
+
+          // 3. Section Title: Grade selection
           _animateItem(
             index: 3,
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 6.0),
+              padding: const EdgeInsets.only(bottom: 8.0),
               child: Text(
                 widget.languageCode == 'en' ? 'Select Your Grade' : 'ክፍልዎን ይምረጡ',
                 style: TextStyle(
-                  fontSize: 15.5,
+                  fontSize: 16.0,
                   fontWeight: FontWeight.w900,
                   color: isLight ? const Color(0xFF0F172A) : Colors.white,
                 ),

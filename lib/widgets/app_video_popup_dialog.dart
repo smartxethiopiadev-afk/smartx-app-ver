@@ -286,7 +286,7 @@ class _AppVideoPopupDialogState extends State<AppVideoPopupDialog> {
                   width: double.infinity,
                   color: Colors.black,
                   child: AspectRatio(
-                    aspectRatio: 16 / 9,
+                    aspectRatio: 16 / (9 * 0.88),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [

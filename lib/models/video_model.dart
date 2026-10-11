@@ -305,45 +305,10 @@ class VideoModel {
   static String defaultCoverForSubject(String subjectName) =>
       defaultSubjectCoverUrl(subjectName);
 
-  /// Curated high-resolution 16:9 cover images per subject when database cover_image_url is not yet set
+  /// Returns empty string by default so all covers are strictly retrieved from the database.
+  /// If not present in database, UI displays 'Coming Soon' or image loading placeholder.
   static String defaultSubjectCoverUrl(String subjectName) {
-    final s = subjectName.toLowerCase();
-    if (s.contains('math')) {
-      return 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('phys')) {
-      return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('chem')) {
-      return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('bio')) {
-      return 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('civ')) {
-      return 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('eng')) {
-      return 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('agri')) {
-      return 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('econ')) {
-      return 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('geog') || s.contains('geo')) {
-      return 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('hist')) {
-      return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('ict') || s.contains('comp')) {
-      return 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&auto=format&fit=crop&q=85';
-    }
-    if (s.contains('motiv') || s.contains('ሞራል')) {
-      return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
-    }
-    return 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=1200&auto=format&fit=crop&q=85';
+    return '';
   }
 }
+

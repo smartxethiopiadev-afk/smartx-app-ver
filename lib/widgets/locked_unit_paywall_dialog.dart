@@ -94,11 +94,15 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
     final bool isDark = widget.isDarkMode;
     final String htmlContent = (_pricePlanData != null && (_pricePlanData!['html'] as String).isNotEmpty)
         ? _pricePlanData!['html'] as String
-        : '<div class="pricing-card"><div class="badge">🔥 ተወዳጅ ጥቅል</div><h2 class="plan-title">ሙሉ የትምህርት ጥቅል (Complete Grade Pack)</h2><p class="price">499 ETB <span class="period">/ አመት</span></p><ul class="features"><li>✓ ሁሉንም ቪዲዮዎች ያካትታል (All Video Lessons)</li><li>✓ 100% ከመስመር ውጭ ማውረድ (Full Offline Download)</li><li>✓ የፈተና ጥያቄዎች እና ማብራሪያ (Full Exam Model Qs)</li><li>✓ አጠቃላይ ማስታወሻዎች (Comprehensive Unit Notes)</li></ul><div class="note">ክፍያ ከፈጸሙ በኋላ ደረሰኙን በቴሌግራም በመላክ በደቂቃዎች ውስጥ አገልግሎቱን ያግኙ!</div></div>';
+        : (isAm
+            ? '<div class="pricing-card"><h2 class="plan-title">የጥቅል መረጃ (Pricing & Plans)</h2><p class="loading-text">የዋጋ እና የጥቅል ዝርዝር መረጃ ከዳታቤዝ በመጫን ላይ ነው (ወይም በቅርቡ ይለቀቃል)...</p></div>'
+            : '<div class="pricing-card"><h2 class="plan-title">Pricing & Packages</h2><p class="loading-text">Loading price plan and package details from the database...</p></div>');
 
     final String bankInfo = (_pricePlanData != null && (_pricePlanData!['bank_info'] as String).isNotEmpty)
         ? _pricePlanData!['bank_info'] as String
-        : 'CBE Bank: 1000297614234 (Habtamu Yifiru)\nTelebirr: 0900297614 (Habtamu Yifiru)\nAwash Bank: 01425112345600 (Habtamu Yifiru)';
+        : (isAm
+            ? 'የባንክ ሂሳብ መረጃ ከዳታቤዝ በመጫን ላይ ነው...'
+            : 'Bank account details are loading from the database...');
 
     showModalBottomSheet<void>(
       context: context,
@@ -538,10 +542,12 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
   @override
   Widget build(BuildContext context) {
     final bool isAm = widget.languageCode == 'am';
-    final bool isDark = widget.isDarkMode;
 
-    final Color dialogBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    // The user strictly requested: white color popup with buttons replaced with elegant text style
+    const Color dialogBg = Colors.white;
+    const Color textColor = Color(0xFF0F172A);
+    const Color subColor = Color(0xFF64748B);
+    const Color borderColor = Color(0xFFE2E8F0);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -550,16 +556,16 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
         constraints: const BoxConstraints(maxWidth: 420),
         decoration: BoxDecoration(
           color: dialogBg,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 36,
-              offset: const Offset(0, 14),
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
             ),
           ],
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            color: borderColor,
             width: 1.2,
           ),
         ),
@@ -567,128 +573,128 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header with Gradient Banner & Lock Icon
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(27)),
-              ),
+            // 1. Elegant Top Header in Clean White
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 16, 12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.lock_rounded, color: Colors.white, size: 28),
+                    child: const Icon(
+                      Icons.lock_rounded,
+                      color: Color(0xFF0284C7),
+                      size: 24,
+                    ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Ethio Concept Center',
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white70,
-                            letterSpacing: 0.5,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0284C7),
+                            letterSpacing: 0.4,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.customTitle ?? 'Grade ${widget.grade} ${widget.subject} - Unit ${widget.unitNumber}',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                          widget.customTitle ??
+                              'Grade ${widget.grade} ${widget.subject} - Unit ${widget.unitNumber}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w900,
+                            color: textColor,
                           ),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B), size: 22),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
 
-            // Subtitle Description
+            const Divider(color: borderColor, height: 1),
+
+            // 2. Subtitle Description
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
               child: Text(
                 widget.customSubtitle ??
                     (isAm
                         ? 'ይህ ምዕራፍ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
-                        : 'This unit is locked. Select one of the options below to unlock and start learning:'),
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
+                        : 'This unit is locked. Select one of the options below to unlock and continue:'),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
                   color: subColor,
-                  height: 1.45,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
 
-            // 4 Core Action Buttons (Requested by User)
+            // 3. Text-Based Action Options (Buttons replaced with text items as requested)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 children: [
-                  // 1. View Price Plan
-                  _buildActionButton(
+                  // Option 1: View Price Plan (Text Style)
+                  _buildTextActionItem(
                     icon: Icons.workspace_premium_rounded,
+                    iconColor: const Color(0xFF0284C7),
                     title: isAm ? 'የዋጋ ዝርዝር እይ (View Price Plan)' : 'View Price Plan',
-                    subtitle: isAm ? 'ጥቅሎችን፣ ሂሳብ ቁጥሮችንና ዋጋን ይመልከቱ' : 'See packages, bank accounts & pricing',
-                    color: const Color(0xFF00BFFF),
-                    textColor: Colors.white,
-                    isDark: isDark,
+                    subtitle: isAm
+                        ? 'ጥቅሎችን፣ የባንክ ሂሳብ ቁጥሮችን እና ዋጋን ይመልከቱ'
+                        : 'See packages, bank accounts & pricing',
                     onTap: _openPricePlanSheet,
                   ),
-                  const SizedBox(height: 10),
+                  const Divider(color: Color(0xFFF1F5F9), height: 1),
 
-                  // 2. Login
-                  _buildActionButton(
+                  // Option 2: Student Login / Verify Account (Removes popup and navigates to Login)
+                  _buildTextActionItem(
                     icon: Icons.login_rounded,
-                    title: isAm ? 'መግቢያ (Login)' : 'Student Login',
-                    subtitle: isAm ? 'የነበረዎትን አካውንት ወይም ክፍያ ያግብሩ' : 'Log into existing student account',
-                    color: const Color(0xFF10B981),
-                    textColor: Colors.white,
-                    isDark: isDark,
+                    iconColor: const Color(0xFF10B981),
+                    title: isAm ? 'መግቢያ (Student Login)' : 'Student Login / Verify',
+                    subtitle: isAm
+                        ? 'የነበረዎትን አካውንት ወይም ክፍያ ያግብሩ'
+                        : 'Log into existing student account or verify',
                     onTap: _openLogin,
                   ),
-                  const SizedBox(height: 10),
+                  const Divider(color: Color(0xFFF1F5F9), height: 1),
 
-                  // 3. How to Start (Video Page)
-                  _buildActionButton(
-                    icon: Icons.play_circle_fill_rounded,
+                  // Option 3: How to Start Guide
+                  _buildTextActionItem(
+                    icon: Icons.play_circle_outline_rounded,
+                    iconColor: const Color(0xFF8B5CF6),
                     title: isAm ? 'እንዴት እንደሚጀመር (How to Start)' : 'How to Start (Video Guide)',
-                    subtitle: isAm ? 'የቪዲዮ መመሪያውን ይመልከቱ' : 'Watch video tutorial and start guide',
-                    color: const Color(0xFF8B5CF6),
-                    textColor: Colors.white,
-                    isDark: isDark,
+                    subtitle: isAm
+                        ? 'የመተግበሪያውን አጠቃቀም ቪዲዮ መመሪያ ይመልከቱ'
+                        : 'Watch app tutorial and start guide',
                     onTap: _openHowToStart,
                   ),
-                  const SizedBox(height: 10),
+                  const Divider(color: Color(0xFFF1F5F9), height: 1),
 
-                  // 4. Send Receipt (Telegram Admin)
-                  _buildActionButton(
+                  // Option 4: Send Receipt via Telegram
+                  _buildTextActionItem(
                     icon: Icons.send_rounded,
+                    iconColor: const Color(0xFF0088CC),
                     title: isAm ? 'ደረሰኝ ላክ (Send Receipt)' : 'Send Receipt to Admin',
-                    subtitle: isAm ? 'የከፈሉትን ደረሰኝ በቴሌግራም ይላኩ' : 'Send payment receipt via Telegram',
-                    color: const Color(0xFF0088CC),
-                    textColor: Colors.white,
-                    isDark: isDark,
+                    subtitle: isAm
+                        ? 'የከፈሉትን ደረሰኝ በቴሌግራም ለአድሚን ይላኩ'
+                        : 'Send payment receipt via Telegram',
                     onTap: _sendReceiptToTelegram,
                   ),
                 ],
@@ -697,10 +703,63 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
 
             const SizedBox(height: 14),
 
-            // Optional Quick Upgrade shortcut
+            // 4. Prominent Continue Button ("ከዛም ደሞ ምርጥ አርጎ ይስጠን continue button ይመር")
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: TextButton.icon(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Container(
+                height: 48,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.38),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _openPricePlanSheet,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            isAm ? 'ቀጥል (Continue)' : 'Continue',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Colors.white,
+                            size: 19,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            // Activation code quick text link
+            Center(
+              child: TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
                   AccountUpgradeDialog.show(
@@ -715,77 +774,68 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
                     },
                   );
                 },
-                icon: const Icon(Icons.flash_on_rounded, size: 18, color: Color(0xFFF59E0B)),
-                label: Text(
-                  isAm ? 'ፈጣን ማሻሻያ (Upgrade Student Code)' : 'Have an activation code? Enter here',
-                  style: GoogleFonts.poppins(
+                child: Text(
+                  isAm ? 'የማግበሪያ ኮድ አለዎት? እዚህ ያስገቡ' : 'Have an activation code? Enter here',
+                  style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0284C7),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildActionButton({
+  /// Clean, text-styled action item (Replaces bulky button box with elegant text tile)
+  Widget _buildTextActionItem({
     required IconData icon,
+    required Color iconColor,
     required String title,
     required String subtitle,
-    required Color color,
-    required Color textColor,
-    required bool isDark,
     required VoidCallback onTap,
   }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: isDark ? 0.14 : 0.08),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: color.withValues(alpha: 0.35),
-              width: 1.2,
-            ),
-          ),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(12),
+                  color: iconColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: Colors.white, size: 22),
+                child: Icon(icon, color: iconColor, size: 20),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: GoogleFonts.poppins(
+                      style: const TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -793,7 +843,11 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: color, size: 22),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF94A3B8),
+                size: 20,
+              ),
             ],
           ),
         ),
