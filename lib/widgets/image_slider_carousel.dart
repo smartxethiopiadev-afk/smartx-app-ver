@@ -31,9 +31,9 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       'subject': 'Mathematics',
       'scoreBadge': '95/100 • A+',
       'titleEn': 'Ethio Concept Center • Grade 9–12',
-      'titleAm': 'ኢትዮ ኮንเซፕት ሴንተር • ከ9–12ኛ ክፍል',
+      'titleAm': 'ኢትዮ ኮንሴፕት ሴንተር • ከ9–12ኛ ክፍል',
       'descEn': 'Learn • Practice • Excel — Short notes, national exam banks & HD video lessons.',
-      'descAm': 'ይማሩ • ይለማመዱ • ይለቁ — አጫጭር ማስታወሻዎች፣ የማትሪክ ጥያቄዎችና የቪዲዮ ትምህርቶች።',
+      'descAm': 'ይማሩ • ይለማመዱ • ይልቁ — አጫጭር ማስታወሻዎች፣ የማትሪክ ጥያቄዎችና የቪዲዮ ትምህርቶች።',
       'primaryColor': const Color(0xFF006837),
       'secondaryColor': const Color(0xFF059669),
       'darkBaseColor': const Color(0xFF062E1B),
@@ -41,6 +41,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       'tagAm': 'ኢትዮ ኮንሴፕት ሴንተር',
       'icon': Icons.workspace_premium_rounded,
       'badgeIcon': Icons.school_rounded,
+      'imageUrl': 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=1200&auto=format&fit=crop',
     },
     {
       'subject': 'Mathematics',
@@ -56,6 +57,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       'tagAm': 'የሂሳብ ትምህርት ክፍል',
       'icon': Icons.functions_rounded,
       'badgeIcon': Icons.calculate_rounded,
+      'imageUrl': 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=1200&auto=format&fit=crop',
     },
     {
       'subject': 'History',
@@ -71,6 +73,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       'tagAm': 'የታሪክ ትምህርት ክፍል',
       'icon': Icons.history_edu_rounded,
       'badgeIcon': Icons.museum_rounded,
+      'imageUrl': 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?q=80&w=1200&auto=format&fit=crop',
     },
     {
       'subject': 'Chemistry',
@@ -86,6 +89,23 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       'tagAm': 'የኬሚስትሪ ትምህርት ክፍል',
       'icon': Icons.science_rounded,
       'badgeIcon': Icons.biotech_rounded,
+      'imageUrl': 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?q=80&w=1200&auto=format&fit=crop',
+    },
+    {
+      'subject': 'Biology',
+      'scoreBadge': '95/100',
+      'titleEn': 'Biology & Natural Science Analysis',
+      'titleAm': 'ባዮሎጂ እና ሳይንስ (Natural Science Analysis)',
+      'descEn': 'Genetics, human physiology, ecology & national matric examination analysis.',
+      'descAm': 'ጀነቲክስ፣ የሰውነት ክፍሎች እና የማትሪክ ሞዴል ፈተናዎች ትንታኔ።',
+      'primaryColor': const Color(0xFF15803D),
+      'secondaryColor': const Color(0xFF16A34A),
+      'darkBaseColor': const Color(0xFF052E16),
+      'tagEn': 'NATURAL SCIENCE ANALYSIS',
+      'tagAm': 'የተፈጥሮ ሳይንስ ትንታኔ',
+      'icon': Icons.biotech_rounded,
+      'badgeIcon': Icons.eco_rounded,
+      'imageUrl': 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?q=80&w=1200&auto=format&fit=crop',
     },
   ];
 
@@ -252,8 +272,6 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
             final String scoreBadge = slide['scoreBadge'] as String;
             final Color primaryColor = slide['primaryColor']!;
             final Color secondaryColor = slide['secondaryColor']!;
-            final Color darkBaseColor = slide['darkBaseColor']!;
-            final IconData icon = slide['icon']!;
             final IconData badgeIcon = slide['badgeIcon']!;
 
             return GestureDetector(
@@ -274,58 +292,24 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                   borderRadius: BorderRadius.circular(18.0),
                   child: Stack(
                     children: [
-                      // Dynamic Rich Vector Gradient Background
+                      // 1. High-Resolution Real Educational Image Background
                       Positioned.fill(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: isLight
-                                  ? [
-                                      primaryColor,
-                                      secondaryColor,
-                                      const Color(0xFF0F172A),
-                                    ]
-                                  : [
-                                      primaryColor.withValues(alpha: 0.85),
-                                      secondaryColor.withValues(alpha: 0.95),
-                                      darkBaseColor,
-                                      const Color(0xFF070B14),
-                                    ],
-                              stops: isLight ? const [0.0, 0.55, 1.0] : const [0.0, 0.40, 0.75, 1.0],
+                        child: Image.network(
+                          slide['imageUrl'] as String? ?? '',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [primaryColor, secondaryColor, const Color(0xFF0F172A)],
+                              ),
                             ),
                           ),
                         ),
                       ),
 
-                      // Ambient Decorative Glow Shapes
-                      Positioned(
-                        right: -30,
-                        top: -30,
-                        child: Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: 40,
-                        bottom: -40,
-                        child: Container(
-                          width: 110,
-                          height: 110,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: primaryColor.withValues(alpha: 0.25),
-                          ),
-                        ),
-                      ),
-
-                      // Multi-layer deep overlay for crystal readability
+                      // 2. Multi-layer cinematic gradient overlay for crystal clear text readability
                       Positioned.fill(
                         child: Container(
                           decoration: BoxDecoration(
@@ -333,26 +317,31 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                               colors: [
-                                const Color(0xFF070C16).withValues(alpha: 0.88),
-                                const Color(0xFF070C16).withValues(alpha: 0.70),
+                                const Color(0xFF070C16).withValues(alpha: 0.94),
+                                const Color(0xFF070C16).withValues(alpha: 0.78),
+                                primaryColor.withValues(alpha: 0.40),
                                 Colors.transparent,
                               ],
-                              stops: const [0.0, 0.60, 1.0],
+                              stops: const [0.0, 0.48, 0.82, 1.0],
                             ),
                           ),
                         ),
                       ),
 
-                      // Large Vector Icon Silhouette Watermark on the Right
+                      // 3. Subtle ambient glow
                       Positioned(
-                        right: 12,
-                        bottom: -10,
-                        child: Opacity(
-                          opacity: 0.16,
-                          child: Icon(
-                            icon,
-                            size: 120,
-                            color: Colors.white,
+                        right: 10,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 90,
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              colors: [
+                                primaryColor.withValues(alpha: 0.25),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
                         ),
                       ),

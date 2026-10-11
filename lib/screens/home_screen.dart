@@ -337,8 +337,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       backgroundColor: isLight ? Colors.white : const Color(0xFF111827),
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: isLight ? Colors.white : const Color(0xFF1F2937),
-        elevation: 0.5,
+        backgroundColor: (_currentIndex == 0)
+            ? (isLight ? const Color(0xFF0D2353) : const Color(0xFF0F172A))
+            : (isLight ? Colors.white : const Color(0xFF1F2937)),
+        elevation: 0,
         centerTitle: true,
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0, top: 6.0, bottom: 6.0),
@@ -354,11 +356,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 child: Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0D2353), Color(0xFF1E40AF)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: (_currentIndex == 0)
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : null,
+                    gradient: (_currentIndex == 0)
+                        ? null
+                        : const LinearGradient(
+                            colors: [Color(0xFF0D2353), Color(0xFF1E40AF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: [
                       BoxShadow(
@@ -395,53 +402,66 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           style: TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w900,
-            color: isLight ? const Color(0xFF0D2353) : Colors.white,
+            color: (_currentIndex == 0)
+                ? Colors.white
+                : (isLight ? const Color(0xFF0D2353) : Colors.white),
             letterSpacing: -0.3,
           ),
         ),
         actions: [
-                // Light/Dark Theme Switcher (Represents custom dark mode icon)
-                IconButton(
-                  icon: Icon(
-                    widget.isDarkMode ? Icons.wb_sunny_rounded : Icons.nights_stay_outlined,
-                    color: isLight ? const Color(0xFF0D2353) : Colors.amberAccent,
-                    size: 24,
+          // Light/Dark Theme Switcher (Represents custom dark mode icon)
+          IconButton(
+            icon: Icon(
+              widget.isDarkMode ? Icons.wb_sunny_rounded : Icons.nights_stay_outlined,
+              color: (_currentIndex == 0)
+                  ? (widget.isDarkMode ? Colors.amberAccent : Colors.white)
+                  : (isLight ? const Color(0xFF0D2353) : Colors.amberAccent),
+              size: 24,
+            ),
+            onPressed: widget.onToggleTheme,
+          ),
+
+          // Compact, elegant language globe button matching design with EN/አማ
+          GestureDetector(
+            onTap: widget.onToggleLanguage,
+            child: Container(
+              margin: const EdgeInsets.only(right: 16, left: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: (_currentIndex == 0)
+                    ? Colors.white.withValues(alpha: 0.18)
+                    : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF374151)),
+                borderRadius: BorderRadius.circular(12),
+                border: (_currentIndex == 0)
+                    ? Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.0)
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.public_outlined,
+                    size: 18,
+                    color: (_currentIndex == 0)
+                        ? Colors.white
+                        : (isLight ? const Color(0xFF0D2353) : const Color(0xFF38BDF8)),
                   ),
-                  onPressed: widget.onToggleTheme,
-                ),
-                
-                // Compact, elegant language globe button matching design with EN/አማ
-                GestureDetector(
-                  onTap: widget.onToggleLanguage,
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 16, left: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF374151),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.public_outlined,
-                          size: 18,
-                          color: isLight ? const Color(0xFF0D2353) : const Color(0xFF38BDF8),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          "EN/አማ",
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: isLight ? const Color(0xFF0D2353) : Colors.white,
-                          ),
-                        ),
-                      ],
+                  const SizedBox(width: 4),
+                  Text(
+                    "EN/አማ",
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: (_currentIndex == 0)
+                          ? Colors.white
+                          : (isLight ? const Color(0xFF0D2353) : Colors.white),
                     ),
                   ),
-                )
-              ],
+                ],
+              ),
+            ),
+          )
+        ],
       ),
       drawer: Drawer(
         backgroundColor: isLight ? Colors.white : const Color(0xFF0F172A),
@@ -4693,30 +4713,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16.0, 10.0, 16.0, 24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 0. Prominent "Hello Students!" Header & Search Bar
+          // 0. Prominent "Hello Students!" Header & Search Bar - Full bleed to the top!
           _animateItem(
             index: 0,
             child: Container(
-              margin: const EdgeInsets.only(bottom: 12.0),
-              padding: const EdgeInsets.all(16.0),
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18.0, 6.0, 18.0, 20.0),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isLight
-                      ? [const Color(0xFF0D2353), const Color(0xFF1E3A8A)]
-                      : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                      ? [const Color(0xFF0D2353), const Color(0xFF153375), const Color(0xFF1E3A8A)]
+                      : [const Color(0xFF0F172A), const Color(0xFF1E293B)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.25 : 0.4),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
+                    color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.30 : 0.45),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
@@ -4867,8 +4889,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
 
-          // Search results if student is querying
-          if (_homeSearchQuery.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16.0, 14.0, 16.0, 24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Search results if student is querying
+                if (_homeSearchQuery.isNotEmpty) ...[
             Container(
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(14),
@@ -5012,6 +5039,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(9),
                   progress: 0.65,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(9),
+                  imageUrl: 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 10
@@ -5029,6 +5057,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(10),
                   progress: 0.40,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(10),
+                  imageUrl: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 11
@@ -5046,6 +5075,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(11),
                   progress: 0.85,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(11),
+                  imageUrl: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 12
@@ -5063,6 +5093,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(12),
                   progress: 0.20,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(12),
+                  imageUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
             ],
@@ -5182,6 +5213,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
           ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -7965,6 +7999,7 @@ class _InteractiveGradeCard extends StatefulWidget {
   final String buttonText;
   final double progress;
   final bool isUnlocked;
+  final String? imageUrl;
 
   const _InteractiveGradeCard({
     required this.title,
@@ -7978,6 +8013,7 @@ class _InteractiveGradeCard extends StatefulWidget {
     required this.buttonText,
     required this.progress,
     this.isUnlocked = true,
+    this.imageUrl,
   });
 
   @override
@@ -8031,7 +8067,8 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(9.0),
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [widget.primaryColor, widget.secondaryColor],
@@ -8047,10 +8084,29 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                         ),
                       ],
                     ),
-                    child: Icon(
-                      widget.icon,
-                      color: Colors.white,
-                      size: 22.0,
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
+                          Image.network(
+                            widget.imageUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(),
+                          ),
+                        Container(
+                          color: (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
+                              ? widget.primaryColor.withValues(alpha: 0.65)
+                              : Colors.transparent,
+                          child: Center(
+                            child: Icon(
+                              widget.icon,
+                              color: Colors.white,
+                              size: 22.0,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Container(

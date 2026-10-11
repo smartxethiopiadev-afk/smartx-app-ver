@@ -58,12 +58,17 @@ class HowToStartBanner extends StatelessWidget {
             : 'Class navigation, timed matric tests, offline PDF notes, and video lessons');
 
     final String durationLabel = video?.durationText ?? (isAm ? '8 ደቂቃ' : '8 mins');
+    final String effectiveThumb = (video?.customThumbnailUrl != null && video!.customThumbnailUrl!.isNotEmpty)
+        ? video!.customThumbnailUrl!
+        : (video?.coverImageUrl != null && video!.coverImageUrl!.isNotEmpty)
+            ? video!.coverImageUrl!
+            : 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop';
 
     // The user strictly requested: White color background for How to Start button
-    const Color cardBg = Colors.white;
-    const Color textColor = Color(0xFF0F172A);
-    const Color subTextColor = Color(0xFF475569);
-    const Color borderColor = Color(0xFFE2E8F0);
+    final Color cardBg = isDarkMode ? const Color(0xFF1E293B) : Colors.white;
+    final Color textColor = isDarkMode ? Colors.white : const Color(0xFF0F172A);
+    final Color subTextColor = isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final Color borderColor = isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     const Color accentColor = Color(0xFF0284C7);
 
     return Container(
@@ -77,7 +82,7 @@ class HowToStartBanner extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
+            color: Colors.black.withValues(alpha: isDarkMode ? 0.2 : 0.06),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -104,28 +109,61 @@ class HowToStartBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 13.0),
             child: Row(
               children: [
-                // Left Icon Badge with vibrant gradient & play icon
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                // Real Educational Video Thumbnail with Play Badge Overlay
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(
+                          effectiveThumb,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Dark tint & gleaming play button on top of real image
+                        Container(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.95),
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.35),
+                                    blurRadius: 6,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.play_circle_fill_rounded,
-                    color: Colors.white,
-                    size: 24,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -179,7 +217,7 @@ class HowToStartBanner extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         displayDesc,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: subTextColor,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,
