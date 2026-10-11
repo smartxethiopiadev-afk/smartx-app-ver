@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../models/video_model.dart';
+import '../services/contact_service.dart';
 import '../services/video_service.dart';
 import '../screens/login_activation_screen.dart';
 import '../screens/how_to_start_screen.dart';
@@ -69,6 +71,7 @@ class LockedUnitPaywallDialog extends StatefulWidget {
 }
 
 class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
+  bool _isLoadingPrice = false;
   Map<String, dynamic>? _pricePlanData;
 
   @override
@@ -78,14 +81,20 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
   }
 
   Future<void> _fetchPricePlan() async {
+    setState(() => _isLoadingPrice = true);
     try {
       final data = await VideoService.fetchPricePlanInfo();
       if (mounted) {
         setState(() {
           _pricePlanData = data;
+          _isLoadingPrice = false;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingPrice = false);
+      }
+    }
   }
 
   // 1. Action: View Price Plan (Opens interactive sheet with dynamic DB HTML/CSS & copyable bank accounts)
@@ -520,7 +529,6 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
 
     if (!launched && mounted) {
       await Clipboard.setData(ClipboardData(text: urlStr));
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -541,6 +549,7 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
     final bool isDark = widget.isDarkMode;
 
     final Color dialogBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Dialog(

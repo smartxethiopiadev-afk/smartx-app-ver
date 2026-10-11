@@ -1539,7 +1539,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Positioned(
                     top: 10,
                     right: 10,
-                    child: _buildFavoriteIconWidget('subject_${grade}_$subjectId'),
+                    child: _buildFavoriteIconWidget('subject_${grade}_${subjectId}'),
                   ),
                 ],
               ),
@@ -1798,36 +1798,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ],
       ),
     );
-  }
-
-  Color _getSubjectColor(String subject) {
-    switch (subject.toLowerCase()) {
-      case 'mathematics':
-      case 'math':
-        return const Color(0xFF2563EB);
-      case 'physics':
-        return const Color(0xFFDC2626);
-      case 'chemistry':
-        return const Color(0xFFEA580C);
-      case 'biology':
-        return const Color(0xFF16A34A);
-      case 'english':
-        return const Color(0xFF7C3AED);
-      case 'civics':
-        return const Color(0xFF0284C7);
-      case 'geography':
-        return const Color(0xFF0D9488);
-      case 'history':
-        return const Color(0xFF9333EA);
-      case 'economics':
-        return const Color(0xFFD97706);
-      case 'agriculture':
-        return const Color(0xFF059669);
-      case 'ict':
-        return const Color(0xFF0284C7);
-      default:
-        return const Color(0xFF0284C7);
-    }
   }
 
   void _openSubjectLessons(String subjectId, String displayTitle, int grade) {

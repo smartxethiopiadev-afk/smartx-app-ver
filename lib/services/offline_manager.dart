@@ -1358,8 +1358,6 @@ class OfflineManager {
       await prefs.setStringList('offline_video_ids', list);
       _notifyListeners();
     } catch (_) {}
-  }
-
   // --- FAVORITE VIDEOS MANAGEMENT ---
   static final Set<String> _favoriteVideoIds = <String>{};
   static bool _favoritesLoaded = false;
