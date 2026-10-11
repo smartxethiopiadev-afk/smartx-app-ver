@@ -3,14 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/activation_service.dart';
 import 'friendly_error_card.dart';
 
-class ActivationCodeDialog extends StatefulWidget {
+class PackageUnlockDialog extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
   final int? preferredGrade;
   final String? preferredSubject;
   final VoidCallback? onActivated;
 
-  const ActivationCodeDialog({
+  const PackageUnlockDialog({
     super.key,
     required this.isDarkMode,
     required this.languageCode,
@@ -30,7 +30,7 @@ class ActivationCodeDialog extends StatefulWidget {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
-      builder: (ctx) => ActivationCodeDialog(
+      builder: (ctx) => PackageUnlockDialog(
         isDarkMode: isDarkMode,
         languageCode: languageCode,
         preferredGrade: preferredGrade,
@@ -41,10 +41,13 @@ class ActivationCodeDialog extends StatefulWidget {
   }
 
   @override
-  State<ActivationCodeDialog> createState() => _ActivationCodeDialogState();
+  State<PackageUnlockDialog> createState() => _PackageUnlockDialogState();
 }
 
-class _ActivationCodeDialogState extends State<ActivationCodeDialog> {
+/// Backward compatibility alias
+typedef ActivationCodeDialog = PackageUnlockDialog;
+
+class _PackageUnlockDialogState extends State<PackageUnlockDialog> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _codeController = TextEditingController();

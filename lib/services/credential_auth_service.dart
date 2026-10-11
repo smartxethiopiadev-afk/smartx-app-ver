@@ -142,7 +142,7 @@ class CredentialAuthService {
         : cleanPhone;
 
     // Generate a fresh unique Session Token (UUID v4) for this device login
-    final String sessionToken = await SessionService.rotateSessionToken();
+    String sessionToken = await SessionService.rotateSessionToken();
     final String nowIso = DateTime.now().toUtc().toIso8601String();
 
     try {
@@ -235,24 +235,14 @@ class CredentialAuthService {
         } catch (_) {}
       }
 
-      // SINGLE ACTIVE SESSION ENFORCEMENT & CONCURRENT SESSION LOCK:
-      // "device id ምናምን ቀርቶል አሁን በ session file ነው"
-      // "login ሆኖ ካለ login ስለሆነ admin አውርተው ይስተካከል ይበል ለ አንድ ስልክ ከፍተው በሌላም device ሲማክሩ session file update አይኑን ።"
-      final String? remoteSessionToken = (studentRecord['session_token'] as String?)?.trim();
-      final String localSessionToken = prefs.getString(_keySessionToken) ?? '';
-
-      final bool isAlreadyActiveOnOtherDevice = remoteSessionToken != null &&
-          remoteSessionToken.isNotEmpty &&
-          remoteSessionToken != localSessionToken;
-
-      if (isAlreadyActiveOnOtherDevice) {
-        // DO NOT update session_token or session file in Supabase!
-        debugPrint('[Auth] Concurrent login blocked for $cleanPhone. Active session token is $remoteSessionToken');
-        return const CredentialAuthResult(
-          status: CredentialAuthStatus.alreadyActiveOnOtherDevice,
-          message: 'ይህ ስልክ ቁጥር አስቀድሞ በሌላ ስልክ/መሳሪያ ላይ እየሰራ (Login ሆኖ) ነው የሚገኘው! በአንድ ስልክ ቁጥር በአንድ ጊዜ በአንድ ስልክ ብቻ ነው መጠቀም የሚፈቀደው። ስልክ ከቀየሩ ወይም የቀድሞውን ስልክ ያጡ እንደሆነ እባክዎ ከአስተዳዳሪው (Admin) ጋር ተነጋግረው ያስተካክሉ።',
-        );
-      }
+      // SINGLE ACTIVE DEVICE PER ACCOUNT & SESSION THEFT PROTECTION:
+      // "account page ላይ password እስካወቀ ድረስ ሌላ ስልክ ላይ login ይበል
+      //  አንድ phone number ለአንድ account session file እንዳይሰረቅ ይቀላከል በድንብ"
+      // ተጠቃሚው ትክክለኛውን የይለፍ ቃል ካወቀ በሌላ ስልክ ላይ Login ማድረግ ይችላል።
+      // ነገር ግን አዲሱ ስልክ ሲገባ አዲስ session_token ይመዘገባል፤ ይህም የቀድሞውን ስልክ ወዲያውኑ ውድቅ (Revoke) ያደርገዋል።
+      // በዚህም አንድ መለያ በአንድ ጊዜ በአንድ ስልክ ብቻ እንዲሰራና የ session ስርቆት እንዲጠበቅ ይደረጋል።
+      final String freshSessionToken = await SessionService.rotateSessionToken();
+      sessionToken = freshSessionToken;
 
       await resetFailedAttempts();
       final dbName = (studentRecord['full_name'] as String?)?.trim();

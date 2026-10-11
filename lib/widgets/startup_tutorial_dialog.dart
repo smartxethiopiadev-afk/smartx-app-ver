@@ -5,7 +5,7 @@ import '../models/video_model.dart';
 import '../screens/fullscreen_video_player_screen.dart';
 import '../screens/video_coming_soon_screen.dart';
 import '../services/video_service.dart';
-import 'youtube_video_player_dialog.dart';
+import 'curriculum_video_player_dialog.dart';
 
 /// A modal popup that appears when students open the mobile app.
 /// Fetches the tutorial video from Supabase database, explaining how to use

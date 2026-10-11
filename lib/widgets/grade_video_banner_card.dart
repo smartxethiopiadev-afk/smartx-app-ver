@@ -180,10 +180,31 @@ class _GradeVideoBannerCardState extends State<GradeVideoBannerCard> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isDownloading = false);
+        setState(() {
+          _isDownloading = false;
+          _isDownloaded = false;
+          _downloadProgress = 0.0;
+        });
+        final rawErr = e.toString().replaceAll('Exception:', '').trim();
+        final displayErr = rawErr.isNotEmpty
+            ? rawErr
+            : (isAm
+                ? 'ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም ወይም ገና አልተጫነም!'
+                : 'Video is not available in the database.');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isAm ? 'ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    displayErr,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),

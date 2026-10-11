@@ -7,11 +7,15 @@ import 'session_service.dart';
 
 class SubscriptionService {
   static const String _unlockedKey = 'smartx_unlocked_packages';
+  static const String _activatedAtKey = 'smartx_subscription_activated_at';
   static const String _expiresAtKey = 'smartx_subscription_expires_at';
+  static const String _checkpointKey = 'smartx_subscription_last_checkpoint';
   static const String _statusKey = 'smartx_subscription_status';
   static Set<String> _unlockedPackages = {};
   static bool _isLoaded = false;
+  static DateTime? _cachedActivatedAt;
   static DateTime? _cachedExpiresAt;
+  static DateTime? _cachedCheckpoint;
   static final List<VoidCallback> _listeners = [];
 
   // Security & Brute-force rate limiting
@@ -76,15 +80,32 @@ class SubscriptionService {
         _unlockedPackages = savedList.toSet();
       }
 
-      // Check if current cached subscription has expired
+      // Check activation and expiration timestamps
+      final String? actStr = prefs.getString(_activatedAtKey);
+      if (actStr != null && actStr.isNotEmpty) {
+        _cachedActivatedAt = DateTime.tryParse(actStr);
+      }
+
+      final String? checkStr = prefs.getString(_checkpointKey);
+      if (checkStr != null && checkStr.isNotEmpty) {
+        _cachedCheckpoint = DateTime.tryParse(checkStr);
+      }
+
       final String? expStr = prefs.getString(_expiresAtKey);
       if (expStr != null && expStr.isNotEmpty) {
         final expiresAt = DateTime.tryParse(expStr);
         _cachedExpiresAt = expiresAt;
-        if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
+
+        // Verify offline expiration
+        if (isSubscriptionExpiredSync()) {
           _unlockedPackages.clear();
           await prefs.setStringList(_unlockedKey, []);
           await prefs.setString(_statusKey, 'expired');
+        } else {
+          // Record valid monotonic checkpoint
+          final now = DateTime.now().toUtc();
+          _cachedCheckpoint = now;
+          await prefs.setString(_checkpointKey, now.toIso8601String());
         }
       }
 
@@ -94,10 +115,27 @@ class SubscriptionService {
     }
   }
 
-  /// Synchronously checks if cached subscription has expired
+  /// Synchronously checks if cached subscription has expired (with offline anti-clock-tampering)
+  /// "የ expired system ከ 5 minutes - 2 3 year's የሚቆይ ሆኖ offline ጨምር expired የሚሆነው
+  /// ከዛም ደሞ የሚቆጥረው active ከሆነበት ጀምሮ ነው"
   static bool isSubscriptionExpiredSync() {
     if (_cachedExpiresAt != null) {
-      if (DateTime.now().toUtc().isAfter(_cachedExpiresAt!.toUtc())) {
+      final now = DateTime.now().toUtc();
+      
+      // 1. Natural expiration: current time is after expiration target
+      if (now.isAfter(_cachedExpiresAt!.toUtc())) {
+        return true;
+      }
+
+      // 2. Anti-tampering check: if user winds device clock back before activation date
+      if (_cachedActivatedAt != null && now.isBefore(_cachedActivatedAt!.toUtc())) {
+        debugPrint('[Subscription] Device clock appears manipulated (before activation). Locking.');
+        return true;
+      }
+
+      // 3. Anti-tampering check: if user winds device clock backwards compared to last checkpoint
+      if (_cachedCheckpoint != null && now.add(const Duration(minutes: 2)).isBefore(_cachedCheckpoint!.toUtc())) {
+        debugPrint('[Subscription] Device clock wound back past last checkpoint. Locking.');
         return true;
       }
     }
@@ -107,18 +145,34 @@ class SubscriptionService {
   /// Checks if the current subscription or package access has expired
   static Future<bool> isSubscriptionExpired() async {
     await init();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final String? expStr = prefs.getString(_expiresAtKey);
-      if (expStr != null && expStr.isNotEmpty) {
-        final expiresAt = DateTime.tryParse(expStr);
-        _cachedExpiresAt = expiresAt;
-        if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
-          return true;
-        }
-      }
-    } catch (_) {}
-    return false;
+    return isSubscriptionExpiredSync();
+  }
+
+  /// Sets an active subscription starting NOW with duration (supports 5 minutes to 3 years)
+  static Future<void> applyActiveSubscription({
+    required List<String> packages,
+    Duration duration = const Duration(days: 365),
+    String? activationCode,
+  }) async {
+    await init();
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now().toUtc();
+    final expires = now.add(duration);
+
+    _cachedActivatedAt = now;
+    _cachedExpiresAt = expires;
+    _cachedCheckpoint = now;
+    _unlockedPackages = packages.toSet();
+
+    await prefs.setString(_activatedAtKey, now.toIso8601String());
+    await prefs.setString(_expiresAtKey, expires.toIso8601String());
+    await prefs.setString(_checkpointKey, now.toIso8601String());
+    await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    await prefs.setString(_statusKey, 'active');
+    if (activationCode != null && activationCode.isNotEmpty) {
+      await prefs.setString('smartx_activation_code', activationCode);
+    }
+    _notifyListeners();
   }
 
   /// Returns the expiration date or null if lifetime
@@ -176,19 +230,31 @@ class SubscriptionService {
         final client = Supabase.instance.client;
         final resp = await client
             .from('students')
-            .select('unlocked_packages, subscription_status, subscription_expires_at, is_active')
+            .select('unlocked_packages, subscription_status, subscription_activated_at, subscription_expires_at, activation_code, is_active')
             .eq('phone_number', cleanPhone)
             .maybeSingle();
 
         if (resp != null) {
           final bool isActive = resp['is_active'] as bool? ?? true;
 
-          // Expiration check
+          // Track activation timestamp
+          if (resp['subscription_activated_at'] != null) {
+            final actStr = resp['subscription_activated_at'].toString();
+            await prefs.setString(_activatedAtKey, actStr);
+            _cachedActivatedAt = DateTime.tryParse(actStr);
+          }
+
+          if (resp['activation_code'] != null) {
+            await prefs.setString('smartx_activation_code', resp['activation_code'].toString());
+          }
+
+          // Expiration check (counting from activation!)
           if (resp['subscription_expires_at'] != null) {
             final expStr = resp['subscription_expires_at'].toString();
             await prefs.setString(_expiresAtKey, expStr);
             final expiresAt = DateTime.tryParse(expStr);
-            if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
+            _cachedExpiresAt = expiresAt;
+            if (isSubscriptionExpiredSync()) {
               // Expired!
               _unlockedPackages.clear();
               await prefs.setStringList(_unlockedKey, []);
@@ -431,7 +497,7 @@ class SubscriptionService {
 
       final response = await supabase
           .from('students')
-          .select('unlocked_packages, subscription_status, subscription_expires_at, is_active')
+          .select('unlocked_packages, subscription_status, subscription_activated_at, subscription_expires_at, activation_code, is_active')
           .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
           .maybeSingle();
 
@@ -441,13 +507,24 @@ class SubscriptionService {
       final bool isActive = response['is_active'] as bool? ?? true;
       if (!isActive) return false;
 
-      // 2. Expiration check
+      // Track activation timestamp
+      if (response['subscription_activated_at'] != null) {
+        final actStr = response['subscription_activated_at'].toString();
+        await prefs.setString(_activatedAtKey, actStr);
+        _cachedActivatedAt = DateTime.tryParse(actStr);
+      }
+
+      if (response['activation_code'] != null) {
+        await prefs.setString('smartx_activation_code', response['activation_code'].toString());
+      }
+
+      // 2. Expiration check (counting from activation)
       if (response['subscription_expires_at'] != null) {
         final expStr = response['subscription_expires_at'].toString();
         await prefs.setString(_expiresAtKey, expStr);
         final expiresAt = DateTime.tryParse(expStr);
         _cachedExpiresAt = expiresAt;
-        if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
+        if (isSubscriptionExpiredSync()) {
           debugPrint('[SubscriptionService] Subscription expired for $cleanPhone at $expStr');
           _unlockedPackages.clear();
           await prefs.setStringList(_unlockedKey, []);

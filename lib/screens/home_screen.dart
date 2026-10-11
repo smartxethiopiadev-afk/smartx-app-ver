@@ -27,7 +27,7 @@ import 'grade_video_lessons_screen.dart';
 import 'how_to_start_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
-import '../widgets/youtube_video_player_dialog.dart';
+import '../widgets/curriculum_video_player_dialog.dart';
 import '../widgets/image_slider_carousel.dart';
 import '../widgets/how_to_start_banner.dart';
 import '../widgets/subject_vector_widgets.dart';

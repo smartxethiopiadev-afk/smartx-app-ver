@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/package_model.dart';
 
 class PackageService {
@@ -12,24 +10,7 @@ class PackageService {
   }
 
   static Future<List<PackageModel>> fetchPackagesForGrade(int grade, {String? subject}) async {
-    try {
-      final supabase = Supabase.instance.client;
-      final response = await supabase
-          .from('packages')
-          .select()
-          .eq('grade', grade)
-          .order('price_etb', ascending: true);
-
-      if (response.isNotEmpty) {
-        final List<PackageModel> list = (response as List<dynamic>)
-            .map((item) => PackageModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-        return list;
-      }
-    } catch (e) {
-      debugPrint('[PackageService] Error fetching packages online: $e');
-    }
-
+    // Packages are consolidated directly onto PackageModel and students table
     return getFallbackPackages(grade, subject: subject);
   }
 }

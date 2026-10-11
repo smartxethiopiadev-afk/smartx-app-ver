@@ -1190,9 +1190,49 @@ class OfflineManager {
     String localThumbPath = video.localThumbnailPath ?? '';
     int fileSize = 0;
 
-    final String streamUrl = video.streamUrl.isNotEmpty
+    // 0. VERIFY VIDEO EXISTS IN DATABASE & HAS VALID URL:
+    // "የ video part ጋር offline download ማረጊያው icon or button ሲነካ video data base ከሌለ download እንዳድል እዛው ይቅር error ያሳይ"
+    String streamUrl = video.streamUrl.isNotEmpty
         ? video.streamUrl
         : (video.videoUrl ?? '');
+
+    final bool hasConn = await isNetworkAvailable();
+    if (hasConn) {
+      try {
+        final supabase = Supabase.instance.client;
+        final dbRow = await supabase
+            .from('videos')
+            .select('id, video_url, storage_path')
+            .eq('id', video.id)
+            .maybeSingle();
+
+        if (dbRow == null) {
+          throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
+        }
+
+        final String? dbUrl = (dbRow['video_url'] as String?)?.trim();
+        final String? dbStorage = (dbRow['storage_path'] as String?)?.trim();
+
+        if ((dbUrl == null || dbUrl.isEmpty) && (dbStorage == null || dbStorage.isEmpty)) {
+          throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video URL is empty in database)');
+        }
+
+        if (dbUrl != null && dbUrl.isNotEmpty) {
+          streamUrl = dbUrl;
+        }
+      } catch (e) {
+        if (e.toString().contains('Video not found') ||
+            e.toString().contains('ቪዲዮ') ||
+            e.toString().contains('empty in database')) {
+          rethrow;
+        }
+        debugPrint('[OfflineManager] DB presence check warning: $e');
+      }
+    }
+
+    if (streamUrl.isEmpty || !streamUrl.startsWith('http')) {
+      throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video stream URL is not available)');
+    }
 
     final String cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
@@ -1406,7 +1446,8 @@ class OfflineManager {
     try {
       final hasConn = await isNetworkAvailable();
       if (!hasConn) return;
-      final phone = await SubscriptionService.getSavedPhoneNumber();
+      final prefs = await SharedPreferences.getInstance();
+      final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
       if (phone == null || phone.isEmpty) return;
       if (isFav) {
         await Supabase.instance.client.from('video_favorites').upsert({

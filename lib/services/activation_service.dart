@@ -71,6 +71,21 @@ class ActivationService {
     try {
       final supabase = Supabase.instance.client;
 
+      // 1. If an activation code was entered, attempt atomic database RPC redemption
+      if (code.trim().isNotEmpty) {
+        try {
+          final rpcResp = await supabase.rpc('redeem_activation_code', params: {
+            'p_phone': cleanPhone,
+            'p_code': code.trim(),
+          });
+          if (rpcResp != null && rpcResp is Map && rpcResp['success'] == true) {
+            debugPrint('[ActivationService] Activation code redeemed successfully: ${rpcResp['package_id']}');
+          }
+        } catch (rpcErr) {
+          debugPrint('[ActivationService] RPC redeem attempt note: $rpcErr');
+        }
+      }
+
       final altPhone = cleanPhone.startsWith('0')
           ? '+251${cleanPhone.substring(1)}'
           : cleanPhone;
@@ -136,6 +151,7 @@ class ActivationService {
         grade: grade,
         packages: pkgs,
         sessionToken: sessionToken,
+        code: code.trim(),
       );
 
       final readablePkg = _getHumanReadablePackageName(grade, null, pkgs.isNotEmpty ? pkgs.first : '', isAmharic);
@@ -170,6 +186,7 @@ class ActivationService {
     required int grade,
     required List<String> packages,
     required String sessionToken,
+    String? code,
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -183,8 +200,12 @@ class ActivationService {
     await prefs.setBool('is_authenticated', true);
     await prefs.setString('smart_learn_session_token', sessionToken);
 
-    // Unlock in SubscriptionService
-    await SubscriptionService.setUnlockedPackages(packages);
+    // Unlock in SubscriptionService starting countdown from NOW
+    await SubscriptionService.applyActiveSubscription(
+      packages: packages,
+      duration: const Duration(days: 365),
+      activationCode: code,
+    );
   }
 
   /// Helper to get user-friendly package title

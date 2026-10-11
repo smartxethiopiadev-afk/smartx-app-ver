@@ -1,11 +1,8 @@
-import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/worksheet_model.dart';
 import '../models/package_model.dart';
 import 'offline_manager.dart';
 
 class WorksheetService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
 
   /// Normalizes subject names for querying
   static String _normalizeSubject(String rawSubject) {
@@ -33,86 +30,16 @@ class WorksheetService {
     required int unit,
   }) async {
     final String unitKey = '${grade}_${subject.toLowerCase()}_u$unit';
-    final bool hasConn = await OfflineManager.isNetworkAvailable();
 
-    // 1. If offline, return immediately from offline storage
-    if (!hasConn) {
-      final cached = await OfflineManager.getOfflineWorksheets(unitKey);
-      if (cached.isNotEmpty) {
-        return cached;
-      }
-      return _generateCurriculumFallbackWorksheets(grade, subject, unit);
-    }
-
-    // 2. Query Supabase
-    try {
-      final normSubject = _normalizeSubject(subject);
-      final response = await _supabase
-          .from('worksheets')
-          .select('*')
-          .eq('grade', grade)
-          .eq('unit_number', unit)
-          .ilike('subject', '%$normSubject%');
-
-      if (response.isNotEmpty) {
-        final worksheets = (response as List<dynamic>)
-            .map((item) =>
-                WorksheetModel.fromJson(item as Map<String, dynamic>))
-            .toList();
-
-        // Cache for offline access
-        await OfflineManager.saveOfflineWorksheets(
-          unitKey,
-          worksheets,
-          grade: grade,
-          unit: unit,
-        );
-
-        return worksheets;
-      }
-    } catch (e) {
-      debugPrint('[WorksheetService] Supabase fetch error: $e');
-    }
-
-    // 3. Fallback to offline cache if available
     final cached = await OfflineManager.getOfflineWorksheets(unitKey);
     if (cached.isNotEmpty) {
       return cached;
     }
-
-    // 4. Fallback to built-in curriculum seed worksheets
-    final fallbackList =
-        _generateCurriculumFallbackWorksheets(grade, subject, unit);
-    await OfflineManager.saveOfflineWorksheets(
-      unitKey,
-      fallbackList,
-      grade: grade,
-      unit: unit,
-    );
-    return fallbackList;
+    return _generateCurriculumFallbackWorksheets(grade, subject, unit);
   }
 
-  /// Fetches curriculum packages from Supabase with fallback to local defaults
+  /// Fetches curriculum packages directly from consolidated package model
   static Future<List<PackageModel>> fetchPackages({int? grade}) async {
-    try {
-      final bool hasConn = await OfflineManager.isNetworkAvailable();
-      if (hasConn) {
-        var query = _supabase.from('packages').select('*');
-        if (grade != null) {
-          query = query.eq('grade', grade);
-        }
-        final response = await query.order('grade', ascending: true);
-        if (response.isNotEmpty) {
-          return (response as List<dynamic>)
-              .map((e) => PackageModel.fromJson(e as Map<String, dynamic>))
-              .toList();
-        }
-      }
-    } catch (e) {
-      debugPrint('[WorksheetService] Error fetching packages from Supabase: $e');
-    }
-
-    // Return default packages
     if (grade != null) {
       return PackageModel.defaultPackages
           .where((p) => p.grade == grade)

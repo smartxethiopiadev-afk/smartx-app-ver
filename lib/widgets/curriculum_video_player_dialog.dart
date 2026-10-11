@@ -10,12 +10,12 @@ import '../services/subscription_service.dart';
 import 'account_upgrade_dialog.dart';
 import 'embedded_video_player.dart';
 
-class YouTubeVideoPlayerDialog extends StatefulWidget {
+class CurriculumVideoPlayerDialog extends StatefulWidget {
   final VideoModel video;
   final bool isDarkMode;
   final String languageCode;
 
-  const YouTubeVideoPlayerDialog({
+  const CurriculumVideoPlayerDialog({
     super.key,
     required this.video,
     required this.isDarkMode,
@@ -40,11 +40,14 @@ class YouTubeVideoPlayerDialog extends StatefulWidget {
   }
 
   @override
-  State<YouTubeVideoPlayerDialog> createState() =>
-      _YouTubeVideoPlayerDialogState();
+  State<CurriculumVideoPlayerDialog> createState() =>
+      _CurriculumVideoPlayerDialogState();
 }
 
-class _YouTubeVideoPlayerDialogState extends State<YouTubeVideoPlayerDialog> {
+/// Backward compatibility alias
+typedef YouTubeVideoPlayerDialog = CurriculumVideoPlayerDialog;
+
+class _CurriculumVideoPlayerDialogState extends State<CurriculumVideoPlayerDialog> {
   bool _isOfflineSaved = false;
   bool _isSavingOffline = false;
   bool _isPlayingInApp = false;
