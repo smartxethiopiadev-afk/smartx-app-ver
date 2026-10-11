@@ -43,7 +43,6 @@ class HowToStartBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = isDarkMode;
     final bool isAm = languageCode == 'am';
 
     final String displayTitle = (video?.title != null && video!.title.isNotEmpty)

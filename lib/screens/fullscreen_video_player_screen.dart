@@ -1,53 +1,49 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:chewie/chewie.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
-/// Fullscreen YouTube-style video player supporting both an existing
-/// `VideoPlayerController` or a direct `videoUrl` (MP4/CDN/local offline file).
+/// Full-screen video player supporting both an existing VideoPlayerController
+/// and direct video URLs (remote streaming or local offline files).
 class FullscreenVideoPlayerScreen extends StatefulWidget {
   final VideoPlayerController? controller;
-  final String videoUrl;
+  final String? videoUrl;
   final String title;
   final String? subtitle;
   final bool isDarkMode;
   final String languageCode;
-  final bool autoPlay;
 
   const FullscreenVideoPlayerScreen({
     super.key,
     this.controller,
-    this.videoUrl = '',
+    this.videoUrl,
     required this.title,
     this.subtitle,
-    this.isDarkMode = true,
-    this.languageCode = 'en',
-    this.autoPlay = true,
+    required this.isDarkMode,
+    required this.languageCode,
   });
 
-  /// Static helper to quickly push the player onto the navigation stack
   static Future<void> open(
     BuildContext context, {
-    required String videoUrl,
+    VideoPlayerController? controller,
+    String? videoUrl,
     required String title,
     String? subtitle,
-    bool isDarkMode = true,
-    String languageCode = 'en',
-    bool autoPlay = true,
+    required bool isDarkMode,
+    required String languageCode,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => FullscreenVideoPlayerScreen(
+          controller: controller,
           videoUrl: videoUrl,
           title: title,
           subtitle: subtitle,
           isDarkMode: isDarkMode,
           languageCode: languageCode,
-          autoPlay: autoPlay,
         ),
       ),
     );
@@ -60,143 +56,35 @@ class FullscreenVideoPlayerScreen extends StatefulWidget {
 
 class _FullscreenVideoPlayerScreenState
     extends State<FullscreenVideoPlayerScreen> {
-  VideoPlayerController? _ownedController;
-  ChewieController? _chewieController;
-  bool _isLoading = true;
-  String? _errorMessage;
-  String? _seekFeedbackText;
-  bool _seekFeedbackRight = true;
-  Timer? _seekFeedbackTimer;
-
-  VideoPlayerController? get _activeController =>
-      widget.controller ?? _ownedController;
+  VideoPlayerController? _controller;
+  bool _ownsController = false;
+  bool _isInitialized = false;
+  bool _hasError = false;
+  String _errorMessage = '';
+  bool _showControls = true;
+  Timer? _hideControlsTimer;
+  double _playbackSpeed = 1.0;
+  final List<double> _speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override
   void initState() {
     super.initState();
+    // Allow landscape orientation during fullscreen playback
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
+      DeviceOrientation.portraitUp,
     ]);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _initializePlayer();
-  }
-
-  Future<void> _initializePlayer() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    try {
-      if (widget.controller != null) {
-        if (!widget.controller!.value.isInitialized) {
-          await widget.controller!.initialize();
-        }
-      } else {
-        final String trimmedUrl = widget.videoUrl.trim();
-        if (trimmedUrl.isEmpty) {
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-              _errorMessage = widget.languageCode == 'am'
-                  ? 'የቪዲዮ አድራሻ አልተገኘም። እባክዎ እንደገና ይሞክሩ።'
-                  : 'Video URL not found. Please try again.';
-            });
-          }
-          return;
-        }
-
-        if (!kIsWeb &&
-            (trimmedUrl.startsWith('/') || !trimmedUrl.startsWith('http'))) {
-          final localFile = File(trimmedUrl);
-          if (await localFile.exists()) {
-            _ownedController = VideoPlayerController.file(localFile);
-          } else {
-            _ownedController =
-                VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
-          }
-        } else {
-          _ownedController =
-              VideoPlayerController.networkUrl(Uri.parse(trimmedUrl));
-        }
-        await _ownedController!.initialize();
-      }
-
-      final active = _activeController!;
-      final double aspect =
-          active.value.isInitialized && active.value.aspectRatio > 0
-              ? active.value.aspectRatio
-              : 16 / 9;
-
-      _chewieController = ChewieController(
-        videoPlayerController: active,
-        autoPlay: widget.autoPlay,
-        looping: active.value.isLooping,
-        aspectRatio: aspect,
-        autoInitialize: true,
-        showControls: true,
-        allowFullScreen: true,
-        allowMuting: true,
-        allowPlaybackSpeedChanging: true,
-        playbackSpeeds: const [0.5, 0.75, 1.0, 1.25, 1.5, 2.0],
-        materialProgressColors: ChewieProgressColors(
-          playedColor: const Color(0xFFFF0000),
-          handleColor: const Color(0xFFFF0000),
-          bufferedColor: Colors.white38,
-          backgroundColor: Colors.white12,
-        ),
-        cupertinoProgressColors: ChewieProgressColors(
-          playedColor: const Color(0xFFFF0000),
-          handleColor: const Color(0xFFFF0000),
-          bufferedColor: Colors.white38,
-          backgroundColor: Colors.white12,
-        ),
-      );
-
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = widget.languageCode == 'am'
-              ? 'ቪዲዮውን መክፈት አልተቻለም፡ $e'
-              : 'Failed to load video: $e';
-        });
-      }
-    }
-  }
-
-  void _seekRelative(int seconds) {
-    final ctrl = _activeController;
-    if (ctrl == null || !ctrl.value.isInitialized) return;
-    final pos = ctrl.value.position;
-    final dur = ctrl.value.duration;
-    final target = pos + Duration(seconds: seconds);
-    final clamped =
-        target < Duration.zero ? Duration.zero : (target > dur ? dur : target);
-    ctrl.seekTo(clamped);
-
-    _seekFeedbackTimer?.cancel();
-    setState(() {
-      _seekFeedbackRight = seconds > 0;
-      _seekFeedbackText = seconds > 0 ? '+${seconds}s' : '${seconds}s';
-    });
-    _seekFeedbackTimer = Timer(const Duration(milliseconds: 650), () {
-      if (mounted) setState(() => _seekFeedbackText = null);
-    });
+    _initPlayer();
   }
 
   @override
   void dispose() {
-    _seekFeedbackTimer?.cancel();
-    _chewieController?.dispose();
-    _ownedController?.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _hideControlsTimer?.cancel();
+    if (_ownsController) {
+      _controller?.dispose();
+    }
+    // Restore orientation
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -204,233 +92,289 @@ class _FullscreenVideoPlayerScreenState
     super.dispose();
   }
 
+  Future<void> _initPlayer() async {
+    if (widget.controller != null && widget.controller!.value.isInitialized) {
+      _controller = widget.controller;
+      _ownsController = false;
+      setState(() {
+        _isInitialized = true;
+      });
+      _startHideTimer();
+      return;
+    }
+
+    final url = widget.videoUrl?.trim() ?? '';
+    if (url.isEmpty) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = widget.languageCode == 'am'
+            ? 'ቪዲዮው አልተገኘም'
+            : 'Video URL not found';
+      });
+      return;
+    }
+
+    try {
+      if (!kIsWeb && (url.startsWith('/') || !url.startsWith('http'))) {
+        _controller = VideoPlayerController.file(File(url));
+      } else {
+        _controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      }
+      _ownsController = true;
+
+      await _controller!.initialize();
+      await _controller!.play();
+      if (mounted) {
+        setState(() {
+          _isInitialized = true;
+        });
+        _startHideTimer();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _errorMessage = e.toString();
+        });
+      }
+    }
+  }
+
+  void _startHideTimer() {
+    _hideControlsTimer?.cancel();
+    _hideControlsTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted && (_controller?.value.isPlaying ?? false)) {
+        setState(() {
+          _showControls = false;
+        });
+      }
+    });
+  }
+
+  void _togglePlayPause() {
+    if (_controller == null || !_isInitialized) return;
+    setState(() {
+      if (_controller!.value.isPlaying) {
+        _controller!.pause();
+        _showControls = true;
+        _hideControlsTimer?.cancel();
+      } else {
+        _controller!.play();
+        _startHideTimer();
+      }
+    });
+  }
+
+  void _cycleSpeed() {
+    if (_controller == null) return;
+    final currentIndex = _speeds.indexOf(_playbackSpeed);
+    final nextIndex = (currentIndex + 1) % _speeds.length;
+    final newSpeed = _speeds[nextIndex];
+    _controller!.setPlaybackSpeed(newSpeed);
+    setState(() {
+      _playbackSpeed = newSpeed;
+    });
+  }
+
+  String _formatDuration(Duration d) {
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (d.inHours > 0) {
+      return '${d.inHours}:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bool isAm = widget.languageCode == 'am';
-
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Stack(
+          alignment: Alignment.center,
           children: [
-            // Center Video Area with Chewie
-            Center(
-              child: _isLoading
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00BFFF)),
-                          ),
+            // Video Surface
+            if (_isInitialized && _controller != null)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: _controller!.value.aspectRatio > 0
+                      ? _controller!.value.aspectRatio
+                      : 16 / 9,
+                  child: VideoPlayer(_controller!),
+                ),
+              )
+            else if (_hasError)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline_rounded,
+                          color: Colors.redAccent, size: 48),
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorMessage,
+                        style: GoogleFonts.plusJakartaSans(
+                          color: Colors.white70,
+                          fontSize: 14,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          isAm
-                              ? 'ቪዲዮው በመጫን ላይ ነው...'
-                              : 'Streaming video lesson...',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white70,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(widget.languageCode == 'am' ? 'ተመለስ' : 'Back'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF006837),
+                          foregroundColor: Colors.white,
                         ),
-                      ],
-                    )
-                  : _errorMessage != null
-                      ? Padding(
-                          padding: const EdgeInsets.all(24.0),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.error_outline_rounded,
-                                  color: Color(0xFFEF4444), size: 48),
-                              const SizedBox(height: 12),
-                              Text(
-                                _errorMessage!,
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              ElevatedButton.icon(
-                                onPressed: _initializePlayer,
-                                icon: const Icon(Icons.refresh_rounded, size: 16),
-                                label: Text(isAm ? 'እንደገና ሞክር' : 'Retry'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF00BFFF),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : (_chewieController != null &&
-                              _activeController != null &&
-                              _activeController!.value.isInitialized)
-                          ? Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Chewie(controller: _chewieController!),
-                                Positioned(
-                                  left: 0,
-                                  top: 60,
-                                  bottom: 60,
-                                  width: 120,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.translucent,
-                                    onDoubleTap: () => _seekRelative(-10),
-                                  ),
-                                ),
-                                Positioned(
-                                  right: 0,
-                                  top: 60,
-                                  bottom: 60,
-                                  width: 120,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.translucent,
-                                    onDoubleTap: () => _seekRelative(10),
-                                  ),
-                                ),
-                                if (_seekFeedbackText != null)
-                                  Align(
-                                    alignment: _seekFeedbackRight
-                                        ? const Alignment(0.55, 0.0)
-                                        : const Alignment(-0.55, 0.0),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 18,
-                                        vertical: 10,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.75),
-                                        borderRadius: BorderRadius.circular(24),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            _seekFeedbackRight
-                                                ? Icons.fast_forward_rounded
-                                                : Icons.fast_rewind_rounded,
-                                            color: Colors.white,
-                                            size: 20,
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            _seekFeedbackText!,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-            ),
-
-            // Top Header Overlay Bar
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.black.withValues(alpha: 0.85),
-                      Colors.black.withValues(alpha: 0.0),
+                      ),
                     ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
                   ),
                 ),
-                child: Row(
+              )
+            else
+              const Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF10B981),
+                ),
+              ),
+
+            // Tap Overlay
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                setState(() {
+                  _showControls = !_showControls;
+                  if (_showControls) _startHideTimer();
+                });
+              },
+              child: const SizedBox.expand(),
+            ),
+
+            // Controls Overlay
+            if (_showControls && _isInitialized && _controller != null)
+              Container(
+                color: Colors.black45,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Back button with subtle primary touch overlay
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24),
-                      splashColor: const Color(0xFF00BFFF).withValues(alpha: 0.15),
-                      highlightColor: Colors.transparent,
-                      tooltip: isAm ? 'ተመለስ' : 'Back',
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+                    // Top App Bar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      child: Row(
                         children: [
-                          Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back, color: Colors.white),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.title,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (widget.subtitle != null &&
+                                    widget.subtitle!.isNotEmpty)
+                                  Text(
+                                    widget.subtitle!,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                              ],
                             ),
                           ),
-                          if (widget.subtitle != null && widget.subtitle!.isNotEmpty)
-                            Text(
-                              widget.subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          TextButton(
+                            onPressed: _cycleSpeed,
+                            child: Text(
+                              '${_playbackSpeed}x',
                               style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white60,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF34D399),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
                               ),
                             ),
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    // Supabase Streaming Badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF00BFFF).withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: const Color(0xFF00BFFF).withValues(alpha: 0.4),
-                          width: 1,
-                        ),
+
+                    // Middle Play/Pause button
+                    IconButton(
+                      iconSize: 56,
+                      icon: Icon(
+                        _controller!.value.isPlaying
+                            ? Icons.pause_circle_filled_rounded
+                            : Icons.play_circle_filled_rounded,
+                        color: Colors.white,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.cloud_done_rounded, color: Color(0xFF00BFFF), size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Smart HD',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: const Color(0xFF00BFFF),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                      onPressed: _togglePlayPause,
+                    ),
+
+                    // Bottom Seekbar & Timing
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      child: ValueListenableBuilder<VideoPlayerValue>(
+                        valueListenable: _controller!,
+                        builder: (context, value, _) {
+                          final position = value.position;
+                          final duration = value.duration;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              VideoProgressIndicator(
+                                _controller!,
+                                allowScrubbing: true,
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                colors: const VideoProgressColors(
+                                  playedColor: Color(0xFF10B981),
+                                  bufferedColor: Colors.white24,
+                                  backgroundColor: Colors.white12,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _formatDuration(position),
+                                    style: const TextStyle(
+                                        color: Colors.white70, fontSize: 11),
+                                  ),
+                                  Text(
+                                    _formatDuration(duration),
+                                    style: const TextStyle(
+                                        color: Colors.white70, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
           ],
         ),
       ),

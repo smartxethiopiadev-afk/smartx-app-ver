@@ -23,7 +23,6 @@ import 'ai_chat_coming_soon_screen.dart';
 import 'video_coming_soon_screen.dart';
 import 'fullscreen_video_player_screen.dart';
 import 'app_tutorials_screen.dart';
-import 'grade_video_lessons_screen.dart';
 import 'how_to_start_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';

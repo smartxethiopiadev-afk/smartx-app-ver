@@ -305,10 +305,32 @@ class VideoModel {
   static String defaultCoverForSubject(String subjectName) =>
       defaultSubjectCoverUrl(subjectName);
 
-  /// Returns empty string by default so all covers are strictly retrieved from the database.
-  /// If not present in database, UI displays 'Coming Soon' or image loading placeholder.
+  /// Returns a curated 16:9 fallback cover image URL for curriculum subjects.
   static String defaultSubjectCoverUrl(String subjectName) {
-    return '';
+    final lower = subjectName.trim().toLowerCase();
+    switch (lower) {
+      case 'mathematics':
+      case 'maths':
+      case 'math':
+      case 'ሂሳብ':
+        return 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85';
+      case 'physics':
+      case 'ፊዚክስ':
+        return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
+      case 'chemistry':
+      case 'ኬሚስትሪ':
+        return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
+      case 'biology':
+      case 'ባዮሎጂ':
+        return 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=85';
+      case 'history':
+      case 'ታሪክ':
+        return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
+      default:
+        return subjectName.isNotEmpty
+            ? 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=1200&auto=format&fit=crop&q=85'
+            : '';
+    }
   }
 }
 
