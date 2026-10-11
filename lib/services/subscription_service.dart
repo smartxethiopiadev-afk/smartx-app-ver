@@ -300,6 +300,12 @@ class SubscriptionService {
     return false;
   }
 
+  /// Retrieves the saved authenticated student phone number
+  static Future<String?> getSavedPhoneNumber() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
+  }
+
   /// Synchronous check if full access (both video and PDF/notes) is unlocked
   static bool hasFullAccessSync({int? grade}) {
     if (isSubscriptionExpiredSync()) return false;
