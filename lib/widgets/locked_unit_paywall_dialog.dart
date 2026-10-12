@@ -5,6 +5,7 @@ import '../services/video_service.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/home_screen.dart';
 import '../models/video_model.dart';
+import 'upgrade_telegram_modal.dart';
 
 /// Pixel-Perfect Unified Locked Unit & Video Paywall Pop-Up Dialog
 /// Designed to 100% match the uploaded screenshot's aesthetic:
@@ -130,13 +131,18 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
     );
   }
 
-  // 3. Action: Send Receipt to Telegram Admin
-  void _sendReceiptToTelegram() {
-    final String targetUrl = (_telegramUrl != null && _telegramUrl!.isNotEmpty)
-        ? _telegramUrl!
-        : 'https://t.me/habtamuyifiru';
-
-    _launchTelegramLink(targetUrl);
+  // 3. Action: View Price Plans (የዋጋ ዝርዝር)
+  void _openPricePlans() {
+    Navigator.of(context).pop();
+    UpgradeTelegramModal.show(
+      context,
+      grade: widget.grade,
+      subject: widget.subject,
+      unitNumber: widget.unitNumber,
+      languageCode: widget.languageCode,
+      isDarkMode: widget.isDarkMode,
+      onPackageUnlocked: widget.onUnlocked,
+    );
   }
 
   Future<void> _launchTelegramLink(String urlStr) async {
@@ -366,15 +372,15 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
 
                     const SizedBox(height: 8),
 
-                    // Option 3: Send Receipt via Telegram
+                    // Option 3: View Price (የዋጋ ዝርዝር)
                     _buildModernActionTile(
-                      icon: Icons.send_rounded,
+                      icon: Icons.local_offer_rounded,
                       iconColor: const Color(0xFF0284C7),
-                      title: isAm ? 'ደረሰኝ ላክ (Send Receipt)' : 'Send Receipt to Admin',
+                      title: isAm ? 'የዋጋ ዝርዝር (View Price)' : 'View Price Plans',
                       subtitle: isAm
-                          ? 'የከፈሉትን ደረሰኝ በቴሌግራም ለአድሚን ይላኩ'
-                          : 'Send payment receipt via Telegram',
-                      onTap: _sendReceiptToTelegram,
+                          ? 'የክፍያ አማራጮችን እና የፓኬጅ ዋጋዎችን ይመልከቱ'
+                          : 'View available packages, pricing & payment methods',
+                      onTap: _openPricePlans,
                     ),
                   ],
                 ),

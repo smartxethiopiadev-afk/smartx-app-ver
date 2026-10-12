@@ -16,7 +16,7 @@ import 'how_to_start_screen.dart';
 class DownloadsHubScreen extends StatefulWidget {
   final int? initialGrade;
   final String? initialSubject;
-  final int initialTabIndex; // 0 for PDFs, 1 for Questions
+  final int initialTabIndex; // 0 for Quiz, 1 for PDFs, 2 for Videos
   final bool isEmbedded;
   final VoidCallback? onBrowseCurriculum;
 
@@ -428,10 +428,19 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           children: [
             if (widget.isEmbedded)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                padding: const EdgeInsets.fromLTRB(18, 6, 12, 2),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    Text(
+                      isAm ? 'ከመስመር ውጭ (Offline)' : 'Offline Downloads',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: textColor,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const Spacer(),
                     if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
                       IconButton(
                         tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All',
@@ -581,15 +590,15 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             ),
           ),
 
-          // Question Mode Sub-Filter (Visible on Question Tab)
-          if (_tabController.index == 1) ...[
+          // Question Mode Sub-Filter (Visible on QUIZ Tab)
+          if (_tabController.index == 0) ...[
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  _buildQuestionModeChip('all', isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions', Icons.layers_rounded, const Color(0xFF2563EB), cardBg, textColor),
+                  _buildQuestionModeChip('all', isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions', Icons.layers_rounded, const Color(0xFF9333EA), cardBg, textColor),
                   const SizedBox(width: 8),
                   _buildQuestionModeChip('practice', isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode', Icons.track_changes_rounded, const Color(0xFF059669), cardBg, textColor),
                   const SizedBox(width: 8),
@@ -600,39 +609,18 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           ],
           const SizedBox(height: 10),
 
-          // Tab Views
+          // Tab Views (Order: QUIZ | PDF | VIDEO)
           Expanded(
             child: _isLoading
                 ? const Center(
                     child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF9333EA)),
                     ),
                   )
                 : TabBarView(
                     controller: _tabController,
                     children: [
-                      // Tab 1: PDF Notes List
-                      _filteredPdfs.isEmpty
-                          ? _buildEmptyState(
-                              icon: Icons.picture_as_pdf_outlined,
-                              title: _allPdfs.isEmpty ? 'No Downloaded PDF Notes' : 'No Matching Notes Found',
-                              description: _allPdfs.isEmpty
-                                  ? 'Download curriculum short notes from any unit to read offline without an internet connection.'
-                                  : 'Try adjusting your search query or grade filter.',
-                              textColor: textColor,
-                              subColor: subColor,
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _filteredPdfs.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
-                              itemBuilder: (context, index) {
-                                final item = _filteredPdfs[index];
-                                return _buildPdfCard(item, cardBg, textColor, subColor, borderColor);
-                              },
-                            ),
-
-                      // Tab 2: Question Packages List
+                      // Tab 1: Question Packages List (QUIZ)
                       _filteredQuestionPkgs.isEmpty
                           ? _buildEmptyState(
                               icon: Icons.quiz_outlined,
@@ -650,6 +638,27 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                               itemBuilder: (context, index) {
                                 final pkg = _filteredQuestionPkgs[index];
                                 return _buildQuestionPackageCard(pkg, cardBg, textColor, subColor, borderColor);
+                              },
+                            ),
+
+                      // Tab 2: PDF Notes List (PDF)
+                      _filteredPdfs.isEmpty
+                          ? _buildEmptyState(
+                              icon: Icons.picture_as_pdf_outlined,
+                              title: _allPdfs.isEmpty ? 'No Downloaded PDF Notes' : 'No Matching Notes Found',
+                              description: _allPdfs.isEmpty
+                                  ? 'Download curriculum short notes from any unit to read offline without an internet connection.'
+                                  : 'Try adjusting your search query or grade filter.',
+                              textColor: textColor,
+                              subColor: subColor,
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              itemCount: _filteredPdfs.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 12),
+                              itemBuilder: (context, index) {
+                                final item = _filteredPdfs[index];
+                                return _buildPdfCard(item, cardBg, textColor, subColor, borderColor);
                               },
                             ),
 
@@ -1037,16 +1046,16 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
     final tabs = [
       {
-        'title': 'PDF',
-        'count': _allPdfs.length,
-        'icon': Icons.picture_as_pdf_rounded,
-        'color': const Color(0xFF2563EB),
-      },
-      {
         'title': 'QUIZ',
         'count': _allQuestionPkgs.length,
         'icon': Icons.offline_bolt_rounded,
         'color': const Color(0xFF9333EA),
+      },
+      {
+        'title': 'PDF',
+        'count': _allPdfs.length,
+        'icon': Icons.picture_as_pdf_rounded,
+        'color': const Color(0xFF2563EB),
       },
       {
         'title': 'VIDEO',
@@ -1057,15 +1066,15 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     ];
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+            blurRadius: 12,
             offset: const Offset(0, 3),
           ),
         ],
@@ -1076,7 +1085,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           final bool isSelected = activeIndex == index;
           final Color tabColor = tab['color'] as Color;
 
-          // Quiz, PDF, Video button enlarged by 12% in height, padding, font size, icon, and indicator
           return Expanded(
             child: InkWell(
               onTap: () {
@@ -1084,8 +1092,12 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                 setState(() {});
               },
               borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSelected ? tabColor.withValues(alpha: 0.12) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1095,7 +1107,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                       children: [
                         Icon(
                           tab['icon'] as IconData,
-                          size: 17, // Increased by 12% (15 * 1.12 ~ 17)
+                          size: 18,
                           color: isSelected ? tabColor : subColor,
                         ),
                         const SizedBox(width: 6),
@@ -1105,7 +1117,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14.0, // Increased by 12% (12.5 * 1.12 = 14)
+                              fontSize: 14.0,
                               fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
                               letterSpacing: 0.8,
                               color: isSelected ? tabColor : textColor,
@@ -1117,14 +1129,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? tabColor.withValues(alpha: 0.15)
+                                ? tabColor.withValues(alpha: 0.22)
                                 : (isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             '${tab['count']}',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.2, // Increased by 12% (10 * 1.12 ~ 11.2)
+                              fontSize: 11.2,
                               fontWeight: FontWeight.w800,
                               color: isSelected ? tabColor : subColor,
                             ),
@@ -1132,16 +1144,25 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    // Animated Underline Indicator (Increased by 12% to width: 54)
+                    const SizedBox(height: 7),
+                    // Animated Underline Indicator
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
                       height: 3.2,
-                      width: isSelected ? 54 : 0,
+                      width: isSelected ? 56 : 0,
                       decoration: BoxDecoration(
                         color: isSelected ? tabColor : Colors.transparent,
                         borderRadius: BorderRadius.circular(3),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: tabColor.withValues(alpha: 0.5),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
                   ],

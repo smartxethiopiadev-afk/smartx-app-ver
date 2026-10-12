@@ -230,6 +230,42 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     setState(() {});
   }
 
+  Future<void> _contactAdminTelegram() async {
+    String url = 'https://t.me/habtamuyifiru';
+    try {
+      final info = await VideoService.fetchPricePlanInfo();
+      if ((info['telegram_url'] as String).isNotEmpty) {
+        url = info['telegram_url'] as String;
+      }
+    } catch (_) {}
+    final uri = Uri.parse(url);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(uri);
+      }
+    } catch (_) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {
+        if (mounted) {
+          Clipboard.setData(ClipboardData(text: url));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                widget.languageCode == 'am'
+                    ? 'የቴሌግራም አድራሻ ተቀድቷል: $url'
+                    : 'Telegram link copied: $url',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   void _disposePlayer() {
     _videoController?.removeListener(_videoListener);
     _videoController?.dispose();
@@ -421,6 +457,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         _currentVideo.subject.isNotEmpty &&
         _currentVideo.subject != 'መተግበሪያ አጠቃቀም' &&
         _currentVideo.subject != 'የትምህርት ተነሳሽነት';
+    final bool isHowToStartVideo = !isMotivation && !isGradeLesson;
     final Color accentColor = isGradeLesson
         ? const Color(0xFFEA580C)
         : (isMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7));
@@ -510,6 +547,65 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                 child: _buildVideoPlayerArea(accentColor, isDark, isAm, false),
               ),
             ),
+
+            // Prominent "Contact Admin" Telegram Button (ONLY under How to Start video as requested)
+            if (isHowToStartVideo)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0088CC), Color(0xFF229ED9)],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0088CC).withValues(alpha: 0.32),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _contactAdminTelegram,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Center(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 19,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              isAm ? 'አድሚኑን በቴሌግራም አግኙ (Contact Admin)' : 'Contact Admin via Telegram',
+                              style: GoogleFonts.plusJakartaSans(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.open_in_new_rounded,
+                              color: Colors.white70,
+                              size: 15,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
             // 2. Video Title, Category & Action Bar
             Padding(
