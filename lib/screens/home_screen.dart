@@ -49,6 +49,8 @@ class HomeScreen extends StatefulWidget {
   final String languageCode;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleLanguage;
+  final int initialIndex;
+  final bool autoOpenUpgradeDialog;
 
   const HomeScreen({
     super.key,
@@ -56,6 +58,8 @@ class HomeScreen extends StatefulWidget {
     required this.languageCode,
     required this.onToggleTheme,
     required this.onToggleLanguage,
+    this.initialIndex = 0,
+    this.autoOpenUpgradeDialog = false,
   });
 
   @override
@@ -79,6 +83,8 @@ class HomeScreenWrapper extends HomeScreen {
           languageCode: languageCode,
           onToggleTheme: actualWidget.onToggleTheme,
           onToggleLanguage: actualWidget.onToggleLanguage,
+          initialIndex: actualWidget.initialIndex,
+          autoOpenUpgradeDialog: actualWidget.autoOpenUpgradeDialog,
           key: actualWidget.key,
         );
 }
@@ -211,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    _currentIndex = widget.initialIndex;
     _fullNameController = TextEditingController();
     _phoneController = TextEditingController();
     _homeSearchController = TextEditingController();
@@ -225,6 +232,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
 
     _fadeController.forward();
+
+    if (widget.autoOpenUpgradeDialog) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AccountUpgradeDialog.show(
+          context,
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          initialGrade: _selectedGradeForLibraryTab,
+          onSuccess: () async {
+            await _loadProfileData();
+            if (mounted) setState(() {});
+          },
+        );
+      });
+    }
   }
 
   Future<void> _loadProfileData() async {
@@ -4140,6 +4163,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         'lightBg': const Color(0xFFFFF7ED),
         'illustration': const ChemistryFlaskWidget(),
       },
+      {
+        'id': 'English',
+        'amTitle': 'እንግሊዝኛ',
+        'enTitle': 'English',
+        'color': const Color(0xFF7C3AED),
+        'lightBg': const Color(0xFFF5F3FF),
+        'illustration': const EnglishBookWidget(),
+      },
     ];
 
     if (_selectedGradeForLibraryTab == 9 || _selectedGradeForLibraryTab == 10) {
@@ -4258,8 +4289,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         const SizedBox(height: 2),
                         Text(
                           isAmharic
-                              ? 'አጫጭር የማጠቃለያ ማስታወሻዎች እና የክፍል ፈተናዎች'
-                              : 'Curriculum short notes & practice quizzes',
+                              ? 'በይነተገናኝ የክፍል ፈተናዎች እና የጥያቄ ባንኮች'
+                              : 'Interactive practice quizzes & exam banks',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -4275,124 +4306,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
             // Grade Selector
             _buildUnifiedSegmentedGradeSelectorForLibrary(isLight),
-            const SizedBox(height: 16.0),
-
-            // Mode Selector: Q&A Quizzes vs Short Note Question Cards
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isLight ? const Color(0xFFE2E8F0).withValues(alpha: 0.6) : const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _libraryMode = 'qa';
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: _libraryMode == 'qa'
-                              ? (isLight ? Colors.white : const Color(0xFF0284C7))
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: _libraryMode == 'qa'
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.quiz_rounded,
-                              size: 16,
-                              color: _libraryMode == 'qa'
-                                  ? (isLight ? const Color(0xFF0284C7) : Colors.white)
-                                  : subColor,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isAmharic ? 'ጥያቄ እና መልስ' : 'Q&A Quizzes',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: _libraryMode == 'qa'
-                                    ? (isLight ? const Color(0xFF0F172A) : Colors.white)
-                                    : subColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _libraryMode = 'notes';
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: _libraryMode == 'notes'
-                              ? (isLight ? Colors.white : const Color(0xFF10B981))
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: _libraryMode == 'notes'
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.menu_book_rounded,
-                              size: 16,
-                              color: _libraryMode == 'notes'
-                                  ? (isLight ? const Color(0xFF10B981) : Colors.white)
-                                  : subColor,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isAmharic ? 'አጭር ማስታወሻ' : 'Short Notes',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: _libraryMode == 'notes'
-                                    ? (isLight ? const Color(0xFF0F172A) : Colors.white)
-                                    : subColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             const SizedBox(height: 18.0),
 
-            // Subject Cards Grid (in Quiz Style)
+            // Subject Cards Grid (Interactive Quizzes)
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -4430,9 +4346,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   gradeColor: getGradeColor(_selectedGradeForLibraryTab),
                   languageCode: widget.languageCode,
                   grade: _selectedGradeForLibraryTab,
-                  btnText: isAmharic
-                      ? (_libraryMode == 'notes' ? 'ማስታወሻ ጀምር' : 'ፈተና ጀምር')
-                      : (_libraryMode == 'notes' ? 'READ NOTES' : 'START QUIZ'),
+                  btnText: isAmharic ? 'ፈተና ጀምር' : 'START QUIZ',
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -4447,7 +4361,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           languageCode: widget.languageCode,
                           onToggleTheme: widget.onToggleTheme,
                           onToggleLanguage: widget.onToggleLanguage,
-                          isShortNotesMode: _libraryMode == 'notes',
+                          isShortNotesMode: false,
                         ),
                       ),
                     );
@@ -5833,232 +5747,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _navigateToGradeScreen(int grade) {
-    final bool isLight = !widget.isDarkMode;
-    final bool isAmharic = widget.languageCode == 'am';
-
     // Log Grade Selection Screen View
     logScreen('GradeSelectionScreen');
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) {
-        final sheetBg = isLight ? Colors.white : const Color(0xFF0F172A);
-        final headerColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-        final descColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-
-        return Material(
-          color: sheetBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    isAmharic ? 'ክፍል $grade - ምን መማር ይፈልጋሉ?' : 'Grade $grade - What do you want to learn?',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: headerColor,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isAmharic ? 'የሚፈልጉትን የትምህርት አቀራረብ ይምረጡ' : 'Select your preferred study mode below.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: descColor,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  
-                  // Option 1: Interactive Quizzes
-                  InkWell(
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _openSubjectsForGrade(grade, isShortNotes: false);
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF00BFFF).withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.fact_check_rounded, color: Color(0xFF00BFFF), size: 24),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isAmharic ? 'በይነተገናኝ ጥያቄዎች (Quizzes)' : 'Interactive Quizzes',
-                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: headerColor),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  isAmharic ? 'በየምዕራፉ ያሉ ፈተናዎችን እና የልምምድ ጥያቄዎችን ይስሩ' : 'Practice unit-by-unit exam questions and track scores.',
-                                  style: TextStyle(fontSize: 12, color: descColor, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.chevron_right_rounded, color: descColor, size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  
-                  // Option 2: Short Notes
-                  InkWell(
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _openSubjectsForGrade(grade, isShortNotes: true);
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.article_rounded, color: Color(0xFF10B981), size: 24),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isAmharic ? 'አጫጭር ማስታወሻዎች (Short Notes)' : 'Short Notes',
-                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: headerColor),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  isAmharic ? 'አጫጭር የማጠቃለያ ማስታወሻዎችን እና ቀመሮችን ያንብቡ' : 'Quick revision guides, formulas, and unit summaries.',
-                                  style: TextStyle(fontSize: 12, color: descColor, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.chevron_right_rounded, color: descColor, size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  if (!SubscriptionService.isGradeUnlockedSync(grade)) ...[
-                    const SizedBox(height: 12),
-                    InkWell(
-                      onTap: () async {
-                        Navigator.of(ctx).pop();
-                        final res = await AccountUpgradeDialog.show(context, initialGrade: grade);
-                        if (res == true || SubscriptionService.isGradeUnlockedSync(grade)) {
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setInt('selected_grade_preference', grade);
-                          setState(() {
-                            _selectedGradeForLibraryTab = grade;
-                          });
-                          await _loadProfileData();
-                        }
-                        if (mounted) setState(() {});
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF0284C7),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 20),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isAmharic ? 'ክፍል $grade ን ሙሉውን ይክፈቱ (Upgrade)' : 'Upgrade to Unlock Grade $grade',
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    isAmharic ? 'ምዕራፍ 1 ነፃ ሙከራ ነው። ሙሉውን ለመክፈት እዚህ ይጫኑ' : 'Unit 1 is free trial. Tap to unlock full curriculum.',
-                                    style: TextStyle(fontSize: 11.5, color: descColor, fontWeight: FontWeight.w500),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF0284C7), size: 16),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+    // Directly open Interactive Quizzes for this grade as requested
+    _openSubjectsForGrade(grade, isShortNotes: false);
   }
 
 

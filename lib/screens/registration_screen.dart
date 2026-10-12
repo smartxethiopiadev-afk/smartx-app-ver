@@ -296,12 +296,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).push(
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (ctx) => LoginActivationScreen(
+        builder: (ctx) => HomeScreen(
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
-          preferredGrade: _selectedGrade,
+          onToggleTheme: widget.onToggleTheme,
+          onToggleLanguage: widget.onToggleLanguage,
+          initialIndex: 4, // Directly takes to Account page!
+          autoOpenUpgradeDialog: true, // Automatically opens verify & login dialog on Account page!
         ),
       ),
     );

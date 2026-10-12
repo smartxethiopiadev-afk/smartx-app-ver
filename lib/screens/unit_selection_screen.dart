@@ -17,7 +17,6 @@ import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
-import '../widgets/app_video_popup_dialog.dart';
 import '../widgets/quiz_selection_dialogs.dart';
 import '../data/curriculum_units.dart';
 
@@ -183,15 +182,15 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
     if (!isAccessible) {
       if (!mounted) return;
-      AppVideoPopupDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
         grade: widget.grade,
         subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
         unitNumber: unitNumber,
-        customTitle: '🎬 Grade ${widget.grade} ${widget.enTitle} - Unit $unitNumber Short Note',
+        customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $unitNumber',
         customSubtitle: widget.languageCode == 'am'
-            ? 'ይህ አጭር ማስታወሻ የተቆለፈ ነው። ቪዲዮውን ይመልከቱ ወይም አካውንትዎን ያሻሽሉ።'
-            : 'This short note is locked. Watch video or upgrade your account.',
+            ? 'ይህ አጭር ማስታወሻ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
+            : 'This short note is locked. Select one of the options below to unlock and continue:',
         languageCode: widget.languageCode,
         isDarkMode: AppStateProvider.of(context).isDarkMode,
         onUnlocked: () {
@@ -1929,15 +1928,15 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                                         ),
                                         onPressed: () {
                                           if (isLocked) {
-                                            AppVideoPopupDialog.show(
+                                            LockedUnitPaywallDialog.show(
                                               context,
                                               grade: widget.grade,
                                               subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
                                               unitNumber: activeUnitNum,
-                                              customTitle: '🎬 Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
+                                              customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
                                               customSubtitle: widget.languageCode == 'am'
-                                                  ? 'ይህ ምዕራፍ የተቆለፈ ነው። ቪዲዮውን ይመልከቱ ወይም አካውንትዎን ያሻሽሉ።'
-                                                  : 'This unit is locked. Watch video or upgrade your account.',
+                                                  ? 'ይህ ምዕራፍ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
+                                                  : 'This unit is locked. Select one of the options below to unlock and continue:',
                                               languageCode: widget.languageCode,
                                               isDarkMode: AppStateProvider.of(context).isDarkMode,
                                               onUnlocked: () {

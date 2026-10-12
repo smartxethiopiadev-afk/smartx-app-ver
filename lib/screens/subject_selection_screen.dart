@@ -190,7 +190,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
           languageCode: appState.languageCode,
           onToggleTheme: appState.onToggleTheme,
           onToggleLanguage: appState.onToggleLanguage,
-          isShortNotesMode: _libraryMode == 'notes',
+          isShortNotesMode: false,
         ),
       ),
     );
@@ -614,12 +614,8 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                             const SizedBox(height: 2),
                             Text(
                               isAmharic
-                                  ? (_libraryMode == 'notes'
-                                      ? 'አጫጭር ማጠቃለያዎችን እና ኖቶችን ይምረጡ'
-                                      : 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ')
-                                  : (_libraryMode == 'notes'
-                                      ? 'Select subject to read short notes & summaries'
-                                      : 'Select subject for unit practice quizzes & exams'),
+                                  ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ'
+                                  : 'Select subject for unit practice quizzes & exams',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
@@ -641,42 +637,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 if (_selectedGrade == 11 || _selectedGrade == 12) ...[
                   _buildStreamSelector(isLight, isAmharic, subColor),
                 ],
-
-                // Mode Selector: Only displayed if NOT already in automated Short Notes mode!
-                if (!widget.isShortNotesMode) ...[
-                  _buildModeSelector(isLight, isAmharic, subColor),
-                  const SizedBox(height: 18.0),
-                ] else ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.menu_book_rounded, color: Color(0xFF10B981), size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isAmharic
-                                ? 'አጭር ማስታወሻዎች እና ኖቶች (Short Notes Mode)'
-                                : 'Direct Short Notes & Curriculum Summaries',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF10B981),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 6.0),
 
                 // Subject Cards Grid (100% matched with Library page: 2 columns, childAspectRatio: 0.92)
                 GridView.builder(
@@ -700,9 +661,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                       gradeColor: gradeColor,
                       languageCode: currentLang,
                       grade: _selectedGrade,
-                      btnText: isAmharic
-                          ? (_libraryMode == 'notes' ? 'ማስታወሻ ጀምር' : 'ፈተና ጀምር')
-                          : (_libraryMode == 'notes' ? 'READ NOTES' : 'START QUIZ'),
+                      btnText: isAmharic ? 'ፈተና ጀምር' : 'START QUIZ',
                       onTap: () => _navigateToUnitSelectionScreen(subject, appState),
                     );
                   },

@@ -8,8 +8,9 @@ import '../screens/fullscreen_video_player_screen.dart';
 import '../services/video_service.dart';
 import 'account_upgrade_dialog.dart';
 
-/// Clean, YouTube-style In-Place Video Pop-up Modal Dialog
-/// Plays videos smoothly in-app over the current screen with rich actions.
+import 'locked_unit_paywall_dialog.dart';
+
+/// Clean In-Place Dialog (Replaces legacy video pop-up with clean LockedUnitPaywallDialog)
 class AppVideoPopupDialog extends StatefulWidget {
   final VideoModel? video;
   final String? customTitle;
@@ -34,7 +35,7 @@ class AppVideoPopupDialog extends StatefulWidget {
     this.onUnlocked,
   });
 
-  /// Opens the YouTube-like pop-up video player dialog over the current screen
+  /// Opens the clean LockedUnitPaywallDialog (Video pop-up removed completely)
   static Future<void> show(
     BuildContext context, {
     VideoModel? video,
@@ -47,21 +48,16 @@ class AppVideoPopupDialog extends StatefulWidget {
     required String languageCode,
     VoidCallback? onUnlocked,
   }) async {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black.withValues(alpha: 0.78),
-      builder: (ctx) => AppVideoPopupDialog(
-        video: video,
-        customTitle: customTitle,
-        customSubtitle: customSubtitle,
-        grade: grade,
-        subject: subject,
-        unitNumber: unitNumber,
-        isDarkMode: isDarkMode,
-        languageCode: languageCode,
-        onUnlocked: onUnlocked,
-      ),
+    return LockedUnitPaywallDialog.show(
+      context,
+      grade: grade ?? video?.grade ?? 10,
+      subject: subject ?? video?.subject ?? 'Subject',
+      unitNumber: unitNumber ?? video?.unitNumber ?? 1,
+      customTitle: customTitle,
+      customSubtitle: customSubtitle,
+      isDarkMode: isDarkMode,
+      languageCode: languageCode,
+      onUnlocked: onUnlocked,
     );
   }
 
