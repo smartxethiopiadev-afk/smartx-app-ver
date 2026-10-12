@@ -581,7 +581,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => _buildPlaceholderThumbnail(video),
                       )
-                    : (thumbUrl.isNotEmpty
+                    : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                         ? Image.network(
                             thumbUrl,
                             width: double.infinity,

@@ -323,7 +323,7 @@ class _AppVideoPopupDialogState extends State<AppVideoPopupDialog> {
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
-                                if (_resolvedVideo?.thumbnailUrl.isNotEmpty == true)
+                                if (_resolvedVideo?.thumbnailUrl.isNotEmpty == true && _resolvedVideo!.thumbnailUrl.startsWith('http'))
                                   Image.network(
                                     _resolvedVideo!.thumbnailUrl,
                                     width: double.infinity,

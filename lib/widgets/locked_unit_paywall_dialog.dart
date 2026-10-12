@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/video_service.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/home_screen.dart';
-import 'account_upgrade_dialog.dart';
 
 /// Locked Unit Paywall Modal Dialog & Action Hub
 /// 1. 🔐 Login / Verify Upgrade (ወደ Account page verify & upgrade login dialog ይወስዳል)
@@ -78,7 +77,7 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
   Future<void> _fetchTelegramAdmin() async {
     try {
       final data = await VideoService.fetchPricePlanInfo();
-      if (mounted && data != null && (data['telegram_url'] as String).isNotEmpty) {
+      if (mounted && (data['telegram_url'] as String).isNotEmpty) {
         setState(() {
           _telegramUrl = data['telegram_url'] as String;
         });

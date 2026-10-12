@@ -211,7 +211,7 @@ class _StartupTutorialDialogState extends State<StartupTutorialDialog> {
                                         borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
                                         child: AspectRatio(
                                           aspectRatio: 16 / 9,
-                                          child: thumbUrl.isNotEmpty
+                                          child: (thumbUrl.isNotEmpty && thumbUrl.startsWith('http'))
                                               ? Image.network(
                                                   thumbUrl,
                                                   fit: BoxFit.cover,

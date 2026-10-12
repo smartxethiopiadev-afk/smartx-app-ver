@@ -320,7 +320,7 @@ class _VideoSubjectSelectionScreenState
                       onTap: () => _openSubjectVideos(subjectId, title),
                       child: AspectRatio(
                         aspectRatio: 16 / 9,
-                        child: coverUrl.isNotEmpty
+                        child: (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
                             ? Image.network(
                                 coverUrl,
                                 width: double.infinity,

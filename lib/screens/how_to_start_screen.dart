@@ -982,7 +982,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         alignment: Alignment.center,
         children: [
           // Cover Thumbnail if available
-          if (_currentVideo.thumbnailUrl.isNotEmpty)
+          if (_currentVideo.thumbnailUrl.isNotEmpty && _currentVideo.thumbnailUrl.startsWith('http'))
             Image.network(
               _currentVideo.thumbnailUrl,
               fit: BoxFit.cover,
@@ -1089,7 +1089,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => _buildFallbackThumbnail(relBadgeColor, rel.title),
                       )
-                    : (thumbUrl.isNotEmpty
+                    : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                         ? Image.network(
                             thumbUrl,
                             width: double.infinity,

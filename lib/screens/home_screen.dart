@@ -124,7 +124,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<VideoModel> _howToStartVideos = [];
   List<VideoModel> _motivationVideos = [];
   bool _isLoadingHomeVideos = false;
-  String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
   int? _selectedGradeForVideosTab;
   int _selectedUnitForVideosTab = 0; // 0 for All Units, 1, 2, 3...
@@ -1207,7 +1206,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           SliverToBoxAdapter(
             child: Builder(
               builder: (context) {
-                final int activeGrade = _selectedGradeForVideosTab ?? 9;
                 final grade9Subjects = _getSubjectCardList(9, isAmharic);
                 final bool showAllG9 = _showAllGrade9Videos;
                 final displayedG9 = showAllG9 ? grade9Subjects : grade9Subjects.take(4).toList();
@@ -3725,29 +3723,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Image.network(
-                          coverUrl,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                        errorBuilder: (_, __, ___) => (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
+                            ? Image.network(
+                                coverUrl,
+                                width: double.infinity,
+                                height: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: accentColor,
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.menu_book_rounded,
+                                    color: Colors.white,
+                                    size: 48,
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                color: accentColor,
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.menu_book_rounded,
+                                  color: Colors.white,
+                                  size: 48,
+                                ),
+                              ),
                       )
-                    : Image.network(
-                        coverUrl,
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: accentColor,
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.menu_book_rounded,
-                            color: Colors.white,
-                            size: 48,
+                    : (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
+                        ? Image.network(
+                            coverUrl,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: accentColor,
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.menu_book_rounded,
+                                color: Colors.white,
+                                size: 48,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            color: accentColor,
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.menu_book_rounded,
+                              color: Colors.white,
+                              size: 48,
+                            ),
                           ),
-                        ),
-                      ),
               ),
 
               // 2. Clean Subject Cover Footer with Units & Prominent "Continue" Button
@@ -3999,20 +4026,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.network(
-                          video.thumbnailUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: const Color(0xFF0F172A),
-                            child: Center(
-                              child: Icon(
-                                !isUnlocked ? Icons.lock_rounded : Icons.play_circle_fill_rounded,
-                                size: 28,
-                                color: !isUnlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+                        (video.thumbnailUrl.isNotEmpty && video.thumbnailUrl.startsWith('http'))
+                            ? Image.network(
+                                video.thumbnailUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: const Color(0xFF0F172A),
+                                  child: Center(
+                                    child: Icon(
+                                      !isUnlocked ? Icons.lock_rounded : Icons.play_circle_fill_rounded,
+                                      size: 28,
+                                      color: !isUnlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                color: const Color(0xFF0F172A),
+                                child: Center(
+                                  child: Icon(
+                                    !isUnlocked ? Icons.lock_rounded : Icons.play_circle_fill_rounded,
+                                    size: 28,
+                                    color: !isUnlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
                         Container(
                           color: Colors.black.withValues(alpha: 0.25),
                         ),
@@ -5517,7 +5555,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    thumbUrl.isNotEmpty
+                    (thumbUrl.isNotEmpty && thumbUrl.startsWith('http'))
                         ? Image.network(
                             thumbUrl,
                             width: double.infinity,
@@ -8024,14 +8062,18 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
+                        if (widget.imageUrl != null &&
+                            widget.imageUrl!.isNotEmpty &&
+                            widget.imageUrl!.startsWith('http'))
                           Image.network(
                             widget.imageUrl!,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const SizedBox(),
                           ),
                         Container(
-                          color: (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
+                          color: (widget.imageUrl != null &&
+                                  widget.imageUrl!.isNotEmpty &&
+                                  widget.imageUrl!.startsWith('http'))
                               ? widget.primaryColor.withValues(alpha: 0.65)
                               : Colors.transparent,
                           child: Center(
@@ -8760,30 +8802,62 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                       width: double.infinity,
                       height: double.infinity,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Image.network(
-                        activeVid.effectiveCoverUrl,
-                        width: double.infinity,
-                        height: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
+                      errorBuilder: (_, __, ___) => (activeVid.effectiveCoverUrl.isNotEmpty && activeVid.effectiveCoverUrl.startsWith('http'))
+                          ? Image.network(
+                              activeVid.effectiveCoverUrl,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: const Color(0xFF0F172A),
+                                child: Center(
+                                  child: Icon(
+                                    !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
+                                    size: 40,
+                                    color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Container(
+                              color: const Color(0xFF0F172A),
+                              child: Center(
+                                child: Icon(
+                                  !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
+                                  size: 40,
+                                  color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                                ),
+                              ),
+                            ),
                     )
-                  : Image.network(
-                      activeVid.effectiveCoverUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFF0F172A),
-                        child: Center(
-                          child: Icon(
-                            !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
-                            size: 40,
-                            color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                  : (activeVid.effectiveCoverUrl.isNotEmpty && activeVid.effectiveCoverUrl.startsWith('http'))
+                      ? Image.network(
+                          activeVid.effectiveCoverUrl,
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: const Color(0xFF0F172A),
+                            child: Center(
+                              child: Icon(
+                                !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
+                                size: 40,
+                                color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: const Color(0xFF0F172A),
+                          child: Center(
+                            child: Icon(
+                              !isUnlocked ? Icons.lock_rounded : Icons.video_library_rounded,
+                              size: 40,
+                              color: !isUnlocked ? const Color(0xFFF59E0B) : Colors.white24,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
             ),
           ),
 

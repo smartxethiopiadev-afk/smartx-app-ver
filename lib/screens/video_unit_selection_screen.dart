@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/curriculum_units.dart';
-import '../models/video_model.dart';
 import '../services/subscription_service.dart';
-import '../services/short_note_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_selection_dialogs.dart';
 import 'video_lesson_screen.dart';

@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/credential_auth_service.dart';
 import 'home_screen.dart';
-import 'login_activation_screen.dart';
 
 /// Upgraded Student Registration Screen
 /// Directly provisions students with RFC-4122 UUID v4 Session Tokens

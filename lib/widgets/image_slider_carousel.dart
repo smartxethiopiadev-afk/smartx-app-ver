@@ -294,19 +294,31 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                     children: [
                       // 1. High-Resolution Real Educational Image Background
                       Positioned.fill(
-                        child: Image.network(
-                          slide['imageUrl'] as String? ?? '',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [primaryColor, secondaryColor, const Color(0xFF0F172A)],
+                        child: (slide['imageUrl'] != null &&
+                                (slide['imageUrl'] as String).isNotEmpty &&
+                                (slide['imageUrl'] as String).startsWith('http'))
+                            ? Image.network(
+                                slide['imageUrl'] as String,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [primaryColor, secondaryColor, const Color(0xFF0F172A)],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [primaryColor, secondaryColor, const Color(0xFF0F172A)],
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
                       ),
 
                       // 2. Multi-layer cinematic gradient overlay for crystal clear text readability

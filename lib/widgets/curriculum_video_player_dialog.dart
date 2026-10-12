@@ -294,10 +294,12 @@ class _CurriculumVideoPlayerDialogState extends State<CurriculumVideoPlayerDialo
                               offset: const Offset(0, 6),
                             ),
                           ],
-                          image: widget.video.thumbnailUrl.isNotEmpty
+                          image: (widget.video.thumbnailUrl.isNotEmpty &&
+                                  widget.video.thumbnailUrl.startsWith('http'))
                               ? DecorationImage(
                                   image: NetworkImage(widget.video.thumbnailUrl),
                                   fit: BoxFit.cover,
+                                  onError: (_, __) {},
                                 )
                               : null,
                         ),

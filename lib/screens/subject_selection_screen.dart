@@ -33,14 +33,12 @@ class SubjectSelectionScreen extends StatefulWidget {
 
 class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   late int _selectedGrade;
-  late String _libraryMode; // 'qa' or 'notes'
   String _selectedStream = 'all'; // 'all', 'natural', 'social' for Grades 11 and 12
 
   @override
   void initState() {
     super.initState();
     _selectedGrade = widget.grade;
-    _libraryMode = widget.isShortNotesMode ? 'notes' : 'qa';
     logScreen('SubjectListScreen');
   }
 
@@ -260,119 +258,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
-  Widget _buildModeSelector(bool isLight, bool isAmharic, Color subColor) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFE2E8F0).withValues(alpha: 0.6) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _libraryMode = 'qa';
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _libraryMode == 'qa'
-                      ? (isLight ? Colors.white : const Color(0xFF0284C7))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _libraryMode == 'qa'
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.quiz_rounded,
-                      size: 16,
-                      color: _libraryMode == 'qa'
-                          ? (isLight ? const Color(0xFF0284C7) : Colors.white)
-                          : subColor,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isAmharic ? 'ጥያቄ እና መልስ' : 'Q&A Quizzes',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: _libraryMode == 'qa'
-                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
-                            : subColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _libraryMode = 'notes';
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _libraryMode == 'notes'
-                      ? (isLight ? Colors.white : const Color(0xFF10B981))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _libraryMode == 'notes'
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.menu_book_rounded,
-                      size: 16,
-                      color: _libraryMode == 'notes'
-                          ? (isLight ? const Color(0xFF10B981) : Colors.white)
-                          : subColor,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isAmharic ? 'አጭር ማስታወሻ' : 'Short Notes',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: _libraryMode == 'notes'
-                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
-                            : subColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
 
   Widget _buildStreamSelector(bool isLight, bool isAmharic, Color subColor) {
     return Container(
