@@ -498,7 +498,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         ),
         // Chalkboard fine grid pattern
         CustomPaint(
-          painter: _ChalkboardGridPainter(),
+          painter: ChalkboardGridPainter(),
         ),
         // Content on left
         Padding(
@@ -608,7 +608,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           // Educator Stylized Vector Illustration / Avatar
           CustomPaint(
             size: const Size(70, 92),
-            painter: _EducatorFigurePainter(isBlueSuit: isBlueSuit),
+            painter: EducatorFigurePainter(isBlueSuit: isBlueSuit),
           ),
         ],
       ),
@@ -1266,7 +1266,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 }
 
 /// Custom painter for fine chalkboard grid
-class _ChalkboardGridPainter extends CustomPainter {
+class ChalkboardGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
@@ -1288,10 +1288,10 @@ class _ChalkboardGridPainter extends CustomPainter {
 }
 
 /// Stylized Educator Figure Painter matching the Ethiopian tutor in the screenshot
-class _EducatorFigurePainter extends CustomPainter {
+class EducatorFigurePainter extends CustomPainter {
   final bool isBlueSuit;
 
-  _EducatorFigurePainter({required this.isBlueSuit});
+  EducatorFigurePainter({required this.isBlueSuit});
 
   @override
   void paint(Canvas canvas, Size size) {
