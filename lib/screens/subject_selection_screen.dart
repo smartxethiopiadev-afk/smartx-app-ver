@@ -33,14 +33,12 @@ class SubjectSelectionScreen extends StatefulWidget {
 
 class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   late int _selectedGrade;
-  late String _libraryMode; // 'qa' or 'notes'
   String _selectedStream = 'all'; // 'all', 'natural', 'social' for Grades 11 and 12
 
   @override
   void initState() {
     super.initState();
     _selectedGrade = widget.grade;
-    _libraryMode = widget.isShortNotesMode ? 'notes' : 'qa';
     logScreen('SubjectListScreen');
   }
 
