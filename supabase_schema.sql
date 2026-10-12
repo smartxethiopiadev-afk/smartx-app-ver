@@ -267,9 +267,7 @@ CREATE POLICY "Favorites Access" ON public.video_favorites FOR ALL USING (true) 
 -- 9. SAMPLE SEED DATA
 -- ==============================================================================
 
--- A. DYNAMIC HTML & CSS PRICE PLAN TEMPLATE (app_tutorials TABLE)
--- አስተዳዳሪው የዋጋ ዝርዝሩንና የባንክ ሂሳብ ቁጥሮቹን በዚህ የ SQL ፎርማት በቀጥታ ማዘመን ይችላል።
--- The mobile app dynamically parses and displays this HTML/CSS with custom colors, badges and styles:
+-- A. SAMPLE APP TUTORIALS & HTML PRICING TABLE
 INSERT INTO public.app_tutorials (
     id, title, video_type, video_url, thumbnail_url, duration_text, order_index, is_active,
     price_plan_html, bank_account_info, telegram_admin_url
@@ -282,52 +280,10 @@ INSERT INTO public.app_tutorials (
     '4 mins',
     1,
     true,
-    '<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  .header-banner { background: linear-gradient(135deg, #0284C7, #0369A1); padding: 16px; border-radius: 16px; text-align: center; margin-bottom: 16px; }
-  .header-banner h1 { font-size: 18px; font-weight: 800; color: #ffffff; }
-  .card-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  .plan-card { background: #1E293B; border: 1.5px solid #334155; border-radius: 16px; padding: 18px; position: relative; }
-  .plan-card.featured { border-color: #10B981; background: #0F2B20; }
-  .badge { background: #10B981; color: #ffffff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 8px; display: inline-block; margin-bottom: 8px; }
-  .plan-name { font-size: 16px; font-weight: 800; color: #ffffff; margin-bottom: 6px; }
-  .price { font-size: 24px; font-weight: 900; color: #0284C7; margin-bottom: 10px; }
-  .features { list-style: none; font-size: 12.5px; color: #CBD5E1; }
-  .features li { margin-bottom: 6px; }
-</style>
-</head>
-<body>
-  <div class="header-banner">
-    <h1>Ethio Concept Center • የትምህርት ጥቅሎች</h1>
-  </div>
-  <div class="card-grid">
-    <div class="plan-card featured">
-      <div class="badge">🔥 የተማሪዎች ተመራጭ ጥቅል</div>
-      <div class="plan-name">ሙሉ የትምህርት ጥቅል (Complete Grade Pack)</div>
-      <div class="price">ተመጣጣኝ ክፍያ</div>
-      <ul class="features">
-        <li>✓ ሁሉንም የቪዲዮ ክፍሎች ያካትታል (All Video Lessons)</li>
-        <li>✓ 100% ከመስመር ውጭ ማውረድ (Full Offline Download)</li>
-        <li>✓ የፈተና ጥያቄዎች እና ማብራሪያ (Full Exam Model Qs)</li>
-        <li>✓ አጠቃላይ ማጠቃለያ ኖቶች (Comprehensive Unit Notes)</li>
-      </ul>
-    </div>
-  </div>
-</body>
-</html>',
-    'CBE Bank: 1000297614234 (Habtamu Yifiru)
-Telebirr: 0900297614 (Habtamu Yifiru)
-Awash Bank: 01425112345600 (Habtamu Yifiru)',
-    'https://t.me/habtamuyifiru'
-) ON CONFLICT (id) DO UPDATE SET 
-    title = EXCLUDED.title,
-    price_plan_html = EXCLUDED.price_plan_html,
-    bank_account_info = EXCLUDED.bank_account_info,
-    telegram_admin_url = EXCLUDED.telegram_admin_url;
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; } body { background: #0F172A; color: #F8FAFC; padding: 16px; line-height: 1.5; } .header-banner { background: linear-gradient(135deg, #0284C7, #0369A1); padding: 18px; border-radius: 16px; text-align: center; margin-bottom: 20px; } .header-banner h1 { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 4px; } .card-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; } .plan-card { background: #1E293B; border: 1.5px solid #334155; border-radius: 16px; padding: 18px; position: relative; } .plan-card.featured { border-color: #10B981; background: linear-gradient(180deg, #132E27 0%, #1E293B 100%); } .badge { position: absolute; top: -11px; right: 16px; background: #10B981; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 12px; } .plan-name { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 6px; } .price { font-size: 24px; font-weight: 900; color: #38BDF8; margin-bottom: 12px; } .bank-section { background: #1E293B; border: 1px solid #334155; border-radius: 16px; padding: 18px; margin-bottom: 18px; } .bank-row { background: #0F172A; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; } .bank-acc { font-size: 15px; font-weight: 900; color: #38BDF8; margin-top: 3px; }</style></head><body><div class="header-banner"><h1>Ethio Concept Center • የክፍያ እቅዶች</h1><p>የማትሪክ እና የከፍተኛ ውጤት ማረጋገጫ የትምህርት ጥቅሎች</p></div><div class="card-grid"><div class="plan-card"><div class="plan-name">1. የቪዲዮ ትምህርት ጥቅል (Video Only)</div><div class="price">299 ETB <span>/ አመት</span></div></div><div class="plan-card featured"><div class="badge">🔥 COMPLETE VIP</div><div class="plan-name">2. ሙሉ የትምህርት ጥቅል (Complete VIP)</div><div class="price">499 ETB <span>/ አመት</span></div></div></div><div class="bank-section"><div class="bank-row"><div>የኢትዮጵያ ንግድ ባንክ (CBE)</div><div class="bank-acc">1000297614234</div><div>ስም፡ Habtamu Yifiru</div></div><div class="bank-row"><div>ቴሌብር (Telebirr)</div><div class="bank-acc">0900297614</div><div>ስም፡ Habtamu Yifiru</div></div></div></body></html>',
+    'CBE Bank: 1000297614234 (Habtamu Yifiru)\nTelebirr: 0900297614 (Habtamu Yifiru)\nAwash Bank: 01425112345600 (Habtamu Yifiru)',
+    'https://t.me/smart_x_help'
+) ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
 
 -- B. SAMPLE CURRICULUM VIDEOS (Unit 1 Free, Unit 2 Locked)
 INSERT INTO public.videos (id, grade, subject, unit_number, part_number, title, cover_image_url, video_url, thumbnail_url, duration_text, order_index, is_free)

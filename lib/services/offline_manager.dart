@@ -1416,6 +1416,71 @@ class OfflineManager {
     return Set<String>.from(_favoriteVideoIds);
   }
 
+  // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
+  static final Map<String, String> _memoryImageCache = {};
+
+  static Future<String?> getCachedImagePath(String url) async {
+    if (url.isEmpty || !url.startsWith('http')) return null;
+    if (_memoryImageCache.containsKey(url)) {
+      return _memoryImageCache[url];
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final local = prefs.getString('img_cache_$url');
+      if (local != null && local.isNotEmpty) {
+        final f = File(local);
+        if (await f.exists()) {
+          _memoryImageCache[url] = local;
+          return local;
+        }
+      }
+      // If connected, cache the image once for permanent offline availability
+      final hasConn = await isNetworkAvailable();
+      if (hasConn) {
+        final resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+        if (resp.statusCode == 200) {
+          final dir = await getApplicationDocumentsDirectory();
+          final cacheDir = Directory('${dir.path}/cached_images');
+          if (!await cacheDir.exists()) {
+            await cacheDir.create(recursive: true);
+          }
+          final filename = 'cover_${url.hashCode.abs()}.jpg';
+          final savedFile = File('${cacheDir.path}/$filename');
+          await savedFile.writeAsBytes(resp.bodyBytes);
+          await prefs.setString('img_cache_$url', savedFile.path);
+          _memoryImageCache[url] = savedFile.path;
+          return savedFile.path;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> cacheSubjectCovers(int grade, Map<String, String> covers) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cached_subject_covers_g$grade', jsonEncode(covers));
+      // Cache each image in background for offline viewing
+      for (final url in covers.values) {
+        if (url.isNotEmpty && url.startsWith('http')) {
+          getCachedImagePath(url);
+        }
+      }
+    } catch (_) {}
+  }
+
+  static Future<Map<String, String>> getCachedSubjectCovers(int grade) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final str = prefs.getString('cached_subject_covers_g$grade');
+      if (str != null && str.isNotEmpty) {
+        final decoded = jsonDecode(str) as Map<String, dynamic>;
+        return decoded.map((k, v) => MapEntry(k, v.toString()));
+      }
+    } catch (_) {}
+    return {};
+  }
+
   static bool isVideoFavoriteSync(String videoId) {
     return _favoriteVideoIds.contains(videoId);
   }

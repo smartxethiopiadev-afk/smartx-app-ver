@@ -408,18 +408,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
               elevation: 0,
               backgroundColor: cardBg,
               iconTheme: IconThemeData(color: textColor),
-              title: Text(
-                isAm ? 'ከመስመር ውጭ ማዕከል (Offline Hub)' : 'Downloads & Offline Hub',
-                style: GoogleFonts.notoSansEthiopic(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: textColor,
-                ),
-              ),
+              title: const SizedBox.shrink(),
               actions: [
                 if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
                   IconButton(
-                    tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All Downloads',
+                    tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All',
                     icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444)),
                     onPressed: _confirmClearAllDownloads,
                   ),
@@ -435,49 +428,22 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           children: [
             if (widget.isEmbedded)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isAm ? 'ከመስመር ውጭ የወረዱ (Offline Hub)' : 'Downloads & Offline Hub',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              color: textColor,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            isAm ? 'ያለ በይነመረብ (100% Offline) የሚሰሩ የወረዱ ፈተናዎች እና ፒዲኤፎች' : 'Access saved quizzes & PDF notes 100% offline',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: subColor,
-                            ),
-                          ),
-                        ],
+                    if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
+                      IconButton(
+                        tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All',
+                        icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444), size: 21),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _confirmClearAllDownloads,
                       ),
-                    ),
-                    Row(
-                      children: [
-                        if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty)
-                          IconButton(
-                            tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All Downloads',
-                            icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444)),
-                            onPressed: _confirmClearAllDownloads,
-                          ),
-                        IconButton(
-                          tooltip: isAm ? 'አድስ' : 'Refresh',
-                          icon: Icon(Icons.refresh_rounded, color: textColor),
-                          onPressed: _loadAllDownloads,
-                        ),
-                      ],
+                    IconButton(
+                      tooltip: isAm ? 'አድስ' : 'Refresh',
+                      icon: Icon(Icons.refresh_rounded, color: textColor, size: 21),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _loadAllDownloads,
                     ),
                   ],
                 ),
@@ -1071,19 +1037,19 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
     final tabs = [
       {
-        'title': isAm ? 'ፒዲኤፍ (PDF)' : 'PDF Notes',
+        'title': 'PDF',
         'count': _allPdfs.length,
         'icon': Icons.picture_as_pdf_rounded,
         'color': const Color(0xFF2563EB),
       },
       {
-        'title': isAm ? 'ፈተናዎች (Quiz)' : 'Quizzes',
+        'title': 'QUIZ',
         'count': _allQuestionPkgs.length,
         'icon': Icons.offline_bolt_rounded,
         'color': const Color(0xFF9333EA),
       },
       {
-        'title': isAm ? 'ቪዲዮዎች (Video)' : 'Videos',
+        'title': 'VIDEO',
         'count': _allVideos.length,
         'icon': Icons.smart_display_rounded,
         'color': const Color(0xFF0284C7),
@@ -1091,16 +1057,16 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     ];
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1.1),
+        border: Border.all(color: borderColor, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -1110,6 +1076,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           final bool isSelected = activeIndex == index;
           final Color tabColor = tab['color'] as Color;
 
+          // Quiz, PDF, Video button enlarged by 12% in height, padding, font size, icon, and indicator
           return Expanded(
             child: InkWell(
               onTap: () {
@@ -1118,7 +1085,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
               },
               borderRadius: BorderRadius.circular(16),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1128,25 +1095,26 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                       children: [
                         Icon(
                           tab['icon'] as IconData,
-                          size: 15,
+                          size: 17, // Increased by 12% (15 * 1.12 ~ 17)
                           color: isSelected ? tabColor : subColor,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             tab['title'] as String,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12.5,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14.0, // Increased by 12% (12.5 * 1.12 = 14)
                               fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                              letterSpacing: 0.8,
                               color: isSelected ? tabColor : textColor,
                             ),
                           ),
                         ),
                         const SizedBox(width: 5),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
                             color: isSelected
                                 ? tabColor.withValues(alpha: 0.15)
@@ -1156,7 +1124,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                           child: Text(
                             '${tab['count']}',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
+                              fontSize: 11.2, // Increased by 12% (10 * 1.12 ~ 11.2)
                               fontWeight: FontWeight.w800,
                               color: isSelected ? tabColor : subColor,
                             ),
@@ -1164,13 +1132,13 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                         ),
                       ],
                     ),
-                    const SizedBox(height: 7),
-                    // Animated Underline Indicator
+                    const SizedBox(height: 8),
+                    // Animated Underline Indicator (Increased by 12% to width: 54)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
-                      height: 3,
-                      width: isSelected ? 48 : 0,
+                      height: 3.2,
+                      width: isSelected ? 54 : 0,
                       decoration: BoxDecoration(
                         color: isSelected ? tabColor : Colors.transparent,
                         borderRadius: BorderRadius.circular(3),

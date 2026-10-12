@@ -38,7 +38,6 @@ import '../widgets/academic_progress_charts.dart';
 import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
-import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/register_student_dialog.dart';
 import '../services/contact_service.dart';
 import '../services/short_note_service.dart';
@@ -125,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<VideoModel> _howToStartVideos = [];
   List<VideoModel> _motivationVideos = [];
   bool _isLoadingHomeVideos = false;
+  String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
   int? _selectedGradeForVideosTab;
   int _selectedUnitForVideosTab = 0; // 0 for All Units, 1, 2, 3...
@@ -135,6 +135,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   String _videoSubjectGrade12 = 'All';
   final Set<String> _homeDownloadingVideoIds = {};
   final Set<String> _homeDownloadedVideoIds = {};
+  bool _showAllGrade9Videos = false;
+  final Map<int, bool> _expandedGradeSections = {};
 
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
@@ -1121,21 +1123,38 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // 1. Sleek Top Bar with Offline Downloads button (Curriculum Video Lessons banner removed as requested)
+          // 1. Sleek Top Bar with Offline Downloads button
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isAmharic ? 'ክፍል ይምረጡ' : 'Select Grade',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
-                      letterSpacing: -0.3,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB).withValues(alpha: isLight ? 0.12 : 0.22),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.play_circle_fill_rounded,
+                          color: Color(0xFF2563EB),
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        isAmharic ? 'የቪዲዮ ትምህርቶች' : 'Video Lessons',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ],
                   ),
                   InkWell(
                     onTap: () {
@@ -1184,134 +1203,288 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
 
-          // 2. Large, Beautiful Grade Selection Tabs (Enlarged and styled as requested)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-              child: Row(
-                children: [9, 10, 11, 12].map((g) {
-                  final int activeG = _selectedGradeForVideosTab ?? _selectedGradeForLibraryTab;
-                  final bool isSelected = activeG == g;
-                  Color gColor;
-                  switch (g) {
-                    case 9:
-                      gColor = const Color(0xFF2563EB);
-                      break;
-                    case 10:
-                      gColor = const Color(0xFF059669);
-                      break;
-                    case 11:
-                      gColor = const Color(0xFFEA580C);
-                      break;
-                    case 12:
-                      gColor = const Color(0xFF7C3AED);
-                      break;
-                    default:
-                      gColor = const Color(0xFF0284C7);
-                  }
-
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedGradeForVideosTab = g;
-                          });
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            gradient: isSelected
-                                ? LinearGradient(
-                                    colors: [gColor, gColor.withValues(alpha: 0.85)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : null,
-                            color: isSelected
-                                ? null
-                                : (isLight ? Colors.white : const Color(0xFF1E293B)),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected
-                                  ? gColor
-                                  : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
-                              width: isSelected ? 1.8 : 1.2,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: gColor.withValues(alpha: 0.4),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: isLight ? 0.03 : 0.15),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '$g',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : (isLight ? const Color(0xFF0F172A) : Colors.white),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                isAmharic ? 'ክፍል $g' : 'Grade $g',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  color: isSelected
-                                      ? Colors.white.withValues(alpha: 0.95)
-                                      : (isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-
-          // 3. Clean Vertical List of 16:9 Subject Cover Cards for Active Grade
+          // 2. GRADE 9 TITLE & ORDERED SUBJECTS SYSTEM (No uppercase grade select bar)
           SliverToBoxAdapter(
             child: Builder(
               builder: (context) {
-                final int activeGrade = _selectedGradeForVideosTab ?? _selectedGradeForLibraryTab;
-                final subjects = _getSubjectCardList(activeGrade, isAmharic);
+                final int activeGrade = _selectedGradeForVideosTab ?? 9;
+                final grade9Subjects = _getSubjectCardList(9, isAmharic);
+                final bool showAllG9 = _showAllGrade9Videos;
+                final displayedG9 = showAllG9 ? grade9Subjects : grade9Subjects.take(4).toList();
+                final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(
-                    children: subjects.map((sub) {
-                      return _buildSubjectCoverCard(
-                        subject: sub,
-                        grade: activeGrade,
-                        isLight: isLight,
-                        isAmharic: isAmharic,
-                        textColor: textColor,
-                        subColor: subColor,
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Grade 9 Title Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              isAmharic ? '9ኛ ክፍል' : 'GRADE 9',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isAmharic ? 'የ9ኛ ክፍል የትምህርት አይነቶች' : 'Grade 9 Curriculum Subjects',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                                color: textColor,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${grade9Subjects.length} ${isAmharic ? "የትምህርት አይነቶች" : "Subjects"}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: subColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Grade 9 Ordered Subject Cards (with 15% side margins on cover)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Column(
+                        children: displayedG9.map((sub) {
+                          return _buildSubjectCoverCard(
+                            subject: sub,
+                            grade: 9,
+                            isLight: isLight,
+                            isAmharic: isAmharic,
+                            textColor: textColor,
+                            subColor: subColor,
+                          );
+                        }).toList(),
+                      ),
+                    ),
+
+                    // See All / Collapse Button for Grade 9
+                    if (grade9Subjects.length > 4)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                        child: InkWell(
+                          onTap: () {
+                            setState(() {
+                              _showAllGrade9Videos = !_showAllGrade9Videos;
+                            });
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB).withValues(alpha: isLight ? 0.08 : 0.18),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  showAllG9
+                                      ? (isAmharic ? 'አሳጥር (ያነሱ አሳይ)' : 'Show Less')
+                                      : (isAmharic
+                                          ? 'ሁሉንም የ9ኛ ክፍል ትምህርቶች እይ (See All ${grade9Subjects.length})'
+                                          : 'See All Grade 9 Subjects (${grade9Subjects.length})'),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF2563EB),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  showAllG9
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  color: const Color(0xFF2563EB),
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Divider before continuing grades
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Divider(
+                        color: borderColor,
+                        thickness: 1,
+                      ),
+                    ),
+
+                    // 3. GRADE 10, 11, 12 CONTINUING IN ORDER BELOW
+                    ...[10, 11, 12].map((g) {
+                      final gradeSubjects = _getSubjectCardList(g, isAmharic);
+                      final bool isExpanded = _expandedGradeSections[g] ?? false;
+                      final displayedSubjects = isExpanded ? gradeSubjects : gradeSubjects.take(3).toList();
+
+                      Color gBadgeColor;
+                      switch (g) {
+                        case 10:
+                          gBadgeColor = const Color(0xFF059669);
+                          break;
+                        case 11:
+                          gBadgeColor = const Color(0xFFEA580C);
+                          break;
+                        default:
+                          gBadgeColor = const Color(0xFF7C3AED);
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Grade Section Header
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                                  decoration: BoxDecoration(
+                                    color: gBadgeColor,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    isAmharic ? '$gኛ ክፍል' : 'GRADE $g',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    isAmharic ? 'የ$gኛ ክፍል የትምህርት አይነቶች' : 'Grade $g Curriculum Subjects',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: textColor,
+                                      letterSpacing: -0.3,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${gradeSubjects.length} ${isAmharic ? "የትምህርት አይነቶች" : "Subjects"}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: subColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // Grade Subjects Cards
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              children: displayedSubjects.map((sub) {
+                                return _buildSubjectCoverCard(
+                                  subject: sub,
+                                  grade: g,
+                                  isLight: isLight,
+                                  isAmharic: isAmharic,
+                                  textColor: textColor,
+                                  subColor: subColor,
+                                );
+                              }).toList(),
+                            ),
+                          ),
+
+                          // See All for this Grade
+                          if (gradeSubjects.length > 3)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
+                              child: InkWell(
+                                onTap: () {
+                                  setState(() {
+                                    _expandedGradeSections[g] = !isExpanded;
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(vertical: 11),
+                                  decoration: BoxDecoration(
+                                    color: gBadgeColor.withValues(alpha: isLight ? 0.08 : 0.18),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: gBadgeColor.withValues(alpha: 0.3),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        isExpanded
+                                            ? (isAmharic ? 'አሳጥር (ያነሱ አሳይ)' : 'Show Less')
+                                            : (isAmharic
+                                                ? 'ሁሉንም የ$gኛ ክፍል ትምህርቶች እይ (See All ${gradeSubjects.length})'
+                                                : 'See All Grade $g Subjects (${gradeSubjects.length})'),
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: gBadgeColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        isExpanded
+                                            ? Icons.keyboard_arrow_up_rounded
+                                            : Icons.keyboard_arrow_down_rounded,
+                                        color: gBadgeColor,
+                                        size: 18,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                            child: Divider(
+                              color: borderColor,
+                              thickness: 0.8,
+                            ),
+                          ),
+                        ],
                       );
-                    }).toList(),
-                  ),
+                    }),
+                  ],
                 );
               },
             ),
@@ -1498,55 +1671,61 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. PURE 16:9 SUBJECT COVER BANNER (Zero Inner Shadow)
+          // 1. PURE 16:9 SUBJECT COVER BANNER (Decreased by 15% on sides with elegant margins)
           GestureDetector(
             onTap: () => _openSubjectUnits(subjectId, subjectColor, grade),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  coverUrl.isNotEmpty
-                      ? Image.network(
-                          coverUrl,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildOfflineSubjectCoverArt(
-                            title: title,
-                            subjectColor: subjectColor,
-                            grade: grade,
-                            isAm: isAmharic,
-                          ),
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return _buildOfflineSubjectCoverArt(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      coverUrl.isNotEmpty && coverUrl.startsWith('http')
+                          ? Image.network(
+                              coverUrl,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _buildOfflineSubjectCoverArt(
+                                title: title,
+                                subjectColor: subjectColor,
+                                grade: grade,
+                                isAm: isAmharic,
+                              ),
+                              loadingBuilder: (context, child, progress) {
+                                if (progress == null) return child;
+                                return _buildLoadingCoverArt(
+                                  title: title,
+                                  subjectColor: subjectColor,
+                                  grade: grade,
+                                  isAm: isAmharic,
+                                );
+                              },
+                            )
+                          : _buildOfflineSubjectCoverArt(
                               title: title,
                               subjectColor: subjectColor,
                               grade: grade,
                               isAm: isAmharic,
-                            );
-                          },
-                        )
-                      : _buildOfflineSubjectCoverArt(
-                          title: title,
-                          subjectColor: subjectColor,
-                          grade: grade,
-                          isAm: isAmharic,
-                        ),
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: _buildFavoriteIconWidget('subject_${grade}_$subjectId'),
+                            ),
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: _buildFavoriteIconWidget('subject_${grade}_$subjectId'),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
 
-          // 2. Clean Subject Details & Prominent Continue Button
+          // 2. Clean Subject Details & Beautiful Continue Button
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1628,51 +1807,71 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         side: BorderSide(
                           color: isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _openSubjectLessons(subjectId, title, grade),
-                        icon: const Icon(
-                          Icons.play_circle_fill_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                        label: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                isAmharic ? 'ቀጥል (ወደ ቪዲዮዎች)' : 'Continue',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                              size: 15,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              subjectColor,
+                              subjectColor.withValues(alpha: 0.82),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: subjectColor.withValues(alpha: 0.38),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: subjectColor,
-                          foregroundColor: Colors.white,
-                          elevation: 2,
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () => _openSubjectLessons(subjectId, title, grade),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.play_circle_fill_rounded,
+                                    color: Colors.white,
+                                    size: 19,
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      isAmharic ? 'ቀጥል (ወደ ቪዲዮዎች)' : 'Continue',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.2,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -1683,6 +1882,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingCoverArt({
+    required String title,
+    required Color subjectColor,
+    required int grade,
+    required bool isAm,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            subjectColor.withValues(alpha: 0.85),
+            const Color(0xFF0F172A),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isAm ? 'ከቨር በመጫን ላይ...' : 'Loading Cover...',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2522,16 +2765,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         SubscriptionService.isGradeUnlockedSync(video.grade, subject: video.subject);
 
     if (!isUnlocked) {
-      LockedUnitPaywallDialog.show(
+      AccountUpgradeDialog.show(
         context,
-        grade: video.grade,
-        subject: video.subject,
-        unitNumber: video.unitNumber,
         isDarkMode: !widget.isDarkMode,
         languageCode: widget.languageCode,
-        onUnlocked: () {
-          if (mounted) setState(() {});
-        },
+        initialGrade: video.grade,
       );
       return;
     }
@@ -3729,14 +3967,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           highlightColor: Colors.transparent,
           onTap: () {
             if (!isUnlocked) {
-              LockedUnitPaywallDialog.show(
+              AccountUpgradeDialog.show(
                 context,
-                grade: video.grade,
-                subject: video.subject,
-                unitNumber: video.unitNumber,
                 isDarkMode: widget.isDarkMode,
                 languageCode: widget.languageCode,
-                onUnlocked: () {
+                initialGrade: video.grade,
+                onSuccess: () {
                   if (mounted) setState(() {});
                 },
               );
@@ -8399,16 +8635,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
 
   Future<void> _downloadVideoLesson(bool isUnlocked) async {
     if (!isUnlocked) {
-      LockedUnitPaywallDialog.show(
+      AccountUpgradeDialog.show(
         context,
-        grade: widget.video.grade,
-        subject: widget.video.subject,
-        unitNumber: widget.video.unitNumber,
         isDarkMode: !widget.isLight,
         languageCode: widget.isAmharic ? 'am' : 'en',
-        onUnlocked: () {
-          if (mounted) setState(() {});
-        },
+        initialGrade: widget.video.grade,
       );
       return;
     }
@@ -8508,16 +8739,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
           GestureDetector(
             onTap: () {
               if (!isUnlocked) {
-                LockedUnitPaywallDialog.show(
+                AccountUpgradeDialog.show(
                   context,
-                  grade: widget.video.grade,
-                  subject: widget.video.subject,
-                  unitNumber: widget.video.unitNumber,
                   isDarkMode: !widget.isLight,
                   languageCode: widget.isAmharic ? 'am' : 'en',
-                  onUnlocked: () {
-                    if (mounted) setState(() {});
-                  },
+                  initialGrade: widget.video.grade,
                 );
               } else {
                 _playVideo();
@@ -8699,16 +8925,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                       child: ElevatedButton.icon(
                         onPressed: () {
                           if (!isUnlocked) {
-                            LockedUnitPaywallDialog.show(
+                            AccountUpgradeDialog.show(
                               context,
-                              grade: widget.video.grade,
-                              subject: widget.video.subject,
-                              unitNumber: widget.video.unitNumber,
                               isDarkMode: !widget.isLight,
                               languageCode: widget.isAmharic ? 'am' : 'en',
-                              onUnlocked: () {
-                                if (mounted) setState(() {});
-                              },
+                              initialGrade: widget.video.grade,
                             );
                           } else {
                             _playVideo();
@@ -8921,16 +9142,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                       child: ElevatedButton.icon(
                                         onPressed: () {
                                           if (!isUnlocked) {
-                                            LockedUnitPaywallDialog.show(
+                                            AccountUpgradeDialog.show(
                                               context,
-                                              grade: widget.video.grade,
-                                              subject: widget.video.subject,
-                                              unitNumber: widget.video.unitNumber,
                                               isDarkMode: !widget.isLight,
                                               languageCode: widget.isAmharic ? 'am' : 'en',
-                                              onUnlocked: () {
-                                                if (mounted) setState(() {});
-                                              },
+                                              initialGrade: widget.video.grade,
                                             );
                                             return;
                                           }
@@ -8965,16 +9181,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                     ElevatedButton.icon(
                                       onPressed: () async {
                                         if (!isUnlocked) {
-                                          LockedUnitPaywallDialog.show(
+                                          AccountUpgradeDialog.show(
                                             context,
-                                            grade: widget.video.grade,
-                                            subject: widget.video.subject,
-                                            unitNumber: widget.video.unitNumber,
                                             isDarkMode: !widget.isLight,
                                             languageCode: widget.isAmharic ? 'am' : 'en',
-                                            onUnlocked: () {
-                                              if (mounted) setState(() {});
-                                            },
+                                            initialGrade: widget.video.grade,
                                           );
                                           return;
                                         }
@@ -9208,16 +9419,11 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                   child: ElevatedButton.icon(
                                     onPressed: () {
                                       if (!isUnlocked) {
-                                        LockedUnitPaywallDialog.show(
+                                        AccountUpgradeDialog.show(
                                           context,
-                                          grade: widget.video.grade,
-                                          subject: widget.video.subject,
-                                          unitNumber: widget.video.unitNumber,
                                           isDarkMode: !widget.isLight,
                                           languageCode: widget.isAmharic ? 'am' : 'en',
-                                          onUnlocked: () {
-                                            if (mounted) setState(() {});
-                                          },
+                                          initialGrade: widget.video.grade,
                                         );
                                         return;
                                       }

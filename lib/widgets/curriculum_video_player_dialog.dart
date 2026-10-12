@@ -7,7 +7,7 @@ import '../models/video_model.dart';
 import '../services/analytics_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
-import 'locked_unit_paywall_dialog.dart';
+import 'account_upgrade_dialog.dart';
 import 'embedded_video_player.dart';
 
 class CurriculumVideoPlayerDialog extends StatefulWidget {
@@ -111,13 +111,11 @@ class _CurriculumVideoPlayerDialogState extends State<CurriculumVideoPlayerDialo
 
   void _handleUpgradeRedirection() {
     Navigator.of(context).pop();
-    LockedUnitPaywallDialog.show(
+    AccountUpgradeDialog.show(
       context,
-      grade: widget.video.grade,
-      subject: widget.video.subject,
-      unitNumber: widget.video.unitNumber,
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
+      initialGrade: widget.video.grade,
     );
   }
 

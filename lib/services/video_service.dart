@@ -284,11 +284,22 @@ class VideoService {
               covers[normSubj] = coverUrl;
             }
           }
+          // Catch and persist cover images in local cache once online, displaying offline at any time!
+          await OfflineManager.cacheSubjectCovers(grade, covers);
         }
       } catch (e) {
         debugPrint('[VideoService] fetchSubjectCoverUrls notice: $e');
       }
     }
+
+    // When offline or if online fetch didn't return some covers, read from cached covers
+    final cached = await OfflineManager.getCachedSubjectCovers(grade);
+    for (final entry in cached.entries) {
+      if (entry.value.isNotEmpty && (covers[entry.key] == null || covers[entry.key]!.isEmpty)) {
+        covers[entry.key] = entry.value;
+      }
+    }
+
     return covers;
   }
 

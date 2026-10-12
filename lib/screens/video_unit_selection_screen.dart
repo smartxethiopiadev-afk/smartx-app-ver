@@ -3,8 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../data/curriculum_units.dart';
 import '../models/video_model.dart';
 import '../services/subscription_service.dart';
+import '../services/short_note_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../widgets/quiz_selection_dialogs.dart';
 import 'video_lesson_screen.dart';
+import 'pdf_viewer_screen.dart';
+import 'quiz_screen.dart';
 
 class VideoUnitSelectionScreen extends StatefulWidget {
   final int grade;
@@ -82,7 +86,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     });
   }
 
-  void _onUnitTap({
+  void _onVideoTap({
     required int unitNumber,
     required String unitTitle,
   }) {
@@ -128,6 +132,43 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     }
   }
 
+  void _openShortNote(int unitNumber, String unitTitle) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PdfViewerScreen(
+          pdfUrl: '',
+          title: '${widget.subject} - Unit $unitNumber Short Note',
+          subject: widget.subject,
+          grade: widget.grade,
+          unitNumber: unitNumber,
+        ),
+      ),
+    );
+  }
+
+  void _openQuiz(int unitNumber, String unitTitle) {
+    QuizSelectionDialogs.showModeSelectionModal(
+      context: context,
+      grade: widget.grade,
+      subject: widget.subject,
+      unitNumber: unitNumber,
+      unitTitle: unitTitle,
+      onModeChosen: (mode) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => QuizScreen(
+              grade: widget.grade,
+              subject: widget.subject,
+              unit: unitNumber,
+              mode: mode,
+              initialQuestionType: 'all',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isEn = widget.languageCode == 'en';
@@ -143,8 +184,6 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
         isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     final units = _getUnits();
-    final String subjectCoverUrl =
-        VideoModel.defaultCoverForSubject(widget.subject);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -165,14 +204,14 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                   : '${widget.grade}ኛ ክፍል • ${widget.subject}',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 color: textColor,
               ),
             ),
             Text(
               isEn
-                  ? 'Tap any 16:9 cover banner or Continue to open Video Parts'
-                  : 'የቪዲዮ ክፍሎችን ለመክፈት 16:9 ከቨሩን ወይም ቀጥል የሚለውን ይጫኑ',
+                  ? 'Units & curriculum study options'
+                  : 'ምዕራፎች፣ ቪዲዮዎች፣ አጫጭር ማስታወሻዎች እና ጥያቄዎች',
               style: TextStyle(
                 fontSize: 11.5,
                 color: subColor,
@@ -185,7 +224,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
       body: SafeArea(
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           children: [
             ...units.asMap().entries.map((entry) {
               final int index = entry.key;
@@ -209,142 +248,82 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                   );
 
               return Container(
-                margin: const EdgeInsets.only(bottom: 18),
+                margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: !isUnlocked
-                        ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
+                        ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
                         : borderColor,
                     width: 1.2,
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 1. PURE 16:9 FULL COVER THUMBNAIL (NO INNER SHADOW OR GRADIENT)
-                    GestureDetector(
-                      onTap: () => _onUnitTap(
-                        unitNumber: unitNumber,
-                        unitTitle: unitTitle,
-                      ),
-                      child: AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: subjectCoverUrl.isNotEmpty
-                            ? Image.network(
-                                subjectCoverUrl,
-                                width: double.infinity,
-                                height: double.infinity,
-                                fit: BoxFit.cover,
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return Container(
-                                    color: widget.subjectColor.withValues(alpha: 0.15),
-                                    alignment: Alignment.center,
-                                    child: const CircularProgressIndicator(strokeWidth: 2.2),
-                                  );
-                                },
-                                errorBuilder: (_, __, ___) => Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [widget.subjectColor, widget.subjectColor.withValues(alpha: 0.8)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.school_rounded, color: Colors.white, size: 36),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        '${widget.subject} • Unit $unitNumber',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            : Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [widget.subjectColor, widget.subjectColor.withValues(alpha: 0.8)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.school_rounded, color: Colors.white, size: 36),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${widget.subject} • Unit $unitNumber',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                      ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isLight ? 0.03 : 0.2),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
-
-                    // 2. Clean Unit Footer + Continue Button
-                    Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header Row: Unit Number badge, Access status, and Unit number
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: widget.subjectColor
-                                      .withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  isEn ? 'Unit $unitNumber' : 'ምዕራፍ $unitNumber',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: widget.subjectColor,
-                                  ),
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: widget.subjectColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isEn ? 'Unit $unitNumber' : 'ምዕራፍ $unitNumber',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: widget.subjectColor,
                               ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isUnitFree
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.14)
+                                  : (isUnlocked
+                                      ? const Color(0xFF0084FF).withValues(alpha: 0.14)
+                                      : const Color(0xFFF59E0B).withValues(alpha: 0.14)),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isUnitFree
+                                      ? Icons.check_circle_rounded
+                                      : (isUnlocked
+                                          ? Icons.lock_open_rounded
+                                          : Icons.lock_rounded),
+                                  size: 12,
                                   color: isUnitFree
                                       ? const Color(0xFF10B981)
-                                          .withValues(alpha: 0.14)
                                       : (isUnlocked
                                           ? const Color(0xFF0084FF)
-                                              .withValues(alpha: 0.14)
-                                          : const Color(0xFFF59E0B)
-                                              .withValues(alpha: 0.14)),
-                                  borderRadius: BorderRadius.circular(6),
+                                          : const Color(0xFFD97706)),
                                 ),
-                                child: Text(
+                                const SizedBox(width: 4),
+                                Text(
                                   isUnitFree
                                       ? (isEn ? 'FREE' : 'ነጻ')
                                       : (isUnlocked
@@ -360,64 +339,192 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                                             : const Color(0xFFD97706)),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            unitTitle,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w900,
-                              color: textColor,
+                              ],
                             ),
                           ),
-                          if (unitDesc.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              unitDesc,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: subColor,
-                                height: 1.35,
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Unit Title
+                      Text(
+                        unitTitle,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+
+                      if (unitDesc.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          unitDesc,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: subColor,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+
+                      // Beautiful Action Buttons: Video Lessons + Short Note + Quiz
+                      Row(
+                        children: [
+                          // 1. Video Lessons Button (Primary with Gradient)
+                          Expanded(
+                            flex: 3,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: !isUnlocked
+                                      ? [
+                                          const Color(0xFFD97706),
+                                          const Color(0xFFB45309),
+                                        ]
+                                      : [
+                                          widget.subjectColor,
+                                          widget.subjectColor.withValues(alpha: 0.82),
+                                        ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (!isUnlocked
+                                            ? const Color(0xFFD97706)
+                                            : widget.subjectColor)
+                                        .withValues(alpha: 0.35),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () => _onUnitTap(
-                                unitNumber: unitNumber,
-                                unitTitle: unitTitle,
-                              ),
-                              icon: Icon(
-                                !isUnlocked
-                                    ? Icons.lock_open_rounded
-                                    : Icons.play_circle_fill_rounded,
-                                size: 19,
-                              ),
-                              label: Text(
-                                !isUnlocked
-                                    ? (isEn ? 'Unlock Unit' : 'ምዕራፉን ይክፈቱ')
-                                    : (isEn
-                                        ? 'Continue to Video Parts'
-                                        : 'ወደ ቪዲዮ ክፍሎች ቀጥል (Continue)'),
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () => _onVideoTap(
+                                    unitNumber: unitNumber,
+                                    unitTitle: unitTitle,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                      horizontal: 10,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          !isUnlocked
+                                              ? Icons.lock_open_rounded
+                                              : Icons.play_circle_fill_rounded,
+                                          size: 17,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            !isUnlocked
+                                                ? (isEn ? 'Unlock' : 'ክፈት')
+                                                : (isEn ? 'Videos' : 'ቪዲዮዎች'),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: !isUnlocked
-                                    ? const Color(0xFFD97706)
-                                    : widget.subjectColor,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // 2. Short Note Button
+                          Expanded(
+                            flex: 3,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openShortNote(unitNumber, unitTitle),
+                              icon: const Icon(
+                                Icons.description_rounded,
+                                size: 16,
+                                color: Color(0xFF2563EB),
+                              ),
+                              label: Text(
+                                isEn ? 'Short Note' : 'ማስታወሻ',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF2563EB),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: const Color(0xFF2563EB).withValues(alpha: 0.4),
+                                  width: 1.2,
+                                ),
+                                backgroundColor: const Color(0xFF2563EB).withValues(
+                                  alpha: isLight ? 0.06 : 0.12,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // 3. Quiz Button
+                          Expanded(
+                            flex: 2,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _openQuiz(unitNumber, unitTitle),
+                              icon: const Icon(
+                                Icons.quiz_rounded,
+                                size: 16,
+                                color: Color(0xFF10B981),
+                              ),
+                              label: Text(
+                                isEn ? 'Quiz' : 'ጥያቄ',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF10B981),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                  width: 1.2,
+                                ),
+                                backgroundColor: const Color(0xFF10B981).withValues(
+                                  alpha: isLight ? 0.06 : 0.12,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 8,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -426,8 +533,8 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             }),
