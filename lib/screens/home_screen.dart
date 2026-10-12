@@ -43,6 +43,7 @@ import '../services/contact_service.dart';
 import '../services/short_note_service.dart';
 import '../services/quiz_service.dart';
 import '../models/question_model.dart';
+import '../widgets/video_courses_catalog_tab.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -1110,8 +1111,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  /// Modern Academic Videos Tab with sequential Grade 9, 10, 11, 12 feeds
+  /// Pixel-Perfect Video Courses Tab matching the uploaded screenshot 100%
   Widget _buildModernVideosScreenTab(bool isLight) {
+    return VideoCoursesCatalogTab(
+      isLight: isLight,
+      languageCode: widget.languageCode,
+      onOpenCourse: (grade, subject, title) {
+        _openSubjectUnits(subject, _getSubjectColor(subject), grade);
+      },
+    );
+  }
+
+  /// Old video tab preserved as private unused method
+  Widget _buildOldVideosScreenTab(bool isLight) {
     final bool isAmharic = widget.languageCode == 'am';
     final Color textColor =
         isLight ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
