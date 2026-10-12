@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../services/video_service.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/home_screen.dart';
 import '../models/video_model.dart';
@@ -81,25 +79,12 @@ class LockedUnitPaywallDialog extends StatefulWidget {
 }
 
 class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
-  String? _telegramUrl;
   bool _isLiked = false;
   int _likesCount = 248;
 
   @override
   void initState() {
     super.initState();
-    _fetchTelegramAdmin();
-  }
-
-  Future<void> _fetchTelegramAdmin() async {
-    try {
-      final data = await VideoService.fetchPricePlanInfo();
-      if (mounted && (data['telegram_url'] as String).isNotEmpty) {
-        setState(() {
-          _telegramUrl = data['telegram_url'] as String;
-        });
-      }
-    } catch (_) {}
   }
 
   // 1. Action: Direct to Account Page Verify and Upgrade Login
@@ -143,23 +128,6 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
       isDarkMode: widget.isDarkMode,
       onPackageUnlocked: widget.onUnlocked,
     );
-  }
-
-  Future<void> _launchTelegramLink(String urlStr) async {
-    final uri = Uri.parse(urlStr);
-    bool launched = false;
-    try {
-      if (await canLaunchUrl(uri)) {
-        launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
-      if (!launched) {
-        launched = await launchUrl(uri);
-      }
-    } catch (_) {
-      try {
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      } catch (_) {}
-    }
   }
 
   @override
