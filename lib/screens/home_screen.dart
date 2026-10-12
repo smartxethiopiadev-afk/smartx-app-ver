@@ -124,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<VideoModel> _howToStartVideos = [];
   List<VideoModel> _motivationVideos = [];
   bool _isLoadingHomeVideos = false;
+  String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
   int? _selectedGradeForVideosTab;
   int _selectedUnitForVideosTab = 0; // 0 for All Units, 1, 2, 3...
@@ -4407,6 +4408,126 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  Widget _buildLibraryModeSelector(bool isLight, bool isAmharic, Color subColor) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          width: 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'qa';
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _libraryMode == 'qa'
+                      ? (isLight ? Colors.white : const Color(0xFF0284C7))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: _libraryMode == 'qa'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.quiz_rounded,
+                      size: 16,
+                      color: _libraryMode == 'qa'
+                          ? (isLight ? const Color(0xFF0284C7) : Colors.white)
+                          : subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isAmharic ? 'ጥያቄ እና መልስ' : 'Q&A Quizzes',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _libraryMode == 'qa'
+                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
+                            : subColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'notes';
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _libraryMode == 'notes'
+                      ? (isLight ? Colors.white : const Color(0xFF10B981))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: _libraryMode == 'notes'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 16,
+                      color: _libraryMode == 'notes'
+                          ? (isLight ? const Color(0xFF10B981) : Colors.white)
+                          : subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isAmharic ? 'አጭር ማስታወሻ' : 'Short Notes',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _libraryMode == 'notes'
+                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
+                            : subColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLibraryScreenTab(bool isLight) {
     final bool isAmharic = widget.languageCode == 'am';
     final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
@@ -4570,8 +4691,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         const SizedBox(height: 2),
                         Text(
                           isAmharic
-                              ? 'በይነተገናኝ የክፍል ፈተናዎች እና የጥያቄ ባንኮች'
-                              : 'Interactive practice quizzes & exam banks',
+                              ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች እና ፈተናዎች'
+                              : 'Curriculum short notes & practice quizzes',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -4587,9 +4708,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
             // Grade Selector
             _buildUnifiedSegmentedGradeSelectorForLibrary(isLight),
+            const SizedBox(height: 14.0),
+
+            // Mode Selector: Q&A Quizzes vs Short Notes (Matches Screenshot 3)
+            _buildLibraryModeSelector(isLight, isAmharic, subColor),
             const SizedBox(height: 18.0),
 
-            // Subject Cards Grid (Interactive Quizzes)
+            // Subject Cards Grid
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -4627,7 +4752,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   gradeColor: getGradeColor(_selectedGradeForLibraryTab),
                   languageCode: widget.languageCode,
                   grade: _selectedGradeForLibraryTab,
-                  btnText: isAmharic ? 'ፈተና ጀምር' : 'START QUIZ',
+                  btnText: _libraryMode == 'notes'
+                      ? (isAmharic ? 'ማስታወሻ አንብብ' : 'SHORT NOTES')
+                      : (isAmharic ? 'ፈተና ጀምር' : 'START QUIZ'),
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -4642,7 +4769,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           languageCode: widget.languageCode,
                           onToggleTheme: widget.onToggleTheme,
                           onToggleLanguage: widget.onToggleLanguage,
-                          isShortNotesMode: false,
+                          isShortNotesMode: _libraryMode == 'notes',
                         ),
                       ),
                     );
@@ -6031,8 +6158,225 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     // Log Grade Selection Screen View
     logScreen('GradeSelectionScreen');
 
-    // Directly open Interactive Quizzes for this grade as requested
-    _openSubjectsForGrade(grade, isShortNotes: false);
+    _showGradeModeSelectionSheet(grade);
+  }
+
+  void _showGradeModeSelectionSheet(int grade) {
+    final bool isLight = !widget.isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
+    final Color bgColor = isLight ? Colors.white : const Color(0xFF1E293B);
+    final Color textPrimary = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color textSecondary = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 20,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Grab Handle
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Title
+              Text(
+                isAm ? 'ክፍል $grade - ምን ማጥናት ይፈልጋሉ?' : 'Grade $grade - What do you want to learn?',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+
+              // Subtitle
+              Text(
+                isAm
+                    ? 'እባክዎ የሚፈልጉትን የጥናት አይነት ይምረጡ።'
+                    : 'Select your preferred study mode below.',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Option 1: Interactive Quizzes
+              _buildStudyModeOption(
+                icon: Icons.quiz_rounded,
+                iconColor: const Color(0xFF0284C7),
+                iconBgColor: const Color(0xFFE0F2FE),
+                title: isAm ? 'በይነተገናኝ ፈተናዎች' : 'Interactive Quizzes',
+                subtitle: isAm
+                    ? 'የእያንዳንዱን ምዕራፍ ፈተናዎች ይለማመዱ እና ውጤትዎን ይከታተሉ።'
+                    : 'Practice unit-by-unit exam questions and track scores.',
+                isLight: isLight,
+                borderColor: borderColor,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _openSubjectsForGrade(grade, isShortNotes: false);
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Option 2: Short Notes
+              _buildStudyModeOption(
+                icon: Icons.menu_book_rounded,
+                iconColor: const Color(0xFF10B981),
+                iconBgColor: const Color(0xFFDCFCE7),
+                title: isAm ? 'አጫጭር ማስታወሻዎች' : 'Short Notes',
+                subtitle: isAm
+                    ? 'ፈጣን የማጠቃለያ ማስታወሻዎች፣ ፎርሙላዎች እና የምዕራፍ ማጠቃለያዎች።'
+                    : 'Quick revision guides, formulas, and unit summaries.',
+                isLight: isLight,
+                borderColor: borderColor,
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _openSubjectsForGrade(grade, isShortNotes: true);
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Option 3: Upgrade to Unlock Grade
+              _buildStudyModeOption(
+                icon: Icons.verified_rounded,
+                iconColor: Colors.white,
+                iconBgColor: const Color(0xFF0284C7),
+                title: isAm ? 'ክፍል $grade ሙሉ በሙሉ ክፈት' : 'Upgrade to Unlock Grade $grade',
+                subtitle: isAm
+                    ? 'ምዕራፍ 1 ነፃ ሙከራ ነው። ሙሉውን ስርዓተ-ትምህርት ለመክፈት ይንኩ።'
+                    : 'Unit 1 is free trial. Tap to unlock full curriculum.',
+                isLight: isLight,
+                borderColor: const Color(0xFF0284C7).withValues(alpha: 0.4),
+                titleColor: const Color(0xFF0284C7),
+                textPrimary: textPrimary,
+                textSecondary: textSecondary,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  AccountUpgradeDialog.show(
+                    context,
+                    isDarkMode: widget.isDarkMode,
+                    languageCode: widget.languageCode,
+                    initialGrade: grade,
+                    onSuccess: () => _loadProfileData(),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStudyModeOption({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBgColor,
+    required String title,
+    required String subtitle,
+    required bool isLight,
+    required Color borderColor,
+    required Color textPrimary,
+    required Color textSecondary,
+    Color? titleColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isLight ? Colors.white : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 1.2),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Center(
+                  child: Icon(icon, color: iconColor, size: 24),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: titleColor ?? textPrimary,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: textSecondary,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: titleColor ?? textSecondary,
+                size: 22,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
 

@@ -33,12 +33,14 @@ class SubjectSelectionScreen extends StatefulWidget {
 
 class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   late int _selectedGrade;
+  late String _libraryMode; // 'qa' or 'notes'
   String _selectedStream = 'all'; // 'all', 'natural', 'social' for Grades 11 and 12
 
   @override
   void initState() {
     super.initState();
     _selectedGrade = widget.grade;
+    _libraryMode = widget.isShortNotesMode ? 'notes' : 'qa';
     logScreen('SubjectListScreen');
   }
 
@@ -188,7 +190,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
           languageCode: appState.languageCode,
           onToggleTheme: appState.onToggleTheme,
           onToggleLanguage: appState.onToggleLanguage,
-          isShortNotesMode: false,
+          isShortNotesMode: _libraryMode == 'notes',
         ),
       ),
     );
@@ -259,6 +261,126 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   }
 
 
+
+  Widget _buildModeSelector(bool isLight, bool isAmharic, Color subColor) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          width: 1.0,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'qa';
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _libraryMode == 'qa'
+                      ? (isLight ? Colors.white : const Color(0xFF0284C7))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: _libraryMode == 'qa'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.quiz_rounded,
+                      size: 16,
+                      color: _libraryMode == 'qa'
+                          ? (isLight ? const Color(0xFF0284C7) : Colors.white)
+                          : subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isAmharic ? 'ጥያቄ እና መልስ' : 'Q&A Quizzes',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _libraryMode == 'qa'
+                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
+                            : subColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'notes';
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: _libraryMode == 'notes'
+                      ? (isLight ? Colors.white : const Color(0xFF10B981))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: _libraryMode == 'notes'
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 16,
+                      color: _libraryMode == 'notes'
+                          ? (isLight ? const Color(0xFF10B981) : Colors.white)
+                          : subColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isAmharic ? 'አጭር ማስታወሻ' : 'Short Notes',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: _libraryMode == 'notes'
+                            ? (isLight ? const Color(0xFF0F172A) : Colors.white)
+                            : subColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildStreamSelector(bool isLight, bool isAmharic, Color subColor) {
     return Container(
@@ -499,9 +621,9 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              isAmharic
-                                  ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ'
-                                  : 'Select subject for unit practice quizzes & exams',
+                              _libraryMode == 'notes'
+                                  ? (isAmharic ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች' : 'Curriculum short notes & revision summaries')
+                                  : (isAmharic ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ' : 'Select subject for unit practice quizzes & exams'),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
@@ -517,6 +639,10 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
 
                 // Unified Grade Selector
                 _buildUnifiedSegmentedGradeSelector(isLight, currentLang),
+                const SizedBox(height: 14.0),
+
+                // Mode Selector: Q&A Quizzes vs Short Notes
+                _buildModeSelector(isLight, isAmharic, subColor),
                 const SizedBox(height: 14.0),
 
                 // Stream Selector (Natural Science vs Social Science) for Grades 11 and 12
@@ -547,7 +673,9 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                       gradeColor: gradeColor,
                       languageCode: currentLang,
                       grade: _selectedGrade,
-                      btnText: isAmharic ? 'ፈተና ጀምር' : 'START QUIZ',
+                      btnText: _libraryMode == 'notes'
+                          ? (isAmharic ? 'ማስታወሻ አንብብ' : 'SHORT NOTES')
+                          : (isAmharic ? 'ፈተና ጀምር' : 'START QUIZ'),
                       onTap: () => _navigateToUnitSelectionScreen(subject, appState),
                     );
                   },

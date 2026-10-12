@@ -305,10 +305,40 @@ class VideoModel {
   static String defaultCoverForSubject(String subjectName) =>
       defaultSubjectCoverUrl(subjectName);
 
-  /// Returns empty string so the app displays the graceful loading/fallback cover system
-  /// instead of third-party sample stock images not available in the user's database.
+  /// Curated high-resolution 16:9 cover images per subject when database cover_image_url is not yet set
   static String defaultSubjectCoverUrl(String subjectName) {
-    return '';
+    final subjectLower = subjectName.toLowerCase();
+    if (subjectLower.contains('physics') || subjectLower.contains('ፊዚክስ')) {
+      return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('math') || subjectLower.contains('ሒሳብ')) {
+      return 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('chem') || subjectLower.contains('ኬሚስትሪ')) {
+      return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('bio') || subjectLower.contains('ባዮሎጂ')) {
+      return 'https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('eng') || subjectLower.contains('እንግሊዝኛ')) {
+      return 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('econ') || subjectLower.contains('ኢኮኖሚክስ')) {
+      return 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('geo') || subjectLower.contains('ጂኦግራፊ')) {
+      return 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('hist') || subjectLower.contains('ታሪክ')) {
+      return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('it') || subjectLower.contains('information') || subjectLower.contains('አይቲ')) {
+      return 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1200&auto=format&fit=crop&q=85';
+    }
+    if (subjectLower.contains('civic') || subjectLower.contains('ሥነ-ዜጋ') || subjectLower.contains('ሞራል')) {
+      return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
+    }
+    return 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=1200&auto=format&fit=crop&q=85';
   }
 }
 
