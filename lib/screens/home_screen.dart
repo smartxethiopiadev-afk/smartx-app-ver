@@ -38,6 +38,7 @@ import '../widgets/academic_progress_charts.dart';
 import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/register_student_dialog.dart';
 import '../services/contact_service.dart';
 import '../services/short_note_service.dart';
@@ -124,7 +125,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<VideoModel> _howToStartVideos = [];
   List<VideoModel> _motivationVideos = [];
   bool _isLoadingHomeVideos = false;
-  String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
   int? _selectedGradeForVideosTab;
   int _selectedUnitForVideosTab = 0; // 0 for All Units, 1, 2, 3...
@@ -2522,11 +2522,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         SubscriptionService.isGradeUnlockedSync(video.grade, subject: video.subject);
 
     if (!isUnlocked) {
-      AccountUpgradeDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
+        grade: video.grade,
+        subject: video.subject,
+        unitNumber: video.unitNumber,
         isDarkMode: !widget.isDarkMode,
         languageCode: widget.languageCode,
-        initialGrade: video.grade,
+        onUnlocked: () {
+          if (mounted) setState(() {});
+        },
       );
       return;
     }
@@ -3724,12 +3729,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           highlightColor: Colors.transparent,
           onTap: () {
             if (!isUnlocked) {
-              AccountUpgradeDialog.show(
+              LockedUnitPaywallDialog.show(
                 context,
+                grade: video.grade,
+                subject: video.subject,
+                unitNumber: video.unitNumber,
                 isDarkMode: widget.isDarkMode,
                 languageCode: widget.languageCode,
-                initialGrade: video.grade,
-                onSuccess: () {
+                onUnlocked: () {
                   if (mounted) setState(() {});
                 },
               );
@@ -8392,11 +8399,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
 
   Future<void> _downloadVideoLesson(bool isUnlocked) async {
     if (!isUnlocked) {
-      AccountUpgradeDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
+        grade: widget.video.grade,
+        subject: widget.video.subject,
+        unitNumber: widget.video.unitNumber,
         isDarkMode: !widget.isLight,
         languageCode: widget.isAmharic ? 'am' : 'en',
-        initialGrade: widget.video.grade,
+        onUnlocked: () {
+          if (mounted) setState(() {});
+        },
       );
       return;
     }
@@ -8496,11 +8508,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
           GestureDetector(
             onTap: () {
               if (!isUnlocked) {
-                AccountUpgradeDialog.show(
+                LockedUnitPaywallDialog.show(
                   context,
+                  grade: widget.video.grade,
+                  subject: widget.video.subject,
+                  unitNumber: widget.video.unitNumber,
                   isDarkMode: !widget.isLight,
                   languageCode: widget.isAmharic ? 'am' : 'en',
-                  initialGrade: widget.video.grade,
+                  onUnlocked: () {
+                    if (mounted) setState(() {});
+                  },
                 );
               } else {
                 _playVideo();
@@ -8682,11 +8699,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                       child: ElevatedButton.icon(
                         onPressed: () {
                           if (!isUnlocked) {
-                            AccountUpgradeDialog.show(
+                            LockedUnitPaywallDialog.show(
                               context,
+                              grade: widget.video.grade,
+                              subject: widget.video.subject,
+                              unitNumber: widget.video.unitNumber,
                               isDarkMode: !widget.isLight,
                               languageCode: widget.isAmharic ? 'am' : 'en',
-                              initialGrade: widget.video.grade,
+                              onUnlocked: () {
+                                if (mounted) setState(() {});
+                              },
                             );
                           } else {
                             _playVideo();
@@ -8899,11 +8921,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                       child: ElevatedButton.icon(
                                         onPressed: () {
                                           if (!isUnlocked) {
-                                            AccountUpgradeDialog.show(
+                                            LockedUnitPaywallDialog.show(
                                               context,
+                                              grade: widget.video.grade,
+                                              subject: widget.video.subject,
+                                              unitNumber: widget.video.unitNumber,
                                               isDarkMode: !widget.isLight,
                                               languageCode: widget.isAmharic ? 'am' : 'en',
-                                              initialGrade: widget.video.grade,
+                                              onUnlocked: () {
+                                                if (mounted) setState(() {});
+                                              },
                                             );
                                             return;
                                           }
@@ -8938,11 +8965,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                     ElevatedButton.icon(
                                       onPressed: () async {
                                         if (!isUnlocked) {
-                                          AccountUpgradeDialog.show(
+                                          LockedUnitPaywallDialog.show(
                                             context,
+                                            grade: widget.video.grade,
+                                            subject: widget.video.subject,
+                                            unitNumber: widget.video.unitNumber,
                                             isDarkMode: !widget.isLight,
                                             languageCode: widget.isAmharic ? 'am' : 'en',
-                                            initialGrade: widget.video.grade,
+                                            onUnlocked: () {
+                                              if (mounted) setState(() {});
+                                            },
                                           );
                                           return;
                                         }
@@ -9176,11 +9208,16 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                                   child: ElevatedButton.icon(
                                     onPressed: () {
                                       if (!isUnlocked) {
-                                        AccountUpgradeDialog.show(
+                                        LockedUnitPaywallDialog.show(
                                           context,
+                                          grade: widget.video.grade,
+                                          subject: widget.video.subject,
+                                          unitNumber: widget.video.unitNumber,
                                           isDarkMode: !widget.isLight,
                                           languageCode: widget.isAmharic ? 'am' : 'en',
-                                          initialGrade: widget.video.grade,
+                                          onUnlocked: () {
+                                            if (mounted) setState(() {});
+                                          },
                                         );
                                         return;
                                       }

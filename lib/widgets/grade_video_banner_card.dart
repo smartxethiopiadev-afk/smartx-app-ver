@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
-import '../widgets/account_upgrade_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import '../screens/how_to_start_screen.dart';
 
 /// 16:9 Editorial Banner Video Card for Grade Curriculum Lessons (Chemistry, Physics, etc.)
@@ -100,11 +100,13 @@ class _GradeVideoBannerCardState extends State<GradeVideoBannerCard> {
         SubscriptionService.isGradeUnlockedSync(widget.video.grade, subject: widget.video.subject);
 
     if (!isUnlocked) {
-      AccountUpgradeDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
+        grade: widget.video.grade,
+        subject: widget.video.subject,
+        unitNumber: widget.video.unitNumber,
         isDarkMode: widget.isDarkMode,
         languageCode: widget.languageCode,
-        initialGrade: widget.video.grade,
       );
       return;
     }

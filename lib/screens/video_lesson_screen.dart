@@ -10,7 +10,7 @@ import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
-import '../widgets/account_upgrade_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
 
 class VideoLessonScreen extends StatefulWidget {
@@ -317,13 +317,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         );
   }
 
-  void _handleUpgradeRedirection() {
-    AccountUpgradeDialog.show(
+  void _handleUpgradeRedirection([VideoModel? video]) {
+    final v = video ?? _currentVideo;
+    final int unitNum = v?.unitNumber ?? widget.unitNumber;
+    LockedUnitPaywallDialog.show(
       context,
+      grade: widget.grade,
+      subject: widget.subject,
+      unitNumber: unitNum,
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
-      initialGrade: widget.grade,
-      onSuccess: () {
+      onUnlocked: () {
         if (mounted) setState(() {});
       },
     );
@@ -334,7 +338,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     bool autoPlay = true,
   }) async {
     if (!_isVideoUnlocked(video)) {
-      _handleUpgradeRedirection();
+      _handleUpgradeRedirection(video);
       return;
     }
 

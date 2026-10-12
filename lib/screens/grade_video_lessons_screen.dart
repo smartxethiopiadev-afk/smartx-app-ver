@@ -8,7 +8,7 @@ import '../services/download_service.dart';
 import '../services/video_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
-import '../widgets/account_upgrade_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import 'video_lesson_screen.dart';
 
 class GradeVideoLessonsScreen extends StatefulWidget {
@@ -215,11 +215,16 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
         SubscriptionService.isGradeUnlockedSync(widget.grade, subject: video.subject);
 
     if (!isUnlocked) {
-      AccountUpgradeDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
+        grade: widget.grade,
+        subject: video.subject,
+        unitNumber: video.unitNumber,
         isDarkMode: widget.isDarkMode,
         languageCode: widget.languageCode,
-        initialGrade: widget.grade,
+        onUnlocked: () {
+          if (mounted) setState(() {});
+        },
       );
       return;
     }
