@@ -389,6 +389,12 @@ class SubscriptionService {
     return isGradeUnlocked(grade, subject: subject);
   }
 
+  /// Asynchronous check returning the set of unlocked packages after initialization
+  static Future<Set<String>> getUnlockedPackages() async {
+    await init();
+    return Set.unmodifiable(_unlockedPackages);
+  }
+
   /// Synchronous quick check for UI builds (uses cached in-memory set)
   static Set<String> getUnlockedPackagesSync() {
     return Set.unmodifiable(_unlockedPackages);

@@ -47,7 +47,7 @@ class VideoLessonScreen extends StatefulWidget {
     final sessionValid = await SessionGuard.validateBeforeAction(context);
     if (!sessionValid || !context.mounted) return;
 
-    return Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VideoLessonScreen(
           grade: video.grade,
