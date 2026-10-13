@@ -1288,17 +1288,54 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   }
 
   Widget _buildFallbackThumbnail(Color badgeColor, String title) {
+    final bool isAm = widget.languageCode == 'am';
+    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [badgeColor.withValues(alpha: 0.8), const Color(0xFF0F172A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      padding: const EdgeInsets.all(6),
-      child: Center(
-        child: Icon(Icons.menu_book_rounded, color: Colors.white.withValues(alpha: 0.85), size: 24),
+      width: double.infinity,
+      height: double.infinity,
+      color: bgAshColor,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 26,
+                color: iconAshColor.withValues(alpha: 0.8),
+              ),
+              Transform.rotate(
+                angle: -0.785398, // -45 degrees
+                child: Container(
+                  width: 28,
+                  height: 2.2,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            isAm ? 'ምስሉ አልተገኘም' : 'Image load failed',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: textAshColor,
+              height: 1.1,
+            ),
+          ),
+        ],
       ),
     );
   }

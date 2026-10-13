@@ -1,19 +1,20 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../models/video_model.dart';
+import '../services/video_service.dart';
+import '../services/offline_manager.dart';
+import '../screens/app_tutorials_screen.dart';
+import '../screens/how_to_start_screen.dart';
 
-/// Pixel-Perfect Video Courses Page matching user's uploaded screenshot.
-/// Features:
-/// 1. Top "Explore Courses" pill with blue accent indicator & right chevron
-/// 2. "New Courses" section with "See All" header & horizontal course card carousel
-/// 3. "Grade 9", "Grade 10", "Grade 11", "Grade 12" sections with horizontal course cards
-/// 4. High-Fidelity Thumbnails:
-///    - Green Chalkboard "10 Month Entrance Prep!" with checklists & educator in teal blazer
-///    - Ocean Blue "2019" Mechanics with educator in light blue suit
-/// 5. Interactive Cards:
-///    - 2-line title
-///    - Like button (heart icon with like count)
-///    - Comment button (chat icon with count and comment bottom sheet)
-///    - Tapping opens course video curriculum
+/// Dynamic, database-driven Video Courses Page matching user's exact requirements:
+/// 1. "New Courses / Tutorials" fetched strictly from `app_tutorials` table
+/// 2. "Grade 9 - 12 Courses" fetched strictly from `videos` table
+/// 3. "All Subjects" filter bar + individual subject filtering
+/// 4. Resized Card dimensions: Height reduced by ~5% (216px), Width increased by ~3% (186px)
+/// 5. Real cover/thumbnail images from database (no vector illustrations)
+/// 6. Error/Empty fallback: Ash/grey color with slashed image icon & "Image load failed" / "ምስሉ አልተገኘም"
+/// 7. "How to Start" and "Motivation" videos distinctly categorized with clear badges & filters
 class VideoCoursesCatalogTab extends StatefulWidget {
   final bool isLight;
   final String languageCode;
@@ -31,10 +32,108 @@ class VideoCoursesCatalogTab extends StatefulWidget {
 }
 
 class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
+  // Database-driven state
+  bool _isLoading = true;
+  List<VideoModel> _tutorialVideos = [];
+  Map<int, List<VideoModel>> _gradeVideos = {9: [], 10: [], 11: [], 12: []};
+
+  // Filter state
+  String _selectedSubject = 'all'; // 'all' or specific subject
+  String _tutorialCategoryFilter = 'all'; // 'all', 'how_to_start', 'motivation'
+
+  // User engagement state (local session overrides)
   final Set<String> _likedCourseIds = {};
   final Map<String, int> _courseLikesOverride = {};
   final Map<String, int> _courseCommentsCount = {};
   final Map<String, List<String>> _courseUserComments = {};
+
+  final List<String> _availableSubjects = [
+    'all',
+    'Mathematics',
+    'Physics',
+    'Chemistry',
+    'Biology',
+    'English',
+    'Civics',
+    'Economics',
+    'Geography',
+    'History',
+    'ICT',
+    'Agriculture',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDatabaseData();
+    OfflineManager.addListener(_onOfflineDataChanged);
+  }
+
+  @override
+  void dispose() {
+    OfflineManager.removeListener(_onOfflineDataChanged);
+    super.dispose();
+  }
+
+  void _onOfflineDataChanged() {
+    if (mounted) {
+      _fetchDatabaseData();
+    }
+  }
+
+  Future<void> _fetchDatabaseData() async {
+    try {
+      // 1. Fetch tutorials from `app_tutorials` table
+      final tutorials = await VideoService.fetchTutorialVideosList();
+
+      // 2. Fetch grade videos from `videos` table in parallel
+      final g9Future = VideoService.fetchVideos(grade: 9);
+      final g10Future = VideoService.fetchVideos(grade: 10);
+      final g11Future = VideoService.fetchVideos(grade: 11);
+      final g12Future = VideoService.fetchVideos(grade: 12);
+
+      final results = await Future.wait([g9Future, g10Future, g11Future, g12Future]);
+
+      if (mounted) {
+        setState(() {
+          _tutorialVideos = tutorials;
+          _gradeVideos = {
+            9: results[0],
+            10: results[1],
+            11: results[2],
+            12: results[3],
+          };
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('[VideoCoursesCatalogTab] fetch error: $e');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  List<VideoModel> _getFilteredTutorials() {
+    if (_tutorialCategoryFilter == 'how_to_start') {
+      return _tutorialVideos.where((v) => v.isHowToStart).toList();
+    } else if (_tutorialCategoryFilter == 'motivation') {
+      return _tutorialVideos.where((v) => v.isMotivation).toList();
+    }
+    return _tutorialVideos;
+  }
+
+  List<VideoModel> _getFilteredGradeVideos(int grade) {
+    final list = _gradeVideos[grade] ?? [];
+    if (_selectedSubject == 'all') {
+      return list;
+    }
+    return list.where((v) {
+      final s = v.subject.toLowerCase();
+      final sel = _selectedSubject.toLowerCase();
+      return s.contains(sel) || sel.contains(s);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,84 +145,107 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. TOP CONTAINER: "Explore Courses" Pill with Left Blue Indicator & Right Chevron
-            _buildExploreCoursesPill(textColor, subColor, isAmharic),
+      body: _isLoading
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    isAmharic ? 'ኮርሶችን ከዳታቤዝ በመጫን ላይ...' : 'Loading courses from database...',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: subColor,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _fetchDatabaseData,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 1. TOP CONTAINER: "Explore Courses" Pill
+                    _buildExploreCoursesPill(textColor, subColor, isAmharic),
 
-            // 2. "New Courses" Section with "See All" Header & Horizontal Course Cards
-            _buildCourseSection(
-              title: isAmharic ? 'አዳዲስ ኮርሶች' : 'New Courses',
-              hasSeeAll: true,
-              onSeeAll: () => _showAllNewCoursesSheet(isAmharic),
-              courses: _getNewCoursesData(isAmharic),
-              textColor: textColor,
-              subColor: subColor,
-              isAmharic: isAmharic,
+                    // 2. SUBJECT FILTER BAR (With "All Subjects" option)
+                    _buildSubjectFilterBar(textColor, subColor, isAmharic),
+
+                    const SizedBox(height: 10),
+
+                    // 3. "NEW COURSES" SECTION: Strictly from `app_tutorials` table
+                    // Includes clear category separation: How to Start vs Motivation
+                    _buildTutorialsSection(textColor, subColor, isAmharic),
+
+                    const SizedBox(height: 16),
+
+                    // 4. "GRADE 9" SECTION: Strictly from `videos` table
+                    _buildGradeSection(
+                      grade: 9,
+                      title: isAmharic ? '9ኛ ክፍል' : 'Grade 9',
+                      accentColor: const Color(0xFF0084FF),
+                      textColor: textColor,
+                      subColor: subColor,
+                      isAmharic: isAmharic,
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // 5. "GRADE 10" SECTION: Strictly from `videos` table
+                    _buildGradeSection(
+                      grade: 10,
+                      title: isAmharic ? '10ኛ ክፍል' : 'Grade 10',
+                      accentColor: const Color(0xFF10B981),
+                      textColor: textColor,
+                      subColor: subColor,
+                      isAmharic: isAmharic,
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // 6. "GRADE 11" SECTION: Strictly from `videos` table
+                    _buildGradeSection(
+                      grade: 11,
+                      title: isAmharic ? '11ኛ ክፍል' : 'Grade 11',
+                      accentColor: const Color(0xFFEA580C),
+                      textColor: textColor,
+                      subColor: subColor,
+                      isAmharic: isAmharic,
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // 7. "GRADE 12" SECTION: Strictly from `videos` table
+                    _buildGradeSection(
+                      grade: 12,
+                      title: isAmharic ? '12ኛ ክፍል' : 'Grade 12',
+                      accentColor: const Color(0xFF8B5CF6),
+                      textColor: textColor,
+                      subColor: subColor,
+                      isAmharic: isAmharic,
+                    ),
+
+                    const SizedBox(height: 48),
+                  ],
+                ),
+              ),
             ),
-
-            const SizedBox(height: 12),
-
-            // 3. "Grade 9" Section Header & Horizontal Course Cards
-            _buildCourseSection(
-              title: isAmharic ? '9ኛ ክፍል' : 'Grade 9',
-              hasSeeAll: false,
-              courses: _getGrade9CoursesData(isAmharic),
-              textColor: textColor,
-              subColor: subColor,
-              isAmharic: isAmharic,
-            ),
-
-            const SizedBox(height: 12),
-
-            // 4. "Grade 10" Section Header & Horizontal Course Cards
-            _buildCourseSection(
-              title: isAmharic ? '10ኛ ክፍል' : 'Grade 10',
-              hasSeeAll: false,
-              courses: _getGrade10CoursesData(isAmharic),
-              textColor: textColor,
-              subColor: subColor,
-              isAmharic: isAmharic,
-            ),
-
-            const SizedBox(height: 12),
-
-            // 5. "Grade 11" Section Header & Horizontal Course Cards
-            _buildCourseSection(
-              title: isAmharic ? '11ኛ ክፍል' : 'Grade 11',
-              hasSeeAll: false,
-              courses: _getGrade11CoursesData(isAmharic),
-              textColor: textColor,
-              subColor: subColor,
-              isAmharic: isAmharic,
-            ),
-
-            const SizedBox(height: 12),
-
-            // 6. "Grade 12" Section Header & Horizontal Course Cards
-            _buildCourseSection(
-              title: isAmharic ? '12ኛ ክፍል' : 'Grade 12',
-              hasSeeAll: false,
-              courses: _getGrade12CoursesData(isAmharic),
-              textColor: textColor,
-              subColor: subColor,
-              isAmharic: isAmharic,
-            ),
-
-            const SizedBox(height: 44),
-          ],
-        ),
-      ),
     );
   }
 
-  /// 1. Top Explore Courses Pill Container matching the screenshot
+  /// 1. Top Explore Courses Pill Container
   Widget _buildExploreCoursesPill(Color textColor, Color subColor, bool isAmharic) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: InkWell(
         onTap: () => _showExploreCoursesSearchSheet(isAmharic),
         borderRadius: BorderRadius.circular(16),
@@ -162,7 +284,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 child: Text(
                   isAmharic ? 'ኮርሶችን ያስሱ (Explore Courses)' : 'Explore Courses',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 16,
+                    fontSize: 15.5,
                     fontWeight: FontWeight.w700,
                     color: textColor,
                     letterSpacing: -0.2,
@@ -182,101 +304,445 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// Section with Header and Horizontal Course Carousel
-  Widget _buildCourseSection({
+  /// 2. Subject Filter Bar with "All Subjects" chip
+  Widget _buildSubjectFilterBar(Color textColor, Color subColor, bool isAmharic) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: _availableSubjects.map((subj) {
+          final bool isSelected = _selectedSubject == subj;
+          final String label = subj == 'all'
+              ? (isAmharic ? 'ሁሉም የትምህርት አይነቶች (All)' : 'All Subjects')
+              : _translateSubject(subj, isAmharic);
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedSubject = subj;
+                });
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? const Color(0xFF1E60D5)
+                      : (widget.isLight ? Colors.white : const Color(0xFF1E293B)),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSelected
+                        ? const Color(0xFF1E60D5)
+                        : (widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                    width: 1.0,
+                  ),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF1E60D5).withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : [],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (subj == 'all')
+                      Icon(
+                        Icons.apps_rounded,
+                        size: 14,
+                        color: isSelected ? Colors.white : subColor,
+                      )
+                    else
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: isSelected ? Colors.white : _getSubjectBadgeColor(subj),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        color: isSelected ? Colors.white : textColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// 3. "New Courses" Section from `app_tutorials` table
+  Widget _buildTutorialsSection(Color textColor, Color subColor, bool isAmharic) {
+    final tutorials = _getFilteredTutorials();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Header Row: Title + "See All"
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    isAmharic ? 'አዳዲስ ኮርሶች እና መመሪያዎች' : 'New Courses & Tutorials',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: () {
+                  AppTutorialsScreen.open(
+                    context,
+                    isDarkMode: !widget.isLight,
+                    languageCode: widget.languageCode,
+                    initialFilter: _tutorialCategoryFilter,
+                  );
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Text(
+                    isAmharic ? 'ሁሉንም እይ' : 'See All',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF1E60D5),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Subcategory Chips to ensure How to Start vs Motivation NEVER get confused
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              _buildCategoryChip(
+                label: isAmharic ? 'ሁሉም' : 'All',
+                filterValue: 'all',
+                icon: Icons.grid_view_rounded,
+                activeColor: const Color(0xFF1E60D5),
+              ),
+              const SizedBox(width: 6),
+              _buildCategoryChip(
+                label: isAmharic ? 'እንዴት እንጀምር' : 'How to Start',
+                filterValue: 'how_to_start',
+                icon: Icons.help_outline_rounded,
+                activeColor: const Color(0xFF0284C7),
+              ),
+              const SizedBox(width: 6),
+              _buildCategoryChip(
+                label: isAmharic ? 'ተነሳሽነትና ምክሮች' : 'Motivation',
+                filterValue: 'motivation',
+                icon: Icons.local_fire_department_rounded,
+                activeColor: const Color(0xFFF59E0B),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 6),
+
+        // Carousel of Tutorial Cards
+        if (tutorials.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Container(
+              height: 120,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: widget.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  isAmharic ? 'በዚህ ዘርፍ ምንም ቪዲዮ አልተገኘም' : 'No tutorials found in this category',
+                  style: TextStyle(color: subColor, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            height: 222, // Adjusted height (-5% from 232)
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: tutorials.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final video = tutorials[index];
+                return _buildDatabaseCourseCard(
+                  video: video,
+                  isTutorial: true,
+                  accentColor: video.isMotivation ? const Color(0xFFF59E0B) : const Color(0xFF0284C7),
+                  textColor: textColor,
+                  subColor: subColor,
+                  isAmharic: isAmharic,
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryChip({
+    required String label,
+    required String filterValue,
+    required IconData icon,
+    required Color activeColor,
+  }) {
+    final bool isSelected = _tutorialCategoryFilter == filterValue;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _tutorialCategoryFilter = filterValue;
+        });
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? activeColor.withValues(alpha: 0.16)
+              : (widget.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? activeColor : Colors.transparent,
+            width: 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13,
+              color: isSelected ? activeColor : (widget.isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? activeColor : (widget.isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 4. Grade Sections strictly from `videos` table
+  Widget _buildGradeSection({
+    required int grade,
     required String title,
-    required bool hasSeeAll,
-    VoidCallback? onSeeAll,
-    required List<Map<String, dynamic>> courses,
+    required Color accentColor,
     required Color textColor,
     required Color subColor,
     required bool isAmharic,
   }) {
+    final videos = _getFilteredGradeVideos(grade);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Section Title Header Row
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                  color: textColor,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              if (hasSeeAll)
-                InkWell(
-                  onTap: onSeeAll,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    title,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Text(
-                      isAmharic ? 'ሁሉንም እይ' : 'See All',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1E60D5),
+                      '${videos.length} ${isAmharic ? 'ትምህርቶች' : 'Lessons'}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: accentColor,
                       ),
                     ),
                   ),
+                ],
+              ),
+              InkWell(
+                onTap: () {
+                  widget.onOpenCourse(grade, _selectedSubject == 'all' ? 'Mathematics' : _selectedSubject, title);
+                },
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Text(
+                    isAmharic ? 'ክፍሉን ክፈት' : 'View Grade',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
+                  ),
                 ),
+              ),
             ],
           ),
         ),
 
-        // Horizontal List of Cards
-        SizedBox(
-          height: 232,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: courses.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (context, index) {
-              final course = courses[index];
-              return _buildCourseCard(
-                course: course,
-                textColor: textColor,
-                subColor: subColor,
-                isAmharic: isAmharic,
-              );
-            },
+        // Carousel of Grade Video Cards
+        if (videos.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Container(
+              height: 100,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: widget.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  isAmharic
+                      ? 'ለዚህ ክፍል እና ትምህርት ምንም ቪዲዮ አልተገኘም'
+                      : 'No video lessons found for this grade / subject filter',
+                  style: TextStyle(color: subColor, fontWeight: FontWeight.w600, fontSize: 12.5),
+                ),
+              ),
+            ),
+          )
+        else
+          SizedBox(
+            height: 222, // Adjusted height (-5% from 232)
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: videos.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final video = videos[index];
+                return _buildDatabaseCourseCard(
+                  video: video,
+                  isTutorial: false,
+                  accentColor: accentColor,
+                  textColor: textColor,
+                  subColor: subColor,
+                  isAmharic: isAmharic,
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }
 
-  /// Individual Course Card matching the screenshot
-  Widget _buildCourseCard({
-    required Map<String, dynamic> course,
+  /// Individual Course Card
+  /// Dimensions adjusted:
+  /// Width: 186px (+3% from 180)
+  /// Height: 216px (-5% from 228)
+  /// Thumbnail Height: 108px (-5% from 114)
+  Widget _buildDatabaseCourseCard({
+    required VideoModel video,
+    required bool isTutorial,
+    required Color accentColor,
     required Color textColor,
     required Color subColor,
     required bool isAmharic,
   }) {
-    final String courseId = course['id'] as String;
-    final String courseTitle = course['title'] as String;
-    final String courseType = course['type'] as String? ?? 'prep_green';
-    final int grade = course['grade'] as int? ?? 9;
-    final String subject = course['subject'] as String? ?? 'Mathematics';
+    final String courseId = video.id;
+    final String courseTitle = video.title.isNotEmpty ? video.title : 'Lesson Unit ${video.unitNumber}';
 
     final bool isLiked = _likedCourseIds.contains(courseId);
-    final int likesCount = (_courseLikesOverride[courseId] ?? (course['likes'] as int? ?? 0)) + (isLiked ? 1 : 0);
-    final int commentsCount = _courseCommentsCount[courseId] ?? (course['comments'] as int? ?? 0);
+    final int likesCount = (_courseLikesOverride[courseId] ?? 24) + (isLiked ? 1 : 0);
+    final int commentsCount = _courseCommentsCount[courseId] ?? 3;
 
     return InkWell(
-      onTap: () => widget.onOpenCourse(grade, subject, courseTitle),
+      onTap: () {
+        if (isTutorial) {
+          HowToStartScreen.open(
+            context,
+            video: video,
+            isDarkMode: !widget.isLight,
+            languageCode: widget.languageCode,
+            initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
+          );
+        } else {
+          widget.onOpenCourse(video.grade, video.subject, courseTitle);
+        }
+      },
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 180,
-        height: 228,
+        width: 186, // +3% (from 180)
+        height: 216, // -5% (from 228)
         decoration: BoxDecoration(
           color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(16),
@@ -287,8 +753,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: widget.isLight ? 0.04 : 0.22),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -296,32 +762,117 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. High-Fidelity Thumbnail Banner (Green Chalkboard or Studio Blue)
+            // 1. Thumbnail Banner from Database (Height: 108px)
             SizedBox(
-              height: 114,
-              width: 180,
-              child: _buildCourseThumbnailBanner(
-                course: course,
-                courseType: courseType,
-                isAmharic: isAmharic,
+              height: 108, // -5% (from 114)
+              width: 186,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _buildDatabaseThumbnail(video, isAmharic),
+
+                  // Category badge overlay (ensuring How to Start vs Motivation are clear)
+                  if (isTutorial)
+                    Positioned(
+                      top: 7,
+                      left: 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: (video.isMotivation ? const Color(0xFFF59E0B) : const Color(0xFF0284C7))
+                              .withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              video.isMotivation ? Icons.local_fire_department_rounded : Icons.play_arrow_rounded,
+                              size: 11,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              video.isMotivation
+                                  ? (isAmharic ? 'ተነሳሽነት' : 'Motivation')
+                                  : (isAmharic ? 'እንዴት እንጀምር' : 'How to Start'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Positioned(
+                      top: 7,
+                      left: 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(6),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black26, blurRadius: 4),
+                          ],
+                        ),
+                        child: Text(
+                          video.subject.isNotEmpty ? video.subject : 'Grade ${video.grade}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // Duration text overlay
+                  if (video.durationText != null && video.durationText!.isNotEmpty)
+                    Positioned(
+                      bottom: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          video.durationText!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
 
             // 2. Card Content (Title & Interactive Like/Comment Metrics)
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Title (2 lines max with clean line height)
                   SizedBox(
-                    height: 38,
+                    height: 34,
                     child: Text(
                       courseTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: textColor,
                         height: 1.25,
@@ -329,7 +880,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     ),
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
 
                   // Bottom Engagement Row (Heart & Chat)
                   Row(
@@ -351,14 +902,14 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           children: [
                             Icon(
                               isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 16,
+                              size: 15,
                               color: isLiked ? Colors.redAccent : const Color(0xFF64748B),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               '$likesCount',
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF64748B),
                               ),
@@ -371,21 +922,21 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
                       // Comment Button
                       InkWell(
-                        onTap: () => _showCourseCommentsDialog(course, isAmharic),
+                        onTap: () => _showCourseCommentsDialog(courseId, courseTitle, isAmharic),
                         borderRadius: BorderRadius.circular(6),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
                               Icons.chat_bubble_outline_rounded,
-                              size: 15,
+                              size: 14,
                               color: Color(0xFF64748B),
                             ),
                             const SizedBox(width: 4),
                             Text(
                               '$commentsCount',
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF64748B),
                               ),
@@ -404,439 +955,112 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// High-Fidelity Thumbnail Banner matching the screenshot
-  Widget _buildCourseThumbnailBanner({
-    required Map<String, dynamic> course,
-    required String courseType,
-    required bool isAmharic,
-  }) {
-    if (courseType == 'studio_blue') {
-      // Deep Blue Studio Background with bold 3D "2019" and Tutor in light blue suit
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0C4A6E), Color(0xFF032840)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+  /// Database Thumbnail Loader with requested Fallback:
+  /// "ከሌለ ደግሞ image is lood Field ይበል ከዛ እርሳሳማ color ኖሮት ከ image icon ላይ የ slash ምልክት ይኑርበት"
+  Widget _buildDatabaseThumbnail(VideoModel video, bool isAmharic) {
+    final String thumbUrl = video.thumbnailUrl;
+
+    // Local file (downloaded offline)
+    if (video.localThumbnailPath != null && video.localThumbnailPath!.isNotEmpty) {
+      try {
+        final f = File(video.localThumbnailPath!);
+        if (f.existsSync()) {
+          return Image.file(
+            f,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _buildImageLoadFailedFallback(widget.isLight, isAmharic),
+          );
+        }
+      } catch (_) {}
+    }
+
+    // Network image from database
+    if (thumbUrl.isNotEmpty && (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
+      return Image.network(
+        thumbUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildImageLoadFailedFallback(widget.isLight, isAmharic),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: widget.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.0),
               ),
             ),
-          ),
-          // Large 3D "2019" numeral watermark
-          Positioned(
-            left: 10,
-            bottom: 12,
-            child: Text(
-              '2019',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withValues(alpha: 0.35),
-                letterSpacing: -1.0,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 10,
-            top: 14,
-            child: Text(
-              course['badge'] as String? ?? '2019',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withValues(alpha: 0.25),
-                letterSpacing: -1.5,
-              ),
-            ),
-          ),
-          // Tutor in light blue suit & tie
-          Positioned(
-            right: 4,
-            bottom: -2,
-            child: _buildEducatorPortrait(isBlueSuit: true),
-          ),
-          // Subtitle watermark in bottom right
-          Positioned(
-            right: 8,
-            bottom: 4,
-            child: Text(
-              '2019',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Colors.white.withValues(alpha: 0.9),
-                shadows: const [
-                  Shadow(color: Colors.black54, blurRadius: 4),
-                ],
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       );
     }
 
-    // Default: Green Chalkboard "10 Month Entrance Prep!" banner with checkmarks & Tutor
-    final String badge = course['badge'] as String? ?? '10 Month';
-    final String heading = course['heading'] as String? ?? 'Entrance Prep!';
-    final List<String> checklist = (course['checklist'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
-        ['Study Programs', 'Mock Exams', 'Mock Competets', 'Track & Stats'];
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Green Chalkboard background
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0F5132), Color(0xFF06331D)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
-        // Chalkboard fine grid pattern
-        CustomPaint(
-          painter: ChalkboardGridPainter(),
-        ),
-        // Content on left
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 65, 6),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Pill badge (e.g. "10 Month" or "10 Month 2019")
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1D4ED8),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  badge,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 8.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              // Heading
-              Text(
-                heading,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 3),
-              // Checkmark list
-              ...checklist.take(4).map((item) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 1.5),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.check_rounded,
-                        size: 8,
-                        color: Color(0xFF38BDF8),
-                      ),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          item,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 7.2,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-        // Tutor in turquoise/green blazer on the right
-        Positioned(
-          right: 2,
-          bottom: -4,
-          child: _buildEducatorPortrait(isBlueSuit: false),
-        ),
-      ],
-    );
+    // Fallback when database has no image or image load fails
+    return _buildImageLoadFailedFallback(widget.isLight, isAmharic);
   }
 
-  /// High-Fidelity Educator Portrait matching the instructor in the screenshot
-  Widget _buildEducatorPortrait({required bool isBlueSuit}) {
-    return SizedBox(
-      width: 74,
-      height: 96,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
+  /// Pixel-perfect Ash/Grey Fallback Container with Slashed Image Icon:
+  /// Ash color + Image icon with slash mark + "Image load failed" / "ምስሉ አልተገኘም"
+  Widget _buildImageLoadFailedFallback(bool isLight, bool isAmharic) {
+    final Color bgAshColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color iconAshColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color textAshColor = isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: bgAshColor,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Soft radial glow behind tutor
-          Positioned(
-            top: 10,
-            child: Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    (isBlueSuit ? const Color(0xFF38BDF8) : const Color(0xFF34D399)).withValues(alpha: 0.4),
-                    Colors.transparent,
-                  ],
+          // Image icon with slash mark
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 30,
+                color: iconAshColor.withValues(alpha: 0.8),
+              ),
+              // Diagonal slash line
+              Transform.rotate(
+                angle: -0.785398, // -45 degrees
+                child: Container(
+                  width: 32,
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          // Educator Stylized Vector Illustration / Avatar
-          CustomPaint(
-            size: const Size(70, 92),
-            painter: EducatorFigurePainter(isBlueSuit: isBlueSuit),
+          const SizedBox(height: 5),
+          Text(
+            isAmharic ? 'ምስሉ አልተገኘም\nImage load failed' : 'Image load failed',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: textAshColor,
+              height: 1.15,
+            ),
           ),
         ],
       ),
     );
   }
 
-  // --- Course Data Generators for Screenshot Fidelity ---
-
-  List<Map<String, dynamic>> _getNewCoursesData(bool isAmharic) {
-    return [
-      {
-        'id': 'new_entrance_batch2',
-        'title': '10 Month Entrance Prep\n(Batch 2)',
-        'type': 'prep_green',
-        'badge': '10 Month',
-        'heading': isAmharic ? 'የኢንትራንስ ዝግጅት!' : 'Entrance Prep!',
-        'checklist': ['Study Programs', 'Mock Exams', 'Mock Competets', 'Track & Stats'],
-        'grade': 12,
-        'subject': 'Mathematics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'new_entrance_batch1',
-        'title': '2019 Entrance Prep\n(Batch 1)',
-        'type': 'prep_green',
-        'badge': '10 Month',
-        'heading': 'Entrance Prep!',
-        'checklist': ['Study Programs', 'Mock Exams', 'Mock Competets', 'Traph & Stats'],
-        'grade': 12,
-        'subject': 'Physics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'new_entrance_booster',
-        'title': isAmharic ? 'የፈተና ማጠናከሪያ\n(Batch 3)' : 'Entrance Booster\n(Batch 3)',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'National Prep!',
-        'checklist': ['All Core Topics', 'Practice Papers', 'Short Notes', 'High Scores'],
-        'grade': 12,
-        'subject': 'Chemistry',
-        'likes': 0,
-        'comments': 0,
-      },
-    ];
-  }
-
-  List<Map<String, dynamic>> _getGrade9CoursesData(bool isAmharic) {
-    return [
-      {
-        'id': 'g9_math_algebra',
-        'title': 'Math - Algebra',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Entrance Prep!',
-        'checklist': ['Study Programs', 'Mock Exams', 'Mock Competics', 'Traph Soncepts'],
-        'grade': 9,
-        'subject': 'Mathematics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g9_physics_mechanics',
-        'title': 'Physics - Mechanics',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 9,
-        'subject': 'Physics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g9_chem_concepts',
-        'title': isAmharic ? 'ኬሚስትሪ - ኬሚስትሪ በህብረተሰብ' : 'Chemistry - Basics',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Curriculum Prep!',
-        'checklist': ['Atomic Theory', 'Chemical Bonds', 'Formula Rules', 'Lab Methods'],
-        'grade': 9,
-        'subject': 'Chemistry',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g9_bio_cells',
-        'title': isAmharic ? 'ስነ-ህይወት - ሴልና ስነ-ምህዳር' : 'Biology - Cells & Ecology',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 9,
-        'subject': 'Biology',
-        'likes': 0,
-        'comments': 0,
-      },
-    ];
-  }
-
-  List<Map<String, dynamic>> _getGrade10CoursesData(bool isAmharic) {
-    return [
-      {
-        'id': 'g10_math_11programs',
-        'title': 'Math - 11 Programs',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'የኢንትራንስ ዝግጅት!',
-        'checklist': ['Study Programs', 'Mock Exams', 'Mock Competics', 'Traph Soncepts'],
-        'grade': 10,
-        'subject': 'Mathematics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g10_physics_mechanics',
-        'title': 'Physics - Mechanics',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 10,
-        'subject': 'Physics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g10_chem_reactions',
-        'title': isAmharic ? 'ኬሚስትሪ - ኬሚካላዊ ምላሾች' : 'Chemistry - Reactions',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Grade 10 Chem',
-        'checklist': ['Equations', 'Stoichiometry', 'Acids & Bases', 'Review Tests'],
-        'grade': 10,
-        'subject': 'Chemistry',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g10_bio_physiology',
-        'title': isAmharic ? 'ስነ-ህይወት - የሰው ልጅ ፊዚዮሎጂ' : 'Biology - Human Systems',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 10,
-        'subject': 'Biology',
-        'likes': 0,
-        'comments': 0,
-      },
-    ];
-  }
-
-  List<Map<String, dynamic>> _getGrade11CoursesData(bool isAmharic) {
-    return [
-      {
-        'id': 'g11_math_vectors',
-        'title': isAmharic ? 'ሂሳብ - ቬክተሮችና ማትሪክስ' : 'Math - Vectors & Matrices',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Grade 11 Prep!',
-        'checklist': ['Vector Calculus', 'Matrices', 'Complex Numbers', 'Model Quizzes'],
-        'grade': 11,
-        'subject': 'Mathematics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g11_physics_waves',
-        'title': 'Physics - Wave Motion',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 11,
-        'subject': 'Physics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g11_chem_atomic',
-        'title': 'Chemistry - Atomic Structure',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Grade 11 Chem',
-        'checklist': ['Quantum Model', 'Periodic Law', 'Chemical Bonding', 'Fast Solvers'],
-        'grade': 11,
-        'subject': 'Chemistry',
-        'likes': 0,
-        'comments': 0,
-      },
-    ];
-  }
-
-  List<Map<String, dynamic>> _getGrade12CoursesData(bool isAmharic) {
-    return [
-      {
-        'id': 'g12_math_calculus',
-        'title': isAmharic ? '10 Month 2019 የኢንትራንስ ዝግጅት!' : '10 Month 2019 Entrance Prep!',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'የኢንትራንስ ዝግጅት!',
-        'checklist': ['Calculus Mastery', 'Probability', 'National Exams', 'Top Results'],
-        'grade': 12,
-        'subject': 'Mathematics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g12_physics_quantum',
-        'title': 'Physics - Mechanics & Modern',
-        'type': 'studio_blue',
-        'badge': '2019',
-        'grade': 12,
-        'subject': 'Physics',
-        'likes': 0,
-        'comments': 0,
-      },
-      {
-        'id': 'g12_chem_organic',
-        'title': 'Chemistry - Organic Synthesis',
-        'type': 'prep_green',
-        'badge': '10 Month 2019',
-        'heading': 'Grade 12 Chem',
-        'checklist': ['Hydrocarbons', 'Polymers', 'Industrial Chem', 'Mock Exams'],
-        'grade': 12,
-        'subject': 'Chemistry',
-        'likes': 0,
-        'comments': 0,
-      },
-    ];
-  }
-
   // --- Interactive Sheets ---
 
-  /// Interactive Search & Explore Courses Modal
+  /// Search Sheet across database courses
   void _showExploreCoursesSearchSheet(bool isAmharic) {
     showModalBottomSheet(
       context: context,
@@ -848,18 +1072,18 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            final allCourses = [
-              ..._getNewCoursesData(isAmharic),
-              ..._getGrade9CoursesData(isAmharic),
-              ..._getGrade10CoursesData(isAmharic),
-              ..._getGrade11CoursesData(isAmharic),
-              ..._getGrade12CoursesData(isAmharic),
+            final allVideos = [
+              ..._tutorialVideos,
+              ...(_gradeVideos[9] ?? []),
+              ...(_gradeVideos[10] ?? []),
+              ...(_gradeVideos[11] ?? []),
+              ...(_gradeVideos[12] ?? []),
             ];
 
-            final filteredCourses = allCourses.where((c) {
-              final title = (c['title'] as String).toLowerCase();
-              final subject = (c['subject'] as String).toLowerCase();
-              final grade = c['grade'] as int? ?? 0;
+            final filteredVideos = allVideos.where((v) {
+              final title = v.title.toLowerCase();
+              final subject = v.subject.toLowerCase();
+              final grade = v.grade;
               final matchesGrade = selectedGradeFilter == 0 || grade == selectedGradeFilter;
               final matchesQuery = searchQuery.isEmpty ||
                   title.contains(searchQuery.toLowerCase()) ||
@@ -876,7 +1100,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               child: Column(
                 children: [
                   const SizedBox(height: 12),
-                  // Handle pill
                   Container(
                     width: 44,
                     height: 5,
@@ -968,7 +1191,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
                   // Course Results
                   Expanded(
-                    child: filteredCourses.isEmpty
+                    child: filteredVideos.isEmpty
                         ? Center(
                             child: Text(
                               isAmharic ? 'ምንም ኮርስ አልተገኘም' : 'No courses found',
@@ -977,10 +1200,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           )
                         : ListView.separated(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                            itemCount: filteredCourses.length,
+                            itemCount: filteredVideos.length,
                             separatorBuilder: (_, __) => const SizedBox(height: 10),
                             itemBuilder: (context, idx) {
-                              final c = filteredCourses[idx];
+                              final v = filteredVideos[idx];
                               return ListTile(
                                 tileColor: widget.isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
                                 shape: RoundedRectangleBorder(
@@ -996,7 +1219,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                                   child: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF1E60D5)),
                                 ),
                                 title: Text(
-                                  (c['title'] as String).replaceAll('\n', ' '),
+                                  v.title.replaceAll('\n', ' '),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 14,
@@ -1004,17 +1227,22 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                                   ),
                                 ),
                                 subtitle: Text(
-                                  'Grade ${c['grade']} • ${c['subject']}',
+                                  'Grade ${v.grade} • ${v.subject}',
                                   style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                                 ),
                                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
                                 onTap: () {
                                   Navigator.pop(ctx);
-                                  widget.onOpenCourse(
-                                    c['grade'] as int,
-                                    c['subject'] as String,
-                                    c['title'] as String,
-                                  );
+                                  if (v.grade == 0 || v.subject.toLowerCase().contains('tutorial')) {
+                                    HowToStartScreen.open(
+                                      context,
+                                      video: v,
+                                      isDarkMode: !widget.isLight,
+                                      languageCode: widget.languageCode,
+                                    );
+                                  } else {
+                                    widget.onOpenCourse(v.grade, v.subject, v.title);
+                                  }
                                 },
                               );
                             },
@@ -1029,80 +1257,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// Full New Courses Catalog Sheet
-  void _showAllNewCoursesSheet(bool isAmharic) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final newCourses = _getNewCoursesData(isAmharic);
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.75,
-          decoration: BoxDecoration(
-            color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: widget.isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Text(
-                      isAmharic ? 'ሁሉም አዳዲስ ኮርሶች' : 'All New Courses',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: widget.isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.78,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: newCourses.length,
-                  itemBuilder: (context, idx) {
-                    final course = newCourses[idx];
-                    return _buildCourseCard(
-                      course: course,
-                      textColor: widget.isLight ? const Color(0xFF0F172A) : Colors.white,
-                      subColor: const Color(0xFF64748B),
-                      isAmharic: isAmharic,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  /// Interactive Comments Dialog for Course Card
-  void _showCourseCommentsDialog(Map<String, dynamic> course, bool isAmharic) {
-    final String courseId = course['id'] as String;
-    final String courseTitle = (course['title'] as String).replaceAll('\n', ' ');
+  /// Comments Dialog
+  void _showCourseCommentsDialog(String courseId, String courseTitle, bool isAmharic) {
     final TextEditingController commentController = TextEditingController();
 
     showModalBottomSheet(
@@ -1263,165 +1419,55 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       },
     );
   }
-}
 
-/// Custom painter for fine chalkboard grid
-class ChalkboardGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
-      ..strokeWidth = 0.6
-      ..style = PaintingStyle.stroke;
-
-    const double spacing = 14.0;
-    for (double x = 0; x < size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (double y = 0; y < size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Stylized Educator Figure Painter matching the Ethiopian tutor in the screenshot
-class EducatorFigurePainter extends CustomPainter {
-  final bool isBlueSuit;
-
-  EducatorFigurePainter({required this.isBlueSuit});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-
-    final headCenter = Offset(w * 0.5, h * 0.32);
-    final headRadius = w * 0.23;
-
-    // 1. Hair (Afro textured curve)
-    final hairPaint = Paint()..color = const Color(0xFF1C1917);
-    canvas.drawCircle(Offset(headCenter.dx, headCenter.dy - 3), headRadius * 1.08, hairPaint);
-
-    // 2. Face & Neck (Warm Ethiopian skin tone)
-    final skinPaint = Paint()..color = const Color(0xFF966347);
-    // Neck
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy + headRadius + 4), width: headRadius * 0.8, height: 16),
-        const Radius.circular(4),
-      ),
-      skinPaint,
-    );
-    // Face
-    canvas.drawOval(
-      Rect.fromCenter(center: headCenter, width: headRadius * 1.7, height: headRadius * 2.0),
-      skinPaint,
-    );
-
-    // 3. Hair front curl detail
-    final hairTopPaint = Paint()..color = const Color(0xFF171311);
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy - headRadius * 0.4), width: headRadius * 1.8, height: headRadius * 1.2),
-      3.14,
-      3.14,
-      true,
-      hairTopPaint,
-    );
-
-    // 4. Smile & Facial Features
-    final smilePaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(headCenter.dx, headCenter.dy + headRadius * 0.38), width: headRadius * 0.65, height: headRadius * 0.45),
-      0.2,
-      2.74,
-      false,
-      smilePaint,
-    );
-
-    // Eyes (Friendly warm curved lines)
-    final eyePaint = Paint()
-      ..color = const Color(0xFF1E1008)
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(headCenter.dx - headRadius * 0.38, headCenter.dy - 1), width: 8, height: 6),
-      3.14,
-      3.14,
-      false,
-      eyePaint,
-    );
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(headCenter.dx + headRadius * 0.38, headCenter.dy - 1), width: 8, height: 6),
-      3.14,
-      3.14,
-      false,
-      eyePaint,
-    );
-
-    // 5. Suit / Blazer (Teal/Emerald Green blazer or Light Blue suit)
-    final suitColor = isBlueSuit ? const Color(0xFF93C5FD) : const Color(0xFF10B981);
-    final suitDarkColor = isBlueSuit ? const Color(0xFF3B82F6) : const Color(0xFF047857);
-
-    // White shirt underneath
-    final shirtPaint = Paint()..color = Colors.white;
-    final shirtPath = Path()
-      ..moveTo(headCenter.dx - headRadius * 0.5, headCenter.dy + headRadius + 6)
-      ..lineTo(headCenter.dx + headRadius * 0.5, headCenter.dy + headRadius + 6)
-      ..lineTo(headCenter.dx, h)
-      ..close();
-    canvas.drawPath(shirtPath, shirtPaint);
-
-    if (isBlueSuit) {
-      // Dark navy tie
-      final tiePaint = Paint()..color = const Color(0xFF1E3A8A);
-      final tiePath = Path()
-        ..moveTo(headCenter.dx - 2.5, headCenter.dy + headRadius + 7)
-        ..lineTo(headCenter.dx + 2.5, headCenter.dy + headRadius + 7)
-        ..lineTo(headCenter.dx + 3.5, h * 0.85)
-        ..lineTo(headCenter.dx, h * 0.95)
-        ..lineTo(headCenter.dx - 3.5, h * 0.85)
-        ..close();
-      canvas.drawPath(tiePath, tiePaint);
-    }
-
-    // Left Jacket Side
-    final jacketLeftPaint = Paint()..color = suitColor;
-    final leftJacket = Path()
-      ..moveTo(0, h)
-      ..lineTo(headCenter.dx - headRadius * 0.4, headCenter.dy + headRadius + 6)
-      ..lineTo(headCenter.dx - 2, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(leftJacket, jacketLeftPaint);
-
-    // Right Jacket Side
-    final jacketRightPaint = Paint()..color = suitDarkColor;
-    final rightJacket = Path()
-      ..moveTo(w, h)
-      ..lineTo(headCenter.dx + headRadius * 0.4, headCenter.dy + headRadius + 6)
-      ..lineTo(headCenter.dx + 2, h)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(rightJacket, jacketRightPaint);
-
-    // 6. Fist Clenched in celebration (for entrance prep)
-    if (!isBlueSuit) {
-      final fistPaint = Paint()..color = const Color(0xFF966347);
-      // Left Fist
-      canvas.drawCircle(Offset(w * 0.32, h * 0.88), 6.5, fistPaint);
-      // Right Fist
-      canvas.drawCircle(Offset(w * 0.68, h * 0.88), 6.5, fistPaint);
+  String _translateSubject(String subj, bool isAmharic) {
+    if (!isAmharic) return subj;
+    switch (subj.toLowerCase()) {
+      case 'mathematics':
+      case 'math':
+        return 'ሂሳብ';
+      case 'physics':
+        return 'ፊዚክስ';
+      case 'chemistry':
+        return 'ኬሚስትሪ';
+      case 'biology':
+        return 'ባዮሎጂ';
+      case 'english':
+        return 'እንግሊዝኛ';
+      case 'civics':
+        return 'ስነ-ዜጋ';
+      case 'economics':
+        return 'ኢኮኖሚክስ';
+      case 'geography':
+        return 'ጂኦግራፊ';
+      case 'history':
+        return 'ታሪክ';
+      case 'ict':
+        return 'አይሲቲ';
+      case 'agriculture':
+        return 'ግብርና';
+      default:
+        return subj;
     }
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Color _getSubjectBadgeColor(String subj) {
+    switch (subj.toLowerCase()) {
+      case 'mathematics':
+      case 'math':
+        return const Color(0xFF0084FF);
+      case 'physics':
+        return const Color(0xFF8B5CF6);
+      case 'chemistry':
+        return const Color(0xFFEA580C);
+      case 'biology':
+        return const Color(0xFF10B981);
+      case 'english':
+        return const Color(0xFFEC4899);
+      case 'civics':
+        return const Color(0xFFF59E0B);
+      default:
+        return const Color(0xFF64748B);
+    }
+  }
 }

@@ -6214,179 +6214,76 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// Thumbnail Banner for Home Screen Course Cards
+  /// Thumbnail Banner for Home Screen Course Cards (Database image with Slashed-Image Fallback)
   Widget _buildHomeCourseThumbnailBanner({
     required Map<String, dynamic> course,
     required String courseType,
     required bool isAmharic,
   }) {
-    if (courseType == 'studio_blue') {
-      // Deep Blue Studio Background with bold 3D "2019" and Tutor in light blue suit
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF0C4A6E), Color(0xFF032840)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-          // Large 3D "2019" numeral watermark
-          Positioned(
-            left: 10,
-            bottom: 12,
-            child: Text(
-              '2019',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withValues(alpha: 0.35),
-                letterSpacing: -1.0,
-              ),
-            ),
-          ),
-          Positioned(
-            left: 10,
-            top: 14,
-            child: Text(
-              course['badge'] as String? ?? '2019',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w900,
-                color: Colors.white.withValues(alpha: 0.25),
-                letterSpacing: -1.5,
-              ),
-            ),
-          ),
-          // Subtle chalkboard grid
-          Positioned.fill(
-            child: CustomPaint(
-              painter: ChalkboardGridPainter(),
-            ),
-          ),
-          // Tutor in light blue suit on the right
-          Positioned(
-            right: 4,
-            bottom: 0,
-            child: SizedBox(
-              width: 82,
-              height: 98,
-              child: CustomPaint(
-                painter: EducatorFigurePainter(isBlueSuit: true),
-              ),
-            ),
-          ),
-        ],
-      );
-    } else {
-      // Green Classroom Chalkboard with "10 Month Entrance Prep!" pill, checklists, and Tutor in teal blazer
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF092E20), Color(0xFF041710)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-          // Subtle chalkboard grid
-          Positioned.fill(
-            child: CustomPaint(
-              painter: ChalkboardGridPainter(),
-            ),
-          ),
-          // Top-Left Floating Badge Pill: "10 Month Entrance Prep!"
-          Positioned(
-            left: 8,
-            top: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0E4334),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.8),
-                  width: 0.9,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 4.5,
-                    height: 4.5,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF34D399),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Text(
-                    '10 MONTH PREP!',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Chalkboard checklist points
-          Positioned(
-            left: 10,
-            top: 36,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHomeChalkBullet('Entrance Syllabus'),
-                const SizedBox(height: 3),
-                _buildHomeChalkBullet('Video Lessons'),
-                const SizedBox(height: 3),
-                _buildHomeChalkBullet('Model Exams'),
-              ],
-            ),
-          ),
-          // Tutor in teal blazer on the right
-          Positioned(
-            right: 4,
-            bottom: 0,
-            child: SizedBox(
-              width: 82,
-              height: 98,
-              child: CustomPaint(
-                painter: EducatorFigurePainter(isBlueSuit: false),
-              ),
-            ),
-          ),
-        ],
+    final String thumbUrl = course['thumbnail_url']?.toString() ??
+        course['cover_image_url']?.toString() ??
+        '';
+
+    if (thumbUrl.isNotEmpty && (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
+      return Image.network(
+        thumbUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _buildHomeSlashedImageFallback(isAmharic),
       );
     }
+
+    return _buildHomeSlashedImageFallback(isAmharic);
   }
 
-  Widget _buildHomeChalkBullet(String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.check_rounded, color: Color(0xFF34D399), size: 10),
-        const SizedBox(width: 3),
-        Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 8.5,
-            fontWeight: FontWeight.w600,
+  Widget _buildHomeSlashedImageFallback(bool isAmharic) {
+    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: bgAshColor,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 28,
+                color: iconAshColor.withValues(alpha: 0.8),
+              ),
+              Transform.rotate(
+                angle: -0.785398, // -45 degrees
+                child: Container(
+                  width: 30,
+                  height: 2.2,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            isAmharic ? 'ምስሉ አልተገኘም\nImage load failed' : 'Image load failed',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: textAshColor,
+              height: 1.15,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

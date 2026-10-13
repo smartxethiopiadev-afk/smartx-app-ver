@@ -198,19 +198,40 @@ class VideoModel {
     );
   }
 
-  /// Whether this is a "How to Start" tutorial video
-  bool get isHowToStart =>
-      videoType.toLowerCase().contains('start') ||
-      videoType.toLowerCase().contains('how') ||
-      title.toLowerCase().contains('start') ||
-      title.toLowerCase().contains('እንዴት');
-
   /// Whether this is a Motivation / Inspiration video
-  bool get isMotivation =>
-      videoType.toLowerCase().contains('motiv') ||
-      videoType.toLowerCase().contains('inspire') ||
-      title.toLowerCase().contains('ተነሳሽነት') ||
-      title.toLowerCase().contains('ሞራል');
+  bool get isMotivation {
+    final vt = videoType.toLowerCase().trim();
+    final t = title.toLowerCase().trim();
+    final desc = (description ?? '').toLowerCase().trim();
+    if (vt == 'motivation' || vt.contains('motiv') || vt.contains('inspire') || vt.contains('advice') || vt.contains('tip')) {
+      return true;
+    }
+    if (t.contains('motiv') || t.contains('ተነሳሽነት') || t.contains('ሞራል') || t.contains('ምክር') || t.contains('ጥናት ዘዴ') || t.contains('study tips')) {
+      return true;
+    }
+    if (desc.contains('ተነሳሽነት') || desc.contains('motivation')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Whether this is a "How to Start" tutorial video
+  bool get isHowToStart {
+    if (isMotivation) return false; // Never overlap with Motivation
+    final vt = videoType.toLowerCase().trim();
+    final t = title.toLowerCase().trim();
+    final desc = (description ?? '').toLowerCase().trim();
+    if (vt == 'how_to_start' || vt.contains('start') || vt.contains('tutorial') || vt.contains('guide') || vt.contains('onboarding')) {
+      return true;
+    }
+    if (t.contains('start') || t.contains('እንዴት') || t.contains('መመሪያ') || t.contains('አጠቃቀም') || t.contains('tutorial')) {
+      return true;
+    }
+    if (desc.contains('እንዴት') || desc.contains('መመሪያ') || desc.contains('how to')) {
+      return true;
+    }
+    return true; // Default fallback for tutorials
+  }
 
   /// Returns true if this video has a downloaded local file
   bool get isOfflineDownloaded =>

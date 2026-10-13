@@ -801,16 +801,52 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
   }
 
   Widget _buildPlaceholderThumbnail(VideoModel video) {
+    final bool isAm = widget.languageCode == 'am';
+    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: const Center(
-        child: Icon(Icons.smart_display_rounded, color: Colors.white70, size: 44),
+      width: double.infinity,
+      height: double.infinity,
+      color: bgAshColor,
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                Icons.image_outlined,
+                size: 36,
+                color: iconAshColor.withValues(alpha: 0.8),
+              ),
+              Transform.rotate(
+                angle: -0.785398, // -45 degrees
+                child: Container(
+                  width: 38,
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isAm ? 'ምስሉ አልተገኘም\nImage load failed' : 'Image load failed',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: textAshColor,
+              height: 1.15,
+            ),
+          ),
+        ],
       ),
     );
   }
