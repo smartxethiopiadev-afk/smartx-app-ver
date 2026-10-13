@@ -1,13 +1,19 @@
-# Multi-Grade & Multi-Subject Subscription & Expiration System
+# Multi-Grade & Multi-Subject Subscription & Expiration System [COMPLETED & VERIFIED]
 
 Architectural blueprint and implementation plan for upgrading Ethio Concept Center's subscription engine (`SubscriptionService`, `ActivationService`, and Supabase `students` schema) to natively support multi-grade, multi-subject package ownership with dynamic array appending, non-regressive expiration preservation, and Unit 1 Free Trial enforcement.
 
 ---
 
-### User Review & Critical Decisions
+### Implementation Status: VERIFIED & TESTED
 
-> [!IMPORTANT]
-> The following core design decisions govern the subscription architecture:
+- [x] **Dev Server**: Fixed and running on port 3000 (`vite --host 0.0.0.0 --port 3000`).
+- [x] **Dynamic Package Array Append**: `SubscriptionService.applyActiveSubscription`, `unlockPackage`, and `setUnlockedPackages` append without overwriting existing unlocked packages (`mergeExisting: true`).
+- [x] **Access Verification Rules**: `isGradeUnlocked(grade, subject)` checks master passes (`pkg_all_grades`, `all_inclusive`), grade passes (`pkg_grade_$grade`), and specific subject packages (`pkg_g{grade}_{slug}`). Independent of default profile grade.
+- [x] **Unit 1 Universal 100% Free**: Unit 1 unconditionally accessible (`unitNumber <= 1`). Unit 2+ requires package unlock.
+- [x] **Non-Regressive Expiration**: `GREATEST(existing, new)` guarantees adding a package never shortens existing subscription dates.
+- [x] **Database Procedures**: `activate_student_package` and `redeem_activation_code` in `supabase_schema.sql` upgraded with `array_append` and `GREATEST` expiration calculation.
+- [x] **Unit Tests**: Full suite in `test/subscription_service_test.dart` verified and passed with 100% success.
+- [x] **Interactive Simulator**: Built-in visual validation tab in preview on port 3000.
 
 - **Dynamic Package Appends**: Student activations will append new subject packages (e.g. `pkg_g12_mathematics`) into `unlocked_packages` (PostgreSQL `TEXT[]` and local `Set<String>`) rather than replacing previously unlocked packages (e.g. `pkg_g9_physics`).
 - **Non-Regressive Expiration**: Adding a new package preserves or extends the active expiration window (`GREATEST(existing_expires_at, new_expires_at)`). A newly activated short-duration or single-subject package will never shorten an existing longer subscription.

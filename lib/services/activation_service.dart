@@ -200,11 +200,12 @@ class ActivationService {
     await prefs.setBool('is_authenticated', true);
     await prefs.setString('smart_learn_session_token', sessionToken);
 
-    // Unlock in SubscriptionService starting countdown from NOW
+    // Dynamic Package Array Append & Non-regressive Expiration
     await SubscriptionService.applyActiveSubscription(
       packages: packages,
       duration: const Duration(days: 365),
       activationCode: code,
+      mergeExisting: true,
     );
   }
 
@@ -217,12 +218,25 @@ class ActivationService {
   ) {
     if (packageId.contains('all_inclusive') || packageId.contains('all_grades')) {
       return isAmharic
-          ? 'ክፍል $grade የዩኒቨርሲቲ መግቢያ (Matric) የተሟላ ፓኬጅ'
-          : 'Grade $grade All-Inclusive Matric Prep Kit';
+          ? 'የሁሉም ክፍሎች (Grades 9-12) የተሟላ የቪአይፒ ፓኬጅ'
+          : 'All Grades (9-12) Complete VIP Access Pass';
     } else if (packageId.contains('stream')) {
       return isAmharic
           ? 'ክፍል $grade የስትሪም የተሟላ ፓኬጅ'
           : 'Grade $grade Complete Stream Package';
+    } else if (packageId.startsWith('pkg_g')) {
+      final parts = packageId.split('_');
+      if (parts.length >= 3 && parts[1].startsWith('g')) {
+        final g = parts[1].substring(1);
+        final rawSub = parts.sublist(2).join(' ');
+        final capitalizedSub = rawSub.substring(0, 1).toUpperCase() + rawSub.substring(1);
+        return isAmharic
+            ? 'ክፍል $g $capitalizedSub የተሟላ የትምህርት ጥቅል'
+            : 'Grade $g $capitalizedSub Full Course Package';
+      }
+      return isAmharic
+          ? 'ክፍል $grade የተሟላ የትምህርት ፓኬጅ'
+          : 'Grade $grade Complete Curriculum Package';
     } else if (subject != null && subject.trim().isNotEmpty) {
       return isAmharic
           ? 'ክፍል $grade $subject የተሟላ ትምህርት'

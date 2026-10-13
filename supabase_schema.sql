@@ -192,6 +192,7 @@ DECLARE
     v_clean_phone TEXT;
     v_student_rec RECORD;
     v_activated_at TIMESTAMPTZ;
+    v_new_expires_at TIMESTAMPTZ;
     v_expires_at TIMESTAMPTZ;
     v_packages TEXT[];
 BEGIN
@@ -203,28 +204,35 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'message', 'ተማሪው በመረጃ ቋቱ ውስጥ አልተገኘም።');
     END IF;
 
-    -- ቆጠራው የሚጀምረው አክቲቭ ከተደረገበት ቅጽበት ነው!
-    -- ደቂቃ ከተሰጠ (ለሙከራ / 5 minutes)፣ አለበለዚያ በቀናት ይሰላል (እስከ 3 ዓመታት)
+    -- 1. Expiration Calculation
+    -- Calculate target expiration from this activation
     IF p_duration_minutes IS NOT NULL AND p_duration_minutes > 0 THEN
-        v_expires_at := v_activated_at + (p_duration_minutes || ' minutes')::INTERVAL;
+        v_new_expires_at := v_activated_at + (p_duration_minutes || ' minutes')::INTERVAL;
     ELSE
-        v_expires_at := v_activated_at + (p_duration_days || ' days')::INTERVAL;
+        v_new_expires_at := v_activated_at + (COALESCE(p_duration_days, 365) || ' days')::INTERVAL;
     END IF;
 
-    -- ፓኬጁን መጨመር
-    v_packages := v_student_rec.unlocked_packages;
+    -- Non-regressive Expiration: extend or preserve so adding a new package never prematurely expires active subjects
+    IF v_student_rec.subscription_expires_at IS NOT NULL AND v_student_rec.subscription_expires_at > v_new_expires_at THEN
+        v_expires_at := v_student_rec.subscription_expires_at;
+    ELSE
+        v_expires_at := v_new_expires_at;
+    END IF;
+
+    -- 2. Dynamic Package Array Append without duplicates:
+    v_packages := COALESCE(v_student_rec.unlocked_packages, '{}'::TEXT[]);
     IF NOT (p_package_id = ANY(v_packages)) THEN
         v_packages := array_append(v_packages, p_package_id);
     END IF;
 
-    -- በ students ሠንጠረዥ ላይ ማዘመን
+    -- 3. Update students table atomically
     UPDATE public.students
     SET 
         unlocked_packages = v_packages,
         subscription_status = 'active',
-        subscription_activated_at = v_activated_at,
+        subscription_activated_at = COALESCE(v_student_rec.subscription_activated_at, v_activated_at),
         subscription_expires_at = v_expires_at,
-        subscription_duration_days = p_duration_days,
+        subscription_duration_days = GREATEST(COALESCE(v_student_rec.subscription_duration_days, 0), COALESCE(p_duration_days, 365)),
         activation_code = COALESCE(p_code, v_student_rec.activation_code),
         last_package_update = v_activated_at,
         updated_at = v_activated_at
@@ -234,8 +242,41 @@ BEGIN
         'success', true,
         'message', 'ጥቅሉ በተሳካ ሁኔታ ተከፍቷል!',
         'package_id', p_package_id,
-        'activated_at', v_activated_at,
+        'unlocked_packages', v_packages,
+        'activated_at', COALESCE(v_student_rec.subscription_activated_at, v_activated_at),
         'expires_at', v_expires_at
+    );
+END;
+$$;
+
+-- Helper RPC for code redemption with package append and expiration preservation
+CREATE OR REPLACE FUNCTION public.redeem_activation_code(
+    p_phone TEXT,
+    p_code TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_pkg TEXT;
+BEGIN
+    -- Determine default package by code prefix or fallback
+    IF lower(p_code) LIKE '%all%' OR lower(p_code) LIKE '%vip%' THEN
+        v_pkg := 'pkg_all_grades';
+    ELSIF lower(p_code) LIKE '%g12_math%' THEN
+        v_pkg := 'pkg_g12_mathematics';
+    ELSIF lower(p_code) LIKE '%g9_phys%' THEN
+        v_pkg := 'pkg_g9_physics';
+    ELSE
+        v_pkg := 'pkg_all_grades';
+    END IF;
+
+    RETURN public.activate_student_package(
+        p_phone_number := p_phone,
+        p_package_id := v_pkg,
+        p_code := p_code,
+        p_duration_days := 365
     );
 END;
 $$;

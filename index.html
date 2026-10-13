@@ -48,7 +48,10 @@
           <span>🎬 Video Covers (16:9)</span>
         </button>
         <button onclick="switchTab('watch')" id="nav-watch" class="flex flex-col items-center gap-1 text-xs font-bold text-slate-400">
-          <span>▶️ YouTube Watch</span>
+          <span>▶️ Watch</span>
+        </button>
+        <button onclick="switchTab('subscriptions')" id="nav-subscriptions" class="flex flex-col items-center gap-1 text-xs font-bold text-slate-400">
+          <span>👑 Subscriptions</span>
         </button>
         <button onclick="switchTab('downloads')" id="nav-downloads" class="flex flex-col items-center gap-1 text-xs font-bold text-slate-400">
           <span>📥 Downloads</span>
@@ -113,7 +116,7 @@
       }
 
       function switchTab(tab) {
-        ['home', 'videos', 'watch', 'downloads'].forEach(t => {
+        ['home', 'videos', 'watch', 'subscriptions', 'downloads'].forEach(t => {
           const el = document.getElementById('nav-' + t);
           if (el) el.className = t === tab
             ? 'flex flex-col items-center gap-1 text-xs font-extrabold text-emerald-400'
@@ -217,6 +220,8 @@
               </div>
             </div>
           `;
+        } else if (tab === 'subscriptions') {
+          renderSubscriptionsTab();
         } else {
           const saved = subjects.filter(s => s.downloaded);
           container.innerHTML = `
@@ -241,6 +246,161 @@
             </div>
           `;
         }
+      }
+
+      // Subscription Engine Simulator (Mirrors Flutter SubscriptionService)
+      let studentState = {
+        name: 'Habtamu Yifiru',
+        phone: '0911223344',
+        registeredGrade: 9,
+        unlockedPackages: ['pkg_g9_physics'],
+        subscriptionExpiresAt: new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString(),
+        subscriptionStatus: 'active'
+      };
+
+      function unlockPackageSim(pkgId, durationDays = 365) {
+        if (!studentState.unlockedPackages.includes(pkgId)) {
+          studentState.unlockedPackages.push(pkgId);
+        }
+        // Expiration Logic: GREATEST(existing, new)
+        const targetExpiry = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+        const currentExpiry = new Date(studentState.subscriptionExpiresAt);
+        if (targetExpiry > currentExpiry) {
+          studentState.subscriptionExpiresAt = targetExpiry.toISOString();
+        }
+        renderSubscriptionsTab();
+      }
+
+      function resetSubscriptionSim() {
+        studentState.unlockedPackages = ['pkg_g9_physics'];
+        studentState.subscriptionExpiresAt = new Date(Date.now() + 300 * 24 * 60 * 60 * 1000).toISOString();
+        renderSubscriptionsTab();
+      }
+
+      function checkAccessSim(grade, subjectSlug, unitNum) {
+        // Core Rule: Unit 1 is 100% Free for all grades and subjects
+        if (unitNum <= 1) return { allowed: true, reason: 'Unit 1 Universal 100% Free Trial' };
+        
+        // Expiration check
+        if (new Date() > new Date(studentState.subscriptionExpiresAt)) {
+          return { allowed: false, reason: 'Subscription Expired' };
+        }
+
+        const pkgs = studentState.unlockedPackages;
+        // Master Pass
+        if (pkgs.includes('pkg_all_grades') || pkgs.includes('all_inclusive') || pkgs.includes('all')) {
+          return { allowed: true, reason: 'Master All-Grades VIP Pass' };
+        }
+        // Grade Pack
+        if (pkgs.includes(`pkg_grade_${grade}`)) {
+          return { allowed: true, reason: `Full Grade ${grade} Pack` };
+        }
+        // Specific Subject Package
+        if (pkgs.includes(`pkg_g${grade}_${subjectSlug}`)) {
+          return { allowed: true, reason: `Subject Package (pkg_g${grade}_${subjectSlug})` };
+        }
+
+        return { allowed: false, reason: `Requires pkg_g${grade}_${subjectSlug} or pkg_grade_${grade}` };
+      }
+
+      function renderSubscriptionsTab() {
+        const container = document.getElementById('app-content');
+        if (!container) return;
+
+        const daysRemaining = Math.max(0, Math.round((new Date(studentState.subscriptionExpiresAt) - new Date()) / (1000 * 60 * 60 * 24)));
+
+        const tests = [
+          { grade: 9, subject: 'Physics', slug: 'physics', unit: 1 },
+          { grade: 9, subject: 'Physics', slug: 'physics', unit: 2 },
+          { grade: 12, subject: 'Mathematics', slug: 'mathematics', unit: 1 },
+          { grade: 12, subject: 'Mathematics', slug: 'mathematics', unit: 2 },
+          { grade: 10, subject: 'Chemistry', slug: 'chemistry', unit: 2 },
+        ].map(t => {
+          const res = checkAccessSim(t.grade, t.slug, t.unit);
+          return { ...t, ...res };
+        });
+
+        container.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-extrabold text-white">👑 Multi-Grade Subscription Engine</h2>
+                <button onclick="resetSubscriptionSim()" class="text-[10px] text-amber-400 font-bold underline">Reset</button>
+              </div>
+              <p class="text-xs text-slate-400">Dynamic Package Array Append & Non-Regressive Expiry</p>
+            </div>
+
+            <!-- Active Student Profile Card -->
+            <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2">
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Student: <strong class="text-white">${studentState.name}</strong></span>
+                <span class="text-slate-400">Profile Grade: <strong class="text-sky-400">Grade ${studentState.registeredGrade}</strong></span>
+              </div>
+              <div class="flex justify-between items-center text-xs">
+                <span class="text-slate-400">Expires: <strong class="text-emerald-400">${daysRemaining} days remaining</strong></span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">ACTIVE</span>
+              </div>
+              <div class="pt-2 border-t border-slate-700/60">
+                <p class="text-[11px] font-bold text-slate-400 mb-1.5">Unlocked Packages Array (Database & Local):</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${studentState.unlockedPackages.map(p => `
+                    <span class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                      📦 ${p}
+                    </span>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Purchase Actions (Tests Dynamic Append & Expiration) -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold text-slate-300 uppercase">Test Multi-Package Unlocks:</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="unlockPackageSim('pkg_g12_mathematics', 365)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-sky-500/40 text-left">
+                  <div class="text-[10px] text-sky-400 font-bold">+ Grade 12 Math</div>
+                  <div class="text-xs font-extrabold text-white">pkg_g12_mathematics</div>
+                  <div class="text-[10px] text-slate-400">+365 days (extends)</div>
+                </button>
+                <button onclick="unlockPackageSim('pkg_grade_10', 365)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-amber-500/40 text-left">
+                  <div class="text-[10px] text-amber-400 font-bold">+ Grade 10 Pack</div>
+                  <div class="text-xs font-extrabold text-white">pkg_grade_10</div>
+                  <div class="text-[10px] text-slate-400">All Grade 10 courses</div>
+                </button>
+                <button onclick="unlockPackageSim('pkg_all_grades', 730)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-purple-500/40 text-left">
+                  <div class="text-[10px] text-purple-400 font-bold">+ Master VIP Pass</div>
+                  <div class="text-xs font-extrabold text-white">pkg_all_grades</div>
+                  <div class="text-[10px] text-slate-400">All Grades (9-12)</div>
+                </button>
+                <button onclick="unlockPackageSim('pkg_g9_physics', 30)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 border border-emerald-500/40 text-left">
+                  <div class="text-[10px] text-emerald-400 font-bold">+ 30-Day Extension</div>
+                  <div class="text-xs font-extrabold text-white">GREATEST Logic</div>
+                  <div class="text-[10px] text-slate-400">Never shortens time</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Access Verification Results -->
+            <div class="p-3.5 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2">
+              <h3 class="text-xs font-bold text-white flex items-center justify-between">
+                <span>Access Verification Matrix</span>
+                <span class="text-[10px] text-emerald-400 font-semibold">Unit 1 Free • Unit 2+ Locked</span>
+              </h3>
+              <div class="space-y-1.5">
+                ${tests.map(t => `
+                  <div class="p-2 rounded-xl bg-slate-900/80 border ${t.allowed ? 'border-emerald-500/30' : 'border-rose-500/30'} flex items-center justify-between">
+                    <div>
+                      <div class="text-xs font-bold text-white">Grade ${t.grade} ${t.subject} • Unit ${t.unit}</div>
+                      <div class="text-[10px] text-slate-400">${t.reason}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-black ${t.allowed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                      ${t.allowed ? '✓ UNLOCKED' : '🔒 LOCKED'}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
       }
 
       switchTab('home');

@@ -148,24 +148,37 @@ class SubscriptionService {
     return isSubscriptionExpiredSync();
   }
 
-  /// Sets an active subscription starting NOW with duration (supports 5 minutes to 3 years)
+  /// Sets an active subscription starting NOW with duration (supports 5 minutes to 3 years).
+  /// Dynamic Package Array Append: appends packages to existing unlocked packages by default.
+  /// Expiration Logic: preserves or extends expiration date so new packages never prematurely expire previously active subjects.
   static Future<void> applyActiveSubscription({
     required List<String> packages,
     Duration duration = const Duration(days: 365),
     String? activationCode,
+    bool mergeExisting = true,
   }) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now().toUtc();
-    final expires = now.add(duration);
+    final candidateExpires = now.add(duration);
 
-    _cachedActivatedAt = now;
-    _cachedExpiresAt = expires;
+    _cachedActivatedAt ??= now;
     _cachedCheckpoint = now;
-    _unlockedPackages = packages.toSet();
 
-    await prefs.setString(_activatedAtKey, now.toIso8601String());
-    await prefs.setString(_expiresAtKey, expires.toIso8601String());
+    // 1. Dynamic Package Array Append: preserve existing unlocked packages
+    if (mergeExisting) {
+      _unlockedPackages.addAll(packages);
+    } else {
+      _unlockedPackages = packages.toSet();
+    }
+
+    // 2. Expiration Logic: extend or preserve so adding a new package never shortens existing subscription
+    if (_cachedExpiresAt == null || candidateExpires.isAfter(_cachedExpiresAt!)) {
+      _cachedExpiresAt = candidateExpires;
+    }
+
+    await prefs.setString(_activatedAtKey, _cachedActivatedAt!.toIso8601String());
+    await prefs.setString(_expiresAtKey, _cachedExpiresAt!.toIso8601String());
     await prefs.setString(_checkpointKey, now.toIso8601String());
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
     await prefs.setString(_statusKey, 'active');
@@ -196,23 +209,62 @@ class SubscriptionService {
     return diff > 0 ? diff : 0;
   }
 
-  static Future<void> setUnlockedPackages(List<String> packages) async {
+  /// Caches unlocked packages to local SharedPreferences immediately upon activation for seamless offline access.
+  /// If [mergeExisting] is true, appends new packages without overwriting existing ones.
+  static Future<void> setUnlockedPackages(List<String> packages, {bool mergeExisting = false}) async {
     await init();
-    _unlockedPackages = packages.toSet();
+    if (mergeExisting) {
+      _unlockedPackages.addAll(packages);
+    } else {
+      _unlockedPackages = packages.toSet();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
     _notifyListeners();
   }
 
-  /// Unlocks a specific package
-  static Future<void> unlockPackage(String packageId) async {
+  /// Unlocks a specific package by dynamically appending it to the student's unlocked packages array.
+  /// Extends/preserves expiration and caches to local SharedPreferences immediately for seamless offline access.
+  static Future<void> unlockPackage(
+    String packageId, {
+    Duration duration = const Duration(days: 365),
+    String? activationCode,
+  }) async {
     await init();
-    if (!_unlockedPackages.contains(packageId)) {
-      _unlockedPackages.add(packageId);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
-      _notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now().toUtc();
+    final candidateExpires = now.add(duration);
+
+    // 1. Dynamic Package Array Append without overwriting existing unlocked packages
+    _unlockedPackages.add(packageId);
+
+    // 2. Non-regressive Expiration logic: extend or preserve so adding a new package never prematurely expires active subjects
+    if (_cachedExpiresAt == null || candidateExpires.isAfter(_cachedExpiresAt!)) {
+      _cachedExpiresAt = candidateExpires;
+      await prefs.setString(_expiresAtKey, candidateExpires.toIso8601String());
     }
+
+    _cachedActivatedAt ??= now;
+    _cachedCheckpoint = now;
+    await prefs.setString(_activatedAtKey, _cachedActivatedAt!.toIso8601String());
+    await prefs.setString(_checkpointKey, now.toIso8601String());
+    await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    await prefs.setString(_statusKey, 'active');
+    if (activationCode != null && activationCode.isNotEmpty) {
+      await prefs.setString('smartx_activation_code', activationCode);
+    }
+    _notifyListeners();
+  }
+
+  /// Convenient helper to unlock a specific grade + subject package (e.g. pkg_g12_mathematics, pkg_g9_physics)
+  static Future<void> unlockSubject({
+    required int grade,
+    required String subject,
+    Duration duration = const Duration(days: 365),
+    String? activationCode,
+  }) async {
+    final pkgId = getSubjectPackageId(grade, subject);
+    await unlockPackage(pkgId, duration: duration, activationCode: activationCode);
   }
 
   /// Silently validate session token and sync active subscriptions in background directly with `students` table
@@ -268,7 +320,7 @@ class SubscriptionService {
             final List<dynamic>? rawPkgs = resp['unlocked_packages'] as List<dynamic>?;
             if (rawPkgs != null) {
               final pkgs = rawPkgs.map((e) => e.toString()).toList();
-              await setUnlockedPackages(pkgs);
+              await setUnlockedPackages(pkgs, mergeExisting: true);
             }
           }
         }
@@ -289,44 +341,24 @@ class SubscriptionService {
         _unlockedPackages.contains('pkg_all_inclusive');
   }
 
-  /// Check if a specific Grade package or subject is unlocked
+  /// Check if a specific Grade package or subject is unlocked.
+  /// Access Verification Rules:
+  /// - Master all-inclusive pass (pkg_all_grades, all_grades, all_inclusive, pkg_all_inclusive)
+  /// - Grade-wide pack (pkg_grade_$grade, grade_$grade, pkg_g$grade)
+  /// - Specific subject package (pkg_g{grade}_{subject_slug})
+  /// Access is solely governed by packages present in [unlocked_packages]
+  /// and is NOT restricted by or tied to the student's default profile grade.
   static Future<bool> isGradeUnlocked(int grade, {String? subject}) async {
     await init();
-    if (await isSubscriptionExpired()) return false;
-
-    // 1. Check all-inclusive / all-grades master subscriptions
-    if (_unlockedPackages.contains('pkg_all_grades') ||
-        _unlockedPackages.contains('all_grades') ||
-        _unlockedPackages.contains('all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive_g$grade')) {
-      return true;
-    }
-
-    // 2. Check full grade package
-    final String targetPkg = 'pkg_grade_$grade';
-    if (_unlockedPackages.contains(targetPkg) || _unlockedPackages.contains('grade_$grade')) {
-      return true;
-    }
-
-    // 3. Check individual subject package
-    if (subject != null && subject.trim().isNotEmpty) {
-      final String slug = normalizeSubjectSlug(subject);
-      final String specificSubjectPkg = 'pkg_g${grade}_$slug';
-      if (_unlockedPackages.contains(specificSubjectPkg) || _unlockedPackages.contains(slug)) {
-        return true;
-      }
-    }
-
-    return false;
+    return isGradeUnlockedSync(grade, subject: subject);
   }
 
   /// Core Business Rule:
-  /// Unit 1 is ALWAYS 100% FREE for all subjects and grades (Trial mode).
+  /// Unit 1 is ALWAYS 100% FREE for all subjects and grades (Universal Trial mode).
   /// Unit 2+ requires an active package unlock or student subscription that is not expired.
   static Future<bool> isUnitAccessible(int grade, int unitNumber, {String? subject}) async {
     if (unitNumber <= 1) {
-      return true; // Unit 1 is 100% FREE!
+      return true; // Unit 1 is 100% FREE for all grades and subjects!
     }
     return isGradeUnlocked(grade, subject: subject);
   }
@@ -336,29 +368,40 @@ class SubscriptionService {
     return Set.unmodifiable(_unlockedPackages);
   }
 
-  /// Synchronous check if a grade is unlocked
+  /// Synchronous check if a grade or subject is unlocked.
+  /// Governed solely by packages in [_unlockedPackages], independent of user's registered grade.
   static bool isGradeUnlockedSync(int grade, {String? subject}) {
     if (isSubscriptionExpiredSync()) {
       return false;
     }
 
+    // 1. Check all-inclusive / all-grades master subscriptions
     if (_unlockedPackages.contains('pkg_all_grades') ||
         _unlockedPackages.contains('all_grades') ||
         _unlockedPackages.contains('all_inclusive') ||
         _unlockedPackages.contains('pkg_all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive_g$grade')) {
+        _unlockedPackages.contains('pkg_all_inclusive_g$grade') ||
+        _unlockedPackages.contains('all')) {
       return true;
     }
 
+    // 2. Check full grade package
     final String targetPkg = 'pkg_grade_$grade';
-    if (_unlockedPackages.contains(targetPkg) || _unlockedPackages.contains('grade_$grade')) {
+    if (_unlockedPackages.contains(targetPkg) ||
+        _unlockedPackages.contains('grade_$grade') ||
+        _unlockedPackages.contains('pkg_g$grade')) {
       return true;
     }
 
+    // 3. Check individual subject package (e.g. pkg_g12_mathematics, pkg_g9_physics)
     if (subject != null && subject.trim().isNotEmpty) {
       final String slug = normalizeSubjectSlug(subject);
-      final String specificSubjectPkg = 'pkg_g${grade}_$slug';
-      if (_unlockedPackages.contains(specificSubjectPkg) || _unlockedPackages.contains(slug)) {
+      final String canonicalSubjectPkg = 'pkg_g${grade}_$slug';
+      if (_unlockedPackages.contains(canonicalSubjectPkg) ||
+          _unlockedPackages.contains('pkg_grade_${grade}_$slug') ||
+          _unlockedPackages.contains('pkg_${grade}_$slug') ||
+          _unlockedPackages.contains('g${grade}_$slug') ||
+          _unlockedPackages.contains(slug)) {
         return true;
       }
     }
@@ -547,7 +590,7 @@ class SubscriptionService {
       final List<dynamic>? rawPkgs = response['unlocked_packages'] as List<dynamic>?;
       final List<String> pkgs = rawPkgs != null ? rawPkgs.map((e) => e.toString()).toList() : [];
 
-      await setUnlockedPackages(pkgs);
+      await setUnlockedPackages(pkgs, mergeExisting: true);
       await prefs.setString(_statusKey, response['subscription_status']?.toString() ?? 'active');
       return true;
     } catch (e) {
