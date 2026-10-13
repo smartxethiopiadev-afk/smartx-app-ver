@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
+import '../services/video_cache_service.dart';
 import '../services/offline_manager.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
+import 'branded_image_placeholder.dart';
 
 /// Dynamic, database-driven Video Courses Page matching user's exact requirements:
 /// 1. "New Courses / Tutorials" fetched strictly from `app_tutorials` table
@@ -82,11 +84,32 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }
 
   Future<void> _fetchDatabaseData() async {
+    // 1. Fast zero-latency load from local persistent cache
     try {
-      // 1. Fetch tutorials from `app_tutorials` table
+      final cachedTutorials = await VideoCacheService().getCachedTutorialVideos();
+      final cachedG9 = await VideoCacheService().getCachedGradeVideos(9);
+      final cachedG10 = await VideoCacheService().getCachedGradeVideos(10);
+      final cachedG11 = await VideoCacheService().getCachedGradeVideos(11);
+      final cachedG12 = await VideoCacheService().getCachedGradeVideos(12);
+
+      if ((cachedTutorials.isNotEmpty || cachedG9.isNotEmpty) && mounted) {
+        setState(() {
+          if (cachedTutorials.isNotEmpty) _tutorialVideos = cachedTutorials;
+          _gradeVideos = {
+            9: cachedG9,
+            10: cachedG10,
+            11: cachedG11,
+            12: cachedG12,
+          };
+          _isLoading = false;
+        });
+      }
+    } catch (_) {}
+
+    // 2. Fetch fresh updates from database
+    try {
       final tutorials = await VideoService.fetchTutorialVideosList();
 
-      // 2. Fetch grade videos from `videos` table in parallel
       final g9Future = VideoService.fetchVideos(grade: 9);
       final g10Future = VideoService.fetchVideos(grade: 10);
       final g11Future = VideoService.fetchVideos(grade: 11);
@@ -105,6 +128,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           };
           _isLoading = false;
         });
+
+        // Persist to local cache for offline/next launch
+        VideoCacheService().cacheTutorialVideos(tutorials);
+        VideoCacheService().cacheGradeVideos(9, results[0]);
+        VideoCacheService().cacheGradeVideos(10, results[1]);
+        VideoCacheService().cacheGradeVideos(11, results[2]);
+        VideoCacheService().cacheGradeVideos(12, results[3]);
       }
     } catch (e) {
       debugPrint('[VideoCoursesCatalogTab] fetch error: $e');
@@ -412,7 +442,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    isAmharic ? 'አዳዲስ ኮርሶች እና መመሪያዎች' : 'New Courses & Tutorials',
+                    isAmharic ? 'የመተግበሪያ አጠቃቀም (App Tutorials)' : 'New Course • App Tutorials',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
@@ -503,7 +533,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           )
         else
           SizedBox(
-            height: 222, // Adjusted height (-5% from 232)
+            height: 216, // Height reduced by 3% for optimal touch ergonomics
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -681,7 +711,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           )
         else
           SizedBox(
-            height: 222, // Adjusted height (-5% from 232)
+            height: 216, // Height reduced by 3% for optimal touch ergonomics
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -741,8 +771,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 186, // +3% (from 180)
-        height: 216, // -5% (from 228)
+        width: 190, // +2% width expansion (from 186)
+        height: 210, // -3% height decrease (from 216)
         decoration: BoxDecoration(
           color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(16),
@@ -762,10 +792,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Thumbnail Banner from Database (Height: 108px)
+            // 1. Thumbnail Banner from Database (Height: 105px)
             SizedBox(
-              height: 108, // -5% (from 114)
-              width: 186,
+              height: 105, // -3% height decrease (from 108)
+              width: 190,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -997,6 +1027,15 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     }
 
     // Fallback when database has no image or image load fails
+    if (video.subject.isNotEmpty) {
+      return BrandedImagePlaceholder(
+        subject: video.subject,
+        grade: video.grade,
+        unitNumber: video.unitNumber,
+        partNumber: video.partNumber,
+        customLabel: isAmharic ? 'የምስል ቦታ' : 'Image Field',
+      );
+    }
     return _buildImageLoadFailedFallback(widget.isLight, isAmharic);
   }
 
@@ -1042,7 +1081,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           ),
           const SizedBox(height: 5),
           Text(
-            isAmharic ? 'ምስሉ አልተገኘም\nImage load failed' : 'Image load failed',
+            isAmharic ? 'የምስል ቦታ\nImage Loading Field' : 'Image Loading Field',
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

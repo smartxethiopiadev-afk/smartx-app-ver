@@ -240,13 +240,50 @@ class VideoModel {
   /// Returns true if this video is unlocked by default (e.g. Unit 1 content)
   bool get isUnlocked => unitNumber <= 1;
 
-  /// Returns true if this video has a direct secure streaming URL (MP4, HLS, Supabase Storage)
+  /// Returns true if this video has a direct secure streaming URL (MP4, HLS, Supabase Storage, Google Drive)
   bool get hasDirectStream =>
       (videoUrl != null && videoUrl!.isNotEmpty) ||
-      (storagePath != null && storagePath!.isNotEmpty);
+      (storagePath != null && storagePath!.isNotEmpty) ||
+      isGoogleDrive;
 
-  /// Returns the streaming URL, resolving Supabase Storage bucket if necessary
+  /// Whether this video is hosted on Google Drive
+  bool get isGoogleDrive {
+    if (videoUrl == null || videoUrl!.isEmpty) return false;
+    final v = videoUrl!.toLowerCase();
+    return v.contains('drive.google.com') || v.contains('docs.google.com');
+  }
+
+  /// Extracts the Google Drive file ID if present
+  String get googleDriveFileId {
+    if (!isGoogleDrive || videoUrl == null) return '';
+    final url = videoUrl!;
+    // Match /file/d/<id>/
+    final dRegex = RegExp(r'/file/d/([a-zA-Z0-9_-]+)');
+    final dMatch = dRegex.firstMatch(url);
+    if (dMatch != null && dMatch.groupCount >= 1) {
+      return dMatch.group(1) ?? '';
+    }
+    // Match id=<id>
+    final idRegex = RegExp(r'[?&]id=([a-zA-Z0-9_-]+)');
+    final idMatch = idRegex.firstMatch(url);
+    if (idMatch != null && idMatch.groupCount >= 1) {
+      return idMatch.group(1) ?? '';
+    }
+    return '';
+  }
+
+  /// Returns direct streaming/download URL for Google Drive
+  String get googleDriveDirectUrl {
+    final fileId = googleDriveFileId;
+    if (fileId.isEmpty) return videoUrl ?? '';
+    return 'https://drive.google.com/uc?export=download&id=$fileId';
+  }
+
+  /// Returns the streaming URL, resolving Supabase Storage bucket and Google Drive if necessary
   String get streamUrl {
+    if (isGoogleDrive) {
+      return googleDriveDirectUrl;
+    }
     if (videoUrl != null && videoUrl!.isNotEmpty) {
       return videoUrl!;
     }

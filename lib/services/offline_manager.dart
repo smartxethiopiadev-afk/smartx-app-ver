@@ -1218,7 +1218,8 @@ class OfflineManager {
         }
 
         if (dbUrl != null && dbUrl.isNotEmpty) {
-          streamUrl = dbUrl;
+          final tempModel = video.copyWith(videoUrl: dbUrl);
+          streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : dbUrl;
         }
       } catch (e) {
         if (e.toString().contains('Video not found') ||
