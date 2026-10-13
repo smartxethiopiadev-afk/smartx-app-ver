@@ -4,7 +4,6 @@ import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
 import 'friendly_error_card.dart';
 import 'register_student_dialog.dart';
-import 'upgrade_telegram_modal.dart';
 
 class AccountUpgradeDialog extends StatefulWidget {
   final bool isDarkMode;
@@ -415,70 +414,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                     ),
                   ),
 
-                  const SizedBox(height: 14),
-
-                  // Telegram Payment Option Card
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.send_rounded, color: Color(0xFF10B981), size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isAm ? 'እስካሁን አልከፈሉም?' : 'Not upgraded yet?',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: textColor,
-                                ),
-                              ),
-                              Text(
-                                isAm
-                                    ? 'በቴሌግራም ፈቃድ ለማግኘት እዚህ ይጫኑ'
-                                    : 'Tap here to get access via Telegram',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: subColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            UpgradeTelegramModal.show(
-                              context,
-                              grade: widget.initialGrade ?? 12,
-                              languageCode: widget.languageCode,
-                              isDarkMode: widget.isDarkMode,
-                            );
-                          },
-                          style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF10B981),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                          ),
-                          child: Text(
-                            isAm ? 'ቴሌግራም ክፈት' : 'Open',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
                   // Register link
                   Center(

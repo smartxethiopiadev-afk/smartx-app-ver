@@ -592,29 +592,6 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                             ),
                     ),
                   ),
-
-                  const SizedBox(height: 10),
-
-                  // Security note
-                  Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.shield_rounded, size: 14, color: subColor),
-                        const SizedBox(width: 5),
-                        Text(
-                          isAmharic
-                              ? 'በSHA-256 እና UUID የተጠበቀ ነጠላ መለያ'
-                              : 'Protected with SHA-256 and UUID session security',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: subColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
