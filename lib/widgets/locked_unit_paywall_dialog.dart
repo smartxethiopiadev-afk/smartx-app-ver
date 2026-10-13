@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/home_screen.dart';
 import '../models/video_model.dart';
+import '../services/offline_manager.dart';
 import 'upgrade_telegram_modal.dart';
 
 /// Clean, Modern Locked Unit & Video Paywall Pop-Up Dialog
@@ -97,7 +98,14 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
   }
 
   // Action: View Price Plans (የዋጋ ዝርዝር)
-  void _openPricePlans() {
+  Future<void> _openPricePlans() async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!mounted) return;
+    if (!hasNet) {
+      _showOfflineAlert();
+      return;
+    }
+
     Navigator.of(context).pop();
     UpgradeTelegramModal.show(
       context,
@@ -107,6 +115,64 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
       languageCode: widget.languageCode,
       isDarkMode: widget.isDarkMode,
       onPackageUnlocked: widget.onUnlocked,
+    );
+  }
+
+  void _showOfflineAlert() {
+    final bool isAm = widget.languageCode == 'am';
+    final bool isDark = widget.isDarkMode;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFEE2E2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.wifi_off_rounded, color: Color(0xFFDC2626), size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                isAm ? 'ዳታ (ኢንተርኔት) ያብሩ' : 'Turn On Mobile Data',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          isAm
+              ? 'የጥቅል ዋጋዎችን ከዳታቤዝ ለማምጣት እና አድሚኑን ለማግኘት እባክዎ የሞባይል ዳታ ወይም ዋይፋይ (Wi-Fi) ያብሩ።'
+              : 'An active internet connection is required to fetch real-time pricing plans from the database. Please turn on Mobile Data or Wi-Fi.',
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              isAm ? 'እሺ (ገባኝ)' : 'Got It',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF10B981),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

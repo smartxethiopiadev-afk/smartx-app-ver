@@ -1,70 +1,57 @@
-# Implementation Plan: Video Tab Overhaul, YouTube Multi-Video Units, Google Drive Streaming & Offline Hub Modernization
+# Implementation Plan: Dynamic HTML/CSS Price Plans, Offline Connectivity Detection, and Menu Bar Policy Integration
 
 ## 1. Overview & Objectives
-This plan covers the complete overhaul of the Video Tab experience in the Ethio Concept Center Flutter application based on user feedback and selected requirements:
-- **New Course Title Source**: Bind the "New Course" banner exclusively to the App Tutorial/How-to-Start video metadata.
-- **Offline Data Caching**: Implement local persistent caching (via `SharedPreferences`/local cache layer) for course, unit, and video data on app startup and online synchronization.
-- **Branded Image Fallbacks ("Image Loading Field")**: Ensure all subject cards and video lists have an elegant, branded educational cover/thumbnail placeholder when database cover images are empty or loading.
-- **Brand-New Subject Video Browser**: Replace the legacy page after subject selection with a fresh, modern page that matches the Video tab aesthetics.
-- **Expandable Multi-Video Unit Structure**: Allow each unit to contain multiple video parts/lessons with YouTube integration (clean Play Store / YouTube card UI).
-- **Dual-Source Video Streaming & Downloading**: Expand the storage system to support both Supabase storage and Google Drive video URLs with direct playback and local offline downloads.
-- **Offline Hub Visual Parity**: Redesign the Offline tab video cards to match the exact styling, badges, progress bars, and play controls of the Video tab.
-- **Card Geometry Fine-Tuning**: Decrease Video card height by 3% and expand horizontal width by 2% for optimal mobile touch ergonomics.
+This plan outlines the implementation of:
+1. **Offline Internet Alert for "View Price"**: Check connectivity before opening price plans. If offline, display a clear prompt asking the user to turn on Mobile Data / Wi-Fi. If online, fetch live package HTML directly from the database `price_plans` table and eliminate all static mock data.
+2. **Rich HTML & CSS Styling for Price Plans**: Render the price plan HTML with support for background colors, rounded boxes, styled buttons, badges, and bank payment instructions, ensuring no "Continue" button appears in the popup.
+3. **Clean SQL Update Script**: Provide a ready-to-run SQL script creating/updating the `price_plans` table with an elegant, modern white-background HTML/CSS pricing template.
+4. **Menu Bar / Drawer Header & Policy Links**:
+   - Set the drawer header title prominently to **Ethio Concept Center**.
+   - Include direct links for **Price Policy** (opens an in-app bottom sheet) and **Privacy Policy** (opens external web link via browser).
 
 ---
 
 ## 2. Architecture & File Breakdown
 
-### A. Data Caching & Video Model Enhancements
-* **`lib/models/video_model.dart`**:
-  * Expand `VideoModel` to support `driveUrl`, `youtubeId`, `partNumber`, `unitNumber`, and `isGoogleDrive`.
-  * Add parsing logic for Google Drive direct stream & download links (e.g., converting Google Drive file IDs into streaming/download endpoints).
-* **`lib/services/video_cache_service.dart`** *(new or extended service)*:
-  * Persistent caching of fetched videos and units to local storage for instant launch without network latency.
-  * Background cache synchronization when online.
+### A. Price Plan Connectivity & HTML Modal
+* **`lib/widgets/upgrade_telegram_modal.dart` & `lib/widgets/locked_unit_paywall_dialog.dart`**:
+  * Add pre-flight network check (`OfflineManager.isNetworkAvailable()`). If offline, show a styled alert prompting the user to activate mobile data/Wi-Fi.
+  * In `UpgradeTelegramModal`, replace hardcoded mock pricing cards with a dynamic HTML renderer that fetches `html_content` from the `price_plans` table.
+  * Parse HTML/CSS styles (box layouts, buttons, border radii, colors, text hierarchies).
+  * Ensure no secondary "Continue" button is rendered.
 
-### B. Video Tab & Subject Selection Overhaul
-* **`lib/screens/home_screen.dart` (`_buildVideosTab`)**:
-  * Update "New Course" title to derive exclusively from the How-to-Start/App Tutorial metadata.
-  * Adjust card dimensions: decrease height by 3% and expand horizontal width by 2%.
-  * Add branded educational fallback placeholders ("Image Loading Field") for empty database thumbnails.
-* **`lib/screens/video_unit_selection_screen.dart`**:
-  * Completely replace the post-subject-selection page with the modern Video Tab layout.
-  * Build an expandable Unit accordion showing multiple video parts per unit.
-  * Integrate YouTube video card presentation (thumbnail, part indicator, duration, stream source badges).
+### B. Database Service & SQL Script
+* **`lib/services/price_plan_service.dart`** *(new service)*:
+  * Queries `price_plans` table in Supabase (`grade`, `subject`, `html_content`, `is_active`).
+  * Caches fetched HTML content for seamless session performance.
+* **`price_plans_template.sql`**:
+  * SQL migration and update statements for creating the `price_plans` table and seeding responsive, white-themed HTML/CSS pricing plans.
 
-### C. Video Player & Google Drive / Storage Integration
-* **`lib/screens/video_player_screen.dart` & `lib/screens/video_lesson_screen.dart`**:
-  * Support direct Google Drive video streaming and Supabase storage playback.
-  * YouTube embed player fallback for YouTube-hosted course videos.
-  * Download manager supporting Google Drive and Supabase storage downloads with accurate progress percentages.
-
-### D. Offline Hub Tab Redesign
-* **`lib/screens/home_screen.dart` (`_buildOfflineTab`)**:
-  * Re-architect downloaded and downloading video cards to mirror the exact aesthetic, elevation, gradient overlays, and typography of the main Video Tab.
-  * Instant offline playback triggers and storage management indicators.
-
-### E. How-to-Start Video Polish
-* **`lib/screens/how_to_start_screen.dart`**:
-  * Refine the layout, hero video card, and step-by-step guidance indicators with high-contrast, modern styling.
+### C. Menu Bar / Drawer Header & Policy Links
+* **`lib/screens/home_screen.dart` (Drawer)**:
+  * Set the primary header title to **Ethio Concept Center**.
+  * Add a dedicated policy row below the profile/title featuring:
+    * **Price Policy** (`Icons.receipt_long_rounded`): opens an in-app bottom sheet detailing subscription terms, validity periods, and transfer verification.
+    * **Privacy Policy** (`Icons.policy_rounded`): opens the official policy URL in an external browser via `url_launcher`.
 
 ---
 
 ## 3. Step-by-Step Implementation Steps
 
-1. **Step 1: Video Model & Google Drive URL Resolver**
-   * Enhance `VideoModel` to detect Google Drive URLs and extract file IDs.
-   * Add helper methods to transform Drive URLs into direct stream/download URLs.
-2. **Step 2: Startup Caching Layer & Placeholder Components**
-   * Implement `VideoCacheService` to serialize video metadata to disk upon fetch.
-   * Build `BrandedThumbnailPlaceholder` with grade/subject-specific vector gradients and icons for null thumbnails.
-3. **Step 3: Redesign Post-Subject-Selection Screen**
-   * Rebuild `video_unit_selection_screen.dart` to match the Video tab visual language.
-   * Implement expandable unit chapters supporting multiple video episodes/parts per unit with YouTube-style cards.
-4. **Step 4: Dimension Adjustments on Video Tab**
-   * Adjust Video card aspect ratio and padding: reduce height by 3% and increase card width by 2%.
-   * Restrict "New Course" banner title strictly to app tutorial source.
-5. **Step 5: Offline Hub Visual Parity**
-   * Upgrade downloaded items in the Offline Hub to match the Video tab card designs.
-6. **Step 6: Verification & Compilation**
-   * Run code analysis and verify all routes, playback, offline sync, and downloads compile cleanly.
+1. **Step 1: Network Check & Price Plan Service**
+   * Create `PricePlanService` to fetch live HTML content from `price_plans` table.
+   * Update `_openPricePlans()` in `LockedUnitPaywallDialog` to check connectivity first and alert the student if offline.
+
+2. **Step 2: Rich HTML/CSS Price Dialog without Continue Button**
+   * Refactor `UpgradeTelegramModal` to dynamically render database HTML with custom CSS styles (card containers, payment buttons, bank account boxes).
+   * Remove any "Continue" or secondary dismiss action buttons from the popup layout.
+
+3. **Step 3: Menu Bar Header & Policy Navigation**
+   * Update the Drawer header in `home_screen.dart` with "Ethio Concept Center" title.
+   * Add the Price Policy bottom sheet and Privacy Policy external browser link.
+
+4. **Step 4: Create SQL Template Script**
+   * Author `price_plans_template.sql` containing clean, mobile-optimized HTML/CSS templates with white backgrounds, modern pill badges, Telebirr/CBE payment boxes, and direct registration buttons.
+
+5. **Step 5: Verification & Analysis**
+   * Run `flutter analyze` across modified files and test HTTP server status.

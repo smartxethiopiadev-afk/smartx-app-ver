@@ -565,11 +565,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     ],
                   ),
                   const SizedBox(height: 16),
-                  // Big Phone number / Account Title
+                  // App Branding Title: Ethio Concept Center
                   Text(
-                    _userPhoneNumber.trim().isNotEmpty
-                        ? _userPhoneNumber
-                        : (_userName.trim().isNotEmpty ? _userName : "0911223344"),
+                    'Ethio Concept Center',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
@@ -580,11 +578,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 3),
-                  // Subtitle (phone or name)
+                  // Subtitle (phone or student status)
                   Text(
                     _userPhoneNumber.trim().isNotEmpty
-                        ? (_userName.trim().isNotEmpty ? _userName : _userPhoneNumber)
-                        : "0911223344",
+                        ? _userPhoneNumber
+                        : (_userName.trim().isNotEmpty ? _userName : (widget.languageCode == 'am' ? 'የተማሪ ፖርታል' : 'Student Learning Portal')),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -826,6 +824,39 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: () {
                       Navigator.pop(context);
                       _showAboutAppModal(isLight);
+                    },
+                  ),
+
+                  // Price Policy (የክፍያ ፖሊሲ)
+                  _buildDrawerMenuRow(
+                    icon: Icons.receipt_long_rounded,
+                    iconBg: const Color(0xFFFEF3C7),
+                    iconColor: const Color(0xFFD97706),
+                    title: widget.languageCode == 'am' ? 'የክፍያ ፖሊሲ' : 'Price Policy',
+                    subtitle: widget.languageCode == 'am' ? 'የክፍያና ማግበሪያ ደንቦች' : 'Subscription & Terms',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showPricePolicyModal(isLight);
+                    },
+                  ),
+
+                  // Privacy Policy (የግላዊነት ፖሊሲ - Link)
+                  _buildDrawerMenuRow(
+                    icon: Icons.policy_rounded,
+                    iconBg: const Color(0xFFF1F5F9),
+                    iconColor: const Color(0xFF475569),
+                    title: widget.languageCode == 'am' ? 'የግላዊነት ፖሊሲ' : 'Privacy Policy',
+                    subtitle: widget.languageCode == 'am' ? 'መረጃ ጥበቃ ደንብ' : 'Data & Privacy Terms',
+                    isLight: isLight,
+                    trailing: const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 16,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _launchPrivacyPolicyUrl();
                     },
                   ),
                 ],
@@ -8329,6 +8360,229 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           },
         );
       },
+    );
+  }
+
+  void _launchPrivacyPolicyUrl() async {
+    const String privacyUrl = 'https://ethioconceptcenter.com/privacy-policy';
+    final Uri uri = Uri.parse(privacyUrl);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.languageCode == 'am'
+              ? 'የግላዊነት ፖሊሲ ሊንክ: $privacyUrl'
+              : 'Privacy Policy: $privacyUrl'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showPricePolicyModal(bool isLight) {
+    final bool isAm = widget.languageCode == 'am';
+    final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color cardBg = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B);
+    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          minChildSize: 0.5,
+          maxChildSize: 0.92,
+          expand: false,
+          builder: (context, scrollController) {
+            return SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.receipt_long_rounded, color: Color(0xFFD97706), size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAm ? 'የክፍያና ማግበሪያ ፖሊሲ' : 'Price & Subscription Policy',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: textColor,
+                              ),
+                            ),
+                            Text(
+                              isAm ? 'የኢትዮ ኮንሰፕት ሴንተር ግልጽ ደንቦች' : 'Ethio Concept Center Terms',
+                              style: TextStyle(fontSize: 12, color: subColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  _buildPolicyCard(
+                    icon: Icons.check_circle_rounded,
+                    iconColor: const Color(0xFF10B981),
+                    title: isAm ? '1. ክፍል 1 100% ነፃ መዳረሻ' : '1. Unit 1 is 100% Free',
+                    desc: isAm
+                        ? 'እያንዳንዱ ተማሪ የትምህርቱን ጥራት እንዲፈትሽ የሁሉም የትምህርት ዓይነቶች ክፍል 1 በነፃ ክፍት ነው።'
+                        : 'Unit 1 for all subjects is entirely free without registration so students can verify educational quality.',
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: textColor,
+                    subColor: subColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildPolicyCard(
+                    icon: Icons.phonelink_lock_rounded,
+                    iconColor: const Color(0xFF0284C7),
+                    title: isAm ? '2. አንድ ጊዜ ክፍያ ለአንድ ስልክ (Lifetime Access)' : '2. One-Time Payment per Device',
+                    desc: isAm
+                        ? 'የተከፈለው ፓኬጅ ለተመዘገበበት ስልክ ቋሚ (Lifetime) መዳረሻ ይሰጣል። ምንም አይነት ወርሃዊ ተደጋጋሚ ክፍያ የለም።'
+                        : 'Subscribed packages grant permanent lifetime access on the bound device with no recurring fees.',
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: textColor,
+                    subColor: subColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildPolicyCard(
+                    icon: Icons.verified_user_rounded,
+                    iconColor: const Color(0xFF8B5CF6),
+                    title: isAm ? '3. ክፍያ ማረጋገጫና ፈጣን ማግበር' : '3. Instant Activation & Support',
+                    desc: isAm
+                        ? 'በቴሌብር (Telebirr) ወይም በኢትዮጵያ ንግድ ባንክ (CBE) ክፍያ ከፈጸሙ በኋላ በቴሌግራም ደረሰኝ በመላክ በደቂቃዎች ውስጥ ማስከፈት ይችላሉ።'
+                        : 'After paying via Telebirr or CBE, send your receipt on Telegram for instant activation.',
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: textColor,
+                    subColor: subColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _buildPolicyCard(
+                    icon: Icons.autorenew_rounded,
+                    iconColor: const Color(0xFFF59E0B),
+                    title: isAm ? '4. ስልክ ቢቀየር (Device Transfer)' : '4. Device Transfer Policy',
+                    desc: isAm
+                        ? 'ስልክዎ ቢሰረቅ ወይም ቢቀየር፣ በተመዘገቡበት ስልክ ቁጥር እና ስም ለአድሚን በማሳወቅ ወደ አዲሱ ስልክ በነፃ ማዘዋወር ይችላሉ።'
+                        : 'If your device changes, contact admin with your registered phone number to transfer access smoothly.',
+                    cardBg: cardBg,
+                    borderColor: borderColor,
+                    textColor: textColor,
+                    subColor: subColor,
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        isAm ? 'ተረድቻለሁ (ዝጋ)' : 'Close',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPolicyCard({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String desc,
+    required Color cardBg,
+    required Color borderColor,
+    required Color textColor,
+    required Color subColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: iconColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            desc,
+            style: TextStyle(
+              fontSize: 12,
+              color: subColor,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
