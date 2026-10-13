@@ -227,7 +227,7 @@ class SessionService {
         debugPrint('[SessionService] Session mismatch! Local: $localToken vs Remote: $remoteToken');
         return const SessionValidationResult(
           status: SessionValidationStatus.supersededByNewLogin,
-          message: 'ይህ መለያ በሌላ ስልክ ወይም ቦታ ላይ አሁን ገብቷል። አንድ መለያ በአንድ ጊዜ በሁለት ሰዎች መጠቀም አይፈቀድም።',
+          message: 'ይህ መለያ በሌላ ስልክ ላይ አሁን ገብቷል። አንድ መለያ በአንድ ጊዜ በአንድ ስልክ ብቻ ነው የሚፈቀደው።',
         );
       }
 

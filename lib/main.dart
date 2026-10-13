@@ -9,6 +9,7 @@ import 'config/app_config.dart';
 import 'screens/splash_screen.dart';
 import 'services/offline_manager.dart';
 import 'services/analytics_service.dart';
+import 'services/session_guard.dart';
 
 void main() {
   runZonedGuarded<Future<void>>(() async {
@@ -272,6 +273,13 @@ Future<void> _initServicesBackground() async {
   } catch (e) {
     debugPrint('[Supabase] Background init notice: $e');
   }
+
+  // Start active single-device session monitoring
+  try {
+    SessionGuard.startPeriodicMonitoring();
+  } catch (e) {
+    debugPrint('[SessionGuard] Init notice: $e');
+  }
 }
 
 class AppStateProvider extends InheritedWidget {
@@ -348,6 +356,7 @@ class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
       onToggleTheme: toggleTheme,
       onToggleLanguage: toggleLanguage,
       child: MaterialApp(
+        navigatorKey: SessionGuard.navigatorKey,
         title: 'Ethio Concept Center',
         debugShowCheckedModeBanner: false,
         

@@ -8,6 +8,7 @@ import '../models/video_model.dart';
 import '../services/offline_manager.dart';
 import '../services/download_service.dart';
 import '../services/quiz_service.dart';
+import '../services/session_guard.dart';
 import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';
@@ -201,7 +202,10 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     return Icons.menu_book_rounded;
   }
 
-  void _openPdf(OfflinePdfModel item) {
+  void _openPdf(OfflinePdfModel item) async {
+    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    if (!sessionValid || !mounted) return;
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => PdfViewerScreen(
@@ -216,7 +220,10 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     );
   }
 
-  void _startOfflineQuiz(OfflineQuestionPackage pkg, {required QuizMode mode}) {
+  void _startOfflineQuiz(OfflineQuestionPackage pkg, {required QuizMode mode}) async {
+    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    if (!sessionValid || !mounted) return;
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => QuizScreen(
@@ -715,7 +722,10 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     final Color themeColor = _getSubjectColor(video.subject);
     final String coverUrl = video.effectiveCoverUrl;
 
-    void openVideoWatchPage() {
+    void openVideoWatchPage() async {
+      final sessionValid = await SessionGuard.validateBeforeAction(context);
+      if (!sessionValid || !mounted) return;
+
       if (video.isHowToStart || video.isMotivation) {
         HowToStartScreen.open(
           context,

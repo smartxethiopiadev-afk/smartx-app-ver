@@ -223,6 +223,59 @@ class SubscriptionService {
     _notifyListeners();
   }
 
+  /// Directly applies unlocked packages and expiration date from Supabase `students` record.
+  /// Seamlessly loads admin upgrades for student's phone number without requiring activation codes.
+  static Future<void> applyStudentSubscriptionRecord(Map<String, dynamic> record) async {
+    await init();
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. Unlocked Packages Array (Strings)
+    final List<dynamic>? rawPkgs = record['unlocked_packages'] as List<dynamic>?;
+    List<String> pkgs = [];
+    if (rawPkgs != null) {
+      pkgs = rawPkgs
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    _unlockedPackages = pkgs.toSet();
+    await prefs.setStringList(_unlockedKey, pkgs);
+
+    // 2. Activated At
+    final dynamic rawActivatedAt =
+        record['subscription_activated_at'] ?? record['activated_at'];
+    if (rawActivatedAt != null) {
+      final actStr = rawActivatedAt.toString();
+      _cachedActivatedAt = DateTime.tryParse(actStr);
+      await prefs.setString(_activatedAtKey, actStr);
+    }
+
+    // 3. Expiration At
+    final dynamic rawExpiresAt =
+        record['subscription_expires_at'] ?? record['expires_at'];
+    if (rawExpiresAt != null) {
+      final expStr = rawExpiresAt.toString();
+      _cachedExpiresAt = DateTime.tryParse(expStr);
+      await prefs.setString(_expiresAtKey, expStr);
+    } else if (record['duration_days'] != null && _cachedActivatedAt != null) {
+      final int days = (record['duration_days'] as num).toInt();
+      final expDate = _cachedActivatedAt!.add(Duration(days: days));
+      _cachedExpiresAt = expDate;
+      await prefs.setString(_expiresAtKey, expDate.toIso8601String());
+    }
+
+    // 4. Update status and verify expiration
+    if (isSubscriptionExpiredSync()) {
+      _unlockedPackages.clear();
+      await prefs.setStringList(_unlockedKey, []);
+      await prefs.setString(_statusKey, 'expired');
+    } else if (pkgs.isNotEmpty) {
+      await prefs.setString(_statusKey, 'active');
+    }
+
+    _notifyListeners();
+  }
+
   /// Unlocks a specific package by dynamically appending it to the student's unlocked packages array.
   /// Extends/preserves expiration and caches to local SharedPreferences immediately for seamless offline access.
   static Future<void> unlockPackage(
@@ -288,40 +341,13 @@ class SubscriptionService {
 
         if (resp != null) {
           final bool isActive = resp['is_active'] as bool? ?? true;
-
-          // Track activation timestamp
-          if (resp['subscription_activated_at'] != null) {
-            final actStr = resp['subscription_activated_at'].toString();
-            await prefs.setString(_activatedAtKey, actStr);
-            _cachedActivatedAt = DateTime.tryParse(actStr);
-          }
-
-          if (resp['activation_code'] != null) {
-            await prefs.setString('smartx_activation_code', resp['activation_code'].toString());
-          }
-
-          // Expiration check (counting from activation!)
-          if (resp['subscription_expires_at'] != null) {
-            final expStr = resp['subscription_expires_at'].toString();
-            await prefs.setString(_expiresAtKey, expStr);
-            final expiresAt = DateTime.tryParse(expStr);
-            _cachedExpiresAt = expiresAt;
-            if (isSubscriptionExpiredSync()) {
-              // Expired!
-              _unlockedPackages.clear();
-              await prefs.setStringList(_unlockedKey, []);
-              await prefs.setString(_statusKey, 'expired');
-              _notifyListeners();
-              return;
-            }
-          }
-
           if (isActive) {
-            final List<dynamic>? rawPkgs = resp['unlocked_packages'] as List<dynamic>?;
-            if (rawPkgs != null) {
-              final pkgs = rawPkgs.map((e) => e.toString()).toList();
-              await setUnlockedPackages(pkgs, mergeExisting: true);
-            }
+            await applyStudentSubscriptionRecord(resp);
+          } else {
+            _unlockedPackages.clear();
+            await prefs.setStringList(_unlockedKey, []);
+            await prefs.setString(_statusKey, 'suspended');
+            _notifyListeners();
           }
         }
       }

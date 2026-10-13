@@ -37,6 +37,8 @@ import '../widgets/academic_progress_charts.dart';
 import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
+import '../services/session_guard.dart';
 import '../widgets/register_student_dialog.dart';
 import '../services/contact_service.dart';
 import '../services/short_note_service.dart';
@@ -240,8 +242,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _fadeController.forward();
 
     if (widget.autoOpenUpgradeDialog) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
+        final isAuth = await CredentialAuthService.isAuthenticated();
+        if (isAuth || !mounted) return; // Do not show upgrade popup after student login
+
         AccountUpgradeDialog.show(
           context,
           isDarkMode: widget.isDarkMode,
@@ -2744,20 +2749,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  void _playHomeFeedVideo(VideoModel video) {
+  void _playHomeFeedVideo(VideoModel video) async {
     final bool isUnlocked = video.isUnlocked ||
         video.unitNumber <= 1 ||
         SubscriptionService.isGradeUnlockedSync(video.grade, subject: video.subject);
 
     if (!isUnlocked) {
-      AccountUpgradeDialog.show(
+      LockedUnitPaywallDialog.show(
         context,
-        isDarkMode: !widget.isDarkMode,
+        grade: video.grade,
+        subject: video.subject,
+        unitNumber: video.unitNumber,
+        isDarkMode: widget.isDarkMode,
         languageCode: widget.languageCode,
-        initialGrade: video.grade,
       );
       return;
     }
+
+    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    if (!sessionValid || !mounted) return;
 
     // Check local file
     if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {

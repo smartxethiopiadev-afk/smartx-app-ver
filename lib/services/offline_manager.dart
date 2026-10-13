@@ -658,8 +658,26 @@ class OfflineManager {
   }
 
   // ==========================================
-  // Dedicated PDF Offline Storage and Management
+  // Dedicated Sandboxed & Protected Offline Storage
   // ==========================================
+
+  /// Returns an app-specific sandboxed directory ensuring files are private
+  /// and automatically places a .nomedia file inside to hide downloads from
+  /// Android MediaScanner, public galleries, and file managers.
+  static Future<Directory> getProtectedDirectory(String subPath) async {
+    final baseDir = await getApplicationDocumentsDirectory();
+    final targetDir = Directory('${baseDir.path}/$subPath');
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+    try {
+      final noMedia = File('${targetDir.path}/.nomedia');
+      if (!await noMedia.exists()) {
+        await noMedia.create(recursive: true);
+      }
+    } catch (_) {}
+    return targetDir;
+  }
 
   static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     required String unitId,
@@ -693,11 +711,7 @@ class OfflineManager {
           }
 
           fileSize = bytes.length;
-          final dir = await getApplicationDocumentsDirectory();
-          final downloadsDir = Directory('${dir.path}/downloads');
-          if (!await downloadsDir.exists()) {
-            await downloadsDir.create(recursive: true);
-          }
+          final downloadsDir = await getProtectedDirectory('downloads');
           final file = File('${downloadsDir.path}/$clean.pdf');
           await file.writeAsBytes(bytes, flush: true);
           localPath = file.path;
@@ -1248,11 +1262,7 @@ class OfflineManager {
           if (thumbResponse.statusCode >= 200 &&
               thumbResponse.statusCode < 300 &&
               thumbResponse.bodyBytes.isNotEmpty) {
-            final dir = await getApplicationDocumentsDirectory();
-            final thumbDir = Directory('${dir.path}/downloads/video_thumbnails');
-            if (!await thumbDir.exists()) {
-              await thumbDir.create(recursive: true);
-            }
+            final thumbDir = await getProtectedDirectory('downloads/video_thumbnails');
             final thumbFile = File('${thumbDir.path}/$cleanId.jpg');
             await thumbFile.writeAsBytes(thumbResponse.bodyBytes, flush: true);
             localThumbPath = thumbFile.path;
@@ -1288,12 +1298,7 @@ class OfflineManager {
             }
 
             fileSize = bytes.length;
-            final dir = await getApplicationDocumentsDirectory();
-            final videoDir = Directory('${dir.path}/downloads/videos');
-            if (!await videoDir.exists()) {
-              await videoDir.create(recursive: true);
-            }
-
+            final videoDir = await getProtectedDirectory('downloads/videos');
             final tmpFile = File('${videoDir.path}/$cleanId.mp4.tmp');
             await tmpFile.writeAsBytes(bytes, flush: true);
 

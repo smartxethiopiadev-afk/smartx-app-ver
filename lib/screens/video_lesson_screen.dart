@@ -10,6 +10,7 @@ import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
+import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
 
@@ -42,7 +43,10 @@ class VideoLessonScreen extends StatefulWidget {
     List<VideoModel>? playlist,
     required bool isDarkMode,
     required String languageCode,
-  }) {
+  }) async {
+    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    if (!sessionValid || !context.mounted) return;
+
     return Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VideoLessonScreen(

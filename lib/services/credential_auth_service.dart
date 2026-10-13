@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'session_guard.dart';
 import 'session_service.dart';
 import 'subscription_service.dart';
 
@@ -266,15 +267,17 @@ class CredentialAuthService {
         );
       }
 
-      // Extract and unlock genuine packages
+      // Apply unlocked packages & subscription expiration directly from Supabase
       List<String> pkgs = [];
       try {
-        final List<dynamic>? unlockedList = studentRecord['unlocked_packages'] as List<dynamic>?;
-        if (unlockedList != null) {
-          pkgs = unlockedList.map((e) => e.toString()).toList();
-          await SubscriptionService.setUnlockedPackages(pkgs);
-        }
-      } catch (_) {}
+        await SubscriptionService.applyStudentSubscriptionRecord(studentRecord);
+        pkgs = (await SubscriptionService.getUnlockedPackages()).toList();
+      } catch (pkgErr) {
+        debugPrint('[Auth] applyStudentSubscriptionRecord notice: $pkgErr');
+      }
+
+      // Start periodic single-device session monitoring
+      SessionGuard.startPeriodicMonitoring();
 
       // Cache password salt & hash locally
       final saltToCache = dbSalt ?? generateSalt();
@@ -501,7 +504,7 @@ class CredentialAuthService {
   }
 
   /// Verifies active session token against database. If another device logged in,
-  /// clears local authentication and returns false.
+  /// triggers SessionGuard lockout modal, clears local authentication and returns false.
   static Future<bool> verifyAndEnforceSingleDeviceSession() async {
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
@@ -509,8 +512,8 @@ class CredentialAuthService {
 
     final result = await SessionService.validateActiveSession(phone);
     if (result.status == SessionValidationStatus.supersededByNewLogin) {
-      // Concurrent login detected! Clear local auth
-      await logout();
+      // Concurrent login detected! Enforce kill switch immediately
+      await SessionGuard.triggerSessionRevokedLockout();
       return false;
     }
     return true;
@@ -524,8 +527,9 @@ class CredentialAuthService {
     return isAuth && token != null && token.isNotEmpty;
   }
 
-  /// Logs out the user and clears the active session token in local storage and remote database.
+  /// Logs out the user, cancels session monitoring, and clears active session token.
   static Future<void> logout() async {
+    SessionGuard.stopMonitoring();
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
     await prefs.setBool(_keyIsAuth, false);

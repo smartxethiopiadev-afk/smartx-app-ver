@@ -79,7 +79,61 @@ BEGIN
     END IF;
 END $$;
 
--- 6. Verification output
+-- 6. Admin Direct Phone Upgrade Procedure & Quick SQL queries
+CREATE OR REPLACE FUNCTION public.admin_upgrade_student_by_phone(
+    target_phone TEXT,
+    packages TEXT[],
+    duration_days INT DEFAULT 365
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    clean_phone TEXT;
+    alt_phone TEXT;
+    updated_row public.students%ROWTYPE;
+BEGIN
+    clean_phone := regexp_replace(target_phone, '\s+', '', 'g');
+    IF clean_phone LIKE '0%' THEN
+        alt_phone := '+251' || substring(clean_phone from 2);
+    ELSE
+        alt_phone := clean_phone;
+    END IF;
+
+    UPDATE public.students
+    SET unlocked_packages = array_cat(COALESCE(unlocked_packages, '{}'), packages),
+        subscription_status = 'active',
+        subscription_activated_at = timezone('utc'::text, now()),
+        subscription_expires_at = timezone('utc'::text, now()) + (duration_days || ' days')::INTERVAL,
+        updated_at = timezone('utc'::text, now())
+    WHERE phone_number = clean_phone OR phone_number = alt_phone
+    RETURNING * INTO updated_row;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'Student with phone number not found');
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'phone_number', updated_row.phone_number,
+        'full_name', updated_row.full_name,
+        'unlocked_packages', updated_row.unlocked_packages,
+        'expires_at', updated_row.subscription_expires_at
+    );
+END;
+$$;
+
+-- Example: Direct Admin Upgrade SQL Query:
+-- UPDATE public.students
+-- SET unlocked_packages = ARRAY['pkg_all_grades', 'pkg_grade_12'],
+--     subscription_status = 'active',
+--     subscription_activated_at = now(),
+--     subscription_expires_at = now() + INTERVAL '365 days',
+--     updated_at = now()
+-- WHERE phone_number = '0912345678';
+
+-- 7. Verification output
 SELECT column_name, data_type, is_nullable
 FROM information_schema.columns 
 WHERE table_name = 'students'

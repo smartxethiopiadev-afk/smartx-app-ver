@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/credential_auth_service.dart';
 import 'home_screen.dart';
+import 'login_activation_screen.dart';
 
 /// Upgraded Student Registration Screen
 /// Directly provisions students with RFC-4122 UUID v4 Session Tokens
@@ -295,15 +296,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   void _navigateToLogin() {
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (ctx) => HomeScreen(
+        builder: (ctx) => LoginActivationScreen(
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
-          onToggleTheme: widget.onToggleTheme,
-          onToggleLanguage: widget.onToggleLanguage,
-          initialIndex: 4, // Directly takes to Account page!
-          autoOpenUpgradeDialog: true, // Automatically opens verify & login dialog on Account page!
         ),
       ),
     );
