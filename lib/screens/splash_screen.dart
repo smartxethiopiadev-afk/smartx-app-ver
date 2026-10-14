@@ -10,6 +10,7 @@ import '../config/app_config.dart';
 import '../services/offline_manager.dart';
 import 'home_screen.dart';
 import '../services/analytics_service.dart';
+import '../services/banner_cache_service.dart';
 import '../main.dart';
 
 /// 100% Redesigned Splash Screen featuring pure Message Animations without any static logo.
@@ -189,6 +190,11 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       await OfflineManager.init();
     } catch (e) {
       debugPrint('[Splash] OfflineManager init notice: $e');
+    }
+
+    // Fast offline caching of home banners in background
+    if (mounted) {
+      BannerCacheService.prefetchAllBanners(context);
     }
 
     // Non-blocking network check

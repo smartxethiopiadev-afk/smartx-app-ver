@@ -27,6 +27,7 @@ import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../widgets/curriculum_video_player_dialog.dart';
 import '../widgets/image_slider_carousel.dart';
+import '../services/banner_cache_service.dart';
 import '../widgets/how_to_start_banner.dart';
 import '../widgets/subject_vector_widgets.dart';
 import '../widgets/interactive_subject_card.dart';
@@ -232,6 +233,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     // Log Screen View
     logScreen('HomeScreen');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        BannerCacheService.prefetchAllBanners(context);
+      }
+    });
 
     _loadProfileData();
     _fadeController = AnimationController(
@@ -509,7 +515,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               width: double.infinity,
               padding: const EdgeInsets.only(top: 48, bottom: 22, left: 20, right: 20),
               decoration: const BoxDecoration(
-                color: Color(0xFF1D4ED8), // Deep blue from screenshot
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0D2353), Color(0xFF153375), Color(0xFF1E3A8A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.only(
                   bottomRight: Radius.circular(38),
                 ),
@@ -832,36 +842,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
 
-                  // Price Policy (የክፍያ ፖሊሲ)
+                  // Terms & Policies (ውሎች እና መመሪያዎች - Unified)
                   _buildDrawerMenuRow(
-                    icon: Icons.receipt_long_rounded,
-                    iconBg: const Color(0xFFFEF3C7),
-                    iconColor: const Color(0xFFD97706),
-                    title: widget.languageCode == 'am' ? 'የክፍያ ፖሊሲ' : 'Price Policy',
-                    subtitle: widget.languageCode == 'am' ? 'የክፍያና ማግበሪያ ደንቦች' : 'Subscription & Terms',
+                    icon: Icons.verified_user_rounded,
+                    iconBg: const Color(0xFFE0F2FE),
+                    iconColor: const Color(0xFF0284C7),
+                    title: widget.languageCode == 'am' ? 'ውሎች እና መመሪያዎች' : 'Terms & Policies',
+                    subtitle: widget.languageCode == 'am' ? 'የአገልግሎትና የግላዊነት ደንቦች' : 'Terms, Privacy & Rules',
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
-                      _showPricePolicyModal(isLight);
-                    },
-                  ),
-
-                  // Privacy Policy (የግላዊነት ፖሊሲ - Link)
-                  _buildDrawerMenuRow(
-                    icon: Icons.policy_rounded,
-                    iconBg: const Color(0xFFF1F5F9),
-                    iconColor: const Color(0xFF475569),
-                    title: widget.languageCode == 'am' ? 'የግላዊነት ፖሊሲ' : 'Privacy Policy',
-                    subtitle: widget.languageCode == 'am' ? 'መረጃ ጥበቃ ደንብ' : 'Data & Privacy Terms',
-                    isLight: isLight,
-                    trailing: const Icon(
-                      Icons.open_in_new_rounded,
-                      size: 16,
-                      color: Color(0xFF94A3B8),
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _launchPrivacyPolicyUrl();
+                      _showTermsAndConditionsModal(isLight);
                     },
                   ),
                 ],
@@ -916,9 +907,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isLight 
-              ? Colors.white.withValues(alpha: 0.95) 
-              : const Color(0xFF0B132B).withValues(alpha: 0.95),
+          gradient: LinearGradient(
+            colors: isLight 
+                ? [const Color(0xFF0D2353), const Color(0xFF153375)] 
+                : [const Color(0xFF0F172A), const Color(0xFF1E293B)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           border: Border(
             top: BorderSide(
@@ -7973,8 +7968,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     required bool isLight,
   }) {
     final bool isSelected = _currentIndex == index;
-    final Color activeColor = isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8);
-    final Color inactiveColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color activeColor = const Color(0xFF38BDF8);
+    final Color inactiveColor = Colors.white.withValues(alpha: 0.70);
     
     return Expanded(
       child: GestureDetector(
@@ -8016,15 +8011,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               decoration: BoxDecoration(
                 gradient: isSelected
                     ? LinearGradient(
-                        colors: isLight
-                            ? [
-                                const Color(0xFF0284C7).withValues(alpha: 0.16),
-                                const Color(0xFF38BDF8).withValues(alpha: 0.10),
-                              ]
-                            : [
-                                const Color(0xFF38BDF8).withValues(alpha: 0.24),
-                                const Color(0xFF0284C7).withValues(alpha: 0.14),
-                              ],
+                        colors: [
+                          const Color(0xFF38BDF8).withValues(alpha: 0.26),
+                          const Color(0xFF0284C7).withValues(alpha: 0.16),
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       )
@@ -8034,7 +8024,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8)).withValues(alpha: 0.20),
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.25),
                           blurRadius: 8.0,
                           offset: const Offset(0, 2),
                         ),
@@ -8875,7 +8865,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     isLight: isLight,
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
+
+                  // Privacy Policy Link Button
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      _launchPrivacyPolicyUrl();
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF0284C7)),
+                    label: Text(
+                      isAmharic ? 'የግላዊነት ፖሊሲ ድረ-ገጽ (Privacy Policy)' : 'Official Privacy Policy Web Page',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF0284C7)),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      side: const BorderSide(color: Color(0xFF0284C7), width: 1.2),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
 
                   // Accept Button
                   SizedBox(
