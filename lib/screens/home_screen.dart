@@ -1656,15 +1656,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. PURE 16:9 SUBJECT COVER BANNER (Decreased by 15% on sides with elegant margins)
+          // 1. Sleek Subject Cover Banner: Height reduced 10% (16 / 8.1), Width increased 8% (margin 10)
           GestureDetector(
             onTap: () => _openSubjectUnits(subjectId, subjectColor, grade),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: AspectRatio(
-                  aspectRatio: 16 / 9,
+                  aspectRatio: 16 / 8.1, // Height reduced by 10%
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -3703,9 +3703,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. PURE 16:9 FULL-COVER SUBJECT BANNER (ZERO INNER SHADOW / ZERO OVERLAY / NO VIDEO PLAYER)
+              // 1. Sleek Subject Banner: Height reduced 10% (16 / 8.1)
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 8.1,
                 child: (!kIsWeb &&
                         firstVideo.localThumbnailPath != null &&
                         firstVideo.localThumbnailPath!.isNotEmpty &&

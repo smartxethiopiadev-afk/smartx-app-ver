@@ -244,7 +244,7 @@ class _VideoSubjectSelectionScreenState
       body: SafeArea(
         child: ListView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
           children: [
             // Search Input
             Container(
@@ -315,11 +315,11 @@ class _VideoSubjectSelectionScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. PURE 16:9 SUBJECT COVER BANNER (100% BoxFit.cover, NO inner shadow)
+                    // 1. Sleek Subject Cover Banner (Height reduced by 10%: 16 / 8.1)
                     GestureDetector(
                       onTap: () => _openSubjectVideos(subjectId, title),
                       child: AspectRatio(
-                        aspectRatio: 16 / 9,
+                        aspectRatio: 16 / 8.1,
                         child: (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
                             ? Image.network(
                                 coverUrl,
