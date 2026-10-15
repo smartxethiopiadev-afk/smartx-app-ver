@@ -6209,59 +6209,90 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return Image.network(
         thumbUrl,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildHomeSlashedImageFallback(isAmharic),
+        errorBuilder: (_, __, ___) => _buildHomeGradeSubjectBox(course, isAmharic),
       );
     }
 
-    return _buildHomeSlashedImageFallback(isAmharic);
+    return _buildHomeGradeSubjectBox(course, isAmharic);
   }
 
-  Widget _buildHomeSlashedImageFallback(bool isAmharic) {
-    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+  /// Clean branded grade and subject box when database thumbnail is absent or loading
+  Widget _buildHomeGradeSubjectBox(Map<String, dynamic> course, bool isAmharic) {
+    final int grade = course['grade'] as int? ?? 12;
+    final String subject = course['subject'] as String? ?? 'General';
+    final Color subjectColor = _getSubjectColor(subject);
 
     return Container(
       width: double.infinity,
       height: double.infinity,
-      color: bgAshColor,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            subjectColor,
+            subjectColor.withValues(alpha: 0.75),
+            const Color(0xFF0F172A),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Stack(
         children: [
-          Stack(
-            alignment: Alignment.center,
+          Positioned(
+            right: -6,
+            bottom: -6,
+            child: Icon(
+              Icons.play_circle_fill_rounded,
+              size: 54,
+              color: Colors.white.withValues(alpha: 0.14),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(
-                Icons.image_outlined,
-                size: 28,
-                color: iconAshColor.withValues(alpha: 0.8),
-              ),
-              Transform.rotate(
-                angle: -0.785398, // -45 degrees
-                child: Container(
-                  width: 30,
-                  height: 2.2,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(2),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: Colors.white24, width: 0.8),
+                ),
+                child: Text(
+                  'Grade $grade',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    isAmharic ? 'የቪዲዮ ትምህርት' : 'Video Course',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            isAmharic ? 'ምስሉ አልተገኘም\nImage load failed' : 'Image load failed',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              color: textAshColor,
-              height: 1.15,
-            ),
           ),
         ],
       ),

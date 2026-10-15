@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/video_model.dart';
+import '../data/curriculum_units.dart';
 import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
@@ -16,6 +17,7 @@ import '../services/video_service.dart';
 import '../services/video_cache_service.dart';
 import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../widgets/package_unlock_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
 import 'pdf_viewer_screen.dart';
 
@@ -89,6 +91,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   // Video Player Controller & UI State
   VideoPlayerController? _videoController;
   bool _isPlayerInitializing = false;
+  String? _playerError;
+  final Set<int> _expandedUnits = {1};
   bool _showControls = true;
   Timer? _controlsHideTimer;
   double _playbackSpeed = 1.0;
@@ -357,6 +361,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     setState(() {
       _currentVideo = video;
       _isPlayerInitializing = true;
+      _playerError = null;
       _showControls = true;
     });
 
@@ -374,6 +379,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             setState(() {
               _videoController = ctrl;
               _isPlayerInitializing = false;
+              _playerError = null;
               _selectedQuality = 'Offline HD';
             });
             _startHideControlsTimer();
@@ -395,6 +401,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           setState(() {
             _videoController = ctrl;
             _isPlayerInitializing = false;
+            _playerError = null;
           });
           _startHideControlsTimer();
         }
@@ -405,12 +412,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
+          _playerError = 'ይህ ቪዲዮ ገና በዳታቤዝ ውስጥ ሊንክ አልተመዘገበለትም (Video URL not set in database)';
         });
       }
     } catch (e) {
+      debugPrint('[VideoLessonScreen] Playback error: $e');
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
+          _playerError = e.toString();
         });
       }
     }
@@ -529,10 +539,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       backgroundColor: bgColor,
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: cardBg,
+        backgroundColor: const Color(0xFF1E60D5),
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
           tooltip: isAm ? 'ተመለስ' : 'Back',
         ),
@@ -540,19 +550,19 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Grade ${widget.grade} • ${widget.subject}',
+              '${widget.subject} • Grade ${widget.grade}',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
-                color: textColor,
+                color: Colors.white,
               ),
             ),
             Text(
               widget.unitTitle,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: subColor,
+                color: Colors.white70,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -564,13 +574,13 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             IconButton(
               icon: Icon(
                 _bookmarkedIds.contains(active.id) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                color: _bookmarkedIds.contains(active.id) ? brandPrimary : textColor,
+                color: Colors.white,
               ),
               tooltip: isAm ? 'አስታውስ' : 'Bookmark',
               onPressed: () => _toggleBookmark(active),
             ),
           IconButton(
-            icon: Icon(Icons.refresh_rounded, color: textColor),
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
             tooltip: isAm ? 'እንደገና ጫን' : 'Refresh',
             onPressed: _loadVideos,
           ),
@@ -615,10 +625,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           // TAB CONTENT
                           if (_activeTab == 0)
                             _buildCourseContentTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
-                          else if (_activeTab == 1)
-                            _buildOverviewNotesTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
                           else
-                            _buildAskTutorTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+                            _buildOverviewNotesTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
 
                           const SizedBox(height: 40),
                         ],
@@ -659,6 +667,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.8),
                 ),
               )
+            else if (_playerError != null)
+              _buildPlayerErrorOverlay(isAm)
             else
               _buildCoverOrPlaceholder(isAm),
 
