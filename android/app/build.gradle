@@ -33,7 +33,7 @@ def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '
 
 android {
     namespace "com.smartx.learning" // com.smartlearn.ethiopian namespace identifier
-    compileSdkVersion 35
+    compileSdkVersion 36
     ndkVersion flutter.ndkVersion
 
     compileOptions {
@@ -82,8 +82,6 @@ android {
                     keyFile = rootProject.file(rawStoreFile)
                 }
                 storeFile keyFile
-                v1SigningEnabled true
-                v2SigningEnabled true
                 println "INFO: Release signing configured with keystore: ${keyFile.path} (Alias: ${resolvedKeyAlias})"
             }
         }
@@ -103,14 +101,11 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // If release signing is configured, use it; otherwise fallback to debug signing to guarantee valid installable APK
-            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
-                signingConfig signingConfigs.release
-            } else {
-                signingConfig signingConfigs.debug
-            }
-            minifyEnabled false
-            shrinkResources false
+            // Strictly enforce release signing config
+            signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
