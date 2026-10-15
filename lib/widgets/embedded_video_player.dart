@@ -98,8 +98,8 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
         setState(() {
           _hasError = true;
           _errorMessage = widget.languageCode == 'am'
-              ? 'ቪዲዮውን ከ Supabase ማጫወት አልተቻለም። እባክዎ የበይነመረብ ግንኙነትዎን ያረጋግጡ።'
-              : 'Failed to stream video from Supabase Storage. Please check your connection.';
+              ? 'ቪዲዮውን ማጫወት አልተቻለም። እባክዎ የበይነመረብ ግንኙነትዎን ያረጋግጡ።'
+              : 'Failed to stream video. Please check your connection.';
         });
       }
     }

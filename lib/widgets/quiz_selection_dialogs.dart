@@ -179,32 +179,36 @@ class QuizSelectionDialogs {
 
     final List<Map<String, dynamic>> questionTypes = [
       {
-        'id': 'all',
-        'title': isAm ? "ሁሉም የጥያቄ ዓይነቶች" : "All Question Types",
-        'subtitle': isAm ? "ሁሉንም ዓይነት ጥያቄዎች (ምርጫ፣ እውነት/ሐሰት፣ ባዶ ቦታ) በአንድ ላይ" : "Comprehensive mix of MCQs, True/False, and Blank Space",
-        'icon': Icons.auto_awesome_rounded,
-        'color': const Color(0xFF6366F1), // Indigo
-      },
-      {
-        'id': 'multiple_choice',
-        'title': isAm ? "ምርጫ ጥያቄዎች (MCQs)" : "Multiple Choice Questions",
-        'subtitle': isAm ? "ከ 4 ምርጫዎች ትክክለኛውን በመምረጥ ከነማብራሪያው ይማሩ" : "Standard 4-choice questions with complete step-by-step rationale",
-        'icon': Icons.radio_button_checked_rounded,
-        'color': const Color(0xFF2563EB), // Blue
+        'id': 'blank_space',
+        'title': isAm ? "ባዶ ቦታ (Blank Space)" : "Blank Space (Fill in Blanks)",
+        'subtitle': isAm ? "ሳይንሳዊ ቃላትንና ትርጓሜዎችን በመፃፍ የማስታወስ ችሎታዎን ይፈትሹ" : "Type accurate terms and definitions to test precise recall",
+        'icon': Icons.space_bar_rounded,
+        'badge': "Back Space",
+        'color': const Color(0xFF9333EA), // Purple
       },
       {
         'id': 'true_false',
-        'title': isAm ? "እውነት / ሐሰት (True / False)" : "True / False Questions",
+        'title': isAm ? "እውነት / ሐሰት (True or False)" : "True or False Questions",
         'subtitle': isAm ? "ፅንሰ-ሀሳቦችን በፍጥነት በማረጋገጥ ግንዛቤዎን ይገምግሙ" : "Quick conceptual validation to reinforce core syllabus principles",
         'icon': Icons.check_circle_outline_rounded,
+        'badge': "True / False",
         'color': const Color(0xFF059669), // Emerald
       },
       {
-        'id': 'blank_space',
-        'title': isAm ? "ባዶ ቦታ ሙላ (Blank Space)" : "Fill in the Blanks",
-        'subtitle': isAm ? "ሳይንሳዊ ቃላትንና ትርጓሜዎችን በመፃፍ የማስታወስ ችሎታዎን ይፈትሹ" : "Type accurate terms and definitions to test precise recall",
-        'icon': Icons.edit_note_rounded,
-        'color': const Color(0xFF9333EA), // Purple
+        'id': 'multiple_choice',
+        'title': isAm ? "ምርጫ ጥያቄዎች (Multiple Choice)" : "Multiple Choice Questions",
+        'subtitle': isAm ? "ከቀረቡት አማራጮች ትክክለኛውን በመምረጥ ከነማብራሪያው ይማሩ" : "Standard 4-choice questions with complete step-by-step rationale",
+        'icon': Icons.format_list_bulleted_rounded,
+        'badge': "Multiple Choice",
+        'color': const Color(0xFF2563EB), // Blue
+      },
+      {
+        'id': 'all',
+        'title': isAm ? "ሁሉንም በአንድ ላይ (All Questions)" : "All Question Types",
+        'subtitle': isAm ? "ሁሉንም ዓይነት ጥያቄዎች (ባዶ ቦታ፣ እውነት/ሐሰት፣ ምርጫ) በአንድ ላይ" : "Comprehensive mix of Blank Space, True/False, and MCQs",
+        'icon': Icons.all_inclusive_rounded,
+        'badge': "All",
+        'color': const Color(0xFF6366F1), // Indigo
       },
     ];
 
@@ -470,6 +474,12 @@ class QuizSelectionDialogs {
                         _buildExamRuleRow(
                           icon: Icons.visibility_off_outlined,
                           text: isAm ? "ፈተናውን ሲጨርሱ ሙሉ ውጤትና ማብራሪያ ይሰጣል" : "Answers & full explanations revealed only upon exam submission",
+                          isDark: isDark,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildExamRuleRow(
+                          icon: Icons.security_rounded,
+                          text: isAm ? "የደህንነት ጥበቃ ስርዓት (Security System)፡ ከመተግበሪያው መውጣት ወይም መቀየር ክትትል ይደረግበታል" : "Mobile Security System Active: App exit & switching are strictly monitored",
                           isDark: isDark,
                         ),
                       ],

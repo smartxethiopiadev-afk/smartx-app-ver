@@ -650,13 +650,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
             },
           ),
 
-          // Open / Download in Browser or External Viewer
+          // Direct Download Action
           IconButton(
-            tooltip: 'Download / Open in Browser',
+            tooltip: 'Download PDF (አውርድ)',
             icon: const Icon(
-              Icons.open_in_new_rounded,
+              Icons.download_rounded,
               color: Color(0xFF38BDF8),
-              size: 21,
+              size: 22,
             ),
             onPressed: () async {
               final direct = OfflineManager.resolveDirectMediaUrl(_effectivePdfUrl);

@@ -472,19 +472,31 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     try {
       setState(() => _downloadingIds.add(video.id));
 
-      if (video.isGoogleDrive) {
-        // Direct Google Drive download link trigger
-        final directUrl = video.googleDriveDirectUrl;
-        if (directUrl.isNotEmpty) {
-          final uri = Uri.parse(directUrl);
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        }
-      } else if (kIsWeb) {
-        final streamUrl = video.streamUrl.isNotEmpty ? video.streamUrl : (video.videoUrl ?? '');
-        if (streamUrl.isNotEmpty && streamUrl.startsWith('http')) {
-          await launchUrl(Uri.parse(streamUrl), mode: LaunchMode.externalApplication);
-        }
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  widget.languageCode == 'am'
+                      ? 'የትምህርት ቪዲዮው ወደ ስልክዎ ማከማቻ እየወረደ ነው...'
+                      : 'Downloading lesson into secure app storage...',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF1E293B),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
+      );
 
       await DownloadService.downloadVideo(video: video);
       if (mounted) {
@@ -496,9 +508,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           SnackBar(
             content: Text(
               widget.languageCode == 'am'
-                  ? (video.isGoogleDrive
-                      ? 'የ Google Drive ቪዲዮ ማውረድ ተጀምሯል!'
-                      : 'ቪዲዮው በተሳካ ሁኔታ ወደ Offline ተቀምጧል!')
+                  ? 'ቪዲዮው በተሳካ ሁኔታ መውረድ ጀምሯል!'
                   : 'Video download started successfully!',
             ),
             backgroundColor: const Color(0xFF10B981),
@@ -866,8 +876,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   Widget _buildCoverOrPlaceholder(bool isAm) {
     final v = _currentVideo;
-    if (v != null && v.isGoogleDrive) {
-      return _buildGoogleDriveVideoCard(v, isAm);
+    if (v != null && (v.isGoogleDrive || v.hasDirectStream)) {
+      return _buildSecureVideoCard(v, isAm);
     }
     if (v != null && v.effectiveCoverUrl.isNotEmpty && v.effectiveCoverUrl.startsWith('http')) {
       return Stack(
@@ -879,14 +889,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             errorBuilder: (_, __, ___) => _buildPlaceholderFallback(isAm),
           ),
           Center(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+            child: InkWell(
+              onTap: () => _selectAndPlayVideo(v),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
             ),
           ),
         ],
@@ -895,7 +908,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     return _buildPlaceholderFallback(isAm);
   }
 
-  Widget _buildGoogleDriveVideoCard(VideoModel v, bool isAm) {
+  Widget _buildSecureVideoCard(VideoModel v, bool isAm) {
+    final bool isDownloaded = _downloadedIds.contains(v.id);
+    final bool isDownloading = _downloadingIds.contains(v.id);
+
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -913,17 +929,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4285F4).withValues(alpha: 0.20),
+                  color: const Color(0xFF1E60D5).withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_download_rounded, color: Color(0xFF38BDF8), size: 18),
+                    const Icon(Icons.lock_outline_rounded, color: Color(0xFF38BDF8), size: 16),
                     const SizedBox(width: 6),
                     Text(
-                      isAm ? 'Google Drive የቪዲዮ ትምህርት' : 'Google Drive Video Lesson',
+                      isAm ? 'የተጠበቀ የቪዲዮ ትምህርት' : 'Protected Video Lesson',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11.5,
@@ -952,45 +968,71 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 runSpacing: 8,
                 children: [
                   ElevatedButton.icon(
-                    onPressed: () async {
-                      final url = v.googleDrivePreviewUrl;
-                      if (url.isNotEmpty) {
-                        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-                      }
-                    },
+                    onPressed: () => _selectAndPlayVideo(v),
                     icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Colors.white),
                     label: Text(
-                      isAm ? 'በ Drive ክፈት' : 'Watch in Drive',
+                      isAm ? 'ትምህርቱን ጀምር' : 'Play Lesson In-App',
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1E60D5),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _startDownload(v),
-                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF38BDF8)),
+                    onPressed: isDownloading ? null : () => _startDownload(v),
+                    icon: isDownloading
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF38BDF8)),
+                          )
+                        : Icon(
+                            isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                            size: 18,
+                            color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                          ),
                     label: Text(
-                      isAm ? 'ቪዲዮ አውርድ' : 'Download Video',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF38BDF8)),
+                      isDownloaded
+                          ? (isAm ? 'በስልክዎ ወርዷል' : 'Downloaded')
+                          : (isDownloading
+                              ? (isAm ? 'እየወረደ ነው...' : 'Downloading...')
+                              : (isAm ? 'በስልክ ሜሞሪ አውርድ' : 'Save Offline')),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFF38BDF8), width: 1.2),
+                      side: BorderSide(
+                        color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                        width: 1.2,
+                      ),
                       backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                isAm
+                    ? '🔒 ይዘቱ በመተግበሪያው ውስጥ በምስጢር የተጠበቀ ነው'
+                    : '🔒 Confidential in-app protected educational content',
+                style: const TextStyle(
+                  color: Colors.white54,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
       ),
-    );
   }
 
   Widget _buildPlaceholderFallback(bool isAm) {

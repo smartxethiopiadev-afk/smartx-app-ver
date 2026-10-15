@@ -279,17 +279,46 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
       unitNumber: unitNumber,
       unitTitle: unitTitle,
       onModeChosen: (mode) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => QuizScreen(
-              grade: widget.grade,
-              subject: widget.subject,
-              unit: unitNumber,
-              mode: mode,
-              initialQuestionType: 'all',
-            ),
-          ),
-        );
+        if (mode == QuizMode.practice) {
+          QuizSelectionDialogs.showQuestionTypeModal(
+            context: context,
+            grade: widget.grade,
+            subject: widget.subject,
+            unitNumber: unitNumber,
+            onTypeSelected: (chosenType) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => QuizScreen(
+                    grade: widget.grade,
+                    subject: widget.subject,
+                    unit: unitNumber,
+                    mode: QuizMode.practice,
+                    initialQuestionType: chosenType,
+                  ),
+                ),
+              );
+            },
+          );
+        } else {
+          QuizSelectionDialogs.showExamConfirmationModal(
+            context: context,
+            grade: widget.grade,
+            subject: widget.subject,
+            unitNumber: unitNumber,
+            onStartExam: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => QuizScreen(
+                    grade: widget.grade,
+                    subject: widget.subject,
+                    unit: unitNumber,
+                    mode: QuizMode.exam,
+                  ),
+                ),
+              );
+            },
+          );
+        }
       },
     );
   }
@@ -879,15 +908,13 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isYt
-                            ? 'YouTube'
-                            : (isDrive ? 'Google Drive' : 'Cloud HD'),
+                        isYt ? 'Lesson' : 'HD Video',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           color: isYt
                               ? const Color(0xFFEF4444)
-                              : (isDrive ? const Color(0xFF0284C7) : const Color(0xFF10B981)),
+                              : const Color(0xFF0284C7),
                         ),
                       ),
                     ),

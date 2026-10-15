@@ -338,7 +338,7 @@ class _StartupTutorialDialogState extends State<StartupTutorialDialog> {
                       icon: Icons.menu_book_rounded,
                       color: const Color(0xFF0284C7),
                       title: isAmharic ? 'የፒዲኤፍ ማጠቃለያ ማስታወሻዎች' : 'Curriculum PDF Short Notes',
-                      desc: isAmharic ? 'የእያንዳንዱን ዩኒት ዋና ዋና ቀመሮች እና ማጠቃለያዎች ያንብቡ' : 'Concise unit notes & formulas from Supabase Storage',
+                      desc: isAmharic ? 'የእያንዳንዱን ዩኒት ዋና ዋና ቀመሮች እና ማጠቃለያዎች ያንብቡ' : 'Concise unit notes & essential curriculum formulas',
                       textColor: textColor,
                       subColor: subColor,
                     ),

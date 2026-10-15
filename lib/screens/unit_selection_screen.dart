@@ -234,22 +234,30 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       unitTitle: unitTitle,
       onModeChosen: (mode) {
         if (mode == QuizMode.practice) {
-          // Launch Practice Mode directly with native interactive question types
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => QuizScreen(
-                grade: widget.grade,
-                subject: widget.subjectId,
-                unit: unitNumber,
-                mode: QuizMode.practice,
-                initialQuestionType: 'all',
-                isOffline: isDownloaded,
-                offlineUnitId: isDownloaded ? 'g${widget.grade}_${unitId}_quiz' : null,
-              ),
-            ),
-          ).then((_) {
-            _loadBestScores();
-          });
+          // Practice Mode: Show Step 2 Question Type Modal (Blank Space, True/False, Multiple Choice, All)
+          QuizSelectionDialogs.showQuestionTypeModal(
+            context: context,
+            grade: widget.grade,
+            subject: widget.languageCode == 'am' ? widget.amTitle : widget.enTitle,
+            unitNumber: unitNumber,
+            onTypeSelected: (chosenType) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => QuizScreen(
+                    grade: widget.grade,
+                    subject: widget.subjectId,
+                    unit: unitNumber,
+                    mode: QuizMode.practice,
+                    initialQuestionType: chosenType,
+                    isOffline: isDownloaded,
+                    offlineUnitId: isDownloaded ? 'g${widget.grade}_${unitId}_quiz' : null,
+                  ),
+                ),
+              ).then((_) {
+                _loadBestScores();
+              });
+            },
+          );
         } else {
           // Exam Mode: Show confirmation modal with exam rules & start trigger
           QuizSelectionDialogs.showExamConfirmationModal(
