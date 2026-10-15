@@ -92,7 +92,7 @@ void main() {
     });
 
     test('4. Expiration Logic: Adding new package preserves/extends active subscription', () async {
-      final initialDuration = const Duration(days: 300);
+      const initialDuration = Duration(days: 300);
       await SubscriptionService.applyActiveSubscription(
         packages: ['pkg_g9_physics'],
         duration: initialDuration,

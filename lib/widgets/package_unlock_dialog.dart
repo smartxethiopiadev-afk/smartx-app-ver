@@ -104,14 +104,14 @@ class PackageUnlockDialog extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
             ),
-            child: Row(
+            child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFF10B981)),
-                const SizedBox(width: 8),
+                Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFF10B981)),
+                SizedBox(width: 8),
                 Text(
                   'እርዳታ ከፈለጉ በ $supportPhone ይደውሉልን',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF10B981),

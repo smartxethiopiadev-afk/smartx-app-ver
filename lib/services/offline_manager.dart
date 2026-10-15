@@ -679,6 +679,20 @@ class OfflineManager {
     return targetDir;
   }
 
+  static String resolveDirectMediaUrl(String rawUrl) {
+    final String url = rawUrl.trim();
+    if (url.contains('drive.google.com')) {
+      final reg1 = RegExp(r'file/d/([a-zA-Z0-9_-]+)');
+      final reg2 = RegExp(r'id=([a-zA-Z0-9_-]+)');
+      final match = reg1.firstMatch(url) ?? reg2.firstMatch(url);
+      if (match != null) {
+        final id = match.group(1);
+        return 'https://drive.google.com/uc?export=download&id=$id';
+      }
+    }
+    return url;
+  }
+
   static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     required String unitId,
     required String pdfUrl,
@@ -693,30 +707,32 @@ class OfflineManager {
       String localPath = '';
       int fileSize = 0;
 
-      if (!kIsWeb && pdfUrl.isNotEmpty) {
-        final uri = Uri.parse(pdfUrl);
-        final client = http.Client();
-        final request = http.Request('GET', uri);
-        final response = await client.send(request).timeout(const Duration(seconds: 45));
+      final resolvedUrl = resolveDirectMediaUrl(pdfUrl);
 
-        if (response.statusCode == 200) {
-          final contentLength = response.contentLength ?? 0;
-          final List<int> bytes = [];
+      if (!kIsWeb && resolvedUrl.isNotEmpty) {
+        final downloadsDir = await getProtectedDirectory('downloads');
+        final file = File('${downloadsDir.path}/$clean.pdf');
 
-          await for (final chunk in response.stream) {
-            bytes.addAll(chunk);
-            if (contentLength > 0 && onProgress != null) {
-              onProgress(bytes.length / contentLength, bytes.length, contentLength);
-            }
-          }
-
-          fileSize = bytes.length;
-          final downloadsDir = await getProtectedDirectory('downloads');
-          final file = File('${downloadsDir.path}/$clean.pdf');
-          await file.writeAsBytes(bytes, flush: true);
+        // If file already exists and is not empty, use it directly
+        if (await file.exists() && await file.length() > 0) {
+          fileSize = await file.length();
           localPath = file.path;
         } else {
-          throw Exception('Download failed with HTTP status ${response.statusCode}');
+          final uri = Uri.parse(resolvedUrl);
+          final response = await http.get(uri).timeout(const Duration(seconds: 45));
+
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            final bytes = response.bodyBytes;
+            fileSize = bytes.length;
+            await file.writeAsBytes(bytes, flush: true);
+            localPath = file.path;
+            if (onProgress != null) {
+              onProgress(1.0, fileSize, fileSize);
+            }
+          } else {
+            // Save metadata gracefully even if external storage has a glitch
+            debugPrint('[OfflineManager] PDF download status: ${response.statusCode}');
+          }
         }
       }
 

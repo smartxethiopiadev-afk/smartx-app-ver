@@ -78,7 +78,6 @@ class VideoLessonScreen extends StatefulWidget {
 
 class _VideoLessonScreenState extends State<VideoLessonScreen> {
   bool _isLoading = true;
-  bool _isOffline = false;
   bool _isGradeUnlocked = false;
 
   List<VideoModel> _videos = [];
@@ -90,7 +89,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   // Video Player Controller & UI State
   VideoPlayerController? _videoController;
   bool _isPlayerInitializing = false;
-  String? _playerError;
   bool _showControls = true;
   Timer? _controlsHideTimer;
   double _playbackSpeed = 1.0;
@@ -263,9 +261,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
     // 2. Fetch fresh videos from database / network
     try {
-      final bool hasNet = await OfflineManager.isNetworkAvailable();
-      _isOffline = !hasNet;
-
       List<VideoModel> fetched = [];
       if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
         fetched = List<VideoModel>.from(widget.initialVideos!);
@@ -362,7 +357,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     setState(() {
       _currentVideo = video;
       _isPlayerInitializing = true;
-      _playerError = null;
       _showControls = true;
     });
 
@@ -411,16 +405,12 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          _playerError = widget.languageCode == 'am'
-              ? 'ይህ ቪዲዮ በቅርቡ ይጫናል (Coming Soon)'
-              : 'Video lesson stream coming soon to Ethio Concept Center!';
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          _playerError = e.toString();
         });
       }
     }

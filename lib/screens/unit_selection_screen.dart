@@ -663,7 +663,9 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   }) async {
     final String cardKey = 'g${widget.grade}_${cleanUnitId.replaceAll("g${widget.grade}_", "")}_notes';
     try {
-      final normalizedSubject = widget.subjectId.toLowerCase();
+      final cleanSubject = widget.enTitle.isNotEmpty
+          ? widget.enTitle
+          : widget.subjectId.replaceAll(RegExp(r'^g\d+_', caseSensitive: false), '');
       String pdfUrl = '';
       String summary = '';
 
@@ -671,17 +673,27 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       onProgress?.call(0.15);
 
       try {
-        final res = await Supabase.instance.client
-            .from('short_notes')
-            .select()
-            .eq('grade', widget.grade)
-            .eq('unit_number', activeUnitNum)
-            .ilike('subject', '%$normalizedSubject%')
-            .maybeSingle();
+        // 1. Try ShortNoteService helper (checks cache + normalized matching)
+        pdfUrl = await ShortNoteService.getPdfUrl(
+          grade: widget.grade,
+          subject: cleanSubject,
+          unitNumber: activeUnitNum,
+        ) ?? '';
 
-        if (res != null) {
-          pdfUrl = res['pdf_url']?.toString() ?? '';
-          summary = res['summary']?.toString() ?? res['content']?.toString() ?? '';
+        // 2. Direct database query fallback
+        if (pdfUrl.isEmpty) {
+          final res = await Supabase.instance.client
+              .from('short_notes')
+              .select()
+              .eq('grade', widget.grade)
+              .eq('unit_number', activeUnitNum)
+              .ilike('subject', '%$cleanSubject%')
+              .maybeSingle();
+
+          if (res != null) {
+            pdfUrl = res['pdf_url']?.toString() ?? '';
+            summary = res['summary']?.toString() ?? res['content']?.toString() ?? '';
+          }
         }
       } catch (e) {
         debugPrint('[Download PDF] query note: $e');

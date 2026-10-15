@@ -6,7 +6,6 @@ import '../main.dart';
 import '../models/offline_package_model.dart';
 import '../models/video_model.dart';
 import '../services/offline_manager.dart';
-import '../services/download_service.dart';
 import '../services/quiz_service.dart';
 import '../services/session_guard.dart';
 import 'pdf_viewer_screen.dart';
@@ -433,117 +432,9 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       body: SafeArea(
         child: Column(
           children: [
-            if (widget.isEmbedded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 6, 12, 2),
-                child: Row(
-                  children: [
-                    Text(
-                      isAm ? 'ከመስመር ውጭ (Offline)' : 'Offline Downloads',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: textColor,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
-                      IconButton(
-                        tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All',
-                        icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444), size: 21),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _confirmClearAllDownloads,
-                      ),
-                    IconButton(
-                      tooltip: isAm ? 'አድስ' : 'Refresh',
-                      icon: Icon(Icons.refresh_rounded, color: textColor, size: 21),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _loadAllDownloads,
-                    ),
-                  ],
-                ),
-              ),
-            // Active Background Downloads Indicator
-            ValueListenableBuilder<Map<String, DownloadTaskState>>(
-              valueListenable: DownloadService.tasksNotifier,
-              builder: (context, tasks, _) {
-              if (tasks.isEmpty) return const SizedBox.shrink();
-              return Column(
-                children: tasks.values.map((task) {
-                  return Container(
-                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Downloading: ${task.title}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                            if (task.speedText.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8.0),
-                                child: Text(
-                                  task.speedText,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF10B981),
-                                  ),
-                                ),
-                              ),
-                            Text(
-                              '${(task.progress * 100).toInt()}%',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF2563EB),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: task.progress,
-                            backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.2),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
-                            minHeight: 4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-
-          // Top Text Tabs: PDF | Quiz | Video with animated underline
-          _buildTopTextTabsBar(isDark, isAm, cardBg, textColor, subColor, borderColor),
+            const SizedBox(height: 8),
+            // Top Text Tabs: QUIZ | PDF | VIDEO with animated underline
+            _buildTopTextTabsBar(isDark, isAm, cardBg, textColor, subColor, borderColor),
 
           // Search Bar
           Padding(

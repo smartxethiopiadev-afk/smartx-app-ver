@@ -568,7 +568,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           _buildOfflineBox(isAmharic, textColor, subColor)
         else
           SizedBox(
-            height: 194, // Height reduced by 10%
+            height: 220,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -734,7 +734,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           _buildOfflineBox(isAmharic, textColor, subColor)
         else
           SizedBox(
-            height: 194, // Height reduced by 10%
+            height: 220,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -795,8 +795,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 206, // +8% width
-        height: 189, // -10% height
+        width: 206,
+        height: 214,
         decoration: BoxDecoration(
           color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(16),
@@ -816,72 +816,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Thumbnail Banner from Database (Height: 95px)
-            SizedBox(
-              height: 95, // -10% height
-              width: 206,
+            // 1. Clean 16:9 YouTube Cover Page Thumbnail from Database
+            AspectRatio(
+              aspectRatio: 16 / 9,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   _buildDatabaseThumbnail(video, isAmharic),
-
-                  // Category badge overlay
-                  if (isTutorial)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (video.isMotivation ? const Color(0xFFF59E0B) : const Color(0xFF0284C7))
-                              .withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              video.isMotivation ? Icons.local_fire_department_rounded : Icons.play_arrow_rounded,
-                              size: 11,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              video.isMotivation
-                                  ? (isAmharic ? 'ተነሳሽነት' : 'Motivation')
-                                  : (isAmharic ? 'እንዴት እንጀምር' : 'How to Start'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
-                        ),
-                        child: Text(
-                          video.subject.isNotEmpty ? video.subject : 'Grade ${video.grade}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
 
                   // Duration text overlay
                   if (video.durationText != null && video.durationText!.isNotEmpty)

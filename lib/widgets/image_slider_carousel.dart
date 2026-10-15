@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import '../services/banner_cache_service.dart';
-import '../screens/video_lesson_screen.dart';
 
 /// Ethio Concept Center Home Banner Showcase Carousel.
 /// Showcases the official high-resolution academic flyers & banners
@@ -342,10 +341,10 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               carouselController: _carouselController,
               itemCount: _bannerUrls.length,
               options: CarouselOptions(
-                height: 168.0,
+                aspectRatio: 16 / 9,
                 autoPlay: true,
                 autoPlayInterval: const Duration(seconds: 5),
-                autoPlayAnimationDuration: const Duration(milliseconds: 650),
+                autoPlayAnimationDuration: const Duration(milliseconds: 700),
                 autoPlayCurve: Curves.easeInOutCubic,
                 enlargeCenterPage: false,
                 viewportFraction: 1.0,

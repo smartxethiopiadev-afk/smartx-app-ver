@@ -286,9 +286,9 @@ class _LoginActivationScreenState extends State<LoginActivationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'እርዳታ ከፈለጉ በ $supportPhone ይደውሉልን',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w900,
                                 color: Color(0xFF10B981),

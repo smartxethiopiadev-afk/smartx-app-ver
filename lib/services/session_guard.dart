@@ -89,7 +89,11 @@ class SessionGuard {
 
       final result = await SessionService.validateActiveSession(phone);
       if (result.status == SessionValidationStatus.supersededByNewLogin) {
-        await triggerSessionRevokedLockout(context);
+        if (context != null && context.mounted) {
+          await triggerSessionRevokedLockout(context);
+        } else {
+          await triggerSessionRevokedLockout();
+        }
         return false;
       }
       return true;
@@ -107,10 +111,13 @@ class SessionGuard {
     // 1. Immediately wipe local auth credentials
     await CredentialAuthService.logout();
 
-    // 2. Resolve BuildContext from context or navigatorKey
-    final targetContext = context ?? navigatorKey.currentContext;
-    if (targetContext == null) {
-      debugPrint('[SessionGuard] Cannot show dialog: null context');
+    // 2. Resolve BuildContext safely
+    final BuildContext? targetContext = (context != null && context.mounted)
+        ? context
+        : navigatorKey.currentContext;
+
+    if (targetContext == null || !targetContext.mounted) {
+      debugPrint('[SessionGuard] Cannot show dialog: null or unmounted context');
       _isLockoutDialogShown = false;
       return;
     }
@@ -225,14 +232,14 @@ class SessionGuard {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.3)),
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.support_agent_rounded, size: 18, color: Color(0xFF0284C7)),
-                      const SizedBox(width: 8),
+                      Icon(Icons.support_agent_rounded, size: 18, color: Color(0xFF0284C7)),
+                      SizedBox(width: 8),
                       Text(
                         'እርዳታ ከፈለጉ በ $supportPhone ይደውሉልን',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF0284C7),
