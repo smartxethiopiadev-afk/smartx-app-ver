@@ -708,6 +708,13 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
             : 'This PDF note is not yet available in the database.');
       }
 
+      if (kIsWeb) {
+        final direct = OfflineManager.resolveDirectMediaUrl(pdfUrl);
+        if (direct.isNotEmpty) {
+          await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
+        }
+      }
+
       await OfflineManager.saveOfflinePdf(
         unitId: cleanUnitId,
         pdfUrl: pdfUrl,

@@ -164,9 +164,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
       }
 
       // Fast streaming rendering: pdfrx streams and renders the PDF directly via Uri!
+      final resolvedUrl = OfflineManager.resolveDirectMediaUrl(url);
       if (mounted) {
         setState(() {
-          _effectivePdfUrl = url;
+          _effectivePdfUrl = resolvedUrl;
           _isLoading = false;
         });
       }
@@ -649,23 +650,49 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
             },
           ),
 
-          // Download / Offline Save Button
-          if (!kIsWeb)
-            IconButton(
-              tooltip: _isDownloaded ? 'Downloaded (Offline)' : 'Save Offline',
-              icon: _isSavingOffline
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8))),
-                    )
-                  : Icon(
-                      _isDownloaded ? Icons.cloud_done_rounded : Icons.download_rounded,
-                      color: _isDownloaded ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
-                      size: 21,
-                    ),
-              onPressed: _isDownloaded ? null : _saveToDownloads,
+          // Open / Download in Browser or External Viewer
+          IconButton(
+            tooltip: 'Download / Open in Browser',
+            icon: const Icon(
+              Icons.open_in_new_rounded,
+              color: Color(0xFF38BDF8),
+              size: 21,
             ),
+            onPressed: () async {
+              final direct = OfflineManager.resolveDirectMediaUrl(_effectivePdfUrl);
+              if (direct.isNotEmpty) {
+                await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
+              }
+            },
+          ),
+
+          // Download / Offline Save Button
+          IconButton(
+            tooltip: _isDownloaded ? 'Downloaded (Offline)' : 'Download PDF',
+            icon: _isSavingOffline
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8))),
+                  )
+                : Icon(
+                    _isDownloaded ? Icons.cloud_done_rounded : Icons.download_rounded,
+                    color: _isDownloaded ? const Color(0xFF10B981) : Colors.white,
+                    size: 21,
+                  ),
+            onPressed: () async {
+              if (kIsWeb) {
+                final direct = OfflineManager.resolveDirectMediaUrl(_effectivePdfUrl);
+                if (direct.isNotEmpty) {
+                  await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
+                }
+              } else {
+                if (!_isDownloaded) {
+                  _saveToDownloads();
+                }
+              }
+            },
+          ),
         ],
       ),
     );

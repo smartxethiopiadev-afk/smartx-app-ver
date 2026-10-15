@@ -122,9 +122,8 @@ Thumbs.db
 migrate_working_dir/
 
 # ------------------------------------------------------------------------------
-# 7. NON-MOBILE APPLICATION FILES & SERVICE PLATFORMS (Ignored for Mobile App)
+# 7. NON-MOBILE APPLICATION FILES & SERVICE PLATFORMS
 # ------------------------------------------------------------------------------
-/web/
 /supabase/
 /src/
 metadata.json

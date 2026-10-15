@@ -279,6 +279,13 @@ class VideoModel {
     return 'https://drive.google.com/uc?export=download&id=$fileId&confirm=t';
   }
 
+  /// Returns web preview/watch URL for Google Drive
+  String get googleDrivePreviewUrl {
+    final fileId = googleDriveFileId;
+    if (fileId.isEmpty) return videoUrl ?? '';
+    return 'https://drive.google.com/file/d/$fileId/view';
+  }
+
   /// Returns the streaming URL, resolving Supabase Storage bucket and Google Drive if necessary
   String get streamUrl {
     if (isGoogleDrive) {

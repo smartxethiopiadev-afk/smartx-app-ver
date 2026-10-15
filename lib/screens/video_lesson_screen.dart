@@ -9,7 +9,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/video_model.dart';
-import '../data/curriculum_units.dart';
 import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
@@ -17,7 +16,6 @@ import '../services/video_service.dart';
 import '../services/video_cache_service.dart';
 import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
-import '../widgets/package_unlock_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
 import 'pdf_viewer_screen.dart';
 
@@ -91,8 +89,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   // Video Player Controller & UI State
   VideoPlayerController? _videoController;
   bool _isPlayerInitializing = false;
-  String? _playerError;
-  final Set<int> _expandedUnits = {1};
   bool _showControls = true;
   Timer? _controlsHideTimer;
   double _playbackSpeed = 1.0;
@@ -361,7 +357,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     setState(() {
       _currentVideo = video;
       _isPlayerInitializing = true;
-      _playerError = null;
       _showControls = true;
     });
 
@@ -379,7 +374,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             setState(() {
               _videoController = ctrl;
               _isPlayerInitializing = false;
-              _playerError = null;
               _selectedQuality = 'Offline HD';
             });
             _startHideControlsTimer();
@@ -401,7 +395,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           setState(() {
             _videoController = ctrl;
             _isPlayerInitializing = false;
-            _playerError = null;
           });
           _startHideControlsTimer();
         }
@@ -412,15 +405,12 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          _playerError = 'ይህ ቪዲዮ ገና በዳታቤዝ ውስጥ ሊንክ አልተመዘገበለትም (Video URL not set in database)';
         });
       }
     } catch (e) {
-      debugPrint('[VideoLessonScreen] Playback error: $e');
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          _playerError = e.toString();
         });
       }
     }
@@ -481,6 +471,21 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
     try {
       setState(() => _downloadingIds.add(video.id));
+
+      if (video.isGoogleDrive) {
+        // Direct Google Drive download link trigger
+        final directUrl = video.googleDriveDirectUrl;
+        if (directUrl.isNotEmpty) {
+          final uri = Uri.parse(directUrl);
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      } else if (kIsWeb) {
+        final streamUrl = video.streamUrl.isNotEmpty ? video.streamUrl : (video.videoUrl ?? '');
+        if (streamUrl.isNotEmpty && streamUrl.startsWith('http')) {
+          await launchUrl(Uri.parse(streamUrl), mode: LaunchMode.externalApplication);
+        }
+      }
+
       await DownloadService.downloadVideo(video: video);
       if (mounted) {
         setState(() {
@@ -491,8 +496,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           SnackBar(
             content: Text(
               widget.languageCode == 'am'
-                  ? 'ቪዲዮው በተሳካ ሁኔታ ወደ Offline ተቀምጧል!'
-                  : 'Video downloaded successfully for offline viewing!',
+                  ? (video.isGoogleDrive
+                      ? 'የ Google Drive ቪዲዮ ማውረድ ተጀምሯል!'
+                      : 'ቪዲዮው በተሳካ ሁኔታ ወደ Offline ተቀምጧል!')
+                  : 'Video download started successfully!',
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
@@ -539,10 +546,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       backgroundColor: bgColor,
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: const Color(0xFF1E60D5),
+        backgroundColor: cardBg,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: Icon(Icons.arrow_back_rounded, color: textColor),
           onPressed: () => Navigator.of(context).pop(),
           tooltip: isAm ? 'ተመለስ' : 'Back',
         ),
@@ -550,19 +557,19 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${widget.subject} • Grade ${widget.grade}',
+              'Grade ${widget.grade} • ${widget.subject}',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
-                color: Colors.white,
+                color: textColor,
               ),
             ),
             Text(
               widget.unitTitle,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: Colors.white70,
+                color: subColor,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -574,13 +581,13 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             IconButton(
               icon: Icon(
                 _bookmarkedIds.contains(active.id) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                color: Colors.white,
+                color: _bookmarkedIds.contains(active.id) ? brandPrimary : textColor,
               ),
               tooltip: isAm ? 'አስታውስ' : 'Bookmark',
               onPressed: () => _toggleBookmark(active),
             ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            icon: Icon(Icons.refresh_rounded, color: textColor),
             tooltip: isAm ? 'እንደገና ጫን' : 'Refresh',
             onPressed: _loadVideos,
           ),
@@ -625,8 +632,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           // TAB CONTENT
                           if (_activeTab == 0)
                             _buildCourseContentTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
+                          else if (_activeTab == 1)
+                            _buildOverviewNotesTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
                           else
-                            _buildOverviewNotesTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+                            _buildAskTutorTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
 
                           const SizedBox(height: 40),
                         ],
@@ -667,8 +676,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.8),
                 ),
               )
-            else if (_playerError != null)
-              _buildPlayerErrorOverlay(isAm)
             else
               _buildCoverOrPlaceholder(isAm),
 
@@ -859,14 +866,131 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   Widget _buildCoverOrPlaceholder(bool isAm) {
     final v = _currentVideo;
+    if (v != null && v.isGoogleDrive) {
+      return _buildGoogleDriveVideoCard(v, isAm);
+    }
     if (v != null && v.effectiveCoverUrl.isNotEmpty && v.effectiveCoverUrl.startsWith('http')) {
-      return Image.network(
-        v.effectiveCoverUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildPlaceholderFallback(isAm),
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            v.effectiveCoverUrl,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _buildPlaceholderFallback(isAm),
+          ),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
+            ),
+          ),
+        ],
       );
     }
     return _buildPlaceholderFallback(isAm);
+  }
+
+  Widget _buildGoogleDriveVideoCard(VideoModel v, bool isAm) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0D2353), Color(0xFF1E293B), Color(0xFF0F172A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4285F4).withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_download_rounded, color: Color(0xFF38BDF8), size: 18),
+                    const SizedBox(width: 6),
+                    Text(
+                      isAm ? 'Google Drive የቪዲዮ ትምህርት' : 'Google Drive Video Lesson',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                v.title.isNotEmpty ? v.title : 'Unit ${v.unitNumber} Video Lesson',
+                style: GoogleFonts.plusJakartaSans(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14.5,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      final url = v.googleDrivePreviewUrl;
+                      if (url.isNotEmpty) {
+                        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Colors.white),
+                    label: Text(
+                      isAm ? 'በ Drive ክፈት' : 'Watch in Drive',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E60D5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _startDownload(v),
+                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF38BDF8)),
+                    label: Text(
+                      isAm ? 'ቪዲዮ አውርድ' : 'Download Video',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF38BDF8)),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF38BDF8), width: 1.2),
+                      backgroundColor: Colors.white.withValues(alpha: 0.10),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildPlaceholderFallback(bool isAm) {

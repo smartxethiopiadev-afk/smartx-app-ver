@@ -5952,88 +5952,35 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// Data for the Home Screen New Courses carousel
+  /// Data for the Home Screen New Courses carousel - Strictly Database Driven
   List<Map<String, dynamic>> _getHomeScreenCoursesData(bool isAmharic) {
-    final List<Map<String, dynamic>> staticCourses = [
-      {
-        'id': 'home_new_1',
-        'title': isAmharic
-            ? '10 Month Entrance Prep! Grade 12 Physics'
-            : '10 Month Entrance Prep! Grade 12 Physics',
-        'badge': '10 MONTH ENTRANCE PREP!',
-        'type': 'prep_green',
-        'grade': 12,
-        'subject': 'Physics',
-        'likes': 250,
-        'comments': 12,
-        'watermark': 'PHYSICS',
-        'isBlueSuit': false,
-      },
-      {
-        'id': 'home_new_2',
-        'title': isAmharic
-            ? '2019 Entrance Prep - Mechanics & Energy'
-            : '2019 Entrance Prep - Mechanics & Energy',
-        'badge': '2019',
-        'type': 'studio_blue',
-        'grade': 12,
-        'subject': 'Physics',
-        'likes': 185,
-        'comments': 8,
-        'watermark': '2019',
-        'isBlueSuit': true,
-      },
-      {
-        'id': 'home_new_3',
-        'title': isAmharic
-            ? '10 Month Entrance Prep! Grade 12 Biology'
-            : '10 Month Entrance Prep! Grade 12 Biology',
-        'badge': '10 MONTH ENTRANCE PREP!',
-        'type': 'prep_green',
-        'grade': 12,
-        'subject': 'Biology',
-        'likes': 320,
-        'comments': 24,
-        'watermark': 'BIOLOGY',
-        'isBlueSuit': false,
-      },
-      {
-        'id': 'home_new_4',
-        'title': isAmharic
-            ? '2019 Entrance Chemistry Masterclass'
-            : '2019 Entrance Chemistry Masterclass',
-        'badge': '2019',
-        'type': 'studio_blue',
-        'grade': 12,
-        'subject': 'Chemistry',
-        'likes': 210,
-        'comments': 15,
-        'watermark': '2019',
-        'isBlueSuit': true,
-      },
-    ];
+    final List<Map<String, dynamic>> databaseCourses = [];
 
-    // If dynamic videos exist, include them as additional interactive cards
-    if (_homeFeaturedVideos.isNotEmpty) {
-      for (int i = 0; i < _homeFeaturedVideos.length.clamp(0, 3); i++) {
-        final video = _homeFeaturedVideos[i];
-        staticCourses.add({
-          'id': 'dyn_video_${video.id}',
-          'title': video.title,
-          'badge': video.isMotivation ? 'MOTIVATION' : '10 MONTH PREP',
-          'type': i.isEven ? 'prep_green' : 'studio_blue',
-          'grade': video.grade,
-          'subject': video.subject,
-          'likes': 190 + (i * 35),
-          'comments': 7 + (i * 4),
-          'watermark': video.isMotivation ? 'MOTIVATION' : 'STUDY GUIDE',
-          'isBlueSuit': i.isOdd,
-          'videoModel': video,
-        });
-      }
+    // Strictly real courses from database (videos & app_tutorials)
+    final allVideos = [..._homeFeaturedVideos, ..._howToStartVideos, ..._motivationVideos];
+    final seenIds = <String>{};
+
+    for (int i = 0; i < allVideos.length; i++) {
+      final video = allVideos[i];
+      if (seenIds.contains(video.id)) continue;
+      seenIds.add(video.id);
+
+      databaseCourses.add({
+        'id': video.id,
+        'title': video.title,
+        'badge': video.isMotivation
+            ? (isAmharic ? 'ተነሳሽነት' : 'MOTIVATION')
+            : (video.grade > 0 ? 'GRADE ${video.grade}' : 'TUTORIAL'),
+        'type': i.isEven ? 'prep_green' : 'studio_blue',
+        'grade': video.grade > 0 ? video.grade : 12,
+        'subject': video.subject.isNotEmpty ? video.subject : 'Curriculum',
+        'watermark': video.isMotivation ? 'MOTIVATION' : 'STUDY GUIDE',
+        'isBlueSuit': i.isOdd,
+        'videoModel': video,
+      });
     }
 
-    return staticCourses;
+    return databaseCourses;
   }
 
   /// Individual Course Card on the Home Screen matching the uploaded screenshot
@@ -6122,67 +6069,43 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
                   const SizedBox(height: 8),
 
-                  // Bottom Engagement Row (Heart & Chat)
+                  // Bottom Info Row: Grade Badge + Watch Action
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Like Button
-                      InkWell(
-                        onTap: () {
-                          setState(() {
-                            if (_homeLikedCourseIds.contains(courseId)) {
-                              _homeLikedCourseIds.remove(courseId);
-                            } else {
-                              _homeLikedCourseIds.add(courseId);
-                            }
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 16,
-                              color: isLiked ? Colors.redAccent : const Color(0xFF64748B),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '$likesCount',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E60D5).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isAmharic ? '$gradeኛ ክፍል' : 'Grade $grade',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1E60D5),
+                          ),
                         ),
                       ),
-
-                      const Spacer(),
-
-                      // Comment Button
-                      InkWell(
-                        onTap: () => _showHomeCourseCommentsSheet(course, isAmharic),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 15,
-                              color: Color(0xFF64748B),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.play_circle_fill_rounded,
+                            size: 16,
+                            color: Color(0xFF1E60D5),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isAmharic ? 'ጀምር' : 'Watch',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E60D5),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '$commentsCount',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

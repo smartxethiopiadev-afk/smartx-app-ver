@@ -681,13 +681,13 @@ class OfflineManager {
 
   static String resolveDirectMediaUrl(String rawUrl) {
     final String url = rawUrl.trim();
-    if (url.contains('drive.google.com')) {
+    if (url.contains('drive.google.com') || url.contains('docs.google.com')) {
       final reg1 = RegExp(r'file/d/([a-zA-Z0-9_-]+)');
-      final reg2 = RegExp(r'id=([a-zA-Z0-9_-]+)');
+      final reg2 = RegExp(r'[?&]id=([a-zA-Z0-9_-]+)');
       final match = reg1.firstMatch(url) ?? reg2.firstMatch(url);
       if (match != null) {
         final id = match.group(1);
-        return 'https://drive.google.com/uc?export=download&id=$id';
+        return 'https://drive.google.com/uc?export=download&id=$id&confirm=t';
       }
     }
     return url;
