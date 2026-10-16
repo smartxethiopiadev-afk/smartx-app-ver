@@ -10,7 +10,6 @@ import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/video_subject_selection_screen.dart';
 import '../screens/video_lesson_screen.dart';
-import 'branded_image_placeholder.dart';
 
 /// Database-driven Video Courses Page matching user's exact requirements:
 /// 1. Card dimensions: Height reduced by 10% (189px, thumbnail 95px), Width increased by 8% (206px)
@@ -219,6 +218,11 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
                     const SizedBox(height: 6),
 
+                    // 2. SUBJECT FILTER BAR
+                    _buildSubjectFilterBar(textColor, subColor, isAmharic),
+
+                    const SizedBox(height: 6),
+
                     // 3. "NEW COURSES / TUTORIALS" SECTION: Strictly from database
                     _buildTutorialsSection(textColor, subColor, isAmharic),
 
@@ -424,7 +428,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 child: Center(
                   child: Text(
                     '$grade',
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w900,
                       fontSize: 13,
@@ -628,7 +632,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           _buildOfflineBox(isAmharic, textColor, subColor)
         else
           SizedBox(
-            height: 220,
+            height: 212,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -794,7 +798,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           _buildOfflineBox(isAmharic, textColor, subColor)
         else
           SizedBox(
-            height: 220,
+            height: 212,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -856,7 +860,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       borderRadius: BorderRadius.circular(16),
       child: Container(
         width: 206,
-        height: 214,
+        height: 200, // Height reduced by 3% from 207 (from bottom to top)
         decoration: BoxDecoration(
           color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(16),
@@ -909,7 +913,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               ),
             ),
 
-            // 2. Card Content (Title & Watch Pill - ZERO fake likes)
+            // 2. Card Content (Title & Unit/Part Pill - watch icon removed so thumbnail/info are clear)
             Padding(
               padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
               child: Column(
@@ -931,16 +935,16 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     ),
                   ),
 
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
 
-                  // Bottom Info Row: Unit chip + Watch Button
+                  // Bottom Info Row: Unit/Part Chip (Watch button removed for clean thumbnail & layout)
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           video.partNumber > 0
@@ -953,29 +957,20 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E60D5),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 12),
-                            const SizedBox(width: 2),
-                            Text(
-                              isAmharic ? 'ተመልከት' : 'Watch',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
+                      const SizedBox(width: 6),
+                      if (video.subject.isNotEmpty)
+                        Expanded(
+                          child: Text(
+                            video.subject,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: subColor,
                             ),
-                          ],
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ],
@@ -988,57 +983,144 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }
 
   /// Database Thumbnail Loader with requested Fallback:
-  /// Ash color + Image icon with slash mark + "Image Loading Field"
+  /// Auto-caches database thumbnails locally and displays custom capitalized cover when offline
   Widget _buildDatabaseThumbnail(VideoModel video, bool isAmharic) {
-    final String thumbUrl = video.thumbnailUrl;
+    return _AutoCachingThumbnail(
+      video: video,
+      isAmharic: isAmharic,
+      isLight: widget.isLight,
+    );
+  }
 
-    // Local file (downloaded offline)
-    if (video.localThumbnailPath != null && video.localThumbnailPath!.isNotEmpty) {
-      try {
-        final f = File(video.localThumbnailPath!);
-        if (f.existsSync()) {
-          return Image.file(
-            f,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => _buildImageLoadFailedFallback(widget.isLight, isAmharic),
-          );
-        }
-      } catch (_) {}
-    }
+  /// Subject cover theme color resolver
+  static Color _getSubjectCoverColor(String subject) {
+    final s = subject.toLowerCase();
+    if (s.contains('math') || s.contains('ሂሳብ')) return const Color(0xFF2563EB);
+    if (s.contains('phys') || s.contains('ፊዚክስ')) return const Color(0xFF0284C7);
+    if (s.contains('chem') || s.contains('ኬሚስትሪ')) return const Color(0xFF10B981);
+    if (s.contains('bio') || s.contains('ባዮሎጂ')) return const Color(0xFF059669);
+    if (s.contains('eng') || s.contains('እንግሊዝኛ')) return const Color(0xFF8B5CF6);
+    if (s.contains('econ') || s.contains('ኢኮኖሚክስ')) return const Color(0xFFEA580C);
+    if (s.contains('geo') || s.contains('ጂኦግራፊ')) return const Color(0xFFD97706);
+    if (s.contains('hist') || s.contains('ታሪክ')) return const Color(0xFFB45309);
+    if (s.contains('it') || s.contains('አይቲ')) return const Color(0xFF4F46E5);
+    return const Color(0xFF1E3A8A);
+  }
 
-    // Network image from database
-    if (thumbUrl.isNotEmpty && (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
-      return Image.network(
-        thumbUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildImageLoadFailedFallback(widget.isLight, isAmharic),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Container(
-            color: widget.isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
-            child: const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2.0),
+  /// Custom Educational Cover Card when offline without thumbnail:
+  /// Shows Subject in CAPITAL letters covering the box, Grade & Part only, and database Unit title.
+  /// Zero watch icon overlay so the cover is 100% unobstructed and clear.
+  static Widget _buildCustomOfflineCover(VideoModel video, bool isAmharic) {
+    final String subjectRaw = video.subject.isNotEmpty ? video.subject : 'CURRICULUM';
+    final String capSubject = subjectRaw.toUpperCase();
+    final Color primaryColor = _getSubjectCoverColor(subjectRaw);
+
+    // Database title: Grade & Part only
+    final String gradePart = video.partNumber > 0
+        ? (isAmharic ? 'ክፍል ${video.grade} • ክፍል ${video.partNumber}' : 'GRADE ${video.grade} • PART ${video.partNumber}')
+        : (isAmharic ? 'ክፍል ${video.grade}' : 'GRADE ${video.grade}');
+
+    // Database Unit title
+    final String unitTitle = video.title.isNotEmpty
+        ? video.title
+        : (video.unitNumber > 0
+            ? (isAmharic ? 'ምዕራፍ ${video.unitNumber}' : 'Unit ${video.unitNumber}')
+            : (isAmharic ? 'የትምህርት ክፍል' : 'Curriculum Lesson'));
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            primaryColor,
+            primaryColor.withValues(alpha: 0.85),
+            const Color(0xFF0F172A),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Background stylized subject watermark covering the box
+          Positioned(
+            right: -6,
+            bottom: -6,
+            child: Opacity(
+              opacity: 0.18,
+              child: Text(
+                capSubject.length > 8 ? capSubject.substring(0, 8) : capSubject,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                  letterSpacing: -1.0,
+                ),
               ),
             ),
-          );
-        },
-      );
-    }
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // 1. Subject Name in BOLD CAPITAL letters covering the cover box
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.38),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.28),
+                    width: 0.8,
+                  ),
+                ),
+                child: Text(
+                  capSubject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
 
-    // Fallback when database has no image
-    if (video.subject.isNotEmpty) {
-      return BrandedImagePlaceholder(
-        subject: video.subject,
-        grade: video.grade,
-        unitNumber: video.unitNumber,
-        partNumber: video.partNumber,
-        customLabel: isAmharic ? 'የምስል ቦታ' : 'Image Field',
-      );
-    }
-    return _buildImageLoadFailedFallback(widget.isLight, isAmharic);
+              // 2. Grade & Part only + Database Unit Title
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    gradePart,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF38BDF8),
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    unitTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   /// Pixel-perfect Ash/Grey Fallback Container with Slashed Image Icon
@@ -1230,3 +1312,102 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     }
   }
 }
+
+/// Auto-caching video thumbnail widget:
+/// Automatically caches online thumbnails to disk so they display offline,
+/// and falls back to custom capitalized subject cover when offline or missing.
+class _AutoCachingThumbnail extends StatefulWidget {
+  final VideoModel video;
+  final bool isAmharic;
+  final bool isLight;
+
+  const _AutoCachingThumbnail({
+    required this.video,
+    required this.isAmharic,
+    required this.isLight,
+  });
+
+  @override
+  State<_AutoCachingThumbnail> createState() => _AutoCachingThumbnailState();
+}
+
+class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
+  String? _localThumbnailPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveAndCacheThumbnail();
+  }
+
+  void _resolveAndCacheThumbnail() async {
+    final video = widget.video;
+    // 1. Check local file path if already downloaded
+    if (video.localThumbnailPath != null && video.localThumbnailPath!.isNotEmpty) {
+      final f = File(video.localThumbnailPath!);
+      if (f.existsSync()) {
+        if (mounted) setState(() => _localThumbnailPath = f.path);
+        return;
+      }
+    }
+
+    final String url = video.thumbnailUrl;
+    if (url.isEmpty || !url.startsWith('http')) return;
+
+    // 2. Auto-cache image asynchronously from database
+    final cached = await OfflineManager.getCachedImagePath(url);
+    if (cached != null && mounted) {
+      setState(() => _localThumbnailPath = cached);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = widget.video;
+    final isAmharic = widget.isAmharic;
+
+    // 1. If downloaded / cached locally, load from disk
+    if (_localThumbnailPath != null && File(_localThumbnailPath!).existsSync()) {
+      return Image.file(
+        File(_localThumbnailPath!),
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic),
+      );
+    }
+
+    // 2. If online and URL available, load network image and trigger auto-cache
+    final String thumbUrl = video.thumbnailUrl;
+    if (thumbUrl.isNotEmpty &&
+        (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
+      return Image.network(
+        thumbUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: widget.isLight
+                ? const Color(0xFFF1F5F9)
+                : const Color(0xFF0F172A),
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.0,
+                  color: Color(0xFF0284C7),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // 3. Fallback when offline or missing thumbnail in database
+    return _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic);
+  }
+}
+

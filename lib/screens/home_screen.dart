@@ -140,10 +140,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final Set<String> _homeDownloadedVideoIds = {};
   bool _showAllGrade9Videos = false;
   final Map<int, bool> _expandedGradeSections = {};
-  final Set<String> _homeLikedCourseIds = {};
-  final Map<String, int> _homeCourseLikesOverride = {};
-  final Map<String, int> _homeCourseCommentsCount = {};
-  final Map<String, List<String>> _homeCourseUserComments = {};
 
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
@@ -5720,7 +5716,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(9),
                   progress: 0.65,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(9),
-                  imageUrl: 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 10
@@ -5738,7 +5733,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(10),
                   progress: 0.40,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(10),
-                  imageUrl: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 11
@@ -5756,7 +5750,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(11),
                   progress: 0.85,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(11),
-                  imageUrl: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
               // Grade 12
@@ -5774,18 +5767,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   onTap: () => _navigateToGradeScreen(12),
                   progress: 0.20,
                   isUnlocked: SubscriptionService.isGradeUnlockedSync(12),
-                  imageUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=600&auto=format&fit=crop',
                 ),
               ),
             ],
           ),
-
-          // 4. Pixel-Perfect New Courses & Video Section matching uploaded screenshot
-          const SizedBox(height: 20.0),
-          _animateItem(
-            index: 7,
-            child: _buildHomeScreenVideoSection(isLight, textColor, subColor),
-          ),
+          const SizedBox(height: 16.0),
         ],
       ),
     ),
@@ -5881,498 +5867,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         );
       }
     }
-  }
-
-  /// Pixel-Perfect New Courses & Video Section for Home Screen matching uploaded screenshot
-  Widget _buildHomeScreenVideoSection(bool isLight, Color textColor, Color subColor) {
-    final bool isAmharic = widget.languageCode == 'am';
-    final List<Map<String, dynamic>> courses = _getHomeScreenCoursesData(isAmharic);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section Header Row: Title and "See All" button
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              isAmharic ? 'አዳዲስ ኮርሶች' : 'New Courses',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: textColor,
-                letterSpacing: -0.3,
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _currentIndex = 1; // Switches directly to Videos Catalog Tab!
-                });
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Text(
-                  isAmharic ? 'ሁሉንም እይ' : 'See All',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1E60D5),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 12),
-
-        // Horizontal Course Cards Carousel (Height 232)
-        SizedBox(
-          height: 232,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: courses.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (context, index) {
-              final course = courses[index];
-              return _buildHomeScreenshotCourseCard(
-                course: course,
-                isLight: isLight,
-                textColor: textColor,
-                subColor: subColor,
-                isAmharic: isAmharic,
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Data for the Home Screen New Courses carousel - Strictly Database Driven
-  List<Map<String, dynamic>> _getHomeScreenCoursesData(bool isAmharic) {
-    final List<Map<String, dynamic>> databaseCourses = [];
-
-    // Strictly real courses from database (videos & app_tutorials)
-    final allVideos = [..._homeFeaturedVideos, ..._howToStartVideos, ..._motivationVideos];
-    final seenIds = <String>{};
-
-    for (int i = 0; i < allVideos.length; i++) {
-      final video = allVideos[i];
-      if (seenIds.contains(video.id)) continue;
-      seenIds.add(video.id);
-
-      databaseCourses.add({
-        'id': video.id,
-        'title': video.title,
-        'badge': video.isMotivation
-            ? (isAmharic ? 'ተነሳሽነት' : 'MOTIVATION')
-            : (video.grade > 0 ? 'GRADE ${video.grade}' : 'TUTORIAL'),
-        'type': i.isEven ? 'prep_green' : 'studio_blue',
-        'grade': video.grade > 0 ? video.grade : 12,
-        'subject': video.subject.isNotEmpty ? video.subject : 'Curriculum',
-        'watermark': video.isMotivation ? 'MOTIVATION' : 'STUDY GUIDE',
-        'isBlueSuit': i.isOdd,
-        'videoModel': video,
-      });
-    }
-
-    return databaseCourses;
-  }
-
-  /// Individual Course Card on the Home Screen matching the uploaded screenshot
-  Widget _buildHomeScreenshotCourseCard({
-    required Map<String, dynamic> course,
-    required bool isLight,
-    required Color textColor,
-    required Color subColor,
-    required bool isAmharic,
-  }) {
-    final String courseId = course['id'] as String;
-    final String courseTitle = course['title'] as String;
-    final String courseType = course['type'] as String? ?? 'prep_green';
-    final int grade = course['grade'] as int? ?? 12;
-    final String subject = course['subject'] as String? ?? 'Physics';
-    final VideoModel? videoModel = course['videoModel'] as VideoModel?;
-
-    final bool isLiked = _homeLikedCourseIds.contains(courseId);
-    final int baseLikes = course['likes'] as int? ?? 0;
-    final int likesCount = (_homeCourseLikesOverride[courseId] ?? baseLikes) + (isLiked ? 1 : 0);
-    final int commentsCount = _homeCourseCommentsCount[courseId] ?? (course['comments'] as int? ?? 0);
-
-    return InkWell(
-      onTap: () {
-        if (videoModel != null) {
-          _playVideo(videoModel);
-        } else {
-          _openSubjectUnits(subject, _getSubjectColor(subject), grade);
-        }
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 180,
-        height: 228,
-        decoration: BoxDecoration(
-          color: isLight ? Colors.white : const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.22),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. High-Fidelity Thumbnail Banner (Green Chalkboard or Studio Blue)
-            SizedBox(
-              height: 114,
-              width: 180,
-              child: _buildHomeCourseThumbnailBanner(
-                course: course,
-                courseType: courseType,
-                isAmharic: isAmharic,
-              ),
-            ),
-
-            // 2. Card Content (Title & Interactive Like/Comment Metrics)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title (2 lines max with clean line height)
-                  SizedBox(
-                    height: 38,
-                    child: Text(
-                      courseTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // Bottom Info Row: Grade Badge + Watch Action
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1E60D5).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isAmharic ? '$gradeኛ ክፍል' : 'Grade $grade',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E60D5),
-                          ),
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.play_circle_fill_rounded,
-                            size: 16,
-                            color: Color(0xFF1E60D5),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isAmharic ? 'ጀምር' : 'Watch',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E60D5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Thumbnail Banner for Home Screen Course Cards (Database image with Slashed-Image Fallback)
-  Widget _buildHomeCourseThumbnailBanner({
-    required Map<String, dynamic> course,
-    required String courseType,
-    required bool isAmharic,
-  }) {
-    final String thumbUrl = course['thumbnail_url']?.toString() ??
-        course['cover_image_url']?.toString() ??
-        '';
-
-    if (thumbUrl.isNotEmpty && (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
-      return Image.network(
-        thumbUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildHomeGradeSubjectBox(course, isAmharic),
-      );
-    }
-
-    return _buildHomeGradeSubjectBox(course, isAmharic);
-  }
-
-  /// Clean branded grade and subject box when database thumbnail is absent or loading
-  Widget _buildHomeGradeSubjectBox(Map<String, dynamic> course, bool isAmharic) {
-    final int grade = course['grade'] as int? ?? 12;
-    final String subject = course['subject'] as String? ?? 'General';
-    final Color subjectColor = _getSubjectColor(subject);
-
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            subjectColor,
-            subjectColor.withValues(alpha: 0.75),
-            const Color(0xFF0F172A),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -6,
-            bottom: -6,
-            child: Icon(
-              Icons.play_circle_fill_rounded,
-              size: 54,
-              color: Colors.white.withValues(alpha: 0.14),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.white24, width: 0.8),
-                ),
-                child: Text(
-                  'Grade $grade',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    subject,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  Text(
-                    isAmharic ? 'የቪዲዮ ትምህርት' : 'Video Course',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Comments Modal Bottom Sheet for Home Screen Course Cards
-  void _showHomeCourseCommentsSheet(Map<String, dynamic> course, bool isAmharic) {
-    final String courseId = course['id'] as String;
-    final String title = course['title'] as String;
-    final TextEditingController commentController = TextEditingController();
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final List<String> userComments = _homeCourseUserComments[courseId] ?? [];
-            final List<String> defaultComments = isAmharic
-                ? [
-                    'በጣም ግሩም የቪዲዮ ትምህርት ነው! ለፈተና ዝግጅት በጣም ጠቃሚ ነው።',
-                    'የአስተማሪው አቀራረብ ግልጽ እና ማራኪ ነው!',
-                    'ክፍል 12 ፈተናን በከፍተኛ ውጤት ለማለፍ ይመረጣል።',
-                  ]
-                : [
-                    'Excellent lesson breakdown! Perfect for national exam prep.',
-                    'Clear explanations and helpful step-by-step solutions.',
-                    'Helped me understand the most difficult formulas easily.',
-                  ];
-            final allComments = [...defaultComments, ...userComments];
-
-            return Container(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF1E293B)
-                    : Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF94A3B8).withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      title,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isAmharic ? 'የተማሪዎች አስተያየቶች' : 'Student Comments',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Divider(height: 24),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 220),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: allComments.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              CircleAvatar(
-                                radius: 14,
-                                backgroundColor: const Color(0xFF1E60D5).withValues(alpha: 0.15),
-                                child: Text(
-                                  'S${index + 1}',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1E60D5),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  allComments[index],
-                                  style: const TextStyle(fontSize: 12.5),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: commentController,
-                            decoration: InputDecoration(
-                              hintText: isAmharic ? 'አስተያየትዎን ይጻፉ...' : 'Add a comment...',
-                              hintStyle: const TextStyle(fontSize: 12),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.send_rounded, color: Color(0xFF1E60D5)),
-                          onPressed: () {
-                            final text = commentController.text.trim();
-                            if (text.isNotEmpty) {
-                              setState(() {
-                                final currentComments = _homeCourseUserComments[courseId] ?? [];
-                                _homeCourseUserComments[courseId] = [...currentComments, text];
-                                final count = _homeCourseCommentsCount[courseId] ?? (course['comments'] as int? ?? 0);
-                                _homeCourseCommentsCount[courseId] = count + 1;
-                              });
-                              setSheetState(() {
-                                commentController.clear();
-                              });
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 
   Widget _buildFavoriteIconWidget(String videoId) {
@@ -9088,7 +8582,6 @@ class _InteractiveGradeCard extends StatefulWidget {
   final String buttonText;
   final double progress;
   final bool isUnlocked;
-  final String? imageUrl;
 
   const _InteractiveGradeCard({
     required this.title,
@@ -9102,7 +8595,6 @@ class _InteractiveGradeCard extends StatefulWidget {
     required this.buttonText,
     required this.progress,
     this.isUnlocked = true,
-    this.imageUrl,
   });
 
   @override
@@ -9173,33 +8665,12 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                         ),
                       ],
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (widget.imageUrl != null &&
-                            widget.imageUrl!.isNotEmpty &&
-                            widget.imageUrl!.startsWith('http'))
-                          Image.network(
-                            widget.imageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox(),
-                          ),
-                        Container(
-                          color: (widget.imageUrl != null &&
-                                  widget.imageUrl!.isNotEmpty &&
-                                  widget.imageUrl!.startsWith('http'))
-                              ? widget.primaryColor.withValues(alpha: 0.65)
-                              : Colors.transparent,
-                          child: Center(
-                            child: Icon(
-                              widget.icon,
-                              color: Colors.white,
-                              size: 22.0,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Center(
+                      child: Icon(
+                        widget.icon,
+                        color: Colors.white,
+                        size: 22.0,
+                      ),
                     ),
                   ),
                   Container(

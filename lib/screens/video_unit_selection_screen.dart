@@ -10,6 +10,7 @@ import '../services/video_cache_service.dart';
 import '../widgets/branded_image_placeholder.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_selection_dialogs.dart';
+import '../services/quiz_service.dart';
 import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';

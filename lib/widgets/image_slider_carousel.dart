@@ -164,7 +164,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       // 1. Instant RAM Cache
       imageContent = Image.memory(
         bytes,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         width: double.infinity,
         height: double.infinity,
       );
@@ -172,7 +172,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       // 2. Sandboxed Disk Cache (100% offline)
       imageContent = Image.file(
         File(filePath),
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         width: double.infinity,
         height: double.infinity,
       );
@@ -180,7 +180,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       // 3. Network Image with graceful Shimmer & auto-cache trigger
       imageContent = Image.network(
         url,
-        fit: BoxFit.cover,
+        fit: BoxFit.contain,
         width: double.infinity,
         height: double.infinity,
         loadingBuilder: (context, child, loadingProgress) {
@@ -223,13 +223,18 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 2.0),
         decoration: BoxDecoration(
+          color: isLight ? Colors.white : const Color(0xFF1E293B),
           borderRadius: BorderRadius.circular(16.0),
+          border: Border.all(
+            color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+            width: 1.0,
+          ),
           boxShadow: [
             BoxShadow(
               color: isLight
-                  ? const Color(0xFF0D2353).withValues(alpha: 0.14)
-                  : Colors.black.withValues(alpha: 0.45),
-              blurRadius: 14.0,
+                  ? const Color(0xFF0D2353).withValues(alpha: 0.12)
+                  : Colors.black.withValues(alpha: 0.40),
+              blurRadius: 12.0,
               offset: const Offset(0, 4),
             ),
           ],
@@ -239,27 +244,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              imageContent,
-
-              // Subtle bottom vignette gradient for extra contrast
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: 38,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.35),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              Center(child: imageContent),
 
               // Elegant slide counter badge on top-right (e.g. 1 / 4)
               Positioned(
@@ -341,7 +326,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               carouselController: _carouselController,
               itemCount: _bannerUrls.length,
               options: CarouselOptions(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 8.28, // Height reduced by 8% from 16/9 (9 * 0.92 = 8.28)
                 autoPlay: true,
                 autoPlayInterval: const Duration(seconds: 5),
                 autoPlayAnimationDuration: const Duration(milliseconds: 700),

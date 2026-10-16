@@ -1033,6 +1033,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           ),
         ),
       ),
+    );
   }
 
   Widget _buildPlaceholderFallback(bool isAm) {
