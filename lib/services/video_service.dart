@@ -314,6 +314,25 @@ class VideoService {
     final offlineVideos = await OfflineManager.getOfflineVideos();
 
     if (hasConn) {
+      // 1. Query `app_tutorials` table first as primary source
+      try {
+        var aQuery = _supabase.from('app_tutorials').select('*').eq('grade', grade);
+        if (subject != null && subject.trim().isNotEmpty && subject.toLowerCase() != 'all') {
+          final normSubject = _normalizeSubject(subject);
+          aQuery = aQuery.ilike('subject', '%$normSubject%');
+        }
+        final aResp = await aQuery.order('order_index', ascending: true);
+        if (aResp.isNotEmpty) {
+          final aVideos = (aResp as List<dynamic>)
+              .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+              .toList();
+          return aVideos;
+        }
+      } catch (e) {
+        debugPrint('[VideoService] app_tutorials grade query notice: $e');
+      }
+
+      // 2. Query `videos` table
       try {
         var query = _supabase.from('videos').select('*').eq('grade', grade);
 
