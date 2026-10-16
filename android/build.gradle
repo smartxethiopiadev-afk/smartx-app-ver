@@ -8,8 +8,9 @@ allprojects {
 rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
-    project.evaluationDependsOn(':app')
+}
 
+subprojects { project ->
     // Force unified versions of conflicting AndroidX and Jetpack components
     project.configurations.all {
         resolutionStrategy {
@@ -33,12 +34,35 @@ subprojects {
         }
     }
 
-    afterEvaluate { project ->
+    def configureAndroid = {
         if (project.hasProperty("android")) {
             project.android {
                 compileSdkVersion 36
+                compileSdk 36
             }
         }
+    }
+
+    project.pluginManager.withPlugin('com.android.library') {
+        configureAndroid()
+    }
+    project.pluginManager.withPlugin('com.android.application') {
+        configureAndroid()
+    }
+
+    // Modern Gradle safe evaluation check: only register afterEvaluate if the project is not already executed
+    if (project.state.executed) {
+        configureAndroid()
+    } else {
+        project.afterEvaluate {
+            configureAndroid()
+        }
+    }
+}
+
+subprojects { project ->
+    if (project.path != ':app') {
+        project.evaluationDependsOn(':app')
     }
 }
 
