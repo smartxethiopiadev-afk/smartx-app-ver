@@ -1123,61 +1123,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// Pixel-perfect Ash/Grey Fallback Container with Slashed Image Icon
-  Widget _buildImageLoadFailedFallback(bool isLight, bool isAmharic) {
-    final Color bgAshColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
-    final Color iconAshColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color textAshColor = isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1);
-
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      color: bgAshColor,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(
-                Icons.image_outlined,
-                size: 28,
-                color: iconAshColor.withValues(alpha: 0.8),
-              ),
-              Transform.rotate(
-                angle: -0.785398, // -45 degrees
-                child: Container(
-                  width: 30,
-                  height: 2.2,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            isAmharic ? 'የምስል ቦታ\nImage Loading Field' : 'Image Loading Field',
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: textAshColor,
-              height: 1.15,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Clean Offline Box: "Check your internet connection" / "የኢንተርኔት ግንኙነትዎን ያረጋግጡ"
   Widget _buildOfflineBox(bool isAmharic, Color textColor, Color subColor) {
     return Padding(

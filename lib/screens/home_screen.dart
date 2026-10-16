@@ -23,6 +23,7 @@ import 'ai_chat_coming_soon_screen.dart';
 import 'video_coming_soon_screen.dart';
 import 'fullscreen_video_player_screen.dart';
 import 'how_to_start_screen.dart';
+import 'price_plans_screen.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../widgets/curriculum_video_player_dialog.dart';
@@ -849,6 +850,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     onTap: () {
                       Navigator.pop(context);
                       _showTermsAndConditionsModal(isLight);
+                    },
+                  ),
+
+                  // Price Plans & Policy (የዋጋ ዝርዝርና ፖሊሲ)
+                  _buildDrawerMenuRow(
+                    icon: Icons.receipt_long_rounded,
+                    iconBg: const Color(0xFFE0F2FE),
+                    iconColor: const Color(0xFF0284C7),
+                    title: widget.languageCode == 'am' ? 'የዋጋ ዝርዝርና ፖሊሲ' : 'Price Plans & Policy',
+                    subtitle: widget.languageCode == 'am' ? 'የጥቅል ዋጋዎችና የክፍያ መመሪያ' : 'Packages, pricing & payments',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      PricePlansScreen.open(
+                        context,
+                        isLight: isLight,
+                        languageCode: widget.languageCode,
+                      );
                     },
                   ),
                 ],

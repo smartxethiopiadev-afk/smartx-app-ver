@@ -25,8 +25,8 @@ class PricePlanService {
   static final SupabaseClient _supabase = Supabase.instance.client;
   static const String _cacheKeyPrefix = 'cached_price_plan_html_';
 
-  /// Primary query for price plans from the `price_plans` database table.
-  /// Falls back to `app_tutorials.price_plan_html` if `price_plans` table is empty or missing.
+  /// Primary query for price plans exclusively from the `app_tutorials` database table.
+  /// Reads `price_plan_html`, `bank_account_info`, and `telegram_admin_url`.
   static Future<PricePlanResult?> fetchPricePlan({int? grade, String? subject}) async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
 
@@ -42,63 +42,7 @@ class PricePlanService {
       return null;
     }
 
-    // 1. Try querying dedicated `price_plans` table
-    try {
-      var query = _supabase.from('price_plans').select('*').eq('is_active', true);
-      
-      if (grade != null) {
-        final List<dynamic> rows = await query.order('created_at', ascending: false);
-        if (rows.isNotEmpty) {
-          // Look for matching grade first
-          final matchingRow = rows.firstWhere(
-            (r) => r['grade'] == grade,
-            orElse: () => rows.firstWhere(
-              (r) => r['grade'] == null,
-              orElse: () => rows.first,
-            ),
-          );
-
-          final String html = matchingRow['html_content']?.toString() ??
-              matchingRow['price_plan_html']?.toString() ??
-              '';
-
-          if (html.trim().isNotEmpty) {
-            await _cachePricePlan(html, grade: grade);
-            return PricePlanResult(
-              htmlContent: html,
-              title: matchingRow['title']?.toString(),
-              grade: matchingRow['grade'] as int?,
-              telegramUrl: matchingRow['telegram_url']?.toString() ?? 'https://t.me/smart_x_help',
-              bankInfo: matchingRow['bank_info']?.toString() ?? '',
-              isFromCache: false,
-            );
-          }
-        }
-      } else {
-        final List<dynamic> rows = await query.limit(5);
-        if (rows.isNotEmpty) {
-          final first = rows.first;
-          final String html = first['html_content']?.toString() ??
-              first['price_plan_html']?.toString() ??
-              '';
-          if (html.trim().isNotEmpty) {
-            await _cachePricePlan(html, grade: grade);
-            return PricePlanResult(
-              htmlContent: html,
-              title: first['title']?.toString(),
-              grade: first['grade'] as int?,
-              telegramUrl: first['telegram_url']?.toString() ?? 'https://t.me/smart_x_help',
-              bankInfo: first['bank_info']?.toString() ?? '',
-              isFromCache: false,
-            );
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('[PricePlanService] query price_plans table notice: $e');
-    }
-
-    // 2. Fallback to `app_tutorials` table if `price_plans` has not been populated yet
+    // Query exclusively from `app_tutorials` table
     try {
       final resp = await _supabase
           .from('app_tutorials')
@@ -114,7 +58,34 @@ class PricePlanService {
           return PricePlanResult(
             htmlContent: html,
             title: resp['title']?.toString(),
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/smart_x_help',
+            grade: grade,
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+            bankInfo: resp['bank_account_info']?.toString() ?? '',
+            isFromCache: false,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[PricePlanService] query app_tutorials table notice: $e');
+    }
+
+    // Try any first row in `app_tutorials`
+    try {
+      final resp = await _supabase
+          .from('app_tutorials')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+
+      if (resp != null) {
+        final String html = resp['price_plan_html']?.toString() ?? '';
+        if (html.trim().isNotEmpty) {
+          await _cachePricePlan(html, grade: grade);
+          return PricePlanResult(
+            htmlContent: html,
+            title: resp['title']?.toString(),
+            grade: grade,
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
             bankInfo: resp['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );

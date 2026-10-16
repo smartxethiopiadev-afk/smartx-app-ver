@@ -4,7 +4,7 @@ import '../screens/how_to_start_screen.dart';
 import '../screens/home_screen.dart';
 import '../models/video_model.dart';
 import '../services/offline_manager.dart';
-import 'upgrade_telegram_modal.dart';
+import '../screens/price_plans_screen.dart';
 
 /// Clean, Modern Locked Unit & Video Paywall Pop-Up Dialog
 /// Exactly matches the "New design pop up" reference from the user
@@ -107,14 +107,13 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
     }
 
     Navigator.of(context).pop();
-    UpgradeTelegramModal.show(
+    PricePlansScreen.open(
       context,
       grade: widget.grade,
       subject: widget.subject,
       unitNumber: widget.unitNumber,
+      isLight: !widget.isDarkMode,
       languageCode: widget.languageCode,
-      isDarkMode: widget.isDarkMode,
-      onPackageUnlocked: widget.onUnlocked,
     );
   }
 
@@ -162,12 +161,39 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
         ),
         actions: [
           TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+              PricePlansScreen.open(
+                context,
+                grade: widget.grade,
+                subject: widget.subject,
+                unitNumber: widget.unitNumber,
+                isLight: !widget.isDarkMode,
+                languageCode: widget.languageCode,
+              );
+            },
+            child: Text(
+              isAm ? 'ገጹን ክፈት (የተቀመጠ ዋጋ)' : 'Open Page Anyway',
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ),
+          ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0284C7),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             child: Text(
               isAm ? 'እሺ (ገባኝ)' : 'Got It',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF10B981),
               ),
             ),
           ),
