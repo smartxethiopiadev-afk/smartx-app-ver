@@ -32,6 +32,14 @@ subprojects {
             force 'androidx.annotation:annotation:1.8.0'
         }
     }
+
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            project.android {
+                compileSdkVersion 36
+            }
+        }
+    }
 }
 
 tasks.register("clean", Delete) {

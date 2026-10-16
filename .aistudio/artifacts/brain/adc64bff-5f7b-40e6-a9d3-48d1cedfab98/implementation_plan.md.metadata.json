@@ -1,6 +1,6 @@
 {
-  "summary":  "Comprehensive implementation plan for Ethio Concept Center mobile application updates:\n1. Rebrand all remaining text to 'Ethio Concept Center' (ኢትዮ ኮንሰፕት ሴንተር).\n2. Automate short notes navigation without redundant mode selection, and add Stream (Natural/Social) toggle for Grades 11-12.\n3. Bank account and pricing plan as responsive HTML/CSS with sample templates and explanation.\n4. Richer Account Analysis screen (learning stats, streaks, quiz averages, notes read, video hours, offline storage).\n5. Clean up Supabase SQL schema to only active mobile app tables with flexible subscription flags (all-access, video-only, notes-only) and explanation of the stream column.\n6. Enforce Video Unit 1 free, Unit 2+ locked paywall rule, cover tap navigating to unit list, 3-5 videos per unit with 'Coming Soon' placeholder.\n7. Implement distinct Offline UX with 'Check Data / Wi-Fi & Retry' prompt instead of 'Coming Soon' across Videos, Short Notes, and Worksheets.",
-  "updatedAt":  "2026-10-10T23:46:34.485455408Z",
-  "requestFeedback":  true,
-  "userFacing":  true
+  "summary": "Implementation plan to resolve the Android compileSdk 36 build failure, replace the application logo with the user-provided Ethio Concept Center emblem across all platforms, redesign video units with Unit 1 free / Unit 2+ subscription paywalls, update the offline download system and downloads hub UI, adjust subject card thumbnail padding, and provide full database SQL schema.",
+  "updatedAt": "2026-10-16T01:25:08.203380369Z",
+  "requestFeedback": true,
+  "userFacing": true
 }

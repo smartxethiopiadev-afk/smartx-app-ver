@@ -555,7 +555,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
         // Horizontal List of Cards
         SizedBox(
-          height: 206,
+          height: 188,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -617,7 +617,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
         // Horizontal List of Subject Cards
         SizedBox(
-          height: 206,
+          height: 188,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -724,20 +724,20 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               ),
             ),
 
-            // 2. Title (2 lines max, bold font)
+            // 2. Title (2 lines max, bold font, snug to thumbnail)
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+              padding: const EdgeInsets.fromLTRB(8, 5, 8, 2),
               child: SizedBox(
-                height: 36,
+                height: 32,
                 child: Text(
                   courseTitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: textColor,
-                    height: 1.25,
+                    height: 1.2,
                   ),
                 ),
               ),
@@ -747,24 +747,24 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
             // 3. Bottom Row: `♡ 0` and `💬 0`
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Like counter: ♡ 0
+                  // Like / Favorite counter: ♡ 0 (Tappable feedback)
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.favorite_border_rounded,
-                        size: 15,
+                        size: 14,
                         color: subColor,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '0',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: subColor,
                         ),
@@ -778,14 +778,14 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     children: [
                       Icon(
                         Icons.chat_bubble_outline_rounded,
-                        size: 14,
+                        size: 13,
                         color: subColor,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '0',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: subColor,
                         ),
@@ -897,7 +897,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isAmharic ? 'የምስል ቦታ • Image Loading Field' : 'Image Loading Field',
+                      'Loading is Field',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,

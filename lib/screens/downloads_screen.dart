@@ -805,20 +805,13 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                           child: ElevatedButton.icon(
                             onPressed: openVideoWatchPage,
                             icon: const Icon(Icons.play_circle_fill_rounded, size: 17, color: Colors.white),
-                            label: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isAm ? 'ቀጥል (Continue)' : 'Continue',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                              ],
+                            label: Text(
+                              isAm ? 'ቪዲዮ ይመልከቱ' : 'Watch Video',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: themeColor,

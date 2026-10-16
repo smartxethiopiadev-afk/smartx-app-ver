@@ -1,120 +1,68 @@
-# Implementation Plan: Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) Complete System Update
+# Implementation Plan: Ethio Concept Center Android SDK 36 Fix, Logo Integration, Video Subscription Paywall & UI Polish
 
-This plan outlines the architecture, code changes, and database updates requested to elevate the mobile application into a unified, robust e-learning platform.
-
----
-
-## 1. Complete Rebranding to "Ethio Concept Center" (ኢትዮ ኮንሰፕት ሴንተር)
-- **Objective**: Ensure 100% of the mobile application reflects the name **Ethio Concept Center** (ኢትዮ ኮንሰፕት ሴንተር).
-- **Files to Update**:
-  - `lib/screens/home_screen.dart` (Drawer titles, headers, branding cards, about dialogs).
-  - `lib/screens/profile_screen.dart` & `account_screen.dart` (Profile header and card branding).
-  - `lib/screens/splash_screen.dart` (Splash texts and badges).
-  - `lib/widgets/upgrade_telegram_modal.dart` & `account_upgrade_dialog.dart`.
-  - `android/app/src/main/res/values/strings.xml` (Ensure `app_name` is "Ethio Concept Center").
-  - `web/manifest.json` & `web/index.html`.
+## 1. Objectives & Overview
+Based on your feedback, screenshots, and requirements, this plan addresses 7 specific areas:
+1. **GitHub Actions / Android Build Fix**: Update `android/app/build.gradle` from SDK 35 to SDK 36 (`compileSdk = 36` and `targetSdk = 36`) to satisfy `androidx.browser:browser:1.9.0` and allow split APK & Play Store release builds to succeed.
+2. **Logo Asset Replacement**: Replace all existing placeholder logos across launcher icons, splash screen, and in-app headers using the uploaded `assets/ethio_concept_logo_1792111073758.jpg` asset without generating any AI art.
+3. **Video Unit Selection & Title Formatting**: Align video unit titles with Short Notes and Quiz formats (`Unit 1: [Unit Title]`, `Unit 2: ...`) and apply the course list design shown in the uploaded screenshot.
+4. **Subscription Paywall for Unit 2+**: Keep Unit 1 free as a trial, while Unit 2 and above show locked padlock status ("Enroll to unlock") and launch the subscription upgrade modal with Telegram payment options when tapped.
+5. **How to Start & App Tutorial Video Differentiation**: Separate video types (`how_to_start`, `app_tutorial`, `curriculum`, `motivation`) cleanly in queries and UI, and fix video player loading/exception handling.
+6. **Offline Download Verification & Downloads Hub Redesign**: Verify genuine local storage file write before displaying "Download success", and redesign download cards to match the video tab interface (removing redundant "continue" buttons).
+7. **Subject Box Cover Image Spacing & SQL Form**: Move 16:9 thumbnail covers flush to card borders with clean favorite icons and fallback loading states, followed by a complete Supabase/PostgreSQL schema script.
 
 ---
 
-## 2. Subject & Short Notes Automated Navigation & Stream Selector
-- **Objective**:
-  1. When navigating from the Home screen or Short Notes tab, **automate** the view: do not display the "Quiz vs Short Note" mode selector button again. Directly open the subject short notes/units.
-  2. For **Grade 11 and Grade 12**, implement a clean **Stream Tab Switcher** (`Natural Science` vs `Social Science`) that automatically filters the subject list.
-- **Clarification on the `stream` Column**:
-  - In the Ethiopian educational curriculum, 9th and 10th grades follow a general syllabus.
-  - In 11th and 12th grades, students branch into:
-    - **`natural`** (Natural Science: Physics, Chemistry, Biology, Mathematics for Natural Science, Agriculture, ICT, English).
-    - **`social`** (Social Science: Geography, History, Economics, Mathematics for Social Science, Civics, ICT, English).
-    - **`common`** (Applicable to both streams, e.g. English, ICT).
-- **Files to Update**:
-  - `lib/screens/subject_selection_screen.dart`:
-    - Add stream toggle for grades 11 and 12.
-    - Conditionally hide `_buildModeSelector` when `widget.isShortNotesMode` is active.
-  - `lib/screens/home_screen.dart`:
-    - Pass `isShortNotesMode: true` cleanly from the Short Notes buttons.
+## 2. User Review Required Critical Items
+- **Android SDK 36**: `compileSdk = 36` and `targetSdk = 36` will be configured in `android/app/build.gradle`.
+- **Telegram Subscription Route**: Tapping locked video units will trigger `AccountUpgradeDialog` / `UpgradeTelegramModal` with grade-specific pricing and direct Telegram bot/admin verification links.
+- **Logo Integration**: Existing `assets/images/app_logo.png` and launcher icon sets will be directly replaced with the uploaded circular neon logo.
 
 ---
 
-## 3. Bank Account & Price Plan via Responsive HTML/CSS
-- **Objective**:
-  - Instead of managing a rigid SQL table with separate bank columns, the price plan and bank transfer instructions are rendered as rich, responsive HTML/CSS loaded dynamically from the `app_tutorials.price_plan_html` column (with offline fallback).
-  - The UI provides copy-to-clipboard buttons for CBE, Telebirr, Awash Bank, Bank of Abyssinia, etc.
-- **Sample HTML/CSS Template**:
-  - Deliver a modern, dark/light responsive HTML/CSS code snippet that the admin can paste into the database.
-  - Includes:
-    - Package pricing tiers (All-Access, Video-Only, Short Notes & Worksheet-Only).
-    - Account numbers with one-tap copy functionality.
-    - Instructions on taking a screenshot receipt and sending it to the Telegram Admin.
+## 3. Proposed Changes
+
+### Android Build Configuration
+- Update `android/app/build.gradle`:
+  - Set `compileSdkVersion 36` (and `compileSdk = 36`).
+  - Set `targetSdkVersion 36`.
+  - Ensure compatibility with Kotlin JVM 17 and AGP 8+.
+
+### Logo & Brand Assets
+- Overwrite `assets/images/app_logo.png` with the uploaded high-resolution `assets/ethio_concept_logo_1792111073758.jpg`.
+- Generate and update Android mipmap launcher icons (`res/mipmap-*`) and Web icons from this exact source image.
+
+### Video Unit & Subscription Architecture
+- In `lib/screens/video_unit_selection_screen.dart` and `lib/models/video_model.dart`:
+  - Sync unit naming conventions with `quiz_service.dart` and `short_notes_service.dart` (`Unit 1: ...`, `Unit 2: ...`).
+  - Implement unit access check: `unitNumber == 1` is unlocked/free; `unitNumber >= 2` requires subscription.
+  - Render locked unit state with padlock icon, "Enroll to unlock", and tap handler that triggers `AccountUpgradeDialog.show(...)`.
+  - Query database videos filtered by `grade`, `subject`, and `unit_number` with part grouping (`Part 1`, `Part 2`...).
+
+### How-to-Start & Tutorial Video Screen Polish
+- In `lib/screens/how_to_start_screen.dart` and `lib/screens/curriculum_video_player_dialog.dart`:
+  - Distinguish `video_type == 'how_to_start'` vs `video_type == 'app_tutorial'`.
+  - Fix the download exception by verifying URL validity and network availability before starting file write.
+  - Present graceful video player initialization states with clear retry actions.
+
+### Offline Downloads Hub UI & Integrity
+- In `lib/screens/downloads_hub_screen.dart` and `lib/services/offline_manager.dart`:
+  - Only fire download completion when bytes are confirmed written to disk.
+  - Update video card layout in the Offline tab to mirror the active video tab card design.
+  - Remove redundant "Continue" actions in favor of streamlined Play and Delete buttons.
+
+### Subject Card Layout & Spacing
+- In `lib/screens/subject_selection_screen.dart` and `lib/widgets/interactive_subject_card.dart`:
+  - Adjust top and border margins so thumbnail covers fit snug to the container bounds.
+  - Place favorite/bookmark toggle in the top-right corner.
+  - Display "Loading Failed" or stylized educational fallback when a database cover image is unavailable.
+
+### Database SQL Form
+- Provide ready-to-run PostgreSQL/Supabase migration statements for `videos`, `video_progress`, and `subscriptions` with sample data for Grades 9-12.
 
 ---
 
-## 4. Rich Account Analysis & Learning Performance Hub
-- **Objective**: Transform the Account / Profile screen into an engaging, comprehensive student dashboard.
-- **New Features & Metrics**:
-  - **Learning Streak (የጥናት ቀናት ቅደም ተከተል)**: Daily consecutive study days with fire badge.
-  - **Total Study Hours & Time Spent**: Tracked active minutes spent watching videos and reading notes.
-  - **Quiz Performance Analytics**: Total quizzes taken, questions answered, and average mastery percentage (%).
-  - **Curriculum Completion Bar**: Units completed per subject and grade.
-  - **Offline Storage Breakdown**: Exact MBs consumed by downloaded videos vs PDF short notes, with a quick cache-cleanup button.
-  - **Active Entitlements Badge**: Explicit visual badges for active packages:
-    - 🟢 Full Access (All-Access: Videos + Notes + Quizzes)
-    - 🔵 Video Only Access
-    - 🟡 Notes & Worksheets Only Access
-    - ⚪ Free Tier (Unit 1 Free)
-
----
-
-## 5. Clean, Minimal Supabase SQL Schema (`supabase_schema.sql`)
-- **Objective**: Update `supabase_schema.sql` to include **ONLY** the tables and columns currently used by the mobile application, eliminating legacy tables.
-- **Active Tables**:
-  1. `app_tutorials`:
-     - Tutorial video, `price_plan_html` (HTML/CSS for pricing & bank accounts), and `telegram_admin_url`.
-  2. `videos`:
-     - `id`, `grade`, `subject`, `unit_number`, `part_number`, `title`, `video_url`, `thumbnail_url`, `duration_text`, `stream` (`'natural' | 'social' | 'common'`), `is_free`.
-  3. `short_notes`:
-     - `id`, `grade`, `subject`, `unit_number`, `title`, `stream`, `content_markdown`, `pdf_url`, `summary`.
-  4. `quizzes` & `questions`:
-     - Unit practice quizzes, choices, correct answers, and explanations.
-  5. `user_subscriptions` & `activation_codes`:
-     - Flexible activation flags: `has_all_access`, `has_video_access`, `has_pdf_access`, `expires_at`, `device_id`.
-  6. `user_study_stats`:
-     - Study time, streak, and quiz scores.
-
----
-
-## 6. Academic Video Unit Locking & Unit Flow
-- **Objective**:
-  - Motivation & App Tutorial videos are **free** for all users.
-  - Academic videos: **Unit 1 is 100% Free**; **Unit 2 and onwards are Locked**.
-  - Tapping a subject cover banner in the Home or Videos tab opens the **Subject's Unit List** (`VideoUnitSelectionScreen`).
-  - Unit 1 can be watched freely.
-  - Tapping Unit 2+ opens the **Locked Unit Action Hub** (`LockedUnitPaywallDialog`) with 4 distinct options:
-    1. **View Price Plan** (Renders HTML/CSS with bank info).
-    2. **Login / Activate Code**.
-    3. **How to Start** (Plays tutorial video).
-    4. **Send Receipt** (Opens Telegram admin link).
-- **Multi-Video Support**:
-  - Units can contain 3–5 videos (Part 1, Part 2, Part 3, etc.).
-  - If a unit has 0 videos, show a friendly **"Coming Soon" (በቅርቡ ይለቀቃል)** placeholder card displaying the Grade, Subject, and Unit metadata.
-
----
-
-## 7. Smart Offline Detection vs. "Coming Soon" State
-- **Objective**:
-  - If the user has **no internet connection** and **no offline cached content**:
-    - **DO NOT** display "Coming Soon"!
-    - Instead, display a dedicated friendly **Offline Connection Card**:
-      > *"እባክዎ ዳታ ወይም ዋይፋይ (Data / Wi-Fi) አብርተው እንደገና ይሞክሩ"*
-      > *"Please check your internet connection and try again."*
-    - Provide an interactive **"እንደገና ሞክር (Retry)"** button.
-  - Apply this distinction consistently across **Videos**, **Short Notes**, and **Worksheet/Quiz** sections.
-
----
-
-## Verification & Testing Plan
-1. **Compilation Check**: Run `compile_applet` to ensure zero compilation or syntax errors across Flutter/Dart files.
-2. **Branding Audit**: Verify all labels and strings across screens show "Ethio Concept Center".
-3. **Navigation & Mode Automation Test**: Verify selecting Short Notes goes directly to notes without mode selection prompts.
-4. **Stream Filtering Test**: Test Grade 11 & 12 stream switcher for Natural vs Social subjects.
-5. **Locking & Paywall Test**: Verify Unit 1 is free, Unit 2+ launches paywall, and all 4 actions work smoothly.
-6. **Offline State Test**: Verify offline detection displays connection card rather than "Coming Soon".
+## 4. Verification Plan
+1. **Automated Unit Tests**: Run `flutter test` to ensure 100% pass across all test suites including anti-crash verification.
+2. **Static Analysis**: Run `flutter analyze` to ensure zero compilation or lint errors.
+3. **Android Build Verification**: Run `./gradlew checkReleaseAarMetadata` or `flutter build apk --dry-run` to confirm SDK 36 resolution.
+4. **Web Preview Verification**: Compile and launch Flutter web to verify logo rendering, unit locking, and downloads hub layout.

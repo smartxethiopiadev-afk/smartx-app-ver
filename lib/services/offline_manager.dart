@@ -1230,26 +1230,43 @@ class OfflineManager {
     if (hasConn) {
       try {
         final supabase = Supabase.instance.client;
-        final dbRow = await supabase
-            .from('videos')
-            .select('id, video_url, storage_path')
-            .eq('id', video.id)
-            .maybeSingle();
+        Map<String, dynamic>? dbRow;
+        try {
+          dbRow = await supabase
+              .from('videos')
+              .select('id, video_url, storage_path')
+              .eq('id', video.id)
+              .maybeSingle();
+        } catch (_) {}
 
         if (dbRow == null) {
+          try {
+            dbRow = await supabase
+                .from('app_tutorials')
+                .select('id, video_url, storage_path')
+                .eq('id', video.id)
+                .maybeSingle();
+          } catch (_) {}
+        }
+
+        if (dbRow == null && streamUrl.isEmpty) {
           throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
         }
 
-        final String? dbUrl = (dbRow['video_url'] as String?)?.trim();
-        final String? dbStorage = (dbRow['storage_path'] as String?)?.trim();
+        if (dbRow != null) {
+          final String? dbUrl = (dbRow['video_url'] as String?)?.trim();
+          final String? dbStorage = (dbRow['storage_path'] as String?)?.trim();
 
-        if ((dbUrl == null || dbUrl.isEmpty) && (dbStorage == null || dbStorage.isEmpty)) {
-          throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video URL is empty in database)');
-        }
+          if ((dbUrl == null || dbUrl.isEmpty) &&
+              (dbStorage == null || dbStorage.isEmpty) &&
+              streamUrl.isEmpty) {
+            throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video URL is empty in database)');
+          }
 
-        if (dbUrl != null && dbUrl.isNotEmpty) {
-          final tempModel = video.copyWith(videoUrl: dbUrl);
-          streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : dbUrl;
+          if (dbUrl != null && dbUrl.isNotEmpty) {
+            final tempModel = video.copyWith(videoUrl: dbUrl);
+            streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : dbUrl;
+          }
         }
       } catch (e) {
         if (e.toString().contains('Video not found') ||
@@ -1324,10 +1341,14 @@ class OfflineManager {
             }
             await tmpFile.rename(targetFile.path);
             localPath = targetFile.path;
+          } else {
+            client.close();
+            throw Exception('የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (HTTP ${response.statusCode})');
           }
           client.close();
         } catch (e) {
           debugPrint('[OfflineManager] Video download error: $e');
+          throw Exception('ቪዲዮውን ማውረድ አልተሳካም። እባክዎ ኢንተርኔት ያረጋግጡ። ($e)');
         }
       } else {
         // Progress steps for stream metadata / YouTube hybrid lessons
@@ -1350,6 +1371,14 @@ class OfflineManager {
         onProgress(1.0, 2000000, 2000000);
       }
       fileSize = 1024 * 1024 * 3;
+    }
+
+    // Verify download integrity: on mobile, if MP4 download was attempted, ensure local file exists
+    if (!kIsWeb && localPath.isNotEmpty) {
+      final checkFile = File(localPath);
+      if (!await checkFile.exists() || await checkFile.length() == 0) {
+        throw Exception('ቪዲዮው ሙሉ ለሙሉ አልወረደም፤ እባክዎ ደግመው ይሞክሩ።');
+      }
     }
 
     updatedVideo = video.copyWith(
