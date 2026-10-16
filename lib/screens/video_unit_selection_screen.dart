@@ -9,10 +9,6 @@ import '../services/video_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/branded_image_placeholder.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
-import '../widgets/quiz_selection_dialogs.dart';
-import '../services/quiz_service.dart';
-import 'pdf_viewer_screen.dart';
-import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';
 
 /// Modern Subject Video Browser matching the Video Tab aesthetic
@@ -258,71 +254,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
     }
   }
 
-  void _openShortNote(int unitNumber, String unitTitle) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PdfViewerScreen(
-          pdfUrl: '',
-          title: '${widget.subject} - Unit $unitNumber Short Note',
-          subject: widget.subject,
-          grade: widget.grade,
-          unitNumber: unitNumber,
-        ),
-      ),
-    );
-  }
 
-  void _openQuiz(int unitNumber, String unitTitle) {
-    QuizSelectionDialogs.showModeSelectionModal(
-      context: context,
-      grade: widget.grade,
-      subject: widget.subject,
-      unitNumber: unitNumber,
-      unitTitle: unitTitle,
-      onModeChosen: (mode) {
-        if (mode == QuizMode.practice) {
-          QuizSelectionDialogs.showQuestionTypeModal(
-            context: context,
-            grade: widget.grade,
-            subject: widget.subject,
-            unitNumber: unitNumber,
-            onTypeSelected: (chosenType) {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => QuizScreen(
-                    grade: widget.grade,
-                    subject: widget.subject,
-                    unit: unitNumber,
-                    mode: QuizMode.practice,
-                    initialQuestionType: chosenType,
-                  ),
-                ),
-              );
-            },
-          );
-        } else {
-          QuizSelectionDialogs.showExamConfirmationModal(
-            context: context,
-            grade: widget.grade,
-            subject: widget.subject,
-            unitNumber: unitNumber,
-            onStartExam: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => QuizScreen(
-                    grade: widget.grade,
-                    subject: widget.subject,
-                    unit: unitNumber,
-                    mode: QuizMode.exam,
-                  ),
-                ),
-              );
-            },
-          );
-        }
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -360,8 +292,8 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
             ),
             Text(
               isAm
-                  ? 'የቪዲዮ ትምህርቶች፣ ማስታወሻዎች እና ጥያቄዎች'
-                  : 'Video lessons, short notes & quizzes',
+                  ? 'የቪዲዮ ትምህርቶች (Video Lessons)'
+                  : 'Curriculum Video Lessons',
               style: TextStyle(
                 fontSize: 11.5,
                 color: subColor,
@@ -703,47 +635,7 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
             ),
           ),
 
-          // Quick Action Hub for this Unit: PDF Notes & Quiz
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openShortNote(unitNumber, unitTitle),
-                    icon: const Icon(Icons.description_rounded, size: 15, color: Color(0xFF2563EB)),
-                    label: Text(
-                      isAm ? 'ማስታወሻ' : 'Short Note',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      side: const BorderSide(color: Color(0xFF93C5FD)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openQuiz(unitNumber, unitTitle),
-                    icon: const Icon(Icons.quiz_rounded, size: 15, color: Color(0xFF10B981)),
-                    label: Text(
-                      isAm ? 'ጥያቄዎች' : 'Unit Quiz',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      side: const BorderSide(color: Color(0xFFA7F3D0)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          const SizedBox(height: 6),
 
           // Expanded Content: Multiple YouTube / Drive / Storage Video Parts
           if (isExpanded) ...[

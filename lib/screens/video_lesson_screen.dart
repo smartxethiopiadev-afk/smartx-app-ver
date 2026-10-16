@@ -17,7 +17,6 @@ import '../services/video_cache_service.dart';
 import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import 'fullscreen_video_player_screen.dart';
-import 'pdf_viewer_screen.dart';
 
 /// Redesigned Modern In-App Video Lesson Screen
 /// 100% replaced old YouTube clone with custom in-app playback controls,
@@ -642,8 +641,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           // TAB CONTENT
                           if (_activeTab == 0)
                             _buildCourseContentTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
-                          else if (_activeTab == 1)
-                            _buildOverviewNotesTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
                           else
                             _buildAskTutorTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
 
@@ -1217,7 +1214,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   color: isSaved ? const Color(0xFF1E60D5) : subColor,
                   size: 20,
                 ),
-                tooltip: isAm ? 'ማስታወሻ' : 'Save Note',
+                tooltip: isAm ? 'አስቀምጥ' : 'Bookmark',
                 style: IconButton.styleFrom(
                   backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
                   shape: RoundedRectangleBorder(
@@ -1273,11 +1270,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           ),
           _buildSegmentTabItem(
             index: 1,
-            title: isAm ? 'ማስታወሻ' : 'Notes & Formulas',
-            icon: Icons.menu_book_rounded,
-          ),
-          _buildSegmentTabItem(
-            index: 2,
             title: isAm ? 'የአስተማሪ ድጋፍ' : 'Ask Tutor',
             icon: Icons.send_rounded,
           ),
@@ -1501,83 +1493,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     );
   }
 
-  /// TAB 1: Notes & Formulas Tab
-  Widget _buildOverviewNotesTab(
-    bool isAm,
-    bool isLight,
-    Color textColor,
-    Color subColor,
-    Color cardBg,
-    Color borderColor,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.menu_book_rounded, color: Color(0xFF1E60D5), size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      isAm ? 'የምዕራፉ ዋና ዋና ማስታወሻዎች' : 'Unit Key Concepts & Formulas',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: textColor,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  isAm
-                      ? 'የዚህ ክፍል የቪዲዮ ትምህርት ዋና ዋና ፎርሙላዎች፣ አጫጭር ማስታወሻዎች እና የማጠቃለያ ነጥቦች በተሟላ መልኩ ተዘጋጅተዋል።'
-                      : 'Comprehensive syllabus breakdown, core definitions, formulas, and step-by-step problem-solving tips.',
-                  style: TextStyle(fontSize: 12.5, color: subColor, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => PdfViewerScreen(
-                          pdfUrl: '',
-                          title: '${widget.subject} - Unit ${widget.unitNumber} Short Note',
-                          subject: widget.subject,
-                          grade: widget.grade,
-                          unitNumber: widget.unitNumber,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-                  label: Text(isAm ? 'ማስታወሻውን በPDF ክፈት' : 'Open Short Note PDF'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E60D5),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// TAB 2: Ask Tutor / Telegram Support
+  /// TAB 1: Ask Tutor / Telegram Support
   Widget _buildAskTutorTab(
     bool isAm,
     bool isLight,

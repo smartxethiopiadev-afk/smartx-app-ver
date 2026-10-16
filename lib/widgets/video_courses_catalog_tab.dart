@@ -520,7 +520,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'New Courses',
+                isAmharic ? 'የመተግበሪያ አጠቃቀም (App Tutorials)' : 'App Tutorials & Guides',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
@@ -602,7 +602,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Grade $grade',
+                  isAmharic ? '$gradeኛ ክፍል የትምህርት ቪዲዮዎች' : 'Grade $grade Lessons',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
