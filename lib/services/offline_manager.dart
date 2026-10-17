@@ -107,9 +107,19 @@ class OfflineManager {
   static bool _isLoaded = false;
   static final List<VoidCallback> _listeners = [];
 
-  /// Helper to strip '_notes' suffix for normalized raw unit ID storage
+  /// Helper to strip '_notes', '_quiz', '_exam', '_pdf' suffixes for normalized raw unit ID storage
   static String cleanKey(String id) {
-    return id.replaceAll('_notes', '').replaceAll('_quiz', '');
+    String res = id.trim();
+    bool changed = true;
+    while (changed) {
+      final prev = res;
+      if (res.endsWith('_quiz')) res = res.substring(0, res.length - 5);
+      if (res.endsWith('_notes')) res = res.substring(0, res.length - 6);
+      if (res.endsWith('_exam')) res = res.substring(0, res.length - 5);
+      if (res.endsWith('_pdf')) res = res.substring(0, res.length - 4);
+      changed = prev != res;
+    }
+    return res;
   }
 
   static Map<String, int> _parseMetadata(
@@ -294,21 +304,25 @@ class OfflineManager {
             final practiceMcq = prefs.getStringList('offline_q_${id}_practice_multiple_choice');
             final practiceTf = prefs.getStringList('offline_q_${id}_practice_true_false');
             final practiceBlank = prefs.getStringList('offline_q_${id}_practice_blank_space');
+            final practiceMatching = prefs.getStringList('offline_q_${id}_practice_matching');
 
             final bool hasPracticeStorage = (practiceAll != null && practiceAll.isNotEmpty) ||
                 (practiceMcq != null && practiceMcq.isNotEmpty) ||
                 (practiceTf != null && practiceTf.isNotEmpty) ||
-                (practiceBlank != null && practiceBlank.isNotEmpty);
+                (practiceBlank != null && practiceBlank.isNotEmpty) ||
+                (practiceMatching != null && practiceMatching.isNotEmpty);
 
             int exactMcq = 0;
             int exactTf = 0;
             int exactBlank = 0;
+            int exactMatching = 0;
 
             if (hasPracticeStorage) {
               exactMcq = practiceMcq?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"multiple_choice"')).length : pkg.mcqCount);
               exactTf = practiceTf?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"true_false"')).length : pkg.trueFalseCount);
               exactBlank = practiceBlank?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"blank_space"')).length : pkg.blankCount);
-              if (exactMcq == 0 && exactTf == 0 && exactBlank == 0 && practiceAll != null) {
+              exactMatching = practiceMatching?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"matching"')).length : pkg.matchingCount);
+              if (exactMcq == 0 && exactTf == 0 && exactBlank == 0 && exactMatching == 0 && practiceAll != null) {
                 exactMcq = practiceAll.length;
               }
             }
@@ -316,7 +330,7 @@ class OfflineManager {
             final bool hasExamStorage = examList != null && examList.isNotEmpty;
             final int exactExam = hasExamStorage ? examList.length : (hasPracticeStorage ? 0 : pkg.examCount);
 
-            final int total = (exactMcq + exactTf + exactBlank) + (hasExamStorage ? exactExam : 0);
+            final int total = (exactMcq + exactTf + exactBlank + exactMatching) + (hasExamStorage ? exactExam : 0);
 
             if (hasPracticeStorage || hasExamStorage || total > 0) {
               list.add(OfflineQuestionPackage(
@@ -329,7 +343,7 @@ class OfflineManager {
                 mcqCount: exactMcq,
                 trueFalseCount: exactTf,
                 blankCount: exactBlank,
-                matchingCount: 0,
+                matchingCount: exactMatching,
                 examCount: hasExamStorage ? exactExam : 0,
                 downloadedAt: pkg.downloadedAt,
                 payloadSizeBytes: pkg.payloadSizeBytes,
@@ -481,9 +495,16 @@ class OfflineManager {
       final clean = cleanKey(unitId);
       final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
       final prefs = await SharedPreferences.getInstance();
-      final List<String> jsonList = questions.map((q) => jsonEncode(q.toJson())).toList();
-      await prefs.setStringList('offline_q_$key', jsonList);
 
+      // Deduplicate questions by unique key before saving
+      final Map<String, QuestionModel> uniqueMap = {};
+      for (final q in questions) {
+        uniqueMap[q.uniqueKey] = q;
+      }
+      final cleanQuestions = uniqueMap.values.toList();
+      final List<String> jsonList = cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();
+
+      await prefs.setStringList('offline_q_$key', jsonList);
       await addDownload(key);
 
       // Load existing package or initialize metadata
@@ -493,9 +514,30 @@ class OfflineManager {
       final effectiveTitle = title ?? 'Unit $effectiveUnit Question Set';
       final effectiveSubject = subject ?? 'Curriculum';
 
+      if (mode == 'practice') {
+        // Always aggregate into offline_q_${clean}_practice_all and offline_questions_$clean
+        // so that opening Practice Mode with 'all' or default filter works 100% reliably!
+        final existingAllJson = prefs.getStringList('offline_q_${clean}_practice_all') ?? [];
+        final Map<String, QuestionModel> combinedMap = {};
+        for (final s in existingAllJson) {
+          try {
+            final q = QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
+            combinedMap[q.uniqueKey] = q;
+          } catch (_) {}
+        }
+        for (final q in cleanQuestions) {
+          combinedMap[q.uniqueKey] = q;
+        }
+        final combinedList = combinedMap.values.toList();
+        final combinedJson = combinedList.map((q) => jsonEncode(q.toJson())).toList();
+        await prefs.setStringList('offline_q_${clean}_practice_all', combinedJson);
+        // Also keep offline_questions_$clean strictly synced with practice questions
+        await prefs.setStringList('offline_questions_$clean', combinedJson);
+      }
+
       // Determine exact counts from stored keys
       final examList = prefs.getStringList('offline_q_${clean}_exam');
-      final practiceAll = prefs.getStringList('offline_q_${clean}_practice_all') ?? prefs.getStringList('offline_questions_$clean');
+      final practiceAll = prefs.getStringList('offline_q_${clean}_practice_all');
       final practiceMcq = prefs.getStringList('offline_q_${clean}_practice_multiple_choice');
       final practiceTf = prefs.getStringList('offline_q_${clean}_practice_true_false');
       final practiceBlank = prefs.getStringList('offline_q_${clean}_practice_blank_space');
@@ -508,23 +550,21 @@ class OfflineManager {
       int examCount = examList?.length ?? 0;
 
       if (mode == 'exam') {
-        examCount = questions.length;
+        examCount = cleanQuestions.length;
       } else if (mode == 'practice') {
         if (questionType == 'multiple_choice') {
-          mcqCount = questions.length;
+          mcqCount = cleanQuestions.length;
         } else if (questionType == 'true_false') {
-          tfCount = questions.length;
+          tfCount = cleanQuestions.length;
         } else if (questionType == 'blank_space') {
-          blankCount = questions.length;
+          blankCount = cleanQuestions.length;
         } else if (questionType == 'matching') {
-          matchingCount = questions.length;
+          matchingCount = cleanQuestions.length;
         } else {
-          // 'all'
-          mcqCount = questions.where((q) => q.isMultipleChoice).length;
-          tfCount = questions.where((q) => q.isTrueFalse).length;
-          blankCount = questions.where((q) => q.isBlankSpace).length;
-          matchingCount = questions.where((q) => q.questionType == QuestionType.matching).length;
-          await prefs.setStringList('offline_questions_$clean', jsonList);
+          mcqCount = cleanQuestions.where((q) => q.isMultipleChoice).length;
+          tfCount = cleanQuestions.where((q) => q.isTrueFalse).length;
+          blankCount = cleanQuestions.where((q) => q.isBlankSpace).length;
+          matchingCount = cleanQuestions.where((q) => q.questionType == QuestionType.matching).length;
         }
       }
 
@@ -568,12 +608,38 @@ class OfflineManager {
     String? questionType,
   }) async {
     await init();
+    final clean = cleanKey(unitId);
     final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
     try {
       final prefs = await SharedPreferences.getInstance();
+
+      // =========================================================================
+      // EXAM MODE: Strictly from exam storage only (zero practice fallback)
+      // =========================================================================
+      if (mode == 'exam') {
+        final examList = prefs.getStringList('offline_q_${clean}_exam');
+        if (examList != null && examList.isNotEmpty) {
+          final List<QuestionModel> examQuestions = examList
+              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+              .toList();
+          return examQuestions;
+        }
+        return [];
+      }
+
+      // =========================================================================
+      // PRACTICE MODE: Strictly practice questions (never exam questions)
+      // =========================================================================
       List<String>? jsonList = prefs.getStringList('offline_q_$key');
 
-      if ((jsonList == null || jsonList.isEmpty) && mode == 'practice' && questionType != null && questionType != 'all') {
+      // 1. If looking for a specific type (e.g. multiple_choice, true_false, blank_space)
+      if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+        if (jsonList != null && jsonList.isNotEmpty) {
+          return jsonList
+              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+              .toList();
+        }
+        // Fall back to filtering from practice_all
         final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
         final allList = prefs.getStringList('offline_q_$allPracticeKey');
         if (allList != null && allList.isNotEmpty) {
@@ -591,31 +657,69 @@ class OfflineManager {
         }
       }
 
-      // For Exam mode, strictly retrieve from exam storage only (no practice fallback)
-      if (mode == 'exam') {
-        if (jsonList != null && jsonList.isNotEmpty) {
-          return jsonList
-              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
-              .toList();
-        }
-        return [];
+      // 2. If looking for 'all' practice questions (or specific type had no results)
+      if (jsonList == null || jsonList.isEmpty) {
+        final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
+        jsonList = prefs.getStringList('offline_q_$allPracticeKey');
       }
 
+      // 3. If practice_all is still empty, aggregate from individual practice sub-keys!
       if (jsonList == null || jsonList.isEmpty) {
-        final clean = cleanKey(unitId);
+        final Map<String, QuestionModel> aggregated = {};
+        for (final subType in ['multiple_choice', 'true_false', 'blank_space', 'matching']) {
+          final subList = prefs.getStringList('offline_q_${clean}_practice_$subType');
+          if (subList != null && subList.isNotEmpty) {
+            for (final s in subList) {
+              try {
+                final q = QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
+                aggregated[q.uniqueKey] = q;
+              } catch (_) {}
+            }
+          }
+        }
+        if (aggregated.isNotEmpty) {
+          final res = aggregated.values.toList();
+          // Cache aggregated back into practice_all for future instant lookup
+          await prefs.setStringList('offline_q_${clean}_practice_all', res.map((q) => jsonEncode(q.toJson())).toList());
+          return res;
+        }
+      }
+
+      // 4. Fallback to generic offline_questions_$clean, BUT strictly exclude exam questions!
+      if (jsonList == null || jsonList.isEmpty) {
         final generic = await getOfflineQuestions(clean);
         if (generic.isNotEmpty) {
-          if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
-            final filtered = generic.where((q) {
-              if (questionType == 'multiple_choice') return q.isMultipleChoice;
-              if (questionType == 'true_false') return q.isTrueFalse;
-              if (questionType == 'blank_space') return q.isBlankSpace;
-              if (questionType == 'matching') return q.questionType == QuestionType.matching;
-              return true;
-            }).toList();
-            if (filtered.isNotEmpty) return filtered;
+          // Identify any exam question IDs to ensure zero exam questions leak into practice mode
+          final examList = prefs.getStringList('offline_q_${clean}_exam') ?? [];
+          final examKeys = <String>{};
+          for (final eStr in examList) {
+            try {
+              final eq = QuestionModel.fromJson(jsonDecode(eStr) as Map<String, dynamic>);
+              examKeys.add(eq.uniqueKey);
+              if (eq.id.isNotEmpty) examKeys.add(eq.id);
+            } catch (_) {}
           }
-          return generic;
+
+          final practiceOnly = generic.where((q) {
+            if (examKeys.contains(q.uniqueKey) || examKeys.contains(q.id)) return false;
+            if (q.year != null && q.year!.isNotEmpty) return false;
+            if (q.examCategory != null && q.examCategory!.isNotEmpty) return false;
+            return true;
+          }).toList();
+
+          if (practiceOnly.isNotEmpty) {
+            if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+              final filtered = practiceOnly.where((q) {
+                if (questionType == 'multiple_choice') return q.isMultipleChoice;
+                if (questionType == 'true_false') return q.isTrueFalse;
+                if (questionType == 'blank_space') return q.isBlankSpace;
+                if (questionType == 'matching') return q.questionType == QuestionType.matching;
+                return true;
+              }).toList();
+              if (filtered.isNotEmpty) return filtered;
+            }
+            return practiceOnly;
+          }
         }
       }
 
@@ -638,19 +742,39 @@ class OfflineManager {
     String? questionType,
   }) async {
     await init();
+    final clean = cleanKey(unitId);
     final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (mode == 'exam') {
+        final examList = prefs.getStringList('offline_q_${clean}_exam');
+        return examList != null && examList.isNotEmpty;
+      }
+
+      // Mode is practice
       final list = prefs.getStringList('offline_q_$key');
       if (list != null && list.isNotEmpty) return true;
 
-      if (mode == 'practice' && questionType != null && questionType != 'all') {
-        final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
-        final allList = prefs.getStringList('offline_q_$allPracticeKey');
-        if (allList != null && allList.isNotEmpty) {
-          return allList.any((str) => str.contains('"type":"$questionType"'));
+      // Check practice_all
+      final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
+      final allList = prefs.getStringList('offline_q_$allPracticeKey');
+      if (allList != null && allList.isNotEmpty) {
+        if (questionType == null || questionType == 'all') return true;
+        return allList.any((str) => str.contains('"$questionType"'));
+      }
+
+      // Check individual practice sub-keys
+      for (final subType in ['multiple_choice', 'true_false', 'blank_space', 'matching']) {
+        final subList = prefs.getStringList('offline_q_${clean}_practice_$subType');
+        if (subList != null && subList.isNotEmpty) {
+          if (questionType == null || questionType == 'all' || questionType == subType) return true;
         }
       }
+
+      // Check generic
+      final generic = prefs.getStringList('offline_questions_$clean');
+      if (generic != null && generic.isNotEmpty) return true;
+
       return false;
     } catch (_) {
       return false;

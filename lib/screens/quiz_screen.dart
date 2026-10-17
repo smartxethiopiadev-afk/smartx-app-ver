@@ -57,26 +57,48 @@ class _QuizScreenState extends State<QuizScreen> {
 
   String _getUnitId() {
     if (widget.offlineUnitId != null && widget.offlineUnitId!.isNotEmpty) {
-      return widget.offlineUnitId!;
+      String clean = widget.offlineUnitId!.trim();
+      while (clean.endsWith('_quiz') || clean.endsWith('_notes') || clean.endsWith('_exam') || clean.endsWith('_pdf')) {
+        if (clean.endsWith('_quiz')) clean = clean.substring(0, clean.length - 5);
+        if (clean.endsWith('_notes')) clean = clean.substring(0, clean.length - 6);
+        if (clean.endsWith('_exam')) clean = clean.substring(0, clean.length - 5);
+        if (clean.endsWith('_pdf')) clean = clean.substring(0, clean.length - 4);
+      }
+      return clean;
     }
     String sub = (widget.subject ?? 'Physics').toLowerCase();
     String prefix = 'phys_u';
     if (sub.contains('math')) {
       prefix = 'math_u';
-    } else if (sub.contains('biol')) {
+    } else if (sub.contains('biol') || sub.contains('bio')) {
       prefix = 'bio_u';
     } else if (sub.contains('phys')) {
       prefix = 'phys_u';
     } else if (sub.contains('chem')) {
       prefix = 'chem_u';
-    } else if (sub.contains('geog')) {
+    } else if (sub.contains('eng')) {
+      prefix = 'eng_u';
+    } else if (sub.contains('geog') || sub.contains('geo')) {
       prefix = 'geo_u';
     } else if (sub.contains('hist')) {
       prefix = 'hist_u';
     } else if (sub.contains('civ')) {
       prefix = 'civ_u';
-    } else if (sub.contains('agri')) {
+    } else if (sub.contains('econ')) {
+      prefix = 'econ_u';
+    } else if (sub.contains('agri') || sub.contains('agr')) {
       prefix = 'agri_u';
+    } else if (sub.contains('ict') || sub.contains('it') || sub.contains('info') || sub.contains('comp')) {
+      prefix = 'ict_u';
+    } else if (sub.contains('bus')) {
+      prefix = 'bus_u';
+    } else if (sub.contains('sci')) {
+      prefix = 'sci_u';
+    } else if (sub.contains('amh')) {
+      prefix = 'amh_u';
+    } else {
+      final safe = sub.replaceAll(RegExp(r'[^a-z0-9]'), '_');
+      prefix = '${safe}_u';
     }
     return 'g${widget.grade}_$prefix${widget.unit ?? 1}';
   }
@@ -164,41 +186,59 @@ class _QuizScreenState extends State<QuizScreen> {
         // EXAM MODE: Strictly from exam questions storage or exam_questions table only!
         if (offlineModeQuestions.isNotEmpty) {
           fetched = offlineModeQuestions;
-        } else {
+        } else if (!widget.isOffline) {
           fetched = await QuizService.fetchExamQuestions(
             grade: widget.grade,
             subject: widget.subject ?? 'unknown',
             unit: widget.unit ?? 1,
           );
+        } else {
+          fetched = [];
         }
       } else {
-        // PRACTICE MODE: From practice storage or practice_questions table
+        // PRACTICE MODE: From practice storage or practice_questions table (Strictly practice, never exam)
         if (offlineModeQuestions.isNotEmpty) {
           fetched = offlineModeQuestions;
-        } else if (isQuizDownloaded) {
-          fetched = await OfflineManager.getOfflineQuestions(downloadKey);
-        } else if (widget.isOffline && widget.offlineUnitId != null) {
-          fetched = await OfflineManager.getOfflineQuestions(widget.offlineUnitId!);
         } else {
-          fetched = await QuizService.fetchPracticeQuestions(
-            grade: widget.grade,
-            subject: widget.subject ?? 'unknown',
-            unit: widget.unit ?? 1,
-            questionType: _selectedTypeFilter,
+          // If offlineModeQuestions for requested type was empty, check if ANY practice questions are downloaded for this unit
+          final allOfflinePractice = await OfflineManager.getOfflineQuestionsByMode(
+            unitId: unitId,
+            mode: 'practice',
+            questionType: 'all',
           );
+          if (allOfflinePractice.isNotEmpty) {
+            fetched = allOfflinePractice;
+          } else if (!widget.isOffline) {
+            fetched = await QuizService.fetchPracticeQuestions(
+              grade: widget.grade,
+              subject: widget.subject ?? 'unknown',
+              unit: widget.unit ?? 1,
+              questionType: _selectedTypeFilter,
+            );
+          } else {
+            fetched = [];
+          }
         }
       }
 
       // Local type filtering if needed for Practice Mode
       List<QuestionModel> typeFiltered = fetched;
       if (_selectedTypeFilter != 'all' && widget.mode == QuizMode.practice) {
-        typeFiltered = fetched.where((q) {
+        final matches = fetched.where((q) {
           if (_selectedTypeFilter == 'multiple_choice') return q.isMultipleChoice;
           if (_selectedTypeFilter == 'true_false') return q.isTrueFalse;
           if (_selectedTypeFilter == 'blank_space') return q.isBlankSpace;
           if (_selectedTypeFilter == 'matching') return q.questionType == QuestionType.matching;
           return true;
         }).toList();
+
+        if (matches.isNotEmpty) {
+          typeFiltered = matches;
+        } else if (fetched.isNotEmpty) {
+          // Auto-adjust filter so practice mode NEVER refuses to open!
+          typeFiltered = fetched;
+          _selectedTypeFilter = 'all';
+        }
       }
 
       if (typeFiltered.isEmpty) {
@@ -222,10 +262,20 @@ class _QuizScreenState extends State<QuizScreen> {
         allQuestions: typeFiltered,
       );
 
+      // Strict Deduplication to eliminate repeated or duplicated questions
+      final seenKeys = <String>{};
+      final List<QuestionModel> uniqueQuestions = [];
+      for (final q in selectedQuestions) {
+        if (!seenKeys.contains(q.uniqueKey)) {
+          seenKeys.add(q.uniqueKey);
+          uniqueQuestions.add(q);
+        }
+      }
+
       final int attemptCount = await QuizService.getQuizAttemptCount(unitId);
       final bool shouldRandomize = (attemptCount >= 3) && (widget.mode == QuizMode.exam);
 
-      List<QuestionModel> processedQuestions = List<QuestionModel>.from(selectedQuestions);
+      List<QuestionModel> processedQuestions = List<QuestionModel>.from(uniqueQuestions);
 
       if (shouldRandomize) {
         // After 3 attempts and in Exam Mode: Randomize question sequence and shuffle choices

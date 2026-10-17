@@ -246,12 +246,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                 MaterialPageRoute(
                   builder: (context) => QuizScreen(
                     grade: widget.grade,
-                    subject: widget.subjectId,
+                    subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
                     unit: unitNumber,
                     mode: QuizMode.practice,
                     initialQuestionType: chosenType,
                     isOffline: isDownloaded,
-                    offlineUnitId: isDownloaded ? 'g${widget.grade}_${unitId}_quiz' : null,
+                    offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
                   ),
                 ),
               ).then((_) {
@@ -271,11 +271,11 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                 MaterialPageRoute(
                   builder: (context) => QuizScreen(
                     grade: widget.grade,
-                    subject: widget.subjectId,
+                    subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
                     unit: unitNumber,
                     mode: QuizMode.exam,
                     isOffline: isDownloaded,
-                    offlineUnitId: isDownloaded ? 'g${widget.grade}_${unitId}_quiz' : null,
+                    offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
                   ),
                 ),
               ).then((_) {
@@ -1120,10 +1120,14 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
             unit: activeUnitNum,
           );
         } else {
+          final subjectToUse = widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId;
+          final cleanUnitId = 'g${widget.grade}_$unitId';
           final fetchedQuestions = await QuizService.fetchQuestions(
             grade: widget.grade,
-            subject: widget.subjectId,
+            subject: subjectToUse,
             unit: activeUnitNum,
+            mode: QuizMode.practice,
+            questionType: 'all',
           );
 
           if (fetchedQuestions.isEmpty) {
@@ -1131,12 +1135,36 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
           }
           fetchedQuestionsCount = fetchedQuestions.length;
 
-          await OfflineManager.saveOfflineQuestions(
-            downloadKey,
-            fetchedQuestions,
+          await OfflineManager.saveOfflineQuestionsByMode(
+            unitId: cleanUnitId,
+            mode: 'practice',
+            questionType: 'all',
+            questions: fetchedQuestions,
             grade: widget.grade,
             unit: activeUnitNum,
+            title: 'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+            subject: subjectToUse,
           );
+
+          // Also attempt to fetch and cache exam questions if available
+          try {
+            final examQuestions = await QuizService.fetchExamQuestions(
+              grade: widget.grade,
+              subject: subjectToUse,
+              unit: activeUnitNum,
+            );
+            if (examQuestions.isNotEmpty) {
+              await OfflineManager.saveOfflineQuestionsByMode(
+                unitId: cleanUnitId,
+                mode: 'exam',
+                questions: examQuestions,
+                grade: widget.grade,
+                unit: activeUnitNum,
+                title: 'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+                subject: subjectToUse,
+              );
+            }
+          } catch (_) {}
         }
         await OfflineManager.addDownload(downloadKey);
 

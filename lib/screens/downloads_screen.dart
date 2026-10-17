@@ -219,7 +219,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     );
   }
 
-  void _startOfflineQuiz(OfflineQuestionPackage pkg, {required QuizMode mode}) async {
+  void _startOfflineQuiz(OfflineQuestionPackage pkg, {required QuizMode mode, String initialType = 'all'}) async {
     final sessionValid = await SessionGuard.validateBeforeAction(context);
     if (!sessionValid || !mounted) return;
 
@@ -232,6 +232,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           isOffline: true,
           offlineUnitId: pkg.unitId,
           mode: mode,
+          initialQuestionType: initialType,
         ),
       ),
     );
@@ -1606,12 +1607,30 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                       runSpacing: 4,
                       children: [
                         if (pkg.mcqCount > 0)
-                          _buildModeTypeBadge('ምርጫ (MCQ)', '${pkg.mcqCount}', const Color(0xFF059669)),
+                          InkWell(
+                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'multiple_choice'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: _buildModeTypeBadge('ምርጫ (MCQ)', '${pkg.mcqCount}', const Color(0xFF059669)),
+                          ),
                         if (pkg.trueFalseCount > 0)
-                          _buildModeTypeBadge('እውነት/ሐሰት', '${pkg.trueFalseCount}', const Color(0xFF059669)),
+                          InkWell(
+                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'true_false'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: _buildModeTypeBadge('እውነት/ሐሰት', '${pkg.trueFalseCount}', const Color(0xFF059669)),
+                          ),
                         if (pkg.blankCount > 0)
-                          _buildModeTypeBadge('ባዶ ቦታ', '${pkg.blankCount}', const Color(0xFF059669)),
-                        if (pkg.mcqCount == 0 && pkg.trueFalseCount == 0 && pkg.blankCount == 0)
+                          InkWell(
+                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'blank_space'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: _buildModeTypeBadge('ባዶ ቦታ', '${pkg.blankCount}', const Color(0xFF059669)),
+                          ),
+                        if (pkg.matchingCount > 0)
+                          InkWell(
+                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'matching'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: _buildModeTypeBadge('አዛምድ', '${pkg.matchingCount}', const Color(0xFF059669)),
+                          ),
+                        if (pkg.mcqCount == 0 && pkg.trueFalseCount == 0 && pkg.blankCount == 0 && pkg.matchingCount == 0)
                           _buildModeTypeBadge('ጥያቄዎች', '$practiceTotal', const Color(0xFF059669)),
                       ],
                     ),
@@ -1619,7 +1638,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.practice),
+                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'all'),
                         icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
                         label: Text(
                           isAm ? 'ልምምድ ጀምር (Start Practice)' : 'Start Practice Mode',

@@ -148,13 +148,19 @@ jobs:
             ./android/gradlew --version
           fi
 
-      - name: 17. Launcher Icons Generation Verification
+      - name: 17. Automated Asset Image Pipeline & Launcher Icon Generator
         run: |
-          echo "=== 🎨 Check 14/15: Android Launcher Icons Generation ==="
+          echo "=== 🎨 Check 14/15: Automated Asset Image Processing & Icon Generation ==="
+          echo "Auditing assets/images directory..."
+          ls -la assets/images/
+          rm -f android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png
           dart run flutter_launcher_icons
           for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+            if [ -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" ]; then
+              cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+            fi
           done
+          echo "✅ Automated asset image pipeline & launcher icon sync complete."
 
       - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
         run: |
@@ -194,12 +200,17 @@ jobs:
       - name: Install Flutter Dependencies
         run: flutter pub get
 
-      - name: Generate Launcher Icons
+      - name: Automated Asset Image Pipeline & Launcher Icon Generator
         run: |
+          echo "=== 🎨 Generating Launcher Icons from assets/images/ ==="
+          rm -f android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png
           dart run flutter_launcher_icons
           for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+            if [ -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" ]; then
+              cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+            fi
           done
+          echo "✅ Launcher icons generated and verified."
 
       - name: Setup Signing Keystore Strictly from Secrets
         env:

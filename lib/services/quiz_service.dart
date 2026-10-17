@@ -47,6 +47,28 @@ class QuizService {
     return rawSubject;
   }
 
+  /// Returns root search stems for subject querying
+  static List<String> _getSubjectSearchTerms(String rawSubject) {
+    final s = rawSubject.toLowerCase().trim();
+    if (s.contains('math')) return ['math', 'mathematics'];
+    if (s.contains('phys')) return ['phys', 'physics'];
+    if (s.contains('chem')) return ['chem', 'chemistry'];
+    if (s.contains('bio')) return ['bio', 'biology'];
+    if (s.contains('civ')) return ['civ', 'civics'];
+    if (s.contains('eng')) return ['eng', 'english'];
+    if (s.contains('econ')) return ['econ', 'economics'];
+    if (s.contains('geog') || s.contains('geo')) return ['geo', 'geography'];
+    if (s.contains('hist')) return ['hist', 'history'];
+    if (s.contains('agri') || s.contains('agr')) return ['agr', 'agriculture'];
+    if (s.contains('ict') || s.contains('it') || s.contains('info') || s.contains('comp')) {
+      return ['ict', 'it', 'computer'];
+    }
+    if (s.contains('bus')) return ['bus', 'business'];
+    if (s.contains('sci')) return ['sci', 'science'];
+    if (s.contains('amh')) return ['amh', 'amharic'];
+    return [s];
+  }
+
   /// Strict grade and unit validation and duplicate removal logic
   /// to ensure no cross-grade leakage and no repeated questions.
   static List<QuestionModel> deduplicateAndValidate({
@@ -88,7 +110,7 @@ class QuizService {
   }
 
   /// Fetches questions for Practice Mode directly from `practice_questions` table.
-  /// Supports: 'multiple_choice', 'true_false', 'blank_space'.
+  /// Supports: 'multiple_choice', 'true_false', 'blank_space', 'matching'.
   /// Enforces sequential order and removes duplicates.
   /// If database has no questions, returns empty list (no fake mock data).
   static Future<List<QuestionModel>> fetchPracticeQuestions({
@@ -108,49 +130,92 @@ class QuizService {
     List<QuestionModel> results = [];
 
     if (hasConn) {
-      try {
-        var query = _supabase
-            .from('practice_questions')
-            .select('*')
-            .eq('grade', grade)
-            .ilike('subject', '%$normSubject%')
-            .eq('unit_number', unit);
+      final stems = _getSubjectSearchTerms(subject);
+      final primaryStem = stems.first;
 
-        if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
-          query = query.eq('question_type', questionType);
-        }
-
-        final response = await query
-            .order('question_number', ascending: true)
-            .timeout(const Duration(seconds: 5));
-
-        if (response.isNotEmpty) {
-          results = (response as List<dynamic>)
-              .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-              .toList();
-        }
-      } catch (e) {
-        debugPrint('[QuizService] practice_questions query note: $e');
-      }
-
-      // Legacy fallback to questions table only if practice_questions is empty on legacy database
-      if (results.isEmpty) {
+      // 1. Try practice_questions table with unit_number, then unit column
+      for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
+        if (results.isNotEmpty) break;
         try {
-          final legacyResp = await _supabase
-              .from('questions')
-              .select('*, question_options(*)')
+          var query = _supabase
+              .from('practice_questions')
+              .select('*')
               .eq('grade', grade)
-              .ilike('subject', '%$normSubject%')
-              .eq('unit_number', unit)
-              .timeout(const Duration(seconds: 5));
+              .ilike('subject', '%$stem%')
+              .eq('unit_number', unit);
 
-          if (legacyResp.isNotEmpty) {
-            results = (legacyResp as List<dynamic>)
+          final response = await query
+              .order('question_number', ascending: true)
+              .timeout(const Duration(seconds: 6));
+
+          if (response.isNotEmpty) {
+            results = (response as List<dynamic>)
                 .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
                 .toList();
+            break;
           }
-        } catch (e) {
-          debugPrint('[QuizService] legacy questions query note: $e');
+        } catch (_) {
+          // Fallback to unit column
+          try {
+            var query = _supabase
+                .from('practice_questions')
+                .select('*')
+                .eq('grade', grade)
+                .ilike('subject', '%$stem%')
+                .eq('unit', unit);
+
+            final response = await query
+                .order('question_number', ascending: true)
+                .timeout(const Duration(seconds: 6));
+
+            if (response.isNotEmpty) {
+              results = (response as List<dynamic>)
+                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                  .toList();
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 2. Legacy fallback to questions table if practice_questions is empty
+      if (results.isEmpty) {
+        for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
+          if (results.isNotEmpty) break;
+          try {
+            final legacyResp = await _supabase
+                .from('questions')
+                .select('*, question_options(*)')
+                .eq('grade', grade)
+                .ilike('subject', '%$stem%')
+                .eq('unit_number', unit)
+                .timeout(const Duration(seconds: 6));
+
+            if (legacyResp.isNotEmpty) {
+              results = (legacyResp as List<dynamic>)
+                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                  .toList();
+              break;
+            }
+          } catch (_) {
+            // Fallback to unit column in questions table
+            try {
+              final legacyResp = await _supabase
+                  .from('questions')
+                  .select('*, question_options(*)')
+                  .eq('grade', grade)
+                  .ilike('subject', '%$stem%')
+                  .eq('unit', unit)
+                  .timeout(const Duration(seconds: 6));
+
+              if (legacyResp.isNotEmpty) {
+                results = (legacyResp as List<dynamic>)
+                    .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                    .toList();
+                break;
+              }
+            } catch (_) {}
+          }
         }
       }
     }
@@ -161,6 +226,7 @@ class QuizService {
         if (questionType == 'multiple_choice') return q.isMultipleChoice;
         if (questionType == 'true_false') return q.isTrueFalse;
         if (questionType == 'blank_space') return q.isBlankSpace;
+        if (questionType == 'matching') return q.questionType == QuestionType.matching;
         return true;
       }).toList();
     }
@@ -209,34 +275,68 @@ class QuizService {
     List<QuestionModel> results = [];
 
     if (hasConn) {
-      // 1. Strictly exam_questions table only
-      try {
-        var query = _supabase
-            .from('exam_questions')
-            .select('*')
-            .eq('grade', grade)
-            .ilike('subject', '%$normSubject%');
+      final stems = _getSubjectSearchTerms(subject);
+      final primaryStem = stems.first;
 
-        if (unit != null && unit > 0) {
-          query = query.eq('unit_number', unit);
+      // 1. Strictly exam_questions table only (with unit_number then unit fallback)
+      for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
+        if (results.isNotEmpty) break;
+        try {
+          var query = _supabase
+              .from('exam_questions')
+              .select('*')
+              .eq('grade', grade)
+              .ilike('subject', '%$stem%');
+
+          if (unit != null && unit > 0) {
+            query = query.eq('unit_number', unit);
+          }
+
+          if (year != null && year.isNotEmpty && year != 'all') {
+            query = query.eq('year', year);
+          }
+
+          final response = await query
+              .order('question_number', ascending: true)
+              .limit(limit)
+              .timeout(const Duration(seconds: 6));
+
+          if (response.isNotEmpty) {
+            results = (response as List<dynamic>)
+                .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                .toList();
+            break;
+          }
+        } catch (_) {
+          // Fallback to unit column
+          try {
+            var query = _supabase
+                .from('exam_questions')
+                .select('*')
+                .eq('grade', grade)
+                .ilike('subject', '%$stem%');
+
+            if (unit != null && unit > 0) {
+              query = query.eq('unit', unit);
+            }
+
+            if (year != null && year.isNotEmpty && year != 'all') {
+              query = query.eq('year', year);
+            }
+
+            final response = await query
+                .order('question_number', ascending: true)
+                .limit(limit)
+                .timeout(const Duration(seconds: 6));
+
+            if (response.isNotEmpty) {
+              results = (response as List<dynamic>)
+                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                  .toList();
+              break;
+            }
+          } catch (_) {}
         }
-
-        if (year != null && year.isNotEmpty && year != 'all') {
-          query = query.eq('year', year);
-        }
-
-        final response = await query
-            .order('question_number', ascending: true)
-            .limit(limit)
-            .timeout(const Duration(seconds: 5));
-
-        if (response.isNotEmpty) {
-          results = (response as List<dynamic>)
-              .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-              .toList();
-        }
-      } catch (e) {
-        debugPrint('[QuizService] exam_questions query note: $e');
       }
     }
 
