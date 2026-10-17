@@ -9,12 +9,21 @@ import 'package:path_provider/path_provider.dart';
 /// High-performance offline caching and prefetching service for home banners.
 /// Guarantees instant 0ms banner loading on app startup even when offline.
 class BannerCacheService {
-  /// The 4 official Ethio Concept Center banners provided by Supabase Storage
+  /// The 13 official Ethio Concept Center banners provided by Supabase Storage
   static const List<String> defaultBannerUrls = [
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/file_000000006a60820887f5be86d08f5bf7.png',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/file_000000007d7c8208884a86bc95a1b0f4.png',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/file_000000008cb08208a6aef997c2ead3b6.png',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/file_00000000c2fc82088fcfa28b7bb3dc4a.png',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021406_916.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021408_614.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021410_173.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021412_109.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021414_081.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021416_169.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021417_505.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021419_978.jpg',
   ];
 
   /// In-memory cache for ultra-fast, zero-jank frame rendering

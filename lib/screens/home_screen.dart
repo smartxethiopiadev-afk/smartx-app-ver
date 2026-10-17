@@ -5408,7 +5408,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             index: 0,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(18.0, 6.0, 18.0, 20.0),
+              padding: const EdgeInsets.fromLTRB(18.0, 6.0, 18.0, 10.0),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isLight
@@ -5577,7 +5577,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
 
           Padding(
-            padding: const EdgeInsets.fromLTRB(16.0, 14.0, 16.0, 24.0),
+            padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 24.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

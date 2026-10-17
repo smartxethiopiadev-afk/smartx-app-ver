@@ -103,28 +103,31 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                       ),
                       const SizedBox(height: 16),
                       // Carousel Indicator in Modal
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: _bannerUrls.asMap().entries.map((entry) {
-                          final isSelected = activeIndex == entry.key;
-                          return GestureDetector(
-                            onTap: () {
-                              setDialogState(() {
-                                activeIndex = entry.key;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              width: isSelected ? 22 : 8,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4),
-                                color: isSelected ? const Color(0xFF38BDF8) : Colors.white38,
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: _bannerUrls.asMap().entries.map((entry) {
+                            final isSelected = activeIndex == entry.key;
+                            return GestureDetector(
+                              onTap: () {
+                                setDialogState(() {
+                                  activeIndex = entry.key;
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                width: isSelected ? 18 : 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(4),
+                                  color: isSelected ? const Color(0xFF38BDF8) : Colors.white38,
+                                ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ],
                   ),
@@ -221,9 +224,9 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     return GestureDetector(
       onTap: () => _openBannerFullScreen(context, index),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 2.0),
+        margin: const EdgeInsets.symmetric(horizontal: 1.0, vertical: 0.0),
         decoration: BoxDecoration(
-          color: isLight ? Colors.white : const Color(0xFF1E293B),
+          color: isLight ? Colors.white : const Color(0xFF0F172A),
           borderRadius: BorderRadius.circular(16.0),
           border: Border.all(
             color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
@@ -232,81 +235,84 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
           boxShadow: [
             BoxShadow(
               color: isLight
-                  ? const Color(0xFF0D2353).withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.40),
-              blurRadius: 12.0,
-              offset: const Offset(0, 4),
+                  ? const Color(0xFF0D2353).withValues(alpha: 0.10)
+                  : Colors.black.withValues(alpha: 0.50),
+              blurRadius: 10.0,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16.0),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(child: imageContent),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(child: imageContent),
 
-              // Elegant slide counter badge on top-right (e.g. 1 / 4)
-              Positioned(
-                top: 10,
-                right: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${index + 1} / ${_bannerUrls.length}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Offline status badge if currently loaded from cache
-              if (BannerCacheService.isCached(url))
+                // Elegant slide counter badge on top-right (e.g. 1 / 13)
                 Positioned(
-                  bottom: 8,
-                  left: 10,
+                  top: 10,
+                  right: 10,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(6),
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        width: 0.8,
+                      ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.bolt_rounded, size: 11, color: Color(0xFF38BDF8)),
-                        SizedBox(width: 3),
                         Text(
-                          'FAST CACHE',
-                          style: TextStyle(
-                            fontSize: 8.5,
+                          '${index + 1} / ${_bannerUrls.length}',
+                          style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.5,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-            ],
+
+                // Offline status badge if currently loaded from cache
+                if (BannerCacheService.isCached(url))
+                  Positioned(
+                    bottom: 8,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.bolt_rounded, size: 11, color: Color(0xFF38BDF8)),
+                          SizedBox(width: 3),
+                          Text(
+                            'FAST CACHE',
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -326,7 +332,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               carouselController: _carouselController,
               itemCount: _bannerUrls.length,
               options: CarouselOptions(
-                aspectRatio: 16 / 8.28, // Height reduced by 8% from 16/9 (9 * 0.92 = 8.28)
+                aspectRatio: 16 / 9, // Exact 16:9 banner ratio with nothing cropped
                 autoPlay: true,
                 autoPlayInterval: const Duration(seconds: 5),
                 autoPlayAnimationDuration: const Duration(milliseconds: 700),
@@ -344,39 +350,44 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               },
             ),
             const SizedBox(height: 8.0),
-            // Modern Pill Indicator Dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: _bannerUrls.asMap().entries.map((entry) {
-                final bool isSelected = _currentSlideIndex == entry.key;
-                return GestureDetector(
-                  onTap: () => _carouselController.animateToPage(entry.key),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
-                    width: isSelected ? 24.0 : 6.0,
-                    height: 5.5,
-                    margin: const EdgeInsets.symmetric(horizontal: 3.0),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4.0),
-                      color: isSelected
-                          ? const Color(0xFF0284C7)
-                          : (isLight
-                              ? const Color(0xFFCBD5E1)
-                              : const Color(0xFF475569)),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.4),
-                                blurRadius: 6,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
+            // Modern Pill Indicator Dots with horizontal scroll support for all 13 banners
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: _bannerUrls.asMap().entries.map((entry) {
+                  final bool isSelected = _currentSlideIndex == entry.key;
+                  return GestureDetector(
+                    onTap: () => _carouselController.animateToPage(entry.key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                      width: isSelected ? 18.0 : 5.0,
+                      height: 4.5,
+                      margin: const EdgeInsets.symmetric(horizontal: 2.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4.0),
+                        color: isSelected
+                            ? (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                            : (isLight
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569)),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                      .withValues(alpha: 0.45),
+                                  blurRadius: 5,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ]
+                            : null,
+                      ),
                     ),
-                  ),
-                );
-              }).toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ],
         );
