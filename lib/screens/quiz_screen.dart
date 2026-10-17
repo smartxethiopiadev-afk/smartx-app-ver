@@ -179,9 +179,6 @@ class _QuizScreenState extends State<QuizScreen> {
         questionType: widget.mode == QuizMode.practice ? _selectedTypeFilter : null,
       );
 
-      final String downloadKey = '${unitId}_quiz';
-      final bool isQuizDownloaded = await OfflineManager.isDownloaded(downloadKey);
-
       if (widget.mode == QuizMode.exam) {
         // EXAM MODE: Strictly from exam questions storage or exam_questions table only!
         if (offlineModeQuestions.isNotEmpty) {
