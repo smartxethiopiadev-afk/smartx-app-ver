@@ -121,7 +121,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
         '• ስልክ ቁጥር: $phone\n'
         '• የተማሪ Session Token (UUID): $_deviceId';
 
-    final Uri telegramUri = Uri.parse('https://t.me/smart_x_help?text=${Uri.encodeComponent(message)}');
+    final Uri telegramUri = Uri.parse('https://t.me/ECC_PaymentBot?text=${Uri.encodeComponent(message)}');
 
     try {
       if (await canLaunchUrl(telegramUri)) {
@@ -650,7 +650,7 @@ class _UpgradeRegistrationScreenState extends State<UpgradeRegistrationScreen> {
             // Secondary Action: Contact Admin Support
             OutlinedButton.icon(
               onPressed: () async {
-                final Uri telegramUri = Uri.parse('https://t.me/smart_x_help');
+                final Uri telegramUri = Uri.parse('https://t.me/ECC_PaymentBot');
                 if (await canLaunchUrl(telegramUri)) {
                   await launchUrl(telegramUri, mode: LaunchMode.externalApplication);
                 }

@@ -71,7 +71,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
   bool _isOffline = false;
   bool _isVerifying = false;
   String _htmlContent = '';
-  String _telegramUrl = 'https://t.me/smart_x_help';
+  String _telegramUrl = 'https://t.me/ECC_PaymentBot';
 
   final TextEditingController _phoneVerifyController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();

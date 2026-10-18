@@ -9,10 +9,8 @@ import 'package:path_provider/path_provider.dart';
 /// High-performance offline caching and prefetching service for home banners.
 /// Guarantees instant 0ms banner loading on app startup even when offline.
 class BannerCacheService {
-  /// The 13 official Ethio Concept Center banners provided by Supabase Storage
+  /// The 11 official Ethio Concept Center banners provided by Supabase Storage
   static const List<String> defaultBannerUrls = [
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',

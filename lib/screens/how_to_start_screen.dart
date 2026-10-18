@@ -231,7 +231,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   }
 
   Future<void> _contactAdminTelegram() async {
-    String url = 'https://t.me/habtamuyifiru';
+    String url = 'https://t.me/ECC_PaymentBot';
     try {
       final info = await VideoService.fetchPricePlanInfo();
       if ((info['telegram_url'] as String).isNotEmpty) {

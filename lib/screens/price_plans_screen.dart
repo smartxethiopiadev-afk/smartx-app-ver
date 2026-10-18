@@ -56,7 +56,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   bool _isLoading = true;
   bool _isOffline = false;
   String _htmlContent = '';
-  String _telegramUrl = 'https://t.me/habtamuyifiru';
+  String _telegramUrl = 'https://t.me/ECC_PaymentBot';
   String _bankInfo = '';
   bool _isFromCache = false;
   String _userPhoneNumber = '';
@@ -127,7 +127,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
             _htmlContent = plan.htmlContent;
             _telegramUrl = plan.telegramUrl.isNotEmpty
                 ? plan.telegramUrl
-                : 'https://t.me/habtamuyifiru';
+                : 'https://t.me/ECC_PaymentBot';
             _bankInfo = plan.bankInfo;
             _isFromCache = plan.isFromCache;
           } else {
@@ -160,8 +160,8 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           SnackBar(
             content: Text(
               widget.languageCode == 'am'
-                  ? 'ቴሌግራም መክፈት አልተቻለም። አድሚን: @habtamuyifiru'
-                  : 'Could not open Telegram. Admin: @habtamuyifiru',
+                  ? 'ቴሌግራም መክፈት አልተቻለም። አድሚን: @HabIT_Dev'
+                  : 'Could not open Telegram. Admin: @HabIT_Dev',
             ),
             backgroundColor: const Color(0xFFEF4444),
           ),

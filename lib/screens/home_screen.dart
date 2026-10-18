@@ -836,6 +836,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
 
+                  // Privacy Policy (Play Store Compliance - የግላዊነት ፖሊሲ)
+                  _buildDrawerMenuRow(
+                    icon: Icons.privacy_tip_rounded,
+                    iconBg: const Color(0xFFE0F2FE),
+                    iconColor: const Color(0xFF0284C7),
+                    title: widget.languageCode == 'am' ? 'የግላዊነት ፖሊሲ (Privacy Policy)' : 'Privacy Policy (Play Store)',
+                    subtitle: widget.languageCode == 'am' ? 'የደህንነት እና የግላዊነት ደንቦች' : 'Data protection & user privacy',
+                    isLight: isLight,
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF0284C7)),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _launchPrivacyPolicyUrl();
+                    },
+                  ),
+
                   // Terms & Policies (ውሎች እና መመሪያዎች - Unified)
                   _buildDrawerMenuRow(
                     icon: Icons.verified_user_rounded,
@@ -7779,7 +7794,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 const Icon(Icons.send_rounded, color: Color(0xFF0088CC), size: 18),
                                 const SizedBox(width: 10),
                                 Text(
-                                  '@habtamuyifiru / @SmartX_Discussion',
+                                  '@HabIT_Dev / @SmartX_Discussion',
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
@@ -7827,7 +7842,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _launchPrivacyPolicyUrl() async {
-    const String privacyUrl = 'https://ethioconceptcenter.com/privacy-policy';
+    const String privacyUrl = 'https://smartxethiopiadev-afk.github.io/ethio-concept-center-privacy/';
     final Uri uri = Uri.parse(privacyUrl);
     try {
       if (await canLaunchUrl(uri)) {

@@ -1,4 +1,4 @@
-package com.smartx.learning
+package com.ethioconceptcenter.app
 
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity

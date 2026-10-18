@@ -512,7 +512,7 @@ class DeveloperProfileScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  '@smart_learn_ethiopia_support',
+                                  '@HabIT_Dev',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.plusJakartaSans(

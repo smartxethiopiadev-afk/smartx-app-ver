@@ -15,7 +15,7 @@ class PricePlanResult {
     required this.htmlContent,
     this.title,
     this.grade,
-    this.telegramUrl = 'https://t.me/smart_x_help',
+    this.telegramUrl = 'https://t.me/ECC_PaymentBot',
     this.bankInfo = '',
     this.isFromCache = false,
   });
@@ -59,7 +59,7 @@ class PricePlanService {
             htmlContent: html,
             title: resp['title']?.toString(),
             grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
             bankInfo: resp['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
@@ -85,7 +85,7 @@ class PricePlanService {
             htmlContent: html,
             title: resp['title']?.toString(),
             grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
             bankInfo: resp['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
@@ -183,7 +183,7 @@ class PricePlanService {
 
   <!-- Telegram Contact Button -->
   <div style="text-align: center;">
-    <a href="https://t.me/smart_x_help" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,136,204,0.3);">
+    <a href="https://t.me/ECC_PaymentBot" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,136,204,0.3);">
       💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
     </a>
   </div>

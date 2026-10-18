@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 class ContactService {
   static const String developerPhone = '+251900297614';
   static const String developerEmail = 'habtamu.yifiru.official@gmail.com';
-  static const String developerTelegram = 'https://t.me/habtamuyifiru';
+  static const String developerTelegram = 'https://t.me/HabIT_Dev';
 
   /// Launches native phone app dialer with pre-filled phone number
   static Future<void> callDeveloper(BuildContext context, {bool isAmharic = true}) async {

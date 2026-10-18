@@ -112,7 +112,7 @@ class VideoService {
           return {
             'html': resp['price_plan_html']?.toString() ?? '',
             'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
           };
         }
       } catch (e) {
@@ -131,7 +131,7 @@ class VideoService {
           return {
             'html': resp['price_plan_html']?.toString() ?? '',
             'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/habtamuyifiru',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
           };
         }
       } catch (e) {
@@ -142,7 +142,7 @@ class VideoService {
     return {
       'html': '',
       'bank_info': '',
-      'telegram_url': 'https://t.me/habtamuyifiru',
+      'telegram_url': 'https://t.me/ECC_PaymentBot',
     };
   }
 
