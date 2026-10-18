@@ -300,6 +300,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
   void _loadOfflineDownloads() async {
     final downloaded = await OfflineManager.getDownloadedUnitIds();
+    final pdfs = await OfflineManager.getAllOfflinePdfs();
+    for (final p in pdfs) {
+      downloaded.add(p.unitId);
+      downloaded.add(OfflineManager.cleanKey(p.unitId));
+      downloaded.add('${OfflineManager.cleanKey(p.unitId)}_notes');
+    }
     final Set<String> expired = {};
     for (final id in downloaded) {
       if (await OfflineManager.isExpired(id)) {
@@ -717,13 +723,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
             : 'This PDF note is not yet available in the database.');
       }
 
-      if (kIsWeb) {
-        final direct = OfflineManager.resolveDirectMediaUrl(pdfUrl);
-        if (direct.isNotEmpty) {
-          await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
-        }
-      }
-
       await OfflineManager.saveOfflinePdf(
         unitId: cleanUnitId,
         pdfUrl: pdfUrl,
@@ -731,6 +730,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
         summary: summary,
         grade: widget.grade,
         unit: activeUnitNum,
+        subject: cleanSubject,
       );
 
       onProgress?.call(1.0);
@@ -740,8 +740,13 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       if (mounted) {
         setState(() {
           _downloadProgress.remove(cardKey);
+          _downloadProgress.remove('g${widget.grade}_${activeUnitNum}_notes');
+          _downloadProgress.remove('g${widget.grade}_unit_${activeUnitNum}_notes');
           _downloadedUnits.add(cardKey);
           _downloadedUnits.add(cleanUnitId);
+          _downloadedUnits.add('g${widget.grade}_${activeUnitNum}_notes');
+          _downloadedUnits.add('g${widget.grade}_$activeUnitNum');
+          _downloadedUnits.add('g${widget.grade}_unit_$activeUnitNum');
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1042,83 +1047,34 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       try {
         int fetchedQuestionsCount = 0;
         if (widget.isShortNotesMode) {
-          String getNormalizedSubjectName(String rawId) {
-            final sub = rawId.toLowerCase();
-            if (sub.contains('math')) return 'mathematics';
-            if (sub.contains('biol') || sub.contains('bio')) return 'biology';
-            if (sub.contains('phys')) return 'physics';
-            if (sub.contains('chem')) return 'chemistry';
-            if (sub.contains('geog') || sub.contains('geo')) return 'geography';
-            if (sub.contains('hist')) return 'history';
-            if (sub.contains('civ')) return 'civics';
-            if (sub.contains('agri') || sub.contains('agr')) return 'agriculture';
-            if (sub.contains('econ') || sub.contains('eco')) return 'economics';
-            if (sub.contains('eng')) return 'english';
-            return sub;
-          }
-
-          final String normalizedSubject = getNormalizedSubjectName(widget.subjectId);
-
-          List<Map<String, dynamic>> fetchedNotes = [];
-          
-          try {
-            // Fetch from short_notes table with current schema (grade, subject, unit_number, pdf_url)
-            final shortNotesResponse = await Supabase.instance.client
-                .from('short_notes')
-                .select('grade, subject, unit_number, pdf_url')
-                .eq('grade', widget.grade)
-                .eq('unit_number', activeUnitNum)
-                .ilike('subject', '%$normalizedSubject%');
-
-            if (shortNotesResponse.isNotEmpty) {
-              fetchedNotes = List<Map<String, dynamic>>.from(shortNotesResponse);
-            }
-          } catch (e) {
-            debugPrint('[Offline Download] Short notes query notice: $e');
-          }
-
-          // Fallback to unit_notes if short_notes is empty
-          if (fetchedNotes.isEmpty) {
-            final String expectedSubjectId = '${widget.grade}_$normalizedSubject';
-            final fetchedNotesResponse = await Supabase.instance.client
-                .from('units')
-                .select('''
-                  id,
-                  subject_id,
-                  unit_number,
-                  subjects!inner(
-                    id,
-                    name,
-                    grade
-                  ),
-                  unit_notes (
-                    id,
-                    unit_id,
-                    title,
-                    html_content,
-                    created_at
-                  )
-                ''')
-                .eq('unit_number', activeUnitNum)
-                .eq('subjects.grade', widget.grade)
-                .or('subject_id.eq.$expectedSubjectId,subject_id.ilike.%$normalizedSubject%,subject_id.ilike.%${widget.subjectId}%')
-                .maybeSingle();
-
-            if (fetchedNotesResponse != null && fetchedNotesResponse['unit_notes'] != null) {
-              fetchedNotes = List<Map<String, dynamic>>.from(fetchedNotesResponse['unit_notes']);
-            }
-          }
-
-          if (fetchedNotes.isEmpty) {
-            throw Exception("No notes available on developer server.");
-          }
-
-          await OfflineManager.saveOfflineNotes(
-            downloadKey,
-            fetchedNotes,
-            grade: widget.grade,
-            unit: activeUnitNum,
+          progressTimer.cancel();
+          final cleanUnitId = 'g${widget.grade}_$unitId';
+          final unitItem = allUnits.firstWhere(
+            (u) => u['id'] == unitId,
+            orElse: () => {'title': 'Unit $activeUnitNum'},
           );
+          final String resolvedTitle = unitItem['title']?.toString() ?? 'Unit $activeUnitNum';
+          await _downloadUnitPdf(
+            cleanUnitId: cleanUnitId,
+            activeUnitNum: activeUnitNum,
+            unitTitle: resolvedTitle,
+            onProgress: (p) {
+              if (mounted) {
+                setState(() {
+                  _downloadProgress[downloadKey] = p;
+                });
+              }
+            },
+          );
+          if (mounted) {
+            setState(() {
+              _downloadProgress.remove(downloadKey);
+              _downloadedUnits.add(downloadKey);
+              _downloadedUnits.add(cleanKey);
+              _downloadedUnits.add(cleanUnitId);
+            });
+          }
+          return;
         } else {
           final subjectToUse = widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId;
           final cleanUnitId = 'g${widget.grade}_$unitId';

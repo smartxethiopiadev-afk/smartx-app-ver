@@ -15,7 +15,7 @@ class QuizResultDialog extends StatefulWidget {
   final bool isDark;
   final VoidCallback onReview;
   final VoidCallback onDone;
-  final VoidCallback onStartRandomQuiz;
+  final VoidCallback? onStartRandomQuiz;
 
   const QuizResultDialog({
     super.key,
@@ -31,7 +31,7 @@ class QuizResultDialog extends StatefulWidget {
     required this.isDark,
     required this.onReview,
     required this.onDone,
-    required this.onStartRandomQuiz,
+    this.onStartRandomQuiz,
   });
 
   /// Displays the Celebratory Quiz Finished Dialog with a smooth slide-up and fade transition
@@ -427,92 +427,7 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                       color: subColor,
                     ),
                   ),
-                  const SizedBox(height: 20),
-
-                  // Encouraging "Ready to practice more?" Banner Card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: isDark
-                            ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                            : [const Color(0xFF0F172A), const Color(0xFF1E3A8A)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFF2563EB).withValues(alpha: 0.3),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.bolt_rounded, color: Color(0xFFFBBF24), size: 18),
-                            const SizedBox(width: 6),
-                            Text(
-                              isEn ? "Keep up the momentum!" : "ፍጥነትዎን ይቀጥሉ!",
-                              style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          isEn
-                              ? "Challenge yourself with another randomized unit from ${widget.subject ?? 'this subject'}."
-                              : "ከዚህ የትምህርት አይነት በዘፈቀደ የተመረጠ ሌላ ክፍል ፈተና ይሞክሩ።",
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            fontWeight: FontWeight.w500,
-                            fontSize: 11.5,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 40,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              widget.onStartRandomQuiz();
-                            },
-                            icon: const Icon(Icons.shuffle_rounded, size: 16),
-                            label: Text(
-                              isEn ? "Start Random Unit Quiz" : "ሌላ ክፍል ፈተና ጀምር",
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFF59E0B),
-                              foregroundColor: const Color(0xFF0F172A),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 24),
 
                   // Primary Action: Review Answers / Done
                   SizedBox(

@@ -84,12 +84,27 @@ class VideoModel {
                 ? 'motivation'
                 : 'how_to_start'));
 
+    final String subjectStr = json['subject']?.toString() ?? '';
+    final String subjectLower = subjectStr.toLowerCase();
+    final bool isTutorialOrMotivation = parsedType == 'how_to_start' ||
+        parsedType == 'motivation' ||
+        subjectLower.contains('tutorial') ||
+        subjectLower.contains('መተግበሪያ') ||
+        subjectLower.contains('አጠቃቀም');
+
+    int resolvedGrade = 9;
+    if (isTutorialOrMotivation) {
+      resolvedGrade = 0;
+    } else if (json['grade'] is int) {
+      resolvedGrade = json['grade'] as int;
+    } else if (json['grade'] != null) {
+      resolvedGrade = int.tryParse(json['grade'].toString()) ?? 9;
+    }
+
     return VideoModel(
       id: json['id']?.toString() ?? '',
-      grade: json['grade'] is int
-          ? json['grade']
-          : int.tryParse(json['grade']?.toString() ?? '9') ?? 9,
-      subject: json['subject']?.toString() ?? '',
+      grade: resolvedGrade,
+      subject: subjectStr,
       unitNumber: json['unit_number'] is int
           ? json['unit_number']
           : int.tryParse(json['unit_number']?.toString() ?? '1') ?? 1,
@@ -230,7 +245,7 @@ class VideoModel {
     if (desc.contains('እንዴት') || desc.contains('መመሪያ') || desc.contains('how to')) {
       return true;
     }
-    return true; // Default fallback for tutorials
+    return false;
   }
 
   /// Returns true if this video has a downloaded local file

@@ -82,7 +82,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     _currentVideo = widget.initialVideo ??
         VideoModel(
           id: 'default_how_to_start',
-          grade: 12,
+          grade: 0,
           subject: 'መተግበሪያ አጠቃቀም',
           unitNumber: 1,
           partNumber: 1,
@@ -425,22 +425,6 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     }
   }
 
-  Future<void> _openYouTubeExternally() async {
-    final ytid = _currentVideo.youtubeVideoId;
-    final vUrl = _currentVideo.videoUrl;
-    Uri? uri;
-    if (ytid.isNotEmpty) {
-      uri = Uri.parse('https://www.youtube.com/watch?v=$ytid');
-    } else if (vUrl != null && vUrl.isNotEmpty) {
-      uri = Uri.parse(vUrl);
-    }
-    if (uri != null) {
-      try {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } catch (_) {}
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -749,21 +733,6 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                           ),
                         ),
                         tooltip: isAm ? 'ድጋሚ አጫውት' : 'Auto Replay',
-                      ),
-                      const SizedBox(width: 8),
-
-                      // External YouTube open
-                      IconButton.filledTonal(
-                        onPressed: _openYouTubeExternally,
-                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                        style: IconButton.styleFrom(
-                          backgroundColor: surfaceColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: borderColor),
-                          ),
-                        ),
-                        tooltip: isAm ? 'በዩቲዩብ ክፈት' : 'Open in YouTube',
                       ),
                     ],
                   ),

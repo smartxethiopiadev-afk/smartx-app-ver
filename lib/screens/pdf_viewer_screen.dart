@@ -650,22 +650,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
             },
           ),
 
-          // Direct Download Action
-          IconButton(
-            tooltip: 'Download PDF (አውርድ)',
-            icon: const Icon(
-              Icons.download_rounded,
-              color: Color(0xFF38BDF8),
-              size: 22,
-            ),
-            onPressed: () async {
-              final direct = OfflineManager.resolveDirectMediaUrl(_effectivePdfUrl);
-              if (direct.isNotEmpty) {
-                await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
-              }
-            },
-          ),
-
           // Download / Offline Save Button
           IconButton(
             tooltip: _isDownloaded ? 'Downloaded (Offline)' : 'Download PDF',
@@ -681,15 +665,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
                     size: 21,
                   ),
             onPressed: () async {
-              if (kIsWeb) {
-                final direct = OfflineManager.resolveDirectMediaUrl(_effectivePdfUrl);
-                if (direct.isNotEmpty) {
-                  await launchUrl(Uri.parse(direct), mode: LaunchMode.externalApplication);
-                }
-              } else {
-                if (!_isDownloaded) {
-                  _saveToDownloads();
-                }
+              if (!_isDownloaded) {
+                _saveToDownloads();
               }
             },
           ),
@@ -826,19 +803,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
             ),
             const SizedBox(height: 12),
             Text(
-              'Open this high-resolution PDF note directly in your browser.',
+              'PDF viewer is loading the document in-app.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(fontSize: 13, color: subTextColor),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: () async {
-                final uri = Uri.parse(_effectivePdfUrl);
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              },
-              icon: const Icon(Icons.open_in_new_rounded, color: Colors.white),
+              onPressed: () => _loadPdf(),
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
               label: Text(
-                'Open PDF in Browser',
+                'እንደገና ይሞክሩ (Retry)',
                 style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               style: ElevatedButton.styleFrom(

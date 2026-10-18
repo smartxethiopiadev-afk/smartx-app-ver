@@ -145,9 +145,21 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     // 3. Filter Downloaded Videos
     List<VideoModel> videoResults = List.from(_allVideos);
     if (_selectedGradeFilter != null) {
-      videoResults = videoResults
-          .where((item) => item.grade == _selectedGradeFilter || item.grade == 0)
-          .toList();
+      if (_selectedGradeFilter == 0) {
+        // Tutorials filter selected
+        videoResults = videoResults
+            .where((item) => item.grade == 0 || item.isHowToStart || item.isMotivation)
+            .toList();
+      } else {
+        // Specific grade filter (e.g. Grade 9, 10, 11, 12) - strictly exclude tutorials!
+        videoResults = videoResults
+            .where((item) =>
+                item.grade == _selectedGradeFilter &&
+                !item.isHowToStart &&
+                !item.isMotivation &&
+                item.grade != 0)
+            .toList();
+      }
     }
     if (query.isNotEmpty) {
       videoResults = videoResults.where((item) {
@@ -485,6 +497,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                 _buildFilterChip('Grade 11', 11, cardBg, textColor, subColor),
                 const SizedBox(width: 8),
                 _buildFilterChip('Grade 12', 12, cardBg, textColor, subColor),
+                const SizedBox(width: 8),
+                _buildFilterChip(isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials', 0, cardBg, textColor, subColor),
               ],
             ),
           ),
@@ -711,9 +725,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            video.grade > 0
-                                ? 'Grade ${video.grade} • ${video.subject}'
-                                : video.subject,
+                            (video.grade == 0 || video.isHowToStart || video.isMotivation)
+                                ? (isAm ? 'የመተግበሪያ መመሪያ (Tutorial)' : 'App Tutorial')
+                                : (video.grade > 0
+                                    ? 'Grade ${video.grade} • ${video.subject}'
+                                    : video.subject),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
