@@ -92,13 +92,13 @@ class VideoModel {
         subjectLower.contains('መተግበሪያ') ||
         subjectLower.contains('አጠቃቀም');
 
-    int resolvedGrade = 9;
-    if (isTutorialOrMotivation) {
-      resolvedGrade = 0;
-    } else if (json['grade'] is int) {
+    int resolvedGrade;
+    if (json['grade'] is int) {
       resolvedGrade = json['grade'] as int;
-    } else if (json['grade'] != null) {
-      resolvedGrade = int.tryParse(json['grade'].toString()) ?? 9;
+    } else if (json['grade'] != null && int.tryParse(json['grade'].toString()) != null) {
+      resolvedGrade = int.parse(json['grade'].toString());
+    } else {
+      resolvedGrade = isTutorialOrMotivation ? 0 : 9;
     }
 
     return VideoModel(
