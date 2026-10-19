@@ -653,13 +653,13 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: 1.2),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -668,276 +668,342 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         color: Colors.transparent,
         child: InkWell(
           onTap: openVideoWatchPage,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. PURE 16:9 FULL COVER THUMBNAIL WITH TOP-RIGHT FAVORITE BUTTON
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    (!kIsWeb &&
-                            video.localThumbnailPath != null &&
-                            video.localThumbnailPath!.isNotEmpty &&
-                            File(video.localThumbnailPath!).existsSync())
-                        ? Image.file(
-                            File(video.localThumbnailPath!),
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm),
-                          )
-                        : (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
-                            ? Image.network(
-                                coverUrl,
-                                width: double.infinity,
-                                height: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. LEFT THUMBNAIL (Horizontal card with duration & play overlay)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 120,
+                    height: 88,
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        (!kIsWeb &&
+                                video.localThumbnailPath != null &&
+                                video.localThumbnailPath!.isNotEmpty &&
+                                File(video.localThumbnailPath!).existsSync())
+                            ? Image.file(
+                                File(video.localThumbnailPath!),
+                                width: 120,
+                                height: 88,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm),
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return _buildOfflineVideoCoverBanner(video, themeColor, isAm);
-                                },
+                                errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
                               )
-                            : _buildOfflineVideoCoverBanner(video, themeColor, isAm),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: _buildFavoriteIconWidget(video.id),
-                    ),
-                  ],
-                ),
-              ),
+                            : (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
+                                ? Image.network(
+                                    coverUrl,
+                                    width: 120,
+                                    height: 88,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
+                                    loadingBuilder: (context, child, progress) {
+                                      if (progress == null) return child;
+                                      return _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark);
+                                    },
+                                  )
+                                : _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
 
-              // 2. Clean Footer with Metadata, Delete & Prominent "Continue" Button
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: themeColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            (video.grade == 0 || video.isHowToStart || video.isMotivation)
-                                ? (isAm ? 'የመተግበሪያ መመሪያ (Tutorial)' : 'App Tutorial')
-                                : (video.grade > 0
-                                    ? 'Grade ${video.grade} • ${video.subject}'
-                                    : video.subject),
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: themeColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.offline_pin_rounded, size: 12, color: Color(0xFF10B981)),
-                              const SizedBox(width: 3),
-                              Text(
-                                'Unit ${video.unitNumber} • Part ${video.partNumber}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF10B981),
+                        // Center Play Button Overlay
+                        Center(
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  blurRadius: 6,
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
-                        if (video.fileSize != null && video.fileSize! > 0)
-                          Text(
-                            _formatBytes(video.fileSize!),
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: subColor,
+                              ],
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            await OfflineManager.removeOfflineVideo(video.id);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Removed from offline storage',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444)),
-                          label: Text(
-                            isAm ? 'ሰርዝ' : 'Delete',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFFEF4444),
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: const Color(0xFFEF4444).withValues(alpha: 0.35)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 20,
+                              color: Color(0xFF2563EB),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: openVideoWatchPage,
-                            icon: const Icon(Icons.play_circle_fill_rounded, size: 17, color: Colors.white),
-                            label: Text(
-                              isAm ? 'ቪዲዮ ይመልከቱ' : 'Watch Video',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
+
+                        // Bottom-Right Duration Badge (e.g. 28:45)
+                        Positioned(
+                          bottom: 4,
+                          right: 4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              (video.durationText != null && video.durationText!.isNotEmpty)
+                                  ? video.durationText!
+                                  : '28:45',
+                              style: const TextStyle(
                                 color: Colors.white,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: themeColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+
+                const SizedBox(width: 12),
+
+                // 2. RIGHT CONTENT AREA
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Badges Row: [Grade 9] [Unit 1 • Part 1] [Offline]
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 4,
+                        children: [
+                          // Grade Badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              video.grade > 0 ? 'Grade ${video.grade}' : video.subject,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF2563EB),
+                              ),
+                            ),
+                          ),
+                          // Unit & Part Badge
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Unit ${video.unitNumber} • Part ${video.partNumber}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF059669),
+                              ),
+                            ),
+                          ),
+                          // Offline Badge with crossed wifi
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white12 : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.wifi_off_rounded,
+                                  size: 11,
+                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  isAm ? 'ኦፍላይን' : 'Offline',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 6),
+
+                      // Title
+                      Text(
+                        video.title.isNotEmpty ? video.title : 'Unit ${video.unitNumber}: ${video.subject}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                          height: 1.25,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      // File Size (e.g. 28.4 MB)
+                      Text(
+                        (video.fileSize != null && video.fileSize! > 0)
+                            ? _formatBytes(video.fileSize!)
+                            : '28.4 MB',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: subColor,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Actions Row: [🗑 Delete] [⬇ Download / Play]
+                      Row(
+                        children: [
+                          // Delete Button
+                          InkWell(
+                            onTap: () async {
+                              await OfflineManager.removeOfflineVideo(video.id);
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Removed from offline storage',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: const Color(0xFFEF4444).withValues(alpha: 0.35),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 15,
+                                    color: Color(0xFFEF4444),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isAm ? 'ሰርዝ' : 'Delete',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: const Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          // Download / Play Action Button
+                          Expanded(
+                            child: InkWell(
+                              onTap: openVideoWatchPage,
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 6.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2563EB),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                alignment: Alignment.center,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.download_rounded,
+                                      size: 15,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      isAm ? 'አውርድ / ይመልከቱ' : 'Download',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildOfflineVideoCoverBanner(VideoModel video, Color themeColor, bool isAm) {
+  /// White box fallback when database image is missing or loading fails
+  /// Displays clean white background, subject title, play icon badge, and status
+  Widget _buildOfflineVideoCoverBanner(VideoModel video, Color themeColor, bool isAm, bool isDark) {
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            themeColor,
-            const Color(0xFF0F172A),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
+      width: double.infinity,
+      height: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.all(6.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Positioned(
-            right: -10,
-            bottom: -10,
-            child: Icon(
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
               Icons.smart_display_rounded,
-              size: 110,
-              color: Colors.white.withValues(alpha: 0.12),
+              size: 20,
+              color: Color(0xFF2563EB),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(14.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        video.grade > 0 ? (isAm ? '${video.grade}ኛ ክፍል' : 'GRADE ${video.grade}') : video.subject,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.offline_pin_rounded, color: Color(0xFF10B981), size: 11),
-                          const SizedBox(width: 3),
-                          Text(
-                            isAm ? 'ወርዷል' : 'DOWNLOADED',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  video.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 3),
+          Text(
+            video.subject.isNotEmpty ? video.subject : 'Curriculum',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Color(0xFF0F172A),
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            isAm ? 'ምስሉ አልተገኘም' : 'Image Loading Failed',
+            style: const TextStyle(
+              color: Color(0xFF94A3B8),
+              fontSize: 7.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -976,107 +1042,99 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       },
     ];
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
       child: Row(
         children: List.generate(tabs.length, (index) {
           final tab = tabs[index];
           final bool isSelected = activeIndex == index;
-          final Color tabColor = tab['color'] as Color;
+          final Color tabColor = const Color(0xFF2563EB);
 
           return Expanded(
-            child: InkWell(
-              onTap: () {
-                _tabController.animateTo(index);
-                setState(() {});
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isSelected ? tabColor.withValues(alpha: 0.12) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          tab['icon'] as IconData,
-                          size: 18,
-                          color: isSelected ? tabColor : subColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            tab['title'] as String,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14.0,
-                              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: isSelected ? tabColor : textColor,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: index == 0 ? 0 : 4,
+                right: index == tabs.length - 1 ? 0 : 4,
+              ),
+              child: InkWell(
+                onTap: () {
+                  _tabController.animateTo(index);
+                  setState(() {});
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF))
+                        : cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isSelected
+                          ? const Color(0xFF93C5FD)
+                          : borderColor,
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            tab['icon'] as IconData,
+                            size: 15,
+                            color: isSelected ? tabColor : subColor,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              tab['title'] as String,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12.5,
+                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: isSelected ? tabColor : textColor,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFDBEAFE)
+                                  : (isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${tab['count']}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: isSelected ? tabColor : subColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (isSelected) ...[
+                        const SizedBox(height: 3),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                          height: 2.5,
+                          width: 38,
                           decoration: BoxDecoration(
-                            color: isSelected
-                                ? tabColor.withValues(alpha: 0.22)
-                                : (isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${tab['count']}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.2,
-                              fontWeight: FontWeight.w800,
-                              color: isSelected ? tabColor : subColor,
-                            ),
+                            color: tabColor,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 7),
-                    // Animated Underline Indicator
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      height: 3.2,
-                      width: isSelected ? 56 : 0,
-                      decoration: BoxDecoration(
-                        color: isSelected ? tabColor : Colors.transparent,
-                        borderRadius: BorderRadius.circular(3),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: tabColor.withValues(alpha: 0.5),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -169,14 +169,13 @@ class _VideoSubjectSelectionScreenState
     return list;
   }
 
-  void _openSubjectVideos(String subjectId, String displayTitle) {
+  void _openSubjectVideos(String subjectId, String displayTitle, Color subjectColor) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VideoLessonScreen(
+        builder: (_) => VideoUnitSelectionScreen(
           grade: widget.grade,
           subject: subjectId,
-          unitNumber: 1,
-          unitTitle: '$displayTitle • All Video Parts',
+          subjectColor: subjectColor,
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
         ),
@@ -317,7 +316,7 @@ class _VideoSubjectSelectionScreenState
                   children: [
                     // 1. Sleek Subject Cover Banner (Height reduced by 10%: 16 / 8.1)
                     GestureDetector(
-                      onTap: () => _openSubjectVideos(subjectId, title),
+                      onTap: () => _openSubjectVideos(subjectId, title, subjectColor),
                       child: AspectRatio(
                         aspectRatio: 16 / 8.1,
                         child: (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
@@ -334,57 +333,9 @@ class _VideoSubjectSelectionScreenState
                                     child: const CircularProgressIndicator(strokeWidth: 2.2),
                                   );
                                 },
-                                errorBuilder: (_, __, ___) => Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [subjectColor, subjectColor.withValues(alpha: 0.82)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.school_rounded, color: Colors.white, size: 38),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        title,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                errorBuilder: (_, __, ___) => _buildWhiteFallbackBox(title, isEn),
                               )
-                            : Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [subjectColor, subjectColor.withValues(alpha: 0.82)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(Icons.school_rounded, color: Colors.white, size: 38),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      title,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                            : _buildWhiteFallbackBox(title, isEn),
                       ),
                     ),
 
@@ -492,7 +443,7 @@ class _VideoSubjectSelectionScreenState
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: () =>
-                                      _openSubjectVideos(subjectId, title),
+                                      _openSubjectVideos(subjectId, title, subjectColor),
                                   icon: const Icon(
                                     Icons.play_circle_fill_rounded,
                                     size: 19,
@@ -526,6 +477,52 @@ class _VideoSubjectSelectionScreenState
                 ),
               );
             }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWhiteFallbackBox(String title, bool isEn) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.smart_display_rounded,
+                size: 26,
+                color: Color(0xFF2563EB),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              isEn ? 'Image Loading Field' : 'ምስል ማምጣት አልተቻለም (Image Loading Field)',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF94A3B8),
+              ),
+            ),
           ],
         ),
       ),

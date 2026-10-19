@@ -10,6 +10,7 @@ import '../services/video_cache_service.dart';
 import '../widgets/branded_image_placeholder.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import 'video_lesson_screen.dart';
+import 'unit_video_playlist_screen.dart';
 
 /// Modern Subject Video Browser matching the Video Tab aesthetic
 /// Supports expandable units with multiple YouTube, Google Drive, and Cloud Storage videos per unit
@@ -255,6 +256,29 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
   }
 
 
+
+  void _openUnitPlaylist({
+    required int unitNumber,
+    required String unitTitle,
+    required String unitDesc,
+    required List<VideoModel> unitVideos,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UnitVideoPlaylistScreen(
+          grade: widget.grade,
+          subject: widget.subject,
+          subjectColor: widget.subjectColor,
+          unitNumber: unitNumber,
+          unitTitle: unitTitle,
+          unitDesc: unitDesc,
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          initialVideos: unitVideos,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -512,17 +536,14 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Unit Header Bar (Tap to toggle expand)
+          // Unit Header Bar (Tap to open full Unit Playlist)
           InkWell(
-            onTap: () {
-              setState(() {
-                if (isExpanded) {
-                  _expandedUnits.remove(unitNumber);
-                } else {
-                  _expandedUnits.add(unitNumber);
-                }
-              });
-            },
+            onTap: () => _openUnitPlaylist(
+              unitNumber: unitNumber,
+              unitTitle: unitTitle,
+              unitDesc: unitDesc,
+              unitVideos: unitVideos,
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
               child: Row(
@@ -623,12 +644,34 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (isExpanded) {
+                          _expandedUnits.remove(unitNumber);
+                        } else {
+                          _expandedUnits.add(unitNumber);
+                        }
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        isExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: subColor,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: subColor,
+                    Icons.arrow_forward_ios_rounded,
+                    size: 13,
+                    color: widget.subjectColor,
                   ),
                 ],
               ),
@@ -718,25 +761,15 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Video Thumbnail or Branded Placeholder
-                    if (video.thumbnailUrl.isNotEmpty)
+                    // Video Thumbnail or White Fallback Box
+                    if (video.thumbnailUrl.isNotEmpty && video.thumbnailUrl.startsWith('http'))
                       Image.network(
                         video.thumbnailUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => BrandedImagePlaceholder(
-                          subject: widget.subject,
-                          grade: widget.grade,
-                          unitNumber: unitNumber,
-                          partNumber: video.partNumber,
-                        ),
+                        errorBuilder: (_, __, ___) => _buildWhitePlaceholderBox(widget.subject, isAm),
                       )
                     else
-                      BrandedImagePlaceholder(
-                        subject: widget.subject,
-                        grade: widget.grade,
-                        unitNumber: unitNumber,
-                        partNumber: video.partNumber,
-                      ),
+                      _buildWhitePlaceholderBox(widget.subject, isAm),
 
                     // Play Icon Overlay
                     Center(
@@ -933,6 +966,53 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWhitePlaceholderBox(String subject, bool isAm) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.all(4),
+      alignment: Alignment.center,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.smart_display_rounded,
+              size: 16,
+              color: Color(0xFF2563EB),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subject,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            isAm ? 'ምስል ማምጣት አልተቻለም' : 'Image Loading Field',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 6.5,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF94A3B8),
             ),
           ),
         ],
