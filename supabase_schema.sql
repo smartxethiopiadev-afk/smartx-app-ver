@@ -384,3 +384,136 @@ VALUES
     'B', 'The common difference d = 11 - 5 = 6.', 'easy', true
 )
 ON CONFLICT (id) DO UPDATE SET question_text = EXCLUDED.question_text, is_free = EXCLUDED.is_free;
+
+-- ==============================================================================
+-- 10. TABLE: feedback_reports (የችግር ሪፖርቶች እና የተማሪዎች አስተያየት ሰንጠረዥ)
+-- ==============================================================================
+-- Allows students to report quiz errors, typos, and video issues, and allows
+-- the database owner/admin to track, review, and resolve tickets.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.feedback_reports (
+    id TEXT PRIMARY KEY,                                 -- e.g. '#ECC-7429'
+    type TEXT NOT NULL DEFAULT 'report' CHECK (type IN ('feedback', 'report')),
+    category TEXT NOT NULL,                              -- 'Wrong Quiz Answer Key', 'Typo in Short Notes', etc.
+    rating INTEGER DEFAULT 5,                            -- 1 - 5 stars
+    grade TEXT DEFAULT 'All Grades',                     -- 'Grade 9', 'Grade 10', etc.
+    subject TEXT DEFAULT 'General',                      -- 'Mathematics', 'Physics', etc.
+    unit_number INTEGER DEFAULT 1,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    author_name TEXT DEFAULT 'Student',
+    author_phone TEXT DEFAULT '',
+    urgency TEXT DEFAULT 'normal' CHECK (urgency IN ('minor', 'normal', 'high', 'critical')),
+    status TEXT DEFAULT 'under_review' CHECK (status IN ('received', 'under_review', 'investigating', 'resolved', 'closed')),
+    admin_notes TEXT DEFAULT '',                         -- Note from owner/admin to student
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_type ON public.feedback_reports (type);
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON public.feedback_reports (status);
+CREATE INDEX IF NOT EXISTS idx_feedback_subject ON public.feedback_reports (subject);
+CREATE INDEX IF NOT EXISTS idx_feedback_grade ON public.feedback_reports (grade);
+CREATE INDEX IF NOT EXISTS idx_feedback_phone ON public.feedback_reports (author_phone);
+
+ALTER TABLE public.feedback_reports ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow Public Insert Reports" ON public.feedback_reports FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow Public Select Reports" ON public.feedback_reports FOR SELECT USING (true);
+CREATE POLICY "Allow Public Update Reports" ON public.feedback_reports FOR UPDATE USING (true) WITH CHECK (true);
+
+-- ==============================================================================
+-- 11. TABLE: student_learning_progress (የተማሪዎች የትምህርት እድገት ሰንጠረዥ)
+-- ==============================================================================
+-- Tracks multi-system progress for each student per grade and subject:
+-- short notes downloaded, practice accuracy, exams taken, videos watched, and mastery %
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.student_learning_progress (
+    id TEXT PRIMARY KEY,                                 -- e.g. '${phone}_g${grade}_${subject}'
+    student_phone TEXT NOT NULL,
+    student_name TEXT DEFAULT 'Student',
+    grade INTEGER NOT NULL CHECK (grade IN (9, 10, 11, 12)),
+    subject TEXT NOT NULL,
+    total_units INTEGER DEFAULT 6,
+    notes_downloaded INTEGER DEFAULT 0,
+    practice_questions_solved INTEGER DEFAULT 0,
+    practice_accuracy INTEGER DEFAULT 0,                 -- 0 - 100%
+    exam_attempts INTEGER DEFAULT 0,
+    exam_average_score INTEGER DEFAULT 0,                -- 0 - 100%
+    videos_watched INTEGER DEFAULT 0,
+    videos_downloaded INTEGER DEFAULT 0,
+    study_streak_days INTEGER DEFAULT 1,
+    composite_mastery INTEGER DEFAULT 0,                 -- 0 - 100%
+    mastery_level TEXT DEFAULT 'needs_work',             -- 'mastered', 'advanced', 'in_progress', 'needs_work'
+    last_activity_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_progress_student ON public.student_learning_progress (student_phone);
+CREATE INDEX IF NOT EXISTS idx_progress_grade ON public.student_learning_progress (grade);
+CREATE INDEX IF NOT EXISTS idx_progress_subject ON public.student_learning_progress (subject);
+CREATE INDEX IF NOT EXISTS idx_progress_mastery ON public.student_learning_progress (composite_mastery);
+
+ALTER TABLE public.student_learning_progress ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow Public Insert Progress" ON public.student_learning_progress FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow Public Select Progress" ON public.student_learning_progress FOR SELECT USING (true);
+CREATE POLICY "Allow Public Update Progress" ON public.student_learning_progress FOR UPDATE USING (true) WITH CHECK (true);
+
+-- Sample Seed Data for Reports
+INSERT INTO public.feedback_reports (id, type, category, rating, grade, subject, unit_number, title, description, author_name, author_phone, urgency, status, admin_notes)
+VALUES
+(
+    '#ECC-1001', 'report', 'Wrong Quiz Answer Key', 5, 'Grade 12', 'Mathematics', 1,
+    'Unit 1 Q5 formula has typo in option B',
+    'Question 5 option B had arithmetic sum written as S_n = n/2(a + l) instead of (2a + (n-1)d).',
+    'Abebe Kebede', '0911223344', 'high', 'resolved',
+    'እናመሰግናለን! የቀመሩ ግድፈት በዳታቤዝ ላይ ተስተካክሏል።'
+),
+(
+    '#ECC-1002', 'feedback', 'Content Quality', 5, 'Grade 11', 'Physics', 2,
+    'Great explanation on Newton laws and friction',
+    'The practice questions are very aligned with the national matric exam format.',
+    'Selamawit D.', '0922334455', 'normal', 'under_review',
+    'መልካም አስተያየትዎን ተቀብለናል፤ በቅርቡ ተጨማሪ የሞዴል ፈተናዎች ይለቀቃሉ!'
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- Sample Seed Data for Student Learning Progress (Supervisor / Admin Monitoring)
+INSERT INTO public.student_learning_progress (
+    id, student_phone, student_name, grade, subject, total_units, notes_downloaded,
+    practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score,
+    videos_watched, videos_downloaded, study_streak_days, composite_mastery,
+    mastery_level, last_activity_at
+)
+VALUES
+(
+    '0911223344_g12_mathematics', '0911223344', 'Abebe Kebede', 12, 'Mathematics', 6, 6,
+    60, 94, 4, 91, 6, 4, 14, 93, 'mastered', timezone('utc'::text, now()) - interval '18 minutes'
+),
+(
+    '0922334455_g12_physics', '0922334455', 'Bethlehem Tadesse', 12, 'Physics', 6, 5,
+    50, 88, 3, 85, 5, 3, 9, 86, 'mastered', timezone('utc'::text, now()) - interval '2 hours'
+),
+(
+    '0933445566_g12_chemistry', '0933445566', 'Yohannes Mengistu', 12, 'Chemistry', 6, 4,
+    40, 81, 2, 78, 4, 2, 6, 77, 'advanced', timezone('utc'::text, now()) - interval '5 hours'
+),
+(
+    '0944556677_g11_biology', '0944556677', 'Sara Haile', 11, 'Biology', 6, 6,
+    55, 90, 3, 88, 6, 5, 12, 90, 'mastered', timezone('utc'::text, now()) - interval '45 minutes'
+),
+(
+    '0955667788_g11_english', '0955667788', 'Dawit Kassa', 11, 'English', 6, 3,
+    30, 72, 2, 68, 3, 1, 4, 67, 'advanced', timezone('utc'::text, now()) - interval '8 hours'
+),
+(
+    '0966778899_g10_mathematics', '0966778899', 'Almaz Worku', 10, 'Mathematics', 6, 4,
+    42, 76, 2, 74, 4, 2, 5, 73, 'advanced', timezone('utc'::text, now()) - interval '1 day'
+),
+(
+    '0977889900_g9_physics', '0977889900', 'Samuel Girma', 9, 'Physics', 6, 2,
+    20, 62, 1, 56, 2, 1, 2, 54, 'advanced', timezone('utc'::text, now()) - interval '2 days'
+)
+ON CONFLICT (id) DO NOTHING;
+
