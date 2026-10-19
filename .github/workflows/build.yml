@@ -30,6 +30,15 @@ jobs:
       - name: 1. Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Free Up Runner Disk Space (Reclaim 25GB+)
+        run: |
+          echo "=== 💾 Freeing runner disk space ==="
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android/sdk/ndk
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
+
       - name: 2. Set up Java JDK (JDK 17)
         uses: actions/setup-java@v5
         with:
@@ -184,12 +193,23 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Free Up Runner Disk Space (Reclaim 25GB+)
+        run: |
+          echo "=== 💾 Freeing runner disk space before Android release builds ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android/sdk/ndk
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
+          echo "=== Disk space after cleanup ==="
+          df -h
+
       - name: Set up Java JDK (JDK 17)
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
@@ -434,5 +454,5 @@ jobs:
             release_dist/Smart-Learn-Ethiopian-Universal.apk
             release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab
             release_dist/SHA256SUMS.txt
-          if-no-files-found: warn
-          retention-days: 3
+          if-no-files-found: ignore
+          retention-days: 1
