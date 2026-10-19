@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ethio_concept_center/models/video_model.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('VideoModel & Tutorial Tests (Anti-Crash Verification)', () {
     test('VideoModel.fromJson safely handles valid tutorial data', () {
       final json = {

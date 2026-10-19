@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan to resolve the Android compileSdk 36 build failure, replace the application logo with the user-provided Ethio Concept Center emblem across all platforms, redesign video units with Unit 1 free / Unit 2+ subscription paywalls, update the offline download system and downloads hub UI, adjust subject card thumbnail padding, and provide full database SQL schema.",
-  "updatedAt": "2026-10-16T01:25:08.203380369Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

@@ -164,8 +164,8 @@ class FeedbackService {
               .timeout(const Duration(seconds: 4));
 
           final Map<String, Map<String, dynamic>> dbMap = {
-            for (var row in (response as List<dynamic>))
-              row['id'].toString(): row as Map<String, dynamic>
+            for (var row in response)
+              row['id'].toString(): row
           };
 
           localItems = localItems.map((item) {
@@ -210,21 +210,22 @@ class FeedbackService {
     String? statusFilter,
   }) async {
     try {
-      var query = Supabase.instance.client
+      var filterQuery = Supabase.instance.client
           .from('feedback_reports')
-          .select()
-          .order('created_at', ascending: false);
+          .select();
 
       if (typeFilter != null && typeFilter.isNotEmpty && typeFilter != 'all') {
-        query = query.eq('type', typeFilter);
+        filterQuery = filterQuery.eq('type', typeFilter);
       }
       if (statusFilter != null && statusFilter.isNotEmpty && statusFilter != 'all') {
-        query = query.eq('status', statusFilter);
+        filterQuery = filterQuery.eq('status', statusFilter);
       }
 
-      final data = await query.timeout(const Duration(seconds: 5));
-      if (data is List && data.isNotEmpty) {
-        return data.map((row) => FeedbackReportItem.fromJson(row as Map<String, dynamic>)).toList();
+      final data = await filterQuery
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 5));
+      if (data.isNotEmpty) {
+        return data.map((row) => FeedbackReportItem.fromJson(row)).toList();
       }
     } catch (e) {
       debugPrint('[FeedbackService] fetchAllDatabaseReports notice: $e');

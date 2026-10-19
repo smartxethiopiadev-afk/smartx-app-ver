@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
@@ -321,14 +322,14 @@ class StudentProgressService {
           .eq('grade', grade)
           .timeout(const Duration(seconds: 4));
 
-      if (response is List && response.isNotEmpty) {
+      if (response.isNotEmpty) {
         final Set<String> uniqueStudents = {};
         int totalMasterySum = 0;
         int totalNotesDownloaded = 0;
         int totalQuestionsSolved = 0;
 
         for (final row in response) {
-          final map = row as Map<String, dynamic>;
+          final map = row;
           uniqueStudents.add(map['student_phone']?.toString() ?? '');
           totalMasterySum += (map['composite_mastery'] as int? ?? 0);
           totalNotesDownloaded += (map['notes_downloaded'] as int? ?? 0);
@@ -376,10 +377,10 @@ class StudentProgressService {
           .order('composite_mastery', ascending: false)
           .timeout(const Duration(seconds: 4));
 
-      if (response is List && response.isNotEmpty) {
+      if (response.isNotEmpty) {
         for (final row in response) {
           try {
-            list.add(StudentProgressDbRecord.fromMap(row as Map<String, dynamic>));
+            list.add(StudentProgressDbRecord.fromMap(row));
           } catch (e) {
             debugPrint('[StudentProgressService] Error parsing db progress row: $e');
           }

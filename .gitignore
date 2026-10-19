@@ -122,8 +122,10 @@ Thumbs.db
 migrate_working_dir/
 
 # ------------------------------------------------------------------------------
-# 7. NON-MOBILE APPLICATION FILES & SERVICE PLATFORMS
+# 7. NON-MOBILE APPLICATION FILES & TOOLING (IGNORED)
 # ------------------------------------------------------------------------------
+/.aistudio/
+/public/
 /supabase/
 /src/
 metadata.json
@@ -131,15 +133,41 @@ metadata.json
 .dev.env.json
 node_modules/
 dist/
-npm-debug.log*
+bun.lock
+package.json
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
 yarn-debug.log*
+npm-debug.log*
 yarn-error.log*
 server.ts
 server.js
-package.json
-package-lock.json
 tsconfig.json
-vite.config.ts
+vite.config.*
 *.ts
 *.map
+/index.html
+
+# ------------------------------------------------------------------------------
+# 8. ACCEPTED MOBILE APPLICATION & CI/CD FILES (ALWAYS PRESERVED)
+# ------------------------------------------------------------------------------
+!lib/
+!lib/**
+!android/
+!android/**
+!assets/
+!assets/**
+!test/
+!test/**
+!.github/
+!.github/**
+!pubspec.yaml
+!analysis_options.yaml
+!dart_dependency_validator.yaml
+!README.md
+!price_plans_template.sql
+!supabase_schema.sql
+!supabase_session_migration.sql
+
 

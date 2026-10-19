@@ -1348,7 +1348,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   ],
                 ),
               );
-            }).toList(),
+            }),
         ],
       ),
     );
@@ -1481,18 +1481,23 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                             newStatus: selectedStatus,
                             adminNotes: noteController.text.trim(),
                           );
-                          if (ok && mounted) {
-                            Navigator.pop(ctx);
-                            _loadDatabaseReports();
-                            _loadHistory();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(isAm ? 'ቲኬት በዳታቤዝ ላይ በተሳካ ሁኔታ ተዘምኗል! ✅' : 'Ticket updated in database! ✅'),
-                                backgroundColor: const Color(0xFF10B981),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
+                          if (!ctx.mounted) return;
+                          if (ok) {
+                            Navigator.of(ctx).pop();
+                          } else {
+                            setModalState(() => isUpdating = false);
+                            return;
                           }
+                          if (!mounted) return;
+                          _loadDatabaseReports();
+                          _loadHistory();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(isAm ? 'ቲኬት በዳታቤዝ ላይ በተሳካ ሁኔታ ተዘምኗል! ✅' : 'Ticket updated in database! ✅'),
+                              backgroundColor: const Color(0xFF10B981),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
                         },
                   child: isUpdating
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
