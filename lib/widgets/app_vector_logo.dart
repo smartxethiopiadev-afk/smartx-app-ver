@@ -49,6 +49,8 @@ class AppVectorLogo extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+              isAntiAlias: true,
               errorBuilder: (_, __, ___) => CustomPaint(
                 size: Size(size, size),
                 painter: _EduSmartXPainter(),

@@ -21,14 +21,15 @@
         </shape>
     </item>
 
-    <!-- Centered application icon with proper scale -->
+    <!-- Centered high-resolution application icon (512x512 crisp) -->
     <item
         android:gravity="center"
         android:width="140dp"
         android:height="140dp">
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/ic_launcher" />
+            android:filter="true"
+            android:src="@drawable/launch_logo" />
     </item>
 </layer-list>
 

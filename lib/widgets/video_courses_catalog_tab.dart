@@ -773,7 +773,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             child: Row(
               children: [
                 // Download button if thumbnail is present and video URL available
-                if (hasValidCover && video.videoUrl.isNotEmpty)
+                if (hasValidCover && (video.videoUrl?.isNotEmpty ?? false))
                   Expanded(
                     child: InkWell(
                       onTap: isDownloading
@@ -899,7 +899,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     ),
                   ),
 
-                if (hasValidCover && video.videoUrl.isNotEmpty) ...[
+                if (hasValidCover && (video.videoUrl?.isNotEmpty ?? false)) ...[
                   const SizedBox(width: 6),
                   InkWell(
                     onTap: () {

@@ -49,6 +49,8 @@ class SmartXVectorLogo extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+              isAntiAlias: true,
               errorBuilder: (_, __, ___) => CustomPaint(
                 size: Size(size * 0.95, size * 0.95),
                 painter: SmartXVectorPainter(showBorder: showBorder),
