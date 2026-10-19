@@ -318,8 +318,7 @@ class VideoModel {
   }
 
   /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`) or local cache.
-  /// When offline or unavailable, returns empty string so UI displays "Failed to load / Field loading"
-  /// without injecting random sample stock images.
+  /// Falls back to default subject 16:9 banner when not provided.
   String get effectiveCoverUrl {
     if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
       return localThumbnailPath!;
@@ -330,7 +329,7 @@ class VideoModel {
     if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
       return customThumbnailUrl!;
     }
-    return '';
+    return defaultSubjectCoverUrl(subject);
   }
 
   /// Returns the best available thumbnail (prioritizing local offline thumbnail if downloaded)
@@ -348,7 +347,7 @@ class VideoModel {
     if (yid.isNotEmpty) {
       return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
-    return '';
+    return defaultSubjectCoverUrl(subject);
   }
 
   /// Returns the local offline file path if downloaded, otherwise the stream URL
@@ -384,10 +383,27 @@ class VideoModel {
   /// Alias for defaultSubjectCoverUrl used across subject & unit cover screens
   static String defaultCoverForSubject(String subjectName) => defaultSubjectCoverUrl(subjectName);
 
-  /// Returns empty string by default to guarantee 100% database driven assets.
-  /// When not present in database, the UI displays the clean white fallback container.
+  /// Returns standard 16:9 Subject Cover URL for curriculum subjects
   static String defaultSubjectCoverUrl(String subjectName) {
-    return '';
+    final s = subjectName.trim().toLowerCase();
+    if (s.contains('math')) {
+      return 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('phys')) {
+      return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('chem')) {
+      return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('bio')) {
+      return 'https://images.unsplash.com/photo-1530497610245-94d3c16cda28?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('hist')) {
+      return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('geo')) {
+      return 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('econ')) {
+      return 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=85';
+    } else if (s.contains('eng')) {
+      return 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1200&auto=format&fit=crop&q=85';
+    }
+    return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
   }
 }
 

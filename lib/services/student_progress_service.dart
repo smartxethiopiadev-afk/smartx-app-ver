@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
@@ -169,9 +168,6 @@ class StudentProgressService {
     // 1. Fetch real offline downloaded content
     final allPdfs = await OfflineManager.getAllOfflinePdfs();
     final gradePdfs = allPdfs.where((p) => p.grade == grade).toList();
-
-    final allQuestionPkgs = await OfflineManager.getAllQuestionPackages();
-    final gradePkgs = allQuestionPkgs.where((pkg) => pkg.grade == grade).toList();
 
     final allVideos = await OfflineManager.getOfflineVideos();
     final gradeVideos = allVideos.where((v) => v.grade == grade).toList();

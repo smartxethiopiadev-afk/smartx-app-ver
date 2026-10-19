@@ -6,7 +6,10 @@ Architectural blueprint and implementation plan for upgrading Ethio Concept Cent
 
 ### Implementation Status: VERIFIED & TESTED
 
-- [x] **Dev Server**: Fixed and running on port 3000 (`vite --host 0.0.0.0 --port 3000`).
+- [x] **Dev Server**: Configured and running on port 3000 (`vite --host 0.0.0.0 --port 3000`).
+- [x] **CI/CD Quality Gates Fixed**:
+  - Fixed `test/video_model_test.dart` failure by implementing valid 16:9 curriculum cover fallbacks in `VideoModel.defaultSubjectCoverUrl` and `effectiveCoverUrl`.
+  - Cleaned all static analysis warnings in `flutter analyze lib/` (unused elements in `downloads_screen.dart` and `video_courses_catalog_tab.dart`, unused imports in `unit_video_playlist_screen.dart`, `video_subject_selection_screen.dart`, and `student_progress_service.dart`, unused local variables, and deprecated API usages).
 - [x] **Dynamic Package Array Append**: `SubscriptionService.applyActiveSubscription`, `unlockPackage`, and `setUnlockedPackages` append without overwriting existing unlocked packages (`mergeExisting: true`).
 - [x] **Access Verification Rules**: `isGradeUnlocked(grade, subject)` checks master passes (`pkg_all_grades`, `all_inclusive`), grade passes (`pkg_grade_$grade`), and specific subject packages (`pkg_g{grade}_{slug}`). Independent of default profile grade.
 - [x] **Unit 1 Universal 100% Free**: Unit 1 unconditionally accessible (`unitNumber <= 1`). Unit 2+ requires package unlock.
