@@ -1048,7 +1048,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         children: List.generate(tabs.length, (index) {
           final tab = tabs[index];
           final bool isSelected = activeIndex == index;
-          const Color tabColor = Color(0xFF2563EB);
+          final Color tabColor = const Color(0xFF2563EB);
 
           return Expanded(
             child: Padding(
@@ -1140,6 +1140,38 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             ),
           );
         }),
+      ),
+    );
+  }
+
+  Widget _buildFavoriteIconWidget(String videoId) {
+    final bool isFav = OfflineManager.isVideoFavoriteSync(videoId);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () async {
+          await OfflineManager.toggleFavoriteVideo(videoId);
+          if (mounted) setState(() {});
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.3),
+              width: 0.8,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            size: 16,
+            color: isFav ? const Color(0xFFEF4444) : Colors.white,
+          ),
+        ),
       ),
     );
   }

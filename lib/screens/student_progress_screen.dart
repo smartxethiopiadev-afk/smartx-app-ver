@@ -480,10 +480,10 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
             ),
             Text(
               isAm ? 'Grade $_selectedGrade' : 'Grade $_selectedGrade',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF2563EB),
+                color: const Color(0xFF2563EB),
               ),
             ),
           ],
@@ -509,7 +509,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
-              headingRowColor: WidgetStateProperty.all(
+              headingRowColor: MaterialStateProperty.all(
                 isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
               ),
               columnSpacing: 20,
@@ -1432,7 +1432,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                         ],
                       ),
                     );
-                  }),
+                  }).toList(),
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
