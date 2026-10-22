@@ -13,6 +13,7 @@ import '../models/video_model.dart';
 import '../models/offline_package_model.dart';
 import 'device_service.dart';
 import 'subscription_service.dart';
+import 'download_analytics_service.dart';
 
 class OfflinePdfModel {
   final String unitId;
@@ -278,6 +279,29 @@ class OfflineManager {
       }
 
       await addDownload(clean);
+
+      // Log download analytics for practice and exam modes
+      if (practiceQuestions.isNotEmpty) {
+        DownloadAnalyticsService.logDownload(
+          contentType: 'practice_questions',
+          grade: grade,
+          subject: subject,
+          unitNumber: unit,
+          itemTitle: '$subject Unit $unit Practice Mode',
+          questionCount: practiceQuestions.length,
+        );
+      }
+      if (examQuestions.isNotEmpty) {
+        DownloadAnalyticsService.logDownload(
+          contentType: 'exam_mode',
+          grade: grade,
+          subject: subject,
+          unitNumber: unit,
+          itemTitle: '$subject Unit $unit Exam Mode',
+          questionCount: examQuestions.length,
+        );
+      }
+
       _notifyListeners();
     } catch (e) {
       debugPrint('[OfflineManager] Error saving question package: $e');
@@ -883,6 +907,16 @@ class OfflineManager {
 
       await addDownload('${clean}_pdf');
       await addDownload(clean);
+
+      // Log download analytics for PDF short note
+      DownloadAnalyticsService.logDownload(
+        contentType: 'pdf_note',
+        grade: grade ?? 9,
+        subject: subject ?? 'Curriculum',
+        unitNumber: unit ?? 1,
+        itemTitle: title,
+      );
+
       _notifyListeners();
       return model;
     } catch (e) {

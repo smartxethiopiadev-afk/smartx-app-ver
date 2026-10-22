@@ -35,7 +35,6 @@ import '../widgets/interactive_subject_card.dart';
 import '../services/subscription_service.dart';
 import '../services/device_service.dart';
 import '../services/credential_auth_service.dart';
-import '../widgets/academic_progress_charts.dart';
 import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
@@ -46,6 +45,7 @@ import '../services/contact_service.dart';
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
+import '../widgets/academic_downloads_analytics_widget.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -5858,212 +5858,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           const SizedBox(height: 14.0),
 
-          // 2.5 Prominent Learning Hub: Student Progress Matrix & Report Tab Quick Access
-          _animateItem(
-            index: 2,
-            child: Row(
-              children: [
-                // Card 1: Student Progress & Learning Matrix Table
-                Expanded(
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => StudentProgressScreen(
-                            initialGrade: _selectedGradeForLibraryTab,
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isLight
-                              ? [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)]
-                              : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: const Color(0xFF3B82F6).withValues(alpha: isLight ? 0.35 : 0.45),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: isLight ? 0.08 : 0.2),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(Icons.table_chart_rounded, color: Colors.white, size: 16),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFF10B981), width: 0.8),
-                                ),
-                                child: Text(
-                                  isAm ? 'ሰንጠረዥ' : 'MATRIX',
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            isAm ? 'የትምህርት እድገት' : 'Student Progress',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isAm ? 'ማስታወሻ፣ ልምምድና ፈተና' : 'Notes, Practice & Exams',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                // Card 2: Dedicated Report Tab (ችግር ሪፖርት ማድረጊያ)
-                Expanded(
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FeedbackReportScreen(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                            initialTabIndex: 1, // Directly opens Report Tab
-                          ),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isLight
-                              ? [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)]
-                              : [const Color(0xFF1E293B), const Color(0xFF1C1917)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: const Color(0xFFEF4444).withValues(alpha: isLight ? 0.35 : 0.45),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFEF4444).withValues(alpha: isLight ? 0.08 : 0.2),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDC2626),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Icon(Icons.report_problem_rounded, color: Colors.white, size: 16),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDC2626).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFFDC2626), width: 0.8),
-                                ),
-                                child: Text(
-                                  isAm ? 'ሪፖርት ታብ' : 'REPORT TAB',
-                                  style: const TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFFDC2626),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            isAm ? 'ችግር ሪፖርት' : 'Report Issue',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isAm ? 'የጥያቄና ኖት ስህተት' : 'Quiz & Notes Feedback',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14.0),
-
           // 3. Section Title: Grade selection
           _animateItem(
             index: 3,
@@ -7765,8 +7559,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
             const SizedBox(height: 24),
 
-            // Advanced Academic Analytics & Chart Analysis Engine (Separated Study Velocity, Subject Master, and Quiz Trade)
-            AcademicProgressCharts(
+            // Download & Practice Mode Analysis Dashboard (PDF Short Notes, Practice Questions, Exam Sets & Learning Matrix Hub)
+            AcademicDownloadsAnalyticsWidget(
               key: ValueKey('${unlockedPkgs.length}_${_userName}_$_selectedGradeForLibraryTab'),
               isDarkMode: widget.isDarkMode,
               languageCode: widget.languageCode,

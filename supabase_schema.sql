@@ -517,3 +517,33 @@ VALUES
 )
 ON CONFLICT (id) DO NOTHING;
 
+-- ==============================================================================
+-- TABLE: download_analytics (የፒዲኤፍ ማጠቃለያዎች፣ የጥያቄ ልምምድ እና ፈተና ዳውንሎድ መዝገብ)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.download_analytics (
+    id TEXT PRIMARY KEY,
+    user_phone TEXT NOT NULL,
+    student_name TEXT,
+    grade INTEGER NOT NULL,
+    subject TEXT NOT NULL,
+    unit_number INTEGER NOT NULL DEFAULT 1,
+    content_type TEXT NOT NULL CHECK (content_type IN ('pdf_note', 'practice_questions', 'exam_mode', 'video')),
+    item_title TEXT,
+    question_count INTEGER DEFAULT 0,
+    downloaded_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_download_analytics_phone ON public.download_analytics (user_phone);
+CREATE INDEX IF NOT EXISTS idx_download_analytics_type ON public.download_analytics (content_type);
+CREATE INDEX IF NOT EXISTS idx_download_analytics_grade ON public.download_analytics (grade, subject);
+
+ALTER TABLE public.download_analytics ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read for download_analytics" ON public.download_analytics;
+CREATE POLICY "Allow public read for download_analytics"
+ON public.download_analytics FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow insert for download_analytics" ON public.download_analytics;
+CREATE POLICY "Allow insert for download_analytics"
+ON public.download_analytics FOR INSERT WITH CHECK (true);
+

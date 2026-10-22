@@ -333,47 +333,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Ultra-High Quality App Logo with Ambient Pulsing Glow
-                            Container(
-                              width: 108,
-                              height: 108,
-                              margin: const EdgeInsets.only(bottom: 20),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF0284C7), Color(0xFF0369A1), Color(0xFF1E293B)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  width: 2.8,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.45 + (_pulseController.value * 0.20)),
-                                    blurRadius: 30 + (_pulseController.value * 12),
-                                    spreadRadius: 2,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  'assets/images/app_logo.png',
-                                  width: 108,
-                                  height: 108,
-                                  fit: BoxFit.cover,
-                                  filterQuality: FilterQuality.high,
-                                  isAntiAlias: true,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.school_rounded,
-                                    color: Colors.white,
-                                    size: 56,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            const SizedBox(height: 12),
                             Text(
                               'Ethio Concept\nCenter',
                               textAlign: TextAlign.center,
