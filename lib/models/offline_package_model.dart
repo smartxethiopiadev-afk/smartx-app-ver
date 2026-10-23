@@ -78,4 +78,18 @@ class OfflineQuestionPackage {
     if (parts.isEmpty && totalQuestions > 0) parts.add('$totalQuestions Questions');
     return parts.join(' • ');
   }
+
+  int get practiceQuestionsCount {
+    final int practice = mcqCount + trueFalseCount + blankCount + matchingCount;
+    if (practice > 0) return practice;
+    final int diff = totalQuestions - examCount;
+    return diff > 0 ? diff : 0;
+  }
+
+  int get examQuestionsCount => examCount;
+
+  bool get hasPracticeQuestions => practiceQuestionsCount > 0;
+
+  bool get hasExamQuestions => examQuestionsCount > 0;
 }
+

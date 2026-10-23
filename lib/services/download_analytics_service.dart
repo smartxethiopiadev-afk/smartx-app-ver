@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/offline_package_model.dart';
 import 'offline_manager.dart';
+
 
 /// Represents a single recorded download event for analytics
 class DownloadEventModel {
@@ -169,23 +171,25 @@ class DownloadAnalyticsService {
         'videos': 0,
       });
 
-      if (pkg.hasPracticeQuestions || pkg.practiceQuestionsCount > 0) {
+      final int practiceCount = pkg.practiceQuestionsCount;
+      if (pkg.hasPracticeQuestions || practiceCount > 0) {
         totalPracticePackages++;
-        totalPracticeQuestions += pkg.practiceQuestionsCount;
+        totalPracticeQuestions += practiceCount;
         subjectMatrix[s]!['practicePkgs'] = (subjectMatrix[s]!['practicePkgs'] ?? 0) + 1;
-        subjectMatrix[s]!['practiceQs'] = (subjectMatrix[s]!['practiceQs'] ?? 0) + pkg.practiceQuestionsCount;
+        subjectMatrix[s]!['practiceQs'] = (subjectMatrix[s]!['practiceQs'] ?? 0) + practiceCount;
       }
 
-      if (pkg.hasExamQuestions || pkg.examQuestionsCount > 0) {
+      final int examCount = pkg.examQuestionsCount;
+      if (pkg.hasExamQuestions || examCount > 0) {
         totalExamPackages++;
-        totalExamQuestions += pkg.examQuestionsCount;
+        totalExamQuestions += examCount;
         subjectMatrix[s]!['examPkgs'] = (subjectMatrix[s]!['examPkgs'] ?? 0) + 1;
-        subjectMatrix[s]!['examQs'] = (subjectMatrix[s]!['examQs'] ?? 0) + pkg.examQuestionsCount;
+        subjectMatrix[s]!['examQs'] = (subjectMatrix[s]!['examQs'] ?? 0) + examCount;
       }
     }
 
     for (final pdf in filteredPdfs) {
-      final s = pdf.subject ?? 'General';
+      final s = pdf.subject.isNotEmpty ? pdf.subject : 'General';
       subjectMatrix.putIfAbsent(s, () => {
         'pdfs': 0,
         'practicePkgs': 0,
