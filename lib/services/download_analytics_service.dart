@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/offline_package_model.dart';
 import 'offline_manager.dart';
+
 
 
 /// Represents a single recorded download event for analytics

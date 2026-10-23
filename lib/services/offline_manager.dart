@@ -11,6 +11,7 @@ import '../models/question_model.dart';
 import '../models/worksheet_model.dart';
 import '../models/video_model.dart';
 import '../models/offline_package_model.dart';
+export '../models/offline_package_model.dart';
 import 'device_service.dart';
 import 'subscription_service.dart';
 import 'download_analytics_service.dart';
