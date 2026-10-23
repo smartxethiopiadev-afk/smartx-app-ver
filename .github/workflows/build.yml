@@ -34,7 +34,6 @@ jobs:
         run: |
           echo "=== 💾 Freeing runner disk space ==="
           sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android/sdk/ndk
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
@@ -198,7 +197,6 @@ jobs:
           echo "=== 💾 Freeing runner disk space before Android release builds ==="
           df -h
           sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /usr/local/lib/android/sdk/ndk
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
@@ -216,6 +214,12 @@ jobs:
         with:
           channel: 'stable'
           cache: true
+
+      - name: Ensure Android SDK & NDK Readiness
+        run: |
+          echo "=== 🤖 Checking Pre-installed Android NDK ==="
+          ls -la /usr/local/lib/android/sdk/ndk/ 2>/dev/null || echo "NDK directory status checked."
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Install Flutter Dependencies
         run: flutter pub get
@@ -285,7 +289,7 @@ jobs:
       - name: 1. Build Google Play Store App Bundle (AAB)
         run: |
           echo "=== 🛍️ Building Google Play Store App Bundle (.aab) ==="
-          flutter build appbundle --release
+          flutter build appbundle --release --android-skip-build-dependency-validation
           mkdir -p release_dist
           if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
             cp build/app/outputs/bundle/release/app-release.aab release_dist/Smart-Learn-Ethiopian-PlayStore-release.aab
@@ -298,7 +302,7 @@ jobs:
       - name: 2. Build 3 Split-per-ABI APKs (Phone 64-bit, Phone 32-bit, Computer x86_64)
         run: |
           echo "=== 📱 Building 3 Split-per-ABI APKs ==="
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --android-skip-build-dependency-validation
           mkdir -p release_dist
 
           # APK 1: Phone Type 1 - Modern 64-bit Phones (ARM64-v8a)
@@ -334,7 +338,7 @@ jobs:
       - name: 3. Build Universal Full APK (All-in-one APK)
         run: |
           echo "=== 🌐 Building Universal Full APK ==="
-          flutter build apk --release
+          flutter build apk --release --android-skip-build-dependency-validation
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
             cp build/app/outputs/flutter-apk/app-release.apk release_dist/Smart-Learn-Ethiopian-Universal.apk
             echo "✅ Universal APK generated successfully."

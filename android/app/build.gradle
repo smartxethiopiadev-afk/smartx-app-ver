@@ -35,7 +35,21 @@ android {
     namespace "com.ethioconceptcenter.app"
     compileSdkVersion 36
     compileSdk 36
-    ndkVersion flutter.ndkVersion
+
+    // Use pre-installed NDK if present on CI/local machine; fallback to flutter.ndkVersion
+    def installedNdkDir = file("${android.sdkDirectory}/ndk")
+    def availableNdks = installedNdkDir.exists() ? installedNdkDir.list()?.findAll { !it.startsWith('.') } : []
+    if (availableNdks && availableNdks.size() > 0) {
+        if (availableNdks.contains(flutter.ndkVersion)) {
+            ndkVersion flutter.ndkVersion
+        } else {
+            def chosenNdk = availableNdks.sort().last()
+            println "INFO: Using pre-installed Android NDK: ${chosenNdk}"
+            ndkVersion chosenNdk
+        }
+    } else {
+        ndkVersion flutter.ndkVersion
+    }
 
     compileOptions {
         coreLibraryDesugaringEnabled true
