@@ -699,7 +699,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                       builder: (_) => FeedbackReportScreen(
                         isDarkMode: widget.isDarkMode,
                         languageCode: widget.languageCode,
-                        initialTabIndex: 1,
+                        initialTabIndex: 0,
                       ),
                     ),
                   );
@@ -1262,7 +1262,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                           builder: (_) => FeedbackReportScreen(
                             isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
-                            initialTabIndex: 1, // Directly opens Report Tab
+                            initialTabIndex: 0, // Directly opens Report Tab
                           ),
                         ),
                       );

@@ -43,11 +43,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   List<FeedbackReportItem> _historyItems = [];
   bool _isLoadingHistory = true;
 
-  // Database Monitoring State for Owner/Supervisor
-  List<FeedbackReportItem> _databaseReports = [];
-  bool _isLoadingDbReports = true;
-  String _dbFilter = 'all'; // 'all', 'report', 'feedback', 'pending', 'resolved'
-
+  // Feedback Categories
   final List<String> _feedbackCategories = [
     'Content Quality',
     'Short Notes',
@@ -57,13 +53,13 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     'Feature Suggestion',
   ];
 
+  // User-facing Issue Types: Quiz errors, typos, and lesson feedback
   final List<String> _issueTypes = [
-    'Wrong Quiz Answer Key',
-    'Typo in Short Notes',
-    'Video Buffering / Broken',
-    'Activation Code / Payment',
-    'PDF Not Opening',
-    'App Crash or Glitch',
+    'የጥያቄ ወይም መልስ ስህተት (Wrong Quiz Question/Key)',
+    'የማጠቃለያ ኖት የፊደል ስህተት (Typo in Short Notes)',
+    'የቪዲዮ ትምህርት ችግር (Video Lesson Problem)',
+    'የጥያቄ ማብራሪያ ጥቆማ (Question Explanation Suggestion)',
+    'አጠቃላይ የመተግበሪያ ችግር (General App Feedback)',
   ];
 
   final List<String> _subjects = [
@@ -85,24 +81,12 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: 3,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 3),
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
     );
     _loadUserDefaultInfo();
     _loadHistory();
-    _loadDatabaseReports();
-  }
-
-  Future<void> _loadDatabaseReports() async {
-    setState(() => _isLoadingDbReports = true);
-    final items = await FeedbackService.fetchAllDatabaseReports();
-    if (mounted) {
-      setState(() {
-        _databaseReports = items;
-        _isLoadingDbReports = false;
-      });
-    }
   }
 
   @override
@@ -359,10 +343,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           labelStyle: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800),
           unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600),
           tabs: [
+            Tab(text: isAm ? '🚨 ስህተት ሪፖርት' : '🚨 Report Issue'),
             Tab(text: isAm ? '💬 አስተያየት' : '💬 Feedback'),
-            Tab(text: isAm ? '🚨 ሪፖርት ታብ' : '🚨 Report Tab'),
-            Tab(text: isAm ? '📋 የኔ ታሪክ' : '📋 My Tickets'),
-            Tab(text: isAm ? '🛡️ ዳታቤዝ ሞኒተር' : '🛡️ DB Monitor'),
+            Tab(text: isAm ? '📋 የኔ ሪፖርቶች' : '📋 My Reports'),
           ],
         ),
       ),
@@ -370,17 +353,14 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         child: TabBarView(
           controller: _tabController,
           children: [
-            // Tab 1: Feedback Form
-            _buildFeedbackTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
-
-            // Tab 2: Issue Report Form (The user's requested Report Tab!)
+            // Tab 1: Issue Report Form (Quiz mistakes, typos, lesson feedback)
             _buildReportTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+
+            // Tab 2: Feedback & Suggestions Form
+            _buildFeedbackTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
 
             // Tab 3: History & Ticket Status
             _buildHistoryTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
-
-            // Tab 4: Database Monitor (Tracking all reports from Supabase database!)
-            _buildDatabaseMonitorTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
           ],
         ),
       ),
@@ -997,517 +977,4 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     return '${dt.day}/${dt.month}/${dt.year}';
   }
 
-  /// TAB 4: Database Monitor Tab (Allows owner/supervisor to track & manage all reports directly from Supabase)
-  Widget _buildDatabaseMonitorTab(
-    bool isAm,
-    bool isLight,
-    Color textColor,
-    Color subColor,
-    Color cardBg,
-    Color borderColor,
-  ) {
-    if (_isLoadingDbReports) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: Color(0xFF2563EB),
-          strokeWidth: 2.5,
-        ),
-      );
-    }
-
-    // Filter items based on selected chip
-    List<FeedbackReportItem> filtered = _databaseReports.where((item) {
-      if (_dbFilter == 'report') return item.type == 'report';
-      if (_dbFilter == 'feedback') return item.type == 'feedback';
-      if (_dbFilter == 'pending') return item.status == 'under_review' || item.status == 'investigating' || item.status == 'received';
-      if (_dbFilter == 'resolved') return item.status == 'resolved';
-      return true;
-    }).toList();
-
-    final totalCount = _databaseReports.length;
-    final pendingCount = _databaseReports.where((e) => e.status != 'resolved' && e.status != 'closed').length;
-    final resolvedCount = _databaseReports.where((e) => e.status == 'resolved').length;
-
-    return RefreshIndicator(
-      onRefresh: _loadDatabaseReports,
-      color: const Color(0xFF2563EB),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Database Hero Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0369A1)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.dns_rounded, color: Color(0xFF38BDF8), size: 20),
-                        ),
-                        const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isAm ? 'የቀጥታ ዳታቤዝ ሞኒተር' : 'Supabase Live Monitor',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
-                            ),
-                            Text(
-                              'feedback_reports table',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.white.withValues(alpha: 0.7),
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      tooltip: isAm ? 'ዳታቤዝ አድስ' : 'Refresh DB',
-                      icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
-                      onPressed: _loadDatabaseReports,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                // 3 Metrics counters
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Column(
-                          children: [
-                            Text('$totalCount', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
-                            Text(isAm ? 'አጠቃላይ' : 'Total', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.75))),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
-                        ),
-                        child: Column(
-                          children: [
-                            Text('$pendingCount', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFFBBF24))),
-                            Text(isAm ? 'ያልተፈቱ' : 'Pending', style: const TextStyle(fontSize: 10, color: Color(0xFFFDE68A))),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
-                        ),
-                        child: Column(
-                          children: [
-                            Text('$resolvedCount', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF34D399))),
-                            Text(isAm ? 'የተፈቱ' : 'Resolved', style: const TextStyle(fontSize: 10, color: Color(0xFFA7F3D0))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Filter Chips Row
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildDbFilterChip('all', isAm ? 'ሁሉም ($totalCount)' : 'All ($totalCount)'),
-                const SizedBox(width: 6),
-                _buildDbFilterChip('pending', isAm ? 'ያልተፈቱ ($pendingCount)' : 'Pending ($pendingCount)'),
-                const SizedBox(width: 6),
-                _buildDbFilterChip('resolved', isAm ? 'የተፈቱ ($resolvedCount)' : 'Resolved ($resolvedCount)'),
-                const SizedBox(width: 6),
-                _buildDbFilterChip('report', isAm ? 'ሪፖርቶች ብቻ' : 'Reports Only'),
-                const SizedBox(width: 6),
-                _buildDbFilterChip('feedback', isAm ? 'አስተያየቶች ብቻ' : 'Feedback Only'),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // Tickets List from Database
-          if (filtered.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(32),
-              alignment: Alignment.center,
-              child: Column(
-                children: [
-                  Icon(Icons.done_all_rounded, size: 44, color: subColor),
-                  const SizedBox(height: 8),
-                  Text(
-                    isAm ? 'በዚህ ዘርፍ ምንም ሪፖርት የለም' : 'No records match this filter',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: subColor),
-                  ),
-                ],
-              ),
-            )
-          else
-            ...filtered.map((item) {
-              final isReport = item.type == 'report';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: item.status == 'resolved'
-                        ? const Color(0xFF10B981).withValues(alpha: 0.4)
-                        : borderColor,
-                    width: item.status == 'resolved' ? 1.2 : 1.0,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                              decoration: BoxDecoration(
-                                color: isReport ? const Color(0xFFFEE2E2) : const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                item.id,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: isReport ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: item.urgency == 'critical' || item.urgency == 'high'
-                                    ? const Color(0xFFFEF2F2)
-                                    : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155)),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                item.urgency.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: item.urgency == 'critical' || item.urgency == 'high'
-                                      ? const Color(0xFFDC2626)
-                                      : subColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        _buildStatusChip(item.status, isAm),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item.title,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.description,
-                      style: TextStyle(fontSize: 12, color: subColor, height: 1.3),
-                    ),
-                    const SizedBox(height: 8),
-                    // Author info & Subject
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF2563EB)),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${item.authorName}${item.authorPhone.isNotEmpty ? ' (${item.authorPhone})' : ''}',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textColor),
-                              ),
-                            ],
-                          ),
-                          Text(
-                            '${item.subject} • ${item.grade}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: subColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (item.adminNotes.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF059669)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '${isAm ? 'ምላሽ' : 'Admin Reply'}: ${item.adminNotes}',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF065F46), fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    // Admin Update Action Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2563EB),
-                          side: const BorderSide(color: Color(0xFF93C5FD), width: 1.0),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.edit_note_rounded, size: 16),
-                        label: Text(
-                          isAm ? 'ሁኔታ ቀይር / መልስ ስጥ (Update & Reply)' : 'Update Status & Reply',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-                        ),
-                        onPressed: () => _showAdminUpdateStatusDialog(item, isAm, cardBg, textColor, subColor, borderColor),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDbFilterChip(String key, String label) {
-    final bool isSel = _dbFilter == key;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSel,
-      onSelected: (_) => setState(() => _dbFilter = key),
-      selectedColor: const Color(0xFF2563EB),
-      labelStyle: TextStyle(
-        fontSize: 11,
-        fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-        color: isSel ? Colors.white : null,
-      ),
-    );
-  }
-
-  void _showAdminUpdateStatusDialog(
-    FeedbackReportItem item,
-    bool isAm,
-    Color cardBg,
-    Color textColor,
-    Color subColor,
-    Color borderColor,
-  ) {
-    String selectedStatus = item.status;
-    final noteController = TextEditingController(text: item.adminNotes);
-    bool isUpdating = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return AlertDialog(
-              backgroundColor: cardBg,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              title: Row(
-                children: [
-                  const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF2563EB), size: 24),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      isAm ? 'ሪፖርት አስተዳድር (${item.id})' : 'Manage Ticket (${item.id})',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      isAm ? 'የቲኬት ሁኔታ ይምረጡ:' : 'Select New Status:',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: subColor),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        {'key': 'under_review', 'label': isAm ? 'በግምገማ ላይ 🟡' : 'Under Review 🟡'},
-                        {'key': 'investigating', 'label': isAm ? 'በመመርመር ላይ 🔍' : 'Investigating 🔍'},
-                        {'key': 'resolved', 'label': isAm ? 'ተፈቷል ✅' : 'Resolved ✅'},
-                        {'key': 'closed', 'label': isAm ? 'ተዘግቷል 📁' : 'Closed 📁'},
-                      ].map((s) {
-                        final isSel = selectedStatus == s['key'];
-                        return ChoiceChip(
-                          label: Text(s['label']!),
-                          selected: isSel,
-                          onSelected: (_) => setModalState(() => selectedStatus = s['key']!),
-                          selectedColor: const Color(0xFF2563EB),
-                          labelStyle: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                            color: isSel ? Colors.white : null,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      isAm ? 'መልስ ወይም ማብራሪያ ለተማሪው ጻፍ:' : 'Official Admin Response Note:',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: subColor),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: noteController,
-                      maxLines: 3,
-                      style: TextStyle(fontSize: 12.5, color: textColor),
-                      decoration: InputDecoration(
-                        hintText: isAm
-                            ? 'ለምሳሌ፡ እናመሰግናለን! በ Unit 2 ጥያቄ 5 ላይ የነበረው ስህተት በዳታቤዝ ላይ ተስተካክሏል።'
-                            : 'e.g. Thank you! The answer key has been verified and updated.',
-                        hintStyle: TextStyle(fontSize: 11.5, color: subColor),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.all(10),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(isAm ? 'ሰርዝ' : 'Cancel'),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: isUpdating
-                      ? null
-                      : () async {
-                          setModalState(() => isUpdating = true);
-                          final ok = await FeedbackService.updateReportStatusInDatabase(
-                            ticketId: item.id,
-                            newStatus: selectedStatus,
-                            adminNotes: noteController.text.trim(),
-                          );
-                          if (!ctx.mounted) return;
-                          if (ok) {
-                            Navigator.of(ctx).pop();
-                          } else {
-                            setModalState(() => isUpdating = false);
-                            return;
-                          }
-                          if (!mounted) return;
-                          _loadDatabaseReports();
-                          _loadHistory();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(isAm ? 'ቲኬት በዳታቤዝ ላይ በተሳካ ሁኔታ ተዘምኗል! ✅' : 'Ticket updated in database! ✅'),
-                              backgroundColor: const Color(0xFF10B981),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                  child: isUpdating
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                      : Text(isAm ? 'በዳታቤዝ አዘምን' : 'Save to Database', style: const TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../screens/login_activation_screen.dart';
+import 'payment_receipt_dialog.dart';
 
 /// Direct Admin Upgrade Info Dialog
 /// Activation code system has been completely removed.
@@ -120,13 +121,47 @@ class PackageUnlockDialog extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Action 1: Login to sync upgraded packages
+          // Primary Action: Submit Payment Screenshot & Ref
           SizedBox(
             width: double.infinity,
             height: 48,
             child: ElevatedButton.icon(
+              onPressed: () {
+                PaymentReceiptDialog.show(
+                  context,
+                  isDarkMode: isDarkMode,
+                  languageCode: languageCode,
+                  defaultGrade: preferredGrade ?? 12,
+                  defaultPackage: preferredSubject != null
+                      ? '$preferredSubject Premium Course'
+                      : 'All Subjects Package',
+                );
+              },
+              icon: const Icon(Icons.add_photo_alternate_rounded, size: 20),
+              label: Text(
+                isAm ? 'የክፍያ ስክሪንሾት ላክ (Upload Receipt)' : 'Send Payment Receipt',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1E60D5),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Action 1: Login to sync upgraded packages
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: OutlinedButton.icon(
               onPressed: () {
                 Navigator.pop(context);
                 LoginActivationScreen.push(
@@ -140,15 +175,14 @@ class PackageUnlockDialog extends StatelessWidget {
                   }
                 });
               },
-              icon: const Icon(Icons.login_rounded, size: 18),
+              icon: const Icon(Icons.login_rounded, size: 17),
               label: Text(
                 isAm ? 'በስልክ ቁጥርዎ ይግቡ (Login)' : 'Sign In with Phone',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                elevation: 0,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF0284C7),
+                side: const BorderSide(color: Color(0xFF0284C7)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),

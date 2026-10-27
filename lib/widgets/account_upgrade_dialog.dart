@@ -4,6 +4,7 @@ import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
 import 'friendly_error_card.dart';
 import 'register_student_dialog.dart';
+import 'payment_receipt_dialog.dart';
 
 class AccountUpgradeDialog extends StatefulWidget {
   final bool isDarkMode;
@@ -414,7 +415,35 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+
+                  // Send Payment Receipt Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        PaymentReceiptDialog.show(
+                          context,
+                          isDarkMode: widget.isDarkMode,
+                          languageCode: widget.languageCode,
+                          defaultGrade: widget.initialGrade ?? 9,
+                        );
+                      },
+                      icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                      label: Text(
+                        isAm ? 'የክፍያ ስክሪንሾት ላክ (Send Payment Receipt)' : 'Send Payment Receipt',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF10B981),
+                        side: const BorderSide(color: Color(0xFF10B981)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
 
                   // Register link
                   Center(

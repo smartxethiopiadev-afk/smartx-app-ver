@@ -547,3 +547,41 @@ DROP POLICY IF EXISTS "Allow insert for download_analytics" ON public.download_a
 CREATE POLICY "Allow insert for download_analytics"
 ON public.download_analytics FOR INSERT WITH CHECK (true);
 
+-- ==============================================================================
+-- TABLE: payment_submissions (የክፍያ ደረሰኝ ስክሪንሾት እና የትራንዛክሽን ማረጋገጫ መዝገብ)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.payment_submissions (
+    id TEXT PRIMARY KEY,
+    user_phone TEXT NOT NULL,
+    student_name TEXT,
+    grade INTEGER NOT NULL DEFAULT 9,
+    package_type TEXT NOT NULL DEFAULT 'all_subjects',
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('telebirr', 'cbe', 'bank_transfer')),
+    transaction_ref TEXT NOT NULL,
+    receipt_image_url TEXT,
+    amount_paid NUMERIC(10, 2) DEFAULT 0.0,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    verified_at TIMESTAMPTZ,
+    admin_notes TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_submissions_phone ON public.payment_submissions (user_phone);
+CREATE INDEX IF NOT EXISTS idx_payment_submissions_status ON public.payment_submissions (status);
+CREATE INDEX IF NOT EXISTS idx_payment_submissions_ref ON public.payment_submissions (transaction_ref);
+
+ALTER TABLE public.payment_submissions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public select for payment_submissions" ON public.payment_submissions;
+CREATE POLICY "Allow public select for payment_submissions"
+ON public.payment_submissions FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow public insert for payment_submissions" ON public.payment_submissions;
+CREATE POLICY "Allow public insert for payment_submissions"
+ON public.payment_submissions FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow public update for payment_submissions" ON public.payment_submissions;
+CREATE POLICY "Allow public update for payment_submissions"
+ON public.payment_submissions FOR UPDATE USING (true);
+
+

@@ -6,3 +6,4 @@ ignore:
   - flutter_pdfview
   - share_plus
   - uuid
+  - image_picker

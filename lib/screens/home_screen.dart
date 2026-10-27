@@ -503,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   builder: (_) => FeedbackReportScreen(
                     isDarkMode: widget.isDarkMode,
                     languageCode: widget.languageCode,
-                    initialTabIndex: 1, // Directly opens the Report Tab
+                    initialTabIndex: 0, // Directly opens the Report Tab
                   ),
                 ),
               );
@@ -891,7 +891,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           builder: (_) => FeedbackReportScreen(
                             isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
-                            initialTabIndex: 0,
+                            initialTabIndex: 1, // Feedback Tab
                           ),
                         ),
                       );
@@ -929,7 +929,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           builder: (_) => FeedbackReportScreen(
                             isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
-                            initialTabIndex: 1, // Directly open Report Tab
+                            initialTabIndex: 0, // Report Issue Tab
                           ),
                         ),
                       );

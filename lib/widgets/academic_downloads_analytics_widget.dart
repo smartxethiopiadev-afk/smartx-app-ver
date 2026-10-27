@@ -191,7 +191,7 @@ class _AcademicDownloadsAnalyticsWidgetState extends State<AcademicDownloadsAnal
                       builder: (_) => FeedbackReportScreen(
                         isDarkMode: widget.isDarkMode,
                         languageCode: widget.languageCode,
-                        initialTabIndex: 1,
+                        initialTabIndex: 0,
                       ),
                     ),
                   );
