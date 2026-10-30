@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../main.dart';
-import '../models/offline_package_model.dart';
 import '../models/video_model.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';

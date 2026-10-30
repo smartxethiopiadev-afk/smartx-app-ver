@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -596,7 +595,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog> {
                           Text(isAm ? 'ክፍል (Grade)' : 'Grade', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
                           const SizedBox(height: 6),
                           DropdownButtonFormField<int>(
-                            value: _selectedGrade,
+                            initialValue: _selectedGrade,
                             dropdownColor: bgColor,
                             style: TextStyle(color: textColor, fontSize: 12.5, fontWeight: FontWeight.w700),
                             decoration: InputDecoration(

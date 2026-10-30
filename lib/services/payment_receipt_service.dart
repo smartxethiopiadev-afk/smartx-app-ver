@@ -195,9 +195,9 @@ class PaymentReceiptService {
               .eq('user_phone', phone)
               .order('submitted_at', ascending: false);
 
-          if (res is List && res.isNotEmpty) {
+          if (res.isNotEmpty) {
             final cloudList = res
-                .map((m) => PaymentSubmissionModel.fromJson(m as Map<String, dynamic>))
+                .map((m) => PaymentSubmissionModel.fromJson(m))
                 .toList();
 
             // Merge & update cache
