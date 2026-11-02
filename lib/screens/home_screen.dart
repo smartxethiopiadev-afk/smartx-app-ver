@@ -46,9 +46,6 @@ import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
 import '../widgets/academic_downloads_analytics_widget.dart';
-import 'unit_video_playlist_screen.dart';
-import '../services/payment_receipt_service.dart';
-import '../widgets/payment_receipt_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -124,27 +121,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late TextEditingController _phoneController;
   late TextEditingController _homeSearchController;
   String _homeSearchQuery = '';
-
-  List<PaymentSubmissionModel> _paymentSubmissions = [];
-  bool _isLoadingSubmissions = false;
-
-  Future<void> _loadPaymentSubmissions() async {
-    if (!mounted) return;
-    setState(() => _isLoadingSubmissions = true);
-    try {
-      final list = await PaymentReceiptService.getStudentSubmissions(
-        filterPhone: _userPhoneNumber,
-      );
-      if (mounted) {
-        setState(() {
-          _paymentSubmissions = list;
-          _isLoadingSubmissions = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _isLoadingSubmissions = false);
-    }
-  }
 
   int _selectedGradeForLibraryTab = 9;
   List<VideoModel> _homeFeaturedVideos = [];
@@ -342,7 +318,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       debugPrint('Current user: $savedUid, deviceId: $_deviceId, loggedIn: $_isLoggedIn, defaultGrade: $_selectedGradeForLibraryTab');
     });
     _loadHomeVideos();
-    _loadPaymentSubmissions();
   }
 
   Future<void> _loadHomeVideos() async {
@@ -1113,77 +1088,83 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: isLight ? Colors.white : const Color(0xFF0F172A),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          border: Border(
-            top: BorderSide(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Container(
+            decoration: BoxDecoration(
               color: isLight 
-                  ? const Color(0xFFE2E8F0) 
-                  : const Color(0xFF1E293B),
-              width: 1.0,
+                  ? Colors.white.withValues(alpha: 0.95) 
+                  : const Color(0xFF0F172A).withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: isLight 
+                    ? const Color(0xFFE2E8F0) 
+                    : const Color(0xFF334155).withValues(alpha: 0.8),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (isLight ? const Color(0xFF0F1B2B) : Colors.black).withValues(alpha: isLight ? 0.09 : 0.45),
+                  blurRadius: 24.0,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: (isLight ? const Color(0xFF2563EB) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.04 : 0.08),
+                  blurRadius: 10.0,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isLight 
-                  ? const Color(0xFF0F1B2B).withValues(alpha: 0.07) 
-                  : Colors.black.withValues(alpha: 0.45),
-              blurRadius: 24.0,
-              offset: const Offset(0, -6),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                height: 66.0,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildBottomNavItem(
-                        index: 0,
-                        iconActive: Icons.home_rounded,
-                        iconInactive: Icons.home_outlined,
-                        label: _local('nav_home'),
-                        isLight: isLight,
-                      ),
-                      _buildBottomNavItem(
-                        index: 1,
-                        iconActive: Icons.play_circle_filled_rounded,
-                        iconInactive: Icons.play_circle_outline_rounded,
-                        label: _local('nav_videos'),
-                        isLight: isLight,
-                      ),
-                      _buildBottomNavItem(
-                        index: 2,
-                        iconActive: Icons.menu_book_rounded,
-                        iconInactive: Icons.menu_book_outlined,
-                        label: _local('nav_library'),
-                        isLight: isLight,
-                      ),
-                      _buildBottomNavItem(
-                        index: 3,
-                        iconActive: Icons.offline_bolt_rounded,
-                        iconInactive: Icons.offline_bolt_outlined,
-                        label: _local('nav_offline'),
-                        isLight: isLight,
-                      ),
-                      _buildBottomNavItem(
-                        index: 4,
-                        iconActive: Icons.person_rounded,
-                        iconInactive: Icons.person_outline_rounded,
-                        label: _local('nav_account'),
-                        isLight: isLight,
-                      ),
-                    ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 24.0, sigmaY: 24.0),
+                child: SizedBox(
+                  height: 66.0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 3.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildBottomNavItem(
+                          index: 0,
+                          iconActive: Icons.home_rounded,
+                          iconInactive: Icons.home_outlined,
+                          label: _local('nav_home'),
+                          isLight: isLight,
+                        ),
+                        _buildBottomNavItem(
+                          index: 1,
+                          iconActive: Icons.play_circle_filled_rounded,
+                          iconInactive: Icons.play_circle_outline_rounded,
+                          label: _local('nav_videos'),
+                          isLight: isLight,
+                        ),
+                        _buildBottomNavItem(
+                          index: 2,
+                          iconActive: Icons.menu_book_rounded,
+                          iconInactive: Icons.menu_book_outlined,
+                          label: _local('nav_library'),
+                          isLight: isLight,
+                        ),
+                        _buildBottomNavItem(
+                          index: 3,
+                          iconActive: Icons.offline_bolt_rounded,
+                          iconInactive: Icons.offline_bolt_outlined,
+                          label: _local('nav_offline'),
+                          isLight: isLight,
+                        ),
+                        _buildBottomNavItem(
+                          index: 4,
+                          iconActive: Icons.person_rounded,
+                          iconInactive: Icons.person_outline_rounded,
+                          label: _local('nav_account'),
+                          isLight: isLight,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

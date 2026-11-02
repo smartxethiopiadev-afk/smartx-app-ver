@@ -241,7 +241,7 @@ class DownloadService {
     }
 
     if (validPdfUrl.isEmpty) {
-      validPdfUrl = 'https://smartlearn.et/curriculum/grade_$grade/${subject.toLowerCase()}_u$unit.pdf';
+      validPdfUrl = 'https://ethioconcept.et/curriculum/grade_$grade/${subject.toLowerCase()}_u$unit.pdf';
     }
 
     _updateTask(DownloadTaskState(

@@ -1323,6 +1323,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                                   grade: sub.grade,
                                   packageType: sub.packageType,
                                 );
+                                if (!mounted) return;
                                 if (ok) {
                                   _loadPayments();
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -1358,7 +1359,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   ],
                 ),
               );
-            }).toList(),
+            }),
         ],
       ),
     );

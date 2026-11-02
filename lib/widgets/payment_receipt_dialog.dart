@@ -764,7 +764,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
         itemCount: _mySubmissions.length,
         itemBuilder: (context, index) {
           final item = _mySubmissions[index];
-          final isPending = item.status == 'pending';
           final isApproved = item.status == 'approved';
           final isRejected = item.status == 'rejected';
 

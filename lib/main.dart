@@ -47,7 +47,7 @@ void main() {
     }
 
     // 5. Launch Flutter application UI immediately
-    runApp(SmartLearnEthiopianApp(prefs: prefs));
+    runApp(EthioConceptCenterApp(prefs: prefs));
 
     // 6. Non-blocking background initialization of secondary services
     _initServicesBackground();
@@ -309,15 +309,17 @@ class AppStateProvider extends InheritedWidget {
   }
 }
 
-class SmartLearnEthiopianApp extends StatefulWidget {
+typedef SmartLearnEthiopianApp = EthioConceptCenterApp;
+
+class EthioConceptCenterApp extends StatefulWidget {
   final SharedPreferences? prefs;
-  const SmartLearnEthiopianApp({super.key, this.prefs});
+  const EthioConceptCenterApp({super.key, this.prefs});
 
   @override
-  State<SmartLearnEthiopianApp> createState() => _SmartLearnEthiopianAppState();
+  State<EthioConceptCenterApp> createState() => _EthioConceptCenterAppState();
 }
 
-class _SmartLearnEthiopianAppState extends State<SmartLearnEthiopianApp> {
+class _EthioConceptCenterAppState extends State<EthioConceptCenterApp> {
   late bool _isDarkMode;
   late String _languageCode; // 'en' or 'am' (Amharic)
 

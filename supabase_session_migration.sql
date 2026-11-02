@@ -1,5 +1,5 @@
 -- =========================================================================
--- Smart Learn Ethiopian - Complete Session Token (UUID) Database Migration
+-- Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) - Complete Session Token (UUID) Database Migration
 -- =========================================================================
 -- ይህ ስክሪፕት በ 'students' table ላይ ያለውን የቆየውን 'device_id' column 
 -- ሙሉ በሙሉ በ 'session_token' (UUID) ይቀይራል፤ እንዲሁም 'last_login_at' 
