@@ -133,17 +133,29 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   void _openUnitPlaylist(int grade, String subject, String title) {
     Color subjectColor = const Color(0xFF2563EB);
     final sub = subject.toLowerCase();
-    if (sub.contains('math')) subjectColor = const Color(0xFF2563EB);
-    else if (sub.contains('phys')) subjectColor = const Color(0xFF7C3AED);
-    else if (sub.contains('chem')) subjectColor = const Color(0xFFEA580C);
-    else if (sub.contains('bio')) subjectColor = const Color(0xFF16A34A);
-    else if (sub.contains('eng')) subjectColor = const Color(0xFFDC2626);
-    else if (sub.contains('civ')) subjectColor = const Color(0xFF0D9488);
-    else if (sub.contains('geo')) subjectColor = const Color(0xFF059669);
-    else if (sub.contains('hist')) subjectColor = const Color(0xFFD97706);
-    else if (sub.contains('econ')) subjectColor = const Color(0xFF0F766E);
-    else if (sub.contains('ict') || sub.contains('tech')) subjectColor = const Color(0xFF4F46E5);
-    else if (sub.contains('agr')) subjectColor = const Color(0xFF15803D);
+    if (sub.contains('math')) {
+      subjectColor = const Color(0xFF2563EB);
+    } else if (sub.contains('phys')) {
+      subjectColor = const Color(0xFF7C3AED);
+    } else if (sub.contains('chem')) {
+      subjectColor = const Color(0xFFEA580C);
+    } else if (sub.contains('bio')) {
+      subjectColor = const Color(0xFF16A34A);
+    } else if (sub.contains('eng')) {
+      subjectColor = const Color(0xFFDC2626);
+    } else if (sub.contains('civ')) {
+      subjectColor = const Color(0xFF0D9488);
+    } else if (sub.contains('geo')) {
+      subjectColor = const Color(0xFF059669);
+    } else if (sub.contains('hist')) {
+      subjectColor = const Color(0xFFD97706);
+    } else if (sub.contains('econ')) {
+      subjectColor = const Color(0xFF0F766E);
+    } else if (sub.contains('ict') || sub.contains('tech')) {
+      subjectColor = const Color(0xFF4F46E5);
+    } else if (sub.contains('agr')) {
+      subjectColor = const Color(0xFF15803D);
+    }
 
     Navigator.of(context).push(
       MaterialPageRoute(
