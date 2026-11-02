@@ -46,6 +46,9 @@ import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
 import '../widgets/academic_downloads_analytics_widget.dart';
+import 'unit_video_playlist_screen.dart';
+import '../services/payment_receipt_service.dart';
+import '../widgets/payment_receipt_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -121,6 +124,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late TextEditingController _phoneController;
   late TextEditingController _homeSearchController;
   String _homeSearchQuery = '';
+
+  List<PaymentSubmissionModel> _paymentSubmissions = [];
+  bool _isLoadingSubmissions = false;
+
+  Future<void> _loadPaymentSubmissions() async {
+    if (!mounted) return;
+    setState(() => _isLoadingSubmissions = true);
+    try {
+      final list = await PaymentReceiptService.getStudentSubmissions(
+        filterPhone: _userPhoneNumber,
+      );
+      if (mounted) {
+        setState(() {
+          _paymentSubmissions = list;
+          _isLoadingSubmissions = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingSubmissions = false);
+    }
+  }
 
   int _selectedGradeForLibraryTab = 9;
   List<VideoModel> _homeFeaturedVideos = [];
@@ -318,6 +342,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       debugPrint('Current user: $savedUid, deviceId: $_deviceId, loggedIn: $_isLoggedIn, defaultGrade: $_selectedGradeForLibraryTab');
     });
     _loadHomeVideos();
+    _loadPaymentSubmissions();
   }
 
   Future<void> _loadHomeVideos() async {

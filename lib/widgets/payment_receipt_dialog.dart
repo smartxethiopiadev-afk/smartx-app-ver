@@ -116,11 +116,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog> {
   Future<void> _submitReceipt() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (_txRefController.text.trim().isEmpty && _selectedImageBytes == null) {
+    if (_selectedImageBytes == null) {
       setState(() {
         _errorMessage = widget.languageCode == 'am'
-            ? 'እባክዎ የግብይት ቁጥር (Transaction Ref) ወይም የስክሪንሾት ፎቶ ያያይዙ'
-            : 'Please enter transaction reference or attach a screenshot image';
+            ? 'እባክዎ የክፍያ ስክሪንሾት ፎቶ ይጫኑ (Upload screenshot)'
+            : 'Please upload a payment screenshot image';
       });
       return;
     }
@@ -132,17 +132,15 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog> {
 
     final phone = _phoneController.text.trim();
     final name = _nameController.text.trim();
-    final txRef = _txRefController.text.trim().toUpperCase();
-    final amount = double.tryParse(_amountController.text.trim()) ?? 350.0;
 
     final success = await PaymentReceiptService.submitPaymentReceipt(
       userPhone: phone,
-      studentName: name.isNotEmpty ? name : 'Student',
+      studentName: name.isNotEmpty ? name : 'Student ($phone)',
       grade: _selectedGrade,
       packageType: _selectedPackage,
       paymentMethod: _paymentMethod,
-      transactionRef: txRef.isNotEmpty ? txRef : 'TXN_${DateTime.now().millisecondsSinceEpoch}',
-      amountPaid: amount,
+      transactionRef: 'SCREENSHOT_${DateTime.now().millisecondsSinceEpoch}',
+      amountPaid: 350.0,
       imageBytes: _selectedImageBytes,
       fileExtension: _selectedFileName?.split('.').last ?? 'jpg',
     );
@@ -539,83 +537,28 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog> {
 
                 const SizedBox(height: 14),
 
-                // 3. Transaction Reference Code
+                // 2. Student Phone Number (Required)
                 Text(
-                  isAm ? '3. የግብይት ቁጥር / Transaction Reference' : '3. Transaction Reference',
+                  isAm ? '2. የስልክ ቁጥር / Phone Number' : '2. Phone Number',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
                 ),
                 const SizedBox(height: 6),
                 TextFormField(
-                  controller: _txRefController,
-                  textCapitalization: TextCapitalization.characters,
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
                   style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
+                  validator: (val) => val == null || val.trim().length < 9
+                      ? (isAm ? 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ' : 'Please enter valid phone number')
+                      : null,
                   decoration: InputDecoration(
-                    hintText: 'ለምሳሌ፡ FT24098... ወይም TXN109...',
-                    hintStyle: TextStyle(color: subColor.withValues(alpha: 0.6), fontSize: 11.5),
+                    hintText: 'ለምሳሌ፡ 0911223344 ወይም 09...',
+                    hintStyle: TextStyle(color: subColor.withValues(alpha: 0.6), fontSize: 12),
                     filled: true,
                     fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderColor)),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    prefixIcon: const Icon(Icons.confirmation_number_rounded, size: 18, color: Color(0xFF1E60D5)),
+                    prefixIcon: const Icon(Icons.phone_android_rounded, size: 20, color: Color(0xFF1E60D5)),
                   ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // 4. Student Phone & Name
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(isAm ? 'የተማሪ ስልክ ቁጥር' : 'Phone Number', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
-                          const SizedBox(height: 6),
-                          TextFormField(
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            style: TextStyle(color: textColor, fontSize: 12.5),
-                            validator: (val) => val == null || val.trim().length < 9 ? (isAm ? 'ስልክ ያስገቡ' : 'Required') : null,
-                            decoration: InputDecoration(
-                              hintText: '09...',
-                              filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderColor)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(isAm ? 'ክፍል (Grade)' : 'Grade', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: textColor)),
-                          const SizedBox(height: 6),
-                          DropdownButtonFormField<int>(
-                            initialValue: _selectedGrade,
-                            dropdownColor: bgColor,
-                            style: TextStyle(color: textColor, fontSize: 12.5, fontWeight: FontWeight.w700),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderColor)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 9, child: Text('Grade 9')),
-                              DropdownMenuItem(value: 10, child: Text('Grade 10')),
-                              DropdownMenuItem(value: 11, child: Text('Grade 11')),
-                              DropdownMenuItem(value: 12, child: Text('Grade 12')),
-                            ],
-                            onChanged: (val) => setState(() => _selectedGrade = val ?? 9),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
 
                 const SizedBox(height: 20),

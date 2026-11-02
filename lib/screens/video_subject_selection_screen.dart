@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import 'video_unit_selection_screen.dart';
+import 'unit_video_playlist_screen.dart';
 
 class VideoSubjectSelectionScreen extends StatefulWidget {
   final int grade;
@@ -171,10 +172,12 @@ class _VideoSubjectSelectionScreenState
   void _openSubjectVideos(String subjectId, String displayTitle, Color subjectColor) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VideoUnitSelectionScreen(
+        builder: (_) => UnitVideoPlaylistScreen(
           grade: widget.grade,
           subject: subjectId,
           subjectColor: subjectColor,
+          unitNumber: 1,
+          unitTitle: 'Unit 1: $displayTitle',
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
         ),
@@ -185,10 +188,12 @@ class _VideoSubjectSelectionScreenState
   void _openSubjectUnits(String subjectId, Color subjectColor) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VideoUnitSelectionScreen(
+        builder: (_) => UnitVideoPlaylistScreen(
           grade: widget.grade,
           subject: subjectId,
           subjectColor: subjectColor,
+          unitNumber: 1,
+          unitTitle: 'Unit 1',
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
         ),

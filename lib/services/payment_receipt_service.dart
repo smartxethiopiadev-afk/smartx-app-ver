@@ -95,27 +95,32 @@ class PaymentReceiptService {
     }
   }
 
-  /// Submits the payment screenshot and transaction reference to Supabase
+  /// Submits the payment screenshot and phone number to Supabase
   static Future<bool> submitPaymentReceipt({
     required String userPhone,
-    required String studentName,
-    required int grade,
-    required String packageType,
-    required String paymentMethod,
-    required String transactionRef,
-    required double amountPaid,
+    String studentName = '',
+    int grade = 9,
+    String packageType = 'All Subjects',
+    String paymentMethod = 'telebirr',
+    String transactionRef = '',
+    double amountPaid = 0.0,
     Uint8List? imageBytes,
     String? fileExtension,
   }) async {
     try {
-      final String id = 'pay_${DateTime.now().millisecondsSinceEpoch}_${userPhone.replaceAll(RegExp(r'\D'), '')}';
+      final cleanPhone = userPhone.trim();
+      final effectiveTxRef = transactionRef.trim().isNotEmpty
+          ? transactionRef.trim()
+          : 'TXN-${DateTime.now().millisecondsSinceEpoch}';
+      final effectiveName = studentName.trim().isNotEmpty ? studentName.trim() : 'Student ($cleanPhone)';
+      final String id = 'pay_${DateTime.now().millisecondsSinceEpoch}_${cleanPhone.replaceAll(RegExp(r'\D'), '')}';
       String? uploadedUrl;
 
       // 1. Upload image to Supabase Storage if bytes provided
       if (imageBytes != null && imageBytes.isNotEmpty) {
         try {
           final ext = fileExtension?.replaceAll('.', '') ?? 'jpg';
-          final storagePath = 'receipts/${userPhone}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+          final storagePath = 'receipts/${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}.$ext';
           
           await _supabase.storage.from('payment_receipts').uploadBinary(
                 storagePath,
@@ -134,12 +139,12 @@ class PaymentReceiptService {
 
       final submission = PaymentSubmissionModel(
         id: id,
-        userPhone: userPhone,
-        studentName: studentName,
+        userPhone: cleanPhone,
+        studentName: effectiveName,
         grade: grade,
         packageType: packageType,
         paymentMethod: paymentMethod,
-        transactionRef: transactionRef,
+        transactionRef: effectiveTxRef,
         receiptImageUrl: uploadedUrl,
         amountPaid: amountPaid,
         status: 'pending',
@@ -158,6 +163,7 @@ class PaymentReceiptService {
 
       // 3. Cache in local SharedPreferences for instant student history display
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('student_phone', cleanPhone);
       final currentList = prefs.getStringList(_localReceiptsKey) ?? [];
       currentList.insert(0, jsonEncode(submission.toJson()));
       await prefs.setStringList(_localReceiptsKey, currentList);
@@ -170,12 +176,14 @@ class PaymentReceiptService {
   }
 
   /// Retrieves the list of submitted payment receipts for this student
-  static Future<List<PaymentSubmissionModel>> getStudentSubmissions() async {
+  static Future<List<PaymentSubmissionModel>> getStudentSubmissions({String? filterPhone}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('student_phone') ??
-          prefs.getString('registered_phone') ??
-          '';
+      final phone = (filterPhone != null && filterPhone.trim().isNotEmpty)
+          ? filterPhone.trim()
+          : (prefs.getString('student_phone') ??
+              prefs.getString('registered_phone') ??
+              '');
 
       // 1. Read local cached records first
       final raw = prefs.getStringList(_localReceiptsKey) ?? [];

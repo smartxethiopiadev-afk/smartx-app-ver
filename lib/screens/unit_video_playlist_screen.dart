@@ -7,6 +7,7 @@ import '../services/subscription_service.dart';
 import '../services/video_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../data/curriculum_units.dart';
 import 'video_lesson_screen.dart';
 
 /// Pixel-perfect Unit Video Playlist screen matching IMG_20261018_052237_139.jpg
@@ -48,6 +49,10 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   bool _isLoading = true;
   bool _isUnlocked = false;
   List<VideoModel> _videos = [];
+  late int _selectedUnit;
+  late String _currentUnitTitle;
+  late String _currentUnitDesc;
+  List<Map<String, dynamic>> _curriculumUnits = [];
 
   // Download state tracking
   final Map<String, double> _downloadProgress = {};
@@ -57,12 +62,28 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedUnit = widget.unitNumber > 0 ? widget.unitNumber : 1;
+    _currentUnitTitle = widget.unitTitle;
+    _currentUnitDesc = widget.unitDesc;
+    _loadCurriculumUnits();
+
     SubscriptionService.addListener(_onSubscriptionChanged);
     DownloadService.tasksNotifier.addListener(_onDownloadTaskUpdate);
     OfflineManager.addListener(_onOfflineChanged);
 
     _checkAccess();
     _loadUnitVideos();
+  }
+
+  void _loadCurriculumUnits() {
+    try {
+      _curriculumUnits = CurriculumUnits.getUnits(
+        subjectId: widget.subject,
+        grade: widget.grade,
+      );
+    } catch (_) {
+      _curriculumUnits = [];
+    }
   }
 
   @override
@@ -107,14 +128,14 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   }
 
   Future<void> _checkAccess() async {
-    final bool isUnitFree = widget.unitNumber <= 1;
+    final bool isUnitFree = _selectedUnit <= 1;
     final bool hasGradePass = await SubscriptionService.isGradeUnlocked(
       widget.grade,
       subject: widget.subject,
     );
     final bool unitAccess = SubscriptionService.isVideoUnitAccessibleSync(
       widget.grade,
-      widget.unitNumber,
+      _selectedUnit,
       subject: widget.subject,
     );
     if (mounted) {
@@ -123,13 +144,18 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   }
 
   Future<void> _loadUnitVideos() async {
+    setState(() => _isLoading = true);
+
     if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
-      _videos = widget.initialVideos!
-          .where((v) => v.unitNumber == widget.unitNumber)
+      final filtered = widget.initialVideos!
+          .where((v) => v.unitNumber == _selectedUnit)
           .toList();
-      _videos.sort((a, b) => a.partNumber.compareTo(b.partNumber));
-      if (_videos.isNotEmpty) {
-        setState(() => _isLoading = false);
+      filtered.sort((a, b) => a.partNumber.compareTo(b.partNumber));
+      if (filtered.isNotEmpty) {
+        setState(() {
+          _videos = filtered;
+          _isLoading = false;
+        });
       }
     }
 
@@ -139,7 +165,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
         widget.grade,
         widget.subject,
       );
-      final unitCached = cached.where((v) => v.unitNumber == widget.unitNumber).toList();
+      final unitCached = cached.where((v) => v.unitNumber == _selectedUnit).toList();
       if (unitCached.isNotEmpty && mounted) {
         unitCached.sort((a, b) => a.partNumber.compareTo(b.partNumber));
         setState(() {
@@ -155,7 +181,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
         grade: widget.grade,
         subject: widget.subject,
       );
-      final unitList = fetched.where((v) => v.unitNumber == widget.unitNumber).toList();
+      final unitList = fetched.where((v) => v.unitNumber == _selectedUnit).toList();
       unitList.sort((a, b) => a.partNumber.compareTo(b.partNumber));
 
       if (mounted) {
@@ -184,16 +210,17 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     }
 
     await _syncDownloadedIds();
+    await _checkAccess();
   }
 
   List<VideoModel> _generateStandardUnitParts() {
     return List.generate(5, (index) {
       final part = index + 1;
       return VideoModel(
-        id: 'curriculum_${widget.grade}_${widget.subject}_u${widget.unitNumber}_p$part',
+        id: 'curriculum_${widget.grade}_${widget.subject}_u${_selectedUnit}_p$part',
         grade: widget.grade,
         subject: widget.subject,
-        unitNumber: widget.unitNumber,
+        unitNumber: _selectedUnit,
         partNumber: part,
         title: 'Lesson $part: ${widget.subject} Concept Breakdown',
         description: 'Comprehensive lecture, exercise walk-through and syllabus summary.',
@@ -209,9 +236,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
         context,
         grade: widget.grade,
         subject: widget.subject,
-        unitNumber: widget.unitNumber,
+        unitNumber: _selectedUnit,
         video: video,
-        customTitle: 'Grade ${widget.grade} ${widget.subject} - Unit ${widget.unitNumber}',
+        customTitle: 'Grade ${widget.grade} ${widget.subject} - Unit $_selectedUnit',
         customSubtitle: widget.languageCode == 'am'
             ? 'ይህ የቪዲዮ ትምህርት የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
             : 'This video lesson is locked. Select one of the options below to unlock and continue:',
@@ -307,7 +334,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
               ),
             ),
             Text(
-              'Unit ${widget.unitNumber}: ${widget.unitTitle}',
+              'Unit $_selectedUnit: $_currentUnitTitle',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
@@ -338,6 +365,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 children: [
+                  // Unit Quick Selector Chips (Horizontal scrollable bar)
+                  _buildUnitSelectorBar(isAm, isLight, textColor, subColor, cardBg, borderColor),
+
                   // 1. HERO UNIT OVERVIEW CARD (Matching IMG_20261018_052237_139.jpg)
                   _buildHeroUnitCard(isAm, isLight),
 
@@ -477,7 +507,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
 
           // Unit Title
           Text(
-            'Unit ${widget.unitNumber}: ${widget.unitTitle}',
+            'Unit $_selectedUnit: $_currentUnitTitle',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 20,
               fontWeight: FontWeight.w900,
@@ -490,8 +520,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
 
           // Subtitle / Description
           Text(
-            widget.unitDesc.isNotEmpty
-                ? widget.unitDesc
+            _currentUnitDesc.isNotEmpty
+                ? _currentUnitDesc
                 : (isAm
                     ? 'በቪዲዮ ማብራሪያ፣ ማጠቃለያ እና የፈተና ጥያቄዎች የተደራጀ የተሟላ ትምህርት'
                     : 'Structured curriculum concepts, exercise walk-throughs, and problem solving.'),
@@ -515,6 +545,97 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Unit Quick Selector Chips (Horizontal scrollable bar)
+  Widget _buildUnitSelectorBar(
+    bool isAm,
+    bool isLight,
+    Color textColor,
+    Color subColor,
+    Color cardBg,
+    Color borderColor,
+  ) {
+    final int count = _curriculumUnits.isNotEmpty ? _curriculumUnits.length : 8;
+    return Container(
+      height: 42,
+      margin: const EdgeInsets.only(bottom: 14),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: count,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final uNum = index + 1;
+          final isSelected = uNum == _selectedUnit;
+          String chipLabel = 'Unit $uNum';
+          if (_curriculumUnits.isNotEmpty && index < _curriculumUnits.length) {
+            final uData = _curriculumUnits[index];
+            final titleStr = isAm
+                ? (uData['amUnit'] ?? uData['enUnit'] ?? 'ክፍል $uNum')
+                : (uData['enUnit'] ?? 'Unit $uNum');
+            chipLabel = titleStr.toString().split(':').first;
+          }
+          return InkWell(
+            onTap: () {
+              if (_selectedUnit == uNum) return;
+              setState(() {
+                _selectedUnit = uNum;
+                if (_curriculumUnits.isNotEmpty && index < _curriculumUnits.length) {
+                  final u = _curriculumUnits[index];
+                  _currentUnitTitle = isAm
+                      ? (u['amUnit'] ?? u['enUnit'] ?? 'Unit $uNum')
+                      : (u['enUnit'] ?? 'Unit $uNum');
+                  _currentUnitDesc = isAm
+                      ? (u['amDesc'] ?? u['enDesc'] ?? '')
+                      : (u['enDesc'] ?? '');
+                } else {
+                  _currentUnitTitle = 'Unit $uNum';
+                  _currentUnitDesc = '';
+                }
+              });
+              _loadUnitVideos();
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? widget.subjectColor
+                    : (isLight ? Colors.white : const Color(0xFF1E293B)),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isSelected ? widget.subjectColor : borderColor,
+                  width: 1.2,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: widget.subjectColor.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Center(
+                child: Text(
+                  chipLabel,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                    color: isSelected
+                        ? Colors.white
+                        : (isLight ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
