@@ -122,13 +122,35 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          isAm ? 'የትምህርት እድገት እና ብቃት (Progress)' : 'Student Learning Progress',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w900,
-            color: textColor,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isAm ? 'የትምህርት እድገት እና ብቃት' : 'Student Learning Progress',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w900,
+                color: textColor,
+              ),
+            ),
+            Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF10B981),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  isAm ? 'ዳታቤዝ ተገናኝቷል • Live Sync' : 'Database Connected • Live Sync',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: subColor),
+                ),
+              ],
+            ),
+          ],
         ),
         actions: [
           IconButton(

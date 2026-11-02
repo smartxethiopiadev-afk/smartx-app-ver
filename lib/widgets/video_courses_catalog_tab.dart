@@ -10,6 +10,7 @@ import '../services/offline_manager.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/video_subject_selection_screen.dart';
+import '../screens/unit_video_playlist_screen.dart';
 
 class VideoCoursesCatalogTab extends StatefulWidget {
   final bool isLight;
@@ -28,9 +29,9 @@ class VideoCoursesCatalogTab extends StatefulWidget {
 }
 
 class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
-  // Database-driven state
+  // Database-driven state: 0 = all grades (9, 10, 11, 12) downwards by default!
   bool _isLoading = true;
-  int _selectedGrade = 9;
+  int _selectedGrade = 0;
   List<VideoModel> _tutorialVideos = [];
   Map<int, List<VideoModel>> _gradeVideos = {9: [], 10: [], 11: [], 12: []};
   final Set<String> _downloadingIds = {};
@@ -122,6 +123,36 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       MaterialPageRoute(
         builder: (_) => VideoSubjectSelectionScreen(
           grade: grade,
+          isDarkMode: !widget.isLight,
+          languageCode: widget.languageCode,
+        ),
+      ),
+    );
+  }
+
+  void _openUnitPlaylist(int grade, String subject, String title) {
+    Color subjectColor = const Color(0xFF2563EB);
+    final sub = subject.toLowerCase();
+    if (sub.contains('math')) subjectColor = const Color(0xFF2563EB);
+    else if (sub.contains('phys')) subjectColor = const Color(0xFF7C3AED);
+    else if (sub.contains('chem')) subjectColor = const Color(0xFFEA580C);
+    else if (sub.contains('bio')) subjectColor = const Color(0xFF16A34A);
+    else if (sub.contains('eng')) subjectColor = const Color(0xFFDC2626);
+    else if (sub.contains('civ')) subjectColor = const Color(0xFF0D9488);
+    else if (sub.contains('geo')) subjectColor = const Color(0xFF059669);
+    else if (sub.contains('hist')) subjectColor = const Color(0xFFD97706);
+    else if (sub.contains('econ')) subjectColor = const Color(0xFF0F766E);
+    else if (sub.contains('ict') || sub.contains('tech')) subjectColor = const Color(0xFF4F46E5);
+    else if (sub.contains('agr')) subjectColor = const Color(0xFF15803D);
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UnitVideoPlaylistScreen(
+          grade: grade,
+          subject: subject,
+          subjectColor: subjectColor,
+          unitNumber: 1,
+          unitTitle: 'Unit 1: $subject',
           isDarkMode: !widget.isLight,
           languageCode: widget.languageCode,
         ),
@@ -445,55 +476,110 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     final dbList = _gradeVideos[grade] ?? [];
     final items = dbList.isNotEmpty ? dbList : _buildStandardGradeSubjects(grade);
 
+    Color gradeColor = const Color(0xFF2563EB);
+    String gradeDesc = isAmharic
+        ? 'የ 9ኛ ክፍል መሠረታዊ የሳይንስና የቋንቋ ኮርሶች'
+        : 'Grade 9 Foundation Science & Languages';
+
+    if (grade == 9) {
+      gradeColor = const Color(0xFF2563EB);
+      gradeDesc = isAmharic ? 'የ 9ኛ ክፍል መሠረታዊ የሳይንስና የቋንቋ ኮርሶች' : 'Grade 9 Foundation Science & Languages';
+    } else if (grade == 10) {
+      gradeColor = const Color(0xFF4F46E5);
+      gradeDesc = isAmharic ? 'የ 10ኛ ክፍል የብሔራዊ ፈተና እና የዥረት መምረጫ ዝግጅት' : 'Grade 10 Matric & Stream Selection Prep';
+    } else if (grade == 11) {
+      gradeColor = const Color(0xFF0D9488);
+      gradeDesc = isAmharic ? 'የ 11ኛ ክፍል የተፈጥሮና ማህበራዊ ሳይንስ ጥልቅ ትምህርቶች' : 'Grade 11 Natural & Social Sciences Advanced';
+    } else if (grade == 12) {
+      gradeColor = const Color(0xFFD97706);
+      gradeDesc = isAmharic ? 'የ 12ኛ ክፍል ዩኒቨርሲቲ መግቢያ ፈተና (Entrance Exam) ስልጠና' : 'Grade 12 National University Entrance Masterclass';
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Section Header Card with Grade Badge
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
-                        borderRadius: BorderRadius.circular(2),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: gradeColor.withValues(alpha: widget.isLight ? 0.12 : 0.22),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: gradeColor.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          'Grade $grade',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: gradeColor,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isAmharic ? '$gradeኛ ክፍል ኮርሶች (Grade $grade)' : 'Grade $grade Curriculum',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: textColor,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAmharic ? 'የ $gradeኛ ክፍል የቪዲዮ ትምህርቶች' : 'Grade $grade Video Lessons',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: textColor,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              gradeDesc,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: subColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 InkWell(
                   onTap: () => _navigateToGrade(grade),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: gradeColor.withValues(alpha: widget.isLight ? 0.08 : 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           isAmharic ? 'ሙሉ እይ' : 'Explore',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF2563EB),
+                            color: gradeColor,
                           ),
                         ),
                         const SizedBox(width: 3),
-                        const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF2563EB)),
+                        Icon(Icons.arrow_forward_ios_rounded, size: 10, color: gradeColor),
                       ],
                     ),
                   ),
@@ -666,7 +752,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
                 );
               } else {
-                widget.onOpenCourse(video.grade, video.subject, video.title);
+                _openUnitPlaylist(video.grade, video.subject, video.title);
               }
             },
             child: AspectRatio(
@@ -822,7 +908,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                             initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
                           );
                         } else {
-                          widget.onOpenCourse(video.grade, video.subject, video.title);
+                          _openUnitPlaylist(video.grade, video.subject, video.title);
                         }
                       },
                       borderRadius: BorderRadius.circular(8),
@@ -851,7 +937,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
                         );
                       } else {
-                        widget.onOpenCourse(video.grade, video.subject, video.title);
+                        _openUnitPlaylist(video.grade, video.subject, video.title);
                       }
                     },
                     borderRadius: BorderRadius.circular(8),

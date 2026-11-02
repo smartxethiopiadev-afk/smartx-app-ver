@@ -12,6 +12,10 @@ import 'splash_screen.dart';
 import 'unit_selection_screen.dart';
 import 'video_subject_selection_screen.dart';
 import 'video_unit_selection_screen.dart';
+import 'unit_video_playlist_screen.dart';
+import '../widgets/account_payment_status_card.dart';
+import '../widgets/payment_receipt_dialog.dart';
+import '../services/payment_receipt_service.dart';
 import 'video_lesson_screen.dart';
 import '../services/offline_manager.dart';
 import '../services/download_service.dart';
@@ -46,6 +50,7 @@ import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
 import '../widgets/academic_downloads_analytics_widget.dart';
+import '../widgets/student_progress_overview_card.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -2231,10 +2236,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void _openSubjectUnits(String subjectId, Color subjectColor, int grade) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VideoUnitSelectionScreen(
+        builder: (_) => UnitVideoPlaylistScreen(
           grade: grade,
           subject: subjectId,
           subjectColor: subjectColor,
+          unitNumber: 1,
+          unitTitle: 'Unit 1: $subjectId',
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
         ),
@@ -2390,10 +2397,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => VideoUnitSelectionScreen(
+                      builder: (_) => UnitVideoPlaylistScreen(
                         grade: gradeNum,
                         subject: currentSubject,
                         subjectColor: primaryColor,
+                        unitNumber: 1,
+                        unitTitle: 'Unit 1: $currentSubject',
                         isDarkMode: !isLight,
                         languageCode: widget.languageCode,
                       ),
@@ -2573,10 +2582,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => VideoUnitSelectionScreen(
+                  builder: (_) => UnitVideoPlaylistScreen(
                     grade: gradeNum,
                     subject: currentSubject,
                     subjectColor: primaryColor,
+                    unitNumber: 1,
+                    unitTitle: 'Unit 1: $currentSubject',
                     isDarkMode: !isLight,
                     languageCode: widget.languageCode,
                   ),
@@ -3851,10 +3862,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => VideoUnitSelectionScreen(
+          builder: (_) => UnitVideoPlaylistScreen(
             grade: grade,
             subject: subject,
             subjectColor: accentColor,
+            unitNumber: 1,
+            unitTitle: 'Unit 1: $subject',
             isDarkMode: widget.isDarkMode,
             languageCode: widget.languageCode,
           ),
@@ -7263,6 +7276,34 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                 ],
               ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ----------------------------------------------------
+            // 0. Dedicated Payment Receipt & "My Status" Dashboard Card
+            // ----------------------------------------------------
+            AccountPaymentStatusCard(
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+              studentPhone: _userPhoneNumber,
+              defaultGrade: _selectedGradeForLibraryTab,
+              onStatusChanged: () async {
+                await _loadProfileData();
+                if (mounted) setState(() {});
+              },
+            ),
+
+            const SizedBox(height: 18),
+
+            // ----------------------------------------------------
+            // 0.5. Prominent Student Progressive & Report Showcase Hub
+            // ----------------------------------------------------
+            StudentProgressOverviewCard(
+              key: ValueKey('progress_overview_${_selectedGradeForLibraryTab}_$_userPhoneNumber'),
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+              currentGrade: _selectedGradeForLibraryTab,
             ),
 
             const SizedBox(height: 18),
