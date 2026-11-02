@@ -165,7 +165,6 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             : 'Your feedback was submitted successfully (${item.id}). We appreciate your contribution to making the app better!',
       );
       _loadHistory();
-    _loadPayments();
     }
   }
 
@@ -209,7 +208,6 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         ticketId: item.id,
       );
       _loadHistory();
-    _loadPayments();
     }
   }
 
