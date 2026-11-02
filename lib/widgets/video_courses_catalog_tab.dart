@@ -305,9 +305,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// 1. Grade Switcher Bar: [Grade 9] [Grade 10] [Grade 11] [Grade 12]
+  /// 1. Grade Switcher Bar: [All Grades] [Grade 9] [Grade 10] [Grade 11] [Grade 12]
   Widget _buildGradeSwitcher(Color textColor, Color subColor, bool isAmharic) {
-    final grades = [9, 10, 11, 12];
+    // 0 represents 'All Grades' downward list
+    final grades = [0, 9, 10, 11, 12];
     final bool isLight = widget.isLight;
 
     return Padding(
@@ -319,7 +320,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                isAmharic ? 'የትምህርት ክፍሎች (Select Grade)' : 'Curriculum by Grade',
+                isAmharic ? 'የትምህርት ክፍሎች (Grade List)' : 'Curriculum Grades',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 16.5,
                   fontWeight: FontWeight.w900,
@@ -328,7 +329,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 ),
               ),
               InkWell(
-                onTap: () => _navigateToGrade(_selectedGrade),
+                onTap: () {
+                  setState(() => _selectedGrade = 0); // View all grades downward
+                },
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -336,7 +339,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        isAmharic ? 'ሁሉንም እይ' : 'See All',
+                        isAmharic ? 'ሁሉንም ወደታች እይ' : 'All Downwards',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
@@ -344,7 +347,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         ),
                       ),
                       const SizedBox(width: 3),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF2563EB)),
+                      const Icon(Icons.arrow_downward_rounded, size: 13, color: Color(0xFF2563EB)),
                     ],
                   ),
                 ),
@@ -358,6 +361,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             child: Row(
               children: grades.map((g) {
                 final bool isSelected = _selectedGrade == g;
+                final label = g == 0
+                    ? (isAmharic ? '📚 ሁሉም ክፍሎች' : '📚 All Grades')
+                    : (isAmharic ? '$gኛ ክፍል' : 'Grade $g');
+
                 return Padding(
                   padding: const EdgeInsets.only(right: 8.0),
                   child: InkWell(
@@ -367,7 +374,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     borderRadius: BorderRadius.circular(20),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? const Color(0xFF2563EB)
@@ -393,13 +400,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.school_rounded,
+                            g == 0 ? Icons.layers_rounded : Icons.school_rounded,
                             size: 15,
                             color: isSelected ? Colors.white : const Color(0xFF2563EB),
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            isAmharic ? '$gኛ ክፍል' : 'Grade $g',
+                            label,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 12.5,
                               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -419,61 +426,105 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// 2. Selected Grade Curriculum Subjects (Subject Cards with instant navigation)
+  /// 2. Downward Grade Curriculum List: renders Grades downwards (9, 10, 11, 12)
   Widget _buildSelectedGradeSubjects(Color textColor, Color subColor, bool isAmharic) {
-    final dbList = _gradeVideos[_selectedGrade] ?? [];
-    final items = dbList.isNotEmpty ? dbList : _buildStandardGradeSubjects(_selectedGrade);
+    if (_selectedGrade == 0) {
+      // Downward Grade List for all 4 grades
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [9, 10, 11, 12].map((g) {
+          return _buildSingleGradeSection(g, textColor, subColor, isAmharic);
+        }).toList(),
+      );
+    }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isAmharic ? '$_selectedGradeኛ ክፍል የትምህርት አይነቶች (Subjects)' : 'Grade $_selectedGrade Subjects',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w900,
-                  color: textColor,
-                ),
-              ),
-            ],
-          ),
-        ),
+    return _buildSingleGradeSection(_selectedGrade, textColor, subColor, isAmharic);
+  }
 
-        // Horizontal List of Subject Cards
-        SizedBox(
-          height: 195,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final video = items[index];
-              return _buildCourseCard(
-                video: video,
-                isTutorial: false,
-                textColor: textColor,
-                subColor: subColor,
-                isAmharic: isAmharic,
-              );
-            },
+  Widget _buildSingleGradeSection(int grade, Color textColor, Color subColor, bool isAmharic) {
+    final dbList = _gradeVideos[grade] ?? [];
+    final items = dbList.isNotEmpty ? dbList : _buildStandardGradeSubjects(grade);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      isAmharic ? '$gradeኛ ክፍል ኮርሶች (Grade $grade)' : 'Grade $grade Curriculum',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: textColor,
+                      ),
+                    ),
+                  ],
+                ),
+                InkWell(
+                  onTap: () => _navigateToGrade(grade),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isAmharic ? 'ሙሉ እይ' : 'Explore',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF2563EB),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF2563EB)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+
+          // Horizontal List of Subject Cards for this grade
+          SizedBox(
+            height: 195,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final video = items[index];
+                return _buildCourseCard(
+                  video: video,
+                  isTutorial: false,
+                  textColor: textColor,
+                  subColor: subColor,
+                  isAmharic: isAmharic,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -782,21 +833,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         alignment: Alignment.center,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.play_arrow_rounded, size: 14, color: Colors.white),
-                            const SizedBox(width: 3),
-                            Text(
-                              isAmharic ? 'ይመልከቱ' : 'Watch',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
+                        child: const Icon(Icons.play_arrow_rounded, size: 18, color: Colors.white),
                       ),
                     ),
                   ),

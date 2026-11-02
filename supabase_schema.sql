@@ -584,4 +584,111 @@ DROP POLICY IF EXISTS "Allow public update for payment_submissions" ON public.pa
 CREATE POLICY "Allow public update for payment_submissions"
 ON public.payment_submissions FOR UPDATE USING (true);
 
+-- 12. STORED PROCEDURE: approve_payment_submission (አድሚኑ በአንድ ክሊክ ክፍያ አረጋግጦ ጥቅል የሚከፍትበት)
+CREATE OR REPLACE FUNCTION public.approve_payment_submission(
+    p_submission_id TEXT,
+    p_admin_notes TEXT DEFAULT 'ክፍያዎ ተረጋግጦ ጥቅልዎ በተሳካ ሁኔታ ተከፍቷል!'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_sub RECORD;
+    v_pkg TEXT;
+BEGIN
+    SELECT * INTO v_sub FROM public.payment_submissions WHERE id = p_submission_id;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'የክፍያ መዝገቡ አልተገኘም።');
+    END IF;
+
+    -- Determine package
+    IF lower(v_sub.package_type) LIKE '%vip%' OR lower(v_sub.package_type) LIKE '%all%' THEN
+        v_pkg := 'pkg_all_grades';
+    ELSE
+        v_pkg := 'pkg_grade_' || v_sub.grade;
+    END IF;
+
+    -- Update submission status to 'approved'
+    UPDATE public.payment_submissions
+    SET 
+        status = 'approved',
+        verified_at = timezone('utc'::text, now()),
+        admin_notes = p_admin_notes
+    WHERE id = p_submission_id;
+
+    -- Unlock student package atomically
+    PERFORM public.activate_student_package(
+        p_phone_number := v_sub.user_phone,
+        p_package_id := v_pkg,
+        p_code := 'PAY_' || v_sub.transaction_ref,
+        p_duration_days := 365
+    );
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'message', 'ክፍያው ጸድቋል፤ የተማሪው ጥቅል በዳታቤዝ ተከፍቷል!',
+        'status', 'approved',
+        'unlocked_package', v_pkg
+    );
+END;
+$$;
+
+-- 13. STORED PROCEDURE: reject_payment_submission (ክፍያ ውድቅ ማድረጊያ ከምክንያት ጋር)
+CREATE OR REPLACE FUNCTION public.reject_payment_submission(
+    p_submission_id TEXT,
+    p_reason TEXT DEFAULT 'የትራንዛክሽን ቁጥሩ ወይም ደረሰኙ ትክክል አይደለም። እባክዎ እንደገና ይላኩ።'
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    UPDATE public.payment_submissions
+    SET 
+        status = 'rejected',
+        verified_at = timezone('utc'::text, now()),
+        admin_notes = p_reason
+    WHERE id = p_submission_id;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'message', 'የክፍያ መዝገቡ አልተገኘም።');
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'message', 'ክፍያው ውድቅ ተደርጓል፤ ለተማሪው ማብራሪያ ተልኳል።',
+        'status', 'rejected'
+    );
+END;
+$$;
+
+-- Sample Seed Data for Payment Submissions
+INSERT INTO public.payment_submissions (
+    id, user_phone, student_name, grade, package_type, payment_method,
+    transaction_ref, amount_paid, status, submitted_at, verified_at, admin_notes
+)
+VALUES
+(
+    'pay_1001_demo', '0911223344', 'Abebe Kebede', 12, 'Grade 12 VIP All Subjects',
+    'telebirr', 'TELE_4982194821', 350.00, 'pending',
+    timezone('utc'::text, now()) - interval '30 minutes', NULL, NULL
+),
+(
+    'pay_1002_demo', '0922334455', 'Bethlehem Tadesse', 11, 'All Subjects Complete VIP',
+    'cbe', 'CBE_FT243019842', 499.00, 'approved',
+    timezone('utc'::text, now()) - interval '4 hours',
+    timezone('utc'::text, now()) - interval '3 hours',
+    'ክፍያዎ በንግድ ባንክ ተረጋግጦ ጥቅልዎ ተከፍቷል!'
+),
+(
+    'pay_1003_demo', '0933445566', 'Yohannes Mengistu', 10, 'Grade 10 Video Package',
+    'telebirr', 'TXN-INVALID', 299.00, 'rejected',
+    timezone('utc'::text, now()) - interval '1 day',
+    timezone('utc'::text, now()) - interval '20 hours',
+    'የትራንዛክሽን ቁጥሩ በቴሌብር ሲስተም አልተገኘም። እባክዎ ትክክለኛውን ደረሰኝ ስክሪንሾት እንደገና ይላኩ።'
+)
+ON CONFLICT (id) DO NOTHING;
+
+
 

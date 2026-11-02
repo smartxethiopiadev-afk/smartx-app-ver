@@ -4392,7 +4392,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 Text(
                                   !isUnlocked
                                       ? (isAmharic ? 'የተቆለፈ • ክፈት' : 'Locked • Unlock')
-                                      : (isAmharic ? 'ቪዲዮውን ይመልከቱ' : 'Watch Video'),
+                                      : (isAmharic ? 'ትምህርት ጀምር' : 'Start Lesson'),
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w900,
