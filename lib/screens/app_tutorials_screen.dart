@@ -569,7 +569,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
             children: [
               // 1. PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 7.8,
                 child: (!kIsWeb &&
                         video.localThumbnailPath != null &&
                         video.localThumbnailPath!.isNotEmpty &&
@@ -757,35 +757,27 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                         ),
                         const SizedBox(width: 10),
 
-                        // Prominent "Continue" Button -> opens player page
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _playVideo(video),
-                            icon: const Icon(Icons.play_circle_fill_rounded, size: 17, color: Colors.white),
-                            label: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isAm ? 'ቀጥል (Continue)' : 'Continue',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
+                        // Minimal "Continue" text link -> opens player page
+                        TextButton(
+                          onPressed: () => _playVideo(video),
+                          style: TextButton.styleFrom(
+                            foregroundColor: badgeColor,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isAm ? 'ቀጥል' : 'Continue',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: badgeColor,
                                 ),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.arrow_forward_rounded, size: 13, color: Colors.white),
-                              ],
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: badgeColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
                               ),
-                            ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_forward_rounded, size: 14, color: badgeColor),
+                            ],
                           ),
                         ),
                       ],

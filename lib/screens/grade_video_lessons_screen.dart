@@ -711,7 +711,7 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
           GestureDetector(
             onTap: () => _playVideo(video, unitVideos: unitVideos),
             child: AspectRatio(
-              aspectRatio: 16 / 9,
+              aspectRatio: 16 / 7.8,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -851,27 +851,27 @@ class _GradeVideoLessonsScreenState extends State<GradeVideoLessonsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _playVideo(video, unitVideos: unitVideos),
-                        icon: const Icon(Icons.play_circle_fill_rounded, size: 18),
-                        label: Text(
-                          isAm ? 'ቀጥል (Continue)' : 'Continue',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => _playVideo(video, unitVideos: unitVideos),
+                      style: TextButton.styleFrom(
+                        foregroundColor: gradeThemeColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isAm ? 'ቀጥል' : 'Continue',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: gradeThemeColor,
+                            ),
                           ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: gradeThemeColor,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.arrow_forward_rounded, size: 15, color: gradeThemeColor),
+                        ],
                       ),
                     ),
                   ],

@@ -661,7 +661,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final duration = isInitialized ? ctrl.value.duration : Duration.zero;
 
     return AspectRatio(
-      aspectRatio: 16 / 9,
+      aspectRatio: 16 / 7.8,
       child: Container(
         color: Colors.black,
         child: Stack(
@@ -964,18 +964,26 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 spacing: 10,
                 runSpacing: 8,
                 children: [
-                  ElevatedButton.icon(
+                  TextButton(
                     onPressed: () => _selectAndPlayVideo(v),
-                    icon: const Icon(Icons.play_circle_fill_rounded, size: 18, color: Colors.white),
-                    label: Text(
-                      isAm ? 'ትምህርቱን ጀምር' : 'Play Lesson In-App',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF38BDF8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E60D5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isAm ? 'ቀጥል' : 'Continue',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: Color(0xFF38BDF8),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_forward_rounded, size: 15, color: Color(0xFF38BDF8)),
+                      ],
                     ),
                   ),
                   OutlinedButton.icon(

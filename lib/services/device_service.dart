@@ -129,6 +129,8 @@ class DeviceService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_verifiedBindingKey, sessionToken);
       await prefs.setString('user_phoneNumber', cleanPhone);
+      await prefs.setBool('is_authenticated', true);
+      await prefs.setString('smart_learn_session_token', sessionToken);
 
       return DeviceBindingResult(
         status: DeviceBindingStatus.granted,
@@ -150,6 +152,7 @@ class DeviceService {
   static Future<void> clearLocalBinding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_verifiedBindingKey);
+    await prefs.setBool('is_authenticated', false);
     await SessionService.clearSessionToken();
   }
 }

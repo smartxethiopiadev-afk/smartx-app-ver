@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/student_progress_service.dart';
 import '../screens/student_progress_screen.dart';
-import '../screens/feedback_report_screen.dart';
 
 /// Prominently featured Student Progress & Report Overview Card
 /// Connects to Supabase `student_learning_progress` database,
@@ -499,75 +498,40 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
 
                       const SizedBox(height: 16),
 
-                      // 4. Two Large Action Buttons: Full Progress & Feedback/Report
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => StudentProgressScreen(
-                                      initialGrade: _activeGrade,
-                                      isDarkMode: widget.isDarkMode,
-                                      languageCode: widget.languageCode,
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.analytics_rounded, size: 17, color: Colors.white),
-                              label: Text(
-                                isAm ? 'ሙሉ ማትሪክስ ሪፖርት' : 'Full Progress Matrix',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
+                      // 4. Single Action Button: Full Progress Report
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StudentProgressScreen(
+                                  initialGrade: _activeGrade,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                elevation: 0,
-                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.analytics_rounded, size: 17, color: Colors.white),
+                          label: Text(
+                            isAm ? 'ሙሉ የትምህርት ሪፖርት' : 'Full Progress Report',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => FeedbackReportScreen(
-                                      isDarkMode: widget.isDarkMode,
-                                      languageCode: widget.languageCode,
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.report_problem_rounded, size: 17, color: Color(0xFF059669)),
-                              label: Text(
-                                isAm ? 'ችግር / አስተያየት ሪፖርት' : 'Report / Feedback',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF059669),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFF10B981), width: 1.3),
-                                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                            ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF2563EB),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),

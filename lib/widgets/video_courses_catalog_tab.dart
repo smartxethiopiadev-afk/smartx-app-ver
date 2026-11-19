@@ -602,7 +602,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           // Horizontal List of Subject Cards for this grade
           SizedBox(
-            height: 195,
+            height: 174,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -686,7 +686,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
         // Horizontal List of Tutorial Cards
         SizedBox(
-          height: 200,
+          height: 178,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -768,7 +768,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 9,
+              aspectRatio: 16 / 7.8,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -923,15 +923,28 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           _openUnitPlaylist(video.grade, video.subject, video.title);
                         }
                       },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              isAmharic ? 'ቀጥል' : 'Continue',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF2563EB),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 14,
+                              color: Color(0xFF2563EB),
+                            ),
+                          ],
                         ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.play_arrow_rounded, size: 18, color: Colors.white),
                       ),
                     ),
                   ),
@@ -952,17 +965,27 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         _openUnitPlaylist(video.grade, video.subject, video.title);
                       }
                     },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
-                        size: 15,
-                        color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isAmharic ? 'ቀጥል' : 'Continue',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF2563EB),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 13,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ],
                       ),
                     ),
                   ),

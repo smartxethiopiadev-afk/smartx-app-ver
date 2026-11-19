@@ -268,30 +268,30 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _loadProfileData() async {
     final prefs = await SharedPreferences.getInstance();
     final devId = await DeviceService.getDeviceId();
+    final bool isAuth = await CredentialAuthService.isAuthenticated();
     final cached = await CredentialAuthService.getCachedCredentials();
     final cachedName = cached['fullName'] ?? '';
     final cachedPhone = cached['phoneNumber'] ?? '';
     final savedName = prefs.getString('user_fullName') ?? prefs.getString('user_name') ?? '';
     final savedPhone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number') ?? '';
-    final bool authState = prefs.getBool('is_authenticated') ?? false;
 
     // Silent background device validation and subscription sync
     unawaited(SubscriptionService.validateAndSyncWithDatabase());
 
     setState(() {
       _deviceId = devId;
-      if (cachedName.isNotEmpty) {
+      if (isAuth && cachedName.isNotEmpty) {
         _isLoggedIn = true;
         _userName = cachedName;
         _userPhoneNumber = cachedPhone;
-      } else if (savedName.isNotEmpty) {
-        _isLoggedIn = authState;
+      } else if (isAuth && savedName.isNotEmpty) {
+        _isLoggedIn = true;
         _userName = savedName;
         _userPhoneNumber = savedPhone.isNotEmpty ? savedPhone : '';
       } else {
         _isLoggedIn = false;
         _userName = widget.languageCode == 'am' ? 'ተማሪ' : 'Student';
-        _userPhoneNumber = widget.languageCode == 'am' ? 'ያልተመዘገበ' : 'Guest';
+        _userPhoneNumber = '';
       }
       String? savedUid = prefs.getString('user_id');
       if (savedUid == null && _isLoggedIn) {
@@ -447,71 +447,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ),
         actions: [
-          // Student Progress Tracker Button
-          IconButton(
-            tooltip: widget.languageCode == 'am' ? 'የትምህርት እድገት (Progress)' : 'Student Progress Table',
-            icon: Icon(
-              Icons.insights_rounded,
-              color: (_currentIndex == 0)
-                  ? Colors.white
-                  : (isLight ? const Color(0xFF0D2353) : const Color(0xFF38BDF8)),
-              size: 22,
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => StudentProgressScreen(
-                    initialGrade: _selectedGradeForLibraryTab,
-                    isDarkMode: widget.isDarkMode,
-                    languageCode: widget.languageCode,
-                  ),
-                ),
-              );
-            },
-          ),
-
-          // Dedicated Report Tab Button
-          IconButton(
-            tooltip: widget.languageCode == 'am' ? 'ሪፖርት ያድርጉ (Report Tab)' : 'Report Tab / Issue',
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  Icons.report_problem_rounded,
-                  color: (_currentIndex == 0)
-                      ? const Color(0xFFFCA5A5)
-                      : const Color(0xFFEF4444),
-                  size: 22,
-                ),
-                Positioned(
-                  top: -2,
-                  right: -2,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFEF4444),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => FeedbackReportScreen(
-                    isDarkMode: widget.isDarkMode,
-                    languageCode: widget.languageCode,
-                    initialTabIndex: 0, // Directly opens the Report Tab
-                  ),
-                ),
-              );
-            },
-          ),
-
           // Light/Dark Theme Switcher (Represents custom dark mode icon)
           IconButton(
             icon: Icon(
@@ -877,13 +812,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   // --- SUPPORT & FEEDBACK ---
                   _buildDrawerSectionTitle('SUPPORT & FEEDBACK', isLight),
 
-                  // Feedback & Rating
+                  // Single Consolidated Feedback & Issue Report Entry
                   _buildDrawerMenuRow(
                     icon: Icons.rate_review_rounded,
                     iconBg: const Color(0xFFEFF6FF),
                     iconColor: const Color(0xFF2563EB),
-                    title: widget.languageCode == 'am' ? 'አስተያየት ይስጡ (Feedback)' : 'Give App Feedback',
-                    subtitle: widget.languageCode == 'am' ? 'ደረጃ ይስጡና ሀሳብዎን ያጋሩ' : 'Rate app & suggest features',
+                    title: widget.languageCode == 'am' ? 'አስተያየት እና ሪፖርት' : 'Feedback & Report',
+                    subtitle: widget.languageCode == 'am' ? 'ሀሳብ ይስጡ ወይም ችግር ያሳውቁ' : 'Share feedback or report issues',
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
@@ -893,45 +828,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           builder: (_) => FeedbackReportScreen(
                             isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
-                            initialTabIndex: 1, // Feedback Tab
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // Report an Issue (The Dedicated Report Tab!)
-                  _buildDrawerMenuRow(
-                    icon: Icons.report_problem_rounded,
-                    iconBg: const Color(0xFFFEE2E2),
-                    iconColor: const Color(0xFFEF4444),
-                    title: widget.languageCode == 'am' ? 'ችግር ሪፖርት ያድርጉ (Report Tab)' : 'Report Issue / Bug',
-                    subtitle: widget.languageCode == 'am' ? 'የጥያቄ ወይም ቪዲዮ ስህተት ሪፖርት' : 'Report typos, video & quiz bugs',
-                    isLight: isLight,
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        widget.languageCode == 'am' ? 'ሪፖርት' : 'REPORT',
-                        style: const TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFDC2626),
-                        ),
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FeedbackReportScreen(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                            initialTabIndex: 0, // Report Issue Tab
+                            initialTabIndex: 0,
                           ),
                         ),
                       );
@@ -1849,7 +1746,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: AspectRatio(
-                  aspectRatio: 16 / 8.1, // Height reduced by 10%
+                  aspectRatio: 16 / 7.6, // Slightly compact vertical height from bottom up
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -1983,67 +1880,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              subjectColor,
-                              subjectColor.withValues(alpha: 0.82),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: subjectColor.withValues(alpha: 0.38),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () => _openSubjectLessons(subjectId, title, grade),
-                            borderRadius: BorderRadius.circular(14),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.play_circle_fill_rounded,
-                                    color: Colors.white,
-                                    size: 19,
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Flexible(
-                                    child: Text(
-                                      isAmharic ? 'ቀጥል (ወደ ቪዲዮዎች)' : 'Continue',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        color: Colors.white,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.2,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: Colors.white,
-                                    size: 16,
-                                  ),
-                                ],
-                              ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => _openSubjectLessons(subjectId, title, grade),
+                      style: TextButton.styleFrom(
+                        foregroundColor: subjectColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isAmharic ? 'ቀጥል' : 'Continue',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: subjectColor,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: subjectColor,
+                            size: 16,
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -2574,63 +2435,42 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           const SizedBox(height: 12),
 
-          // 4. Continue Button (Leads to full Unit selection & videos)
-          InkWell(
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => UnitVideoPlaylistScreen(
-                    grade: gradeNum,
-                    subject: currentSubject,
-                    subjectColor: primaryColor,
-                    unitNumber: 1,
-                    unitTitle: 'Unit 1: $currentSubject',
-                    isDarkMode: !isLight,
-                    languageCode: widget.languageCode,
-                  ),
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [primaryColor, secondaryColor],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryColor.withValues(alpha: 0.28),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.playlist_play_rounded, color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      isAmharic
-                          ? 'ወደ $gradeNumኛ ክፍል ዩኒቶች እና ቪዲዮዎች ይቀጥሉ (Continue)'
-                          : 'Continue to Grade $gradeNum Units & Videos',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+          // 4. Clean Minimal "Continue" Text Link
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => UnitVideoPlaylistScreen(
+                      grade: gradeNum,
+                      subject: currentSubject,
+                      subjectColor: primaryColor,
+                      unitNumber: 1,
+                      unitTitle: 'Unit 1: $currentSubject',
+                      isDarkMode: !isLight,
+                      languageCode: widget.languageCode,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 14),
+                );
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: primaryColor,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isAmharic ? 'ቀጥል' : 'Continue',
+                    style: TextStyle(
+                      color: primaryColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded, color: primaryColor, size: 15),
                 ],
               ),
             ),
@@ -3898,7 +3738,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             children: [
               // 1. Sleek Subject Banner: Height reduced 10% (16 / 8.1)
               AspectRatio(
-                aspectRatio: 16 / 8.1,
+                aspectRatio: 16 / 7.6,
                 child: (!kIsWeb &&
                         firstVideo.localThumbnailPath != null &&
                         firstVideo.localThumbnailPath!.isNotEmpty &&
@@ -4078,36 +3918,28 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        // Prominent "Continue" button -> opens YouTube Watch & Video Parts page
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: openVideoPartsWatchPage,
-                            icon: const Icon(Icons.play_circle_fill_rounded, size: 17, color: Colors.white),
-                            label: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  isAmharic ? 'ቀጥል (Continue)' : 'Continue',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
+                        const Spacer(),
+                        // Minimal "Continue" text link -> opens YouTube Watch & Video Parts page
+                        TextButton(
+                          onPressed: openVideoPartsWatchPage,
+                          style: TextButton.styleFrom(
+                            foregroundColor: accentColor,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isAmharic ? 'ቀጥል' : 'Continue',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: accentColor,
                                 ),
-                                const SizedBox(width: 4),
-                                const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                              ],
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: accentColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
                               ),
-                            ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.arrow_forward_rounded, size: 15, color: accentColor),
+                            ],
                           ),
                         ),
                       ],
@@ -7259,7 +7091,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              _userPhoneNumber.isNotEmpty ? _userPhoneNumber : (isAmharic ? 'ስልክ አልተመዘገበም' : 'No phone linked'),
+                              _isLoggedIn && _userPhoneNumber.isNotEmpty
+                                  ? _userPhoneNumber
+                                  : (isAmharic ? 'ያልተመዘገበ (Guest)' : 'Guest (Not registered)'),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -7283,7 +7117,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             AccountPaymentStatusCard(
               isDarkMode: widget.isDarkMode,
               languageCode: widget.languageCode,
-              studentPhone: _userPhoneNumber,
+              isRegistered: _isLoggedIn,
+              studentPhone: _isLoggedIn ? _userPhoneNumber : null,
+              studentName: _isLoggedIn ? _userName : null,
               defaultGrade: _selectedGradeForLibraryTab,
               onStatusChanged: () async {
                 await _loadProfileData();
@@ -8757,8 +8593,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             TextButton(
               onPressed: () async {
                 Navigator.pop(context);
+                await CredentialAuthService.logout();
                 await OfflineManager.clearAll();
-                
+                await SubscriptionService.revokeSession();
+
                 // Reload stats and profile defaults dynamically
                 _loadProfileData(); 
                 
@@ -9548,7 +9386,7 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 9,
+              aspectRatio: 16 / 7.8,
               child: (!kIsWeb &&
                       activeVid.localThumbnailPath != null &&
                       activeVid.localThumbnailPath!.isNotEmpty &&
@@ -9748,56 +9586,52 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const Spacer(),
 
-                    // Prominent "Continue" Button -> opens YouTube Watch & Video Parts Page
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          if (!isUnlocked) {
-                            AccountUpgradeDialog.show(
-                              context,
-                              isDarkMode: !widget.isLight,
-                              languageCode: widget.isAmharic ? 'am' : 'en',
-                              initialGrade: widget.video.grade,
-                            );
-                          } else {
-                            _playVideo();
-                          }
-                        },
-                        icon: Icon(
-                          !isUnlocked ? Icons.lock_rounded : Icons.play_circle_fill_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        label: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              !isUnlocked
-                                  ? (widget.isAmharic ? 'ይክፈቱ' : 'Unlock')
-                                  : (widget.isAmharic ? 'ቀጥል (Continue)' : 'Continue'),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                              ),
+                    // Minimal "Continue" text link -> opens player or unlock popup
+                    TextButton(
+                      onPressed: () {
+                        if (!isUnlocked) {
+                          AccountUpgradeDialog.show(
+                            context,
+                            isDarkMode: !widget.isLight,
+                            languageCode: widget.isAmharic ? 'am' : 'en',
+                            initialGrade: widget.video.grade,
+                          );
+                        } else {
+                          _playVideo();
+                        }
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: !isUnlocked
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFF2563EB),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            !isUnlocked
+                                ? (widget.isAmharic ? 'ይክፈቱ' : 'Unlock')
+                                : (widget.isAmharic ? 'ቀጥል' : 'Continue'),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              color: !isUnlocked
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF2563EB),
                             ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.arrow_forward_rounded, size: 13, color: Colors.white),
-                          ],
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: !isUnlocked
-                              ? const Color(0xFFD97706)
-                              : const Color(0xFFEF4444),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 15,
+                            color: !isUnlocked
+                                ? const Color(0xFFD97706)
+                                : const Color(0xFF2563EB),
+                          ),
+                        ],
                       ),
                     ),
                   ],

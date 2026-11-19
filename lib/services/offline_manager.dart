@@ -14,6 +14,7 @@ import '../models/offline_package_model.dart';
 export '../models/offline_package_model.dart';
 import 'device_service.dart';
 import 'subscription_service.dart';
+import 'credential_auth_service.dart';
 import 'download_analytics_service.dart';
 
 class OfflinePdfModel {
@@ -1823,8 +1824,10 @@ class OfflineManager {
   }
 
   static Future<void> clearAll() async {
+    await CredentialAuthService.logout();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    await SubscriptionService.revokeSession();
     _downloadedUnitIds.clear();
     _isLoaded = false;
     _notifyListeners();

@@ -70,11 +70,45 @@ class SubscriptionService {
     return 'pkg_grade_$grade';
   }
 
+  /// Completely revokes and clears any active premium package session locally
+  static Future<void> revokeSession() async {
+    _unlockedPackages.clear();
+    _cachedActivatedAt = null;
+    _cachedExpiresAt = null;
+    _cachedCheckpoint = null;
+    _isLoaded = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_unlockedKey);
+      await prefs.remove(_activatedAtKey);
+      await prefs.remove(_expiresAtKey);
+      await prefs.remove(_checkpointKey);
+      await prefs.remove('smartx_activation_code');
+      await prefs.setString(_statusKey, 'revoked');
+    } catch (e) {
+      debugPrint('[SubscriptionService] revokeSession notice: $e');
+    }
+    _notifyListeners();
+  }
+
   /// Initialize local subscription state from SharedPreferences
   static Future<void> init() async {
     if (_isLoaded) return;
     try {
       final prefs = await SharedPreferences.getInstance();
+      final bool isAuth = prefs.getBool('is_authenticated') ?? false;
+      final String? sessionToken = prefs.getString('smart_learn_session_token');
+
+      if (!isAuth || sessionToken == null || sessionToken.isEmpty) {
+        _unlockedPackages.clear();
+        _cachedActivatedAt = null;
+        _cachedExpiresAt = null;
+        _cachedCheckpoint = null;
+        await prefs.remove(_unlockedKey);
+        _isLoaded = true;
+        return;
+      }
+
       final List<String>? savedList = prefs.getStringList(_unlockedKey);
       if (savedList != null) {
         _unlockedPackages = savedList.toSet();
@@ -324,6 +358,14 @@ class SubscriptionService {
   static Future<void> validateAndSyncWithDatabase() async {
     try {
       await init();
+      final bool isAuth = await CredentialAuthService.isAuthenticated();
+      if (!isAuth) {
+        if (_unlockedPackages.isNotEmpty) {
+          await revokeSession();
+        }
+        return;
+      }
+
       final sessionToken = await SessionService.getSessionToken();
       if (sessionToken.isEmpty) return;
 
@@ -642,6 +684,10 @@ class SubscriptionService {
     }
 
     await init();
+
+    if (!await CredentialAuthService.isAuthenticated()) {
+      return false;
+    }
 
     if (await isSubscriptionExpired()) {
       return false;

@@ -523,11 +523,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Video Player Area (Strict 16:9 Aspect Ratio)
+            // 1. Video Player Area (Slightly compact vertical height from bottom up)
             Container(
               color: Colors.black,
               child: AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 8.0,
                 child: _buildVideoPlayerArea(accentColor, isDark, isAm, false),
               ),
             ),
@@ -1142,7 +1142,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
             children: [
               // PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
               AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: 16 / 8.0,
                 child: (!kIsWeb &&
                         rel.localThumbnailPath != null &&
                         rel.localThumbnailPath!.isNotEmpty &&
@@ -1220,29 +1220,27 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    ElevatedButton(
+                    TextButton(
                       onPressed: () => _switchVideo(rel),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: relBadgeColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
-                        ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: relBadgeColor,
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             isAm ? 'ቀጥል' : 'Continue',
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w800,
+                              color: relBadgeColor,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.arrow_forward_rounded, size: 13),
+                          Icon(Icons.arrow_forward_rounded, size: 14, color: relBadgeColor),
                         ],
                       ),
                     ),

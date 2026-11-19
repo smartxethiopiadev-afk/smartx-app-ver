@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
 import 'subscription_service.dart';
+import 'credential_auth_service.dart';
 
 /// Result object for payment submission with database confirmation
 class PaymentSubmitResult {
@@ -161,8 +162,18 @@ class PaymentReceiptService {
     String? fileExtension,
   }) async {
     try {
+      final bool isAuth = await CredentialAuthService.isAuthenticated();
+      if (!isAuth) {
+        return PaymentSubmitResult(
+          success: false,
+          message: 'እባክዎ ደረሰኝ ከመላክዎ በፊት መጀመሪያ ይመዝገቡ። / Please register first before uploading a payment receipt.',
+        );
+      }
+
       final cleanPhone = userPhone.trim();
-      if (cleanPhone.isEmpty) {
+      if (cleanPhone.isEmpty ||
+          cleanPhone.toLowerCase() == 'guest' ||
+          cleanPhone == 'ያልተመዘገበ') {
         return PaymentSubmitResult(
           success: false,
           message: 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ (Phone number is required)',
@@ -285,9 +296,15 @@ class PaymentReceiptService {
     }
   }
 
-  /// Retrieves the list of submitted payment receipts for this student from Supabase and cache
+  /// Retrieves the list of submitted payment receipts for the authenticated student.
+  /// Guest (unregistered/unauthenticated) users are strictly prevented from fetching or viewing receipt data.
   static Future<List<PaymentSubmissionModel>> getStudentSubmissions({String? filterPhone}) async {
     try {
+      final bool isAuth = await CredentialAuthService.isAuthenticated();
+      if (!isAuth) {
+        return [];
+      }
+
       final prefs = await SharedPreferences.getInstance();
       final phone = (filterPhone != null && filterPhone.trim().isNotEmpty)
           ? filterPhone.trim()
@@ -296,9 +313,15 @@ class PaymentReceiptService {
               prefs.getString('user_phoneNumber') ??
               '');
 
+      if (phone.isEmpty ||
+          phone.toLowerCase() == 'guest' ||
+          phone == 'ያልተመዘገበ') {
+        return [];
+      }
+
       // 1. Fetch fresh records from Supabase if online
       List<PaymentSubmissionModel> cloudList = [];
-      if (phone.isNotEmpty && await OfflineManager.isNetworkAvailable()) {
+      if (await OfflineManager.isNetworkAvailable()) {
         try {
           final res = await _supabase
               .from('payment_submissions')
@@ -366,12 +389,17 @@ class PaymentReceiptService {
         }
       }
 
-      // 2. Read local cached records as reliable backup
+      // 2. Read local cached records as reliable backup (strictly scoped to this authenticated student's phone)
       final raw = prefs.getStringList(_localReceiptsKey) ?? [];
       final List<PaymentSubmissionModel> localList = [];
+      final cleanTargetPhone = SubscriptionService.sanitizeEthiopianPhone(phone);
       for (final s in raw) {
         try {
-          localList.add(PaymentSubmissionModel.fromJson(jsonDecode(s) as Map<String, dynamic>));
+          final item = PaymentSubmissionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
+          final itemPhone = SubscriptionService.sanitizeEthiopianPhone(item.userPhone);
+          if (itemPhone == cleanTargetPhone || item.userPhone.trim() == phone) {
+            localList.add(item);
+          }
         } catch (_) {}
       }
 

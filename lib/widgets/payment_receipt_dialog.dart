@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
+import 'register_student_dialog.dart';
 
 /// Standard learning packages with their recommended prices in ETB
 class AvailablePackageOption {
@@ -92,6 +94,33 @@ class PaymentReceiptDialog extends StatefulWidget {
     String? defaultPackage,
     int initialTabIndex = 0,
   }) async {
+    final bool isAuth = await CredentialAuthService.isAuthenticated();
+    if (!isAuth) {
+      if (!context.mounted) return false;
+      final isAm = languageCode == 'am';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ ይመዝገቡ።'
+                : 'Please register before uploading a payment receipt.',
+          ),
+          backgroundColor: const Color(0xFF0284C7),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      final regOk = await RegisterStudentDialog.show(
+        context,
+        isDarkMode: isDarkMode,
+        languageCode: languageCode,
+        initialGrade: defaultGrade,
+      );
+      if (regOk != true || !context.mounted) {
+        return false;
+      }
+    }
+
+    if (!context.mounted) return false;
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -146,30 +175,80 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
           : 0,
     );
     _selectedGrade = widget.defaultGrade > 0 ? widget.defaultGrade : 9;
-    _selectedPackage = widget.defaultPackage ?? kStandardPackages.first.titleAm;
+    final matchedPkg = _resolveDefaultPackage(widget.defaultPackage);
+    _selectedPackage = widget.languageCode == 'am' ? matchedPkg.titleAm : matchedPkg.titleEn;
+    _amountController.text = matchedPkg.price.toStringAsFixed(0);
     _loadSavedUserData();
     _loadStudentHistory();
   }
 
+  AvailablePackageOption _resolveDefaultPackage(String? rawPkg) {
+    if (rawPkg == null || rawPkg.trim().isEmpty) {
+      return kStandardPackages.first;
+    }
+    final q = rawPkg.toLowerCase();
+    if (q.contains('vip') || q.contains('all grades')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'vip_all_grades', orElse: () => kStandardPackages.first);
+    }
+    if (q.contains('semester')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'single_semester', orElse: () => kStandardPackages.first);
+    }
+    if (q.contains('single') || q.contains('premium course')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'single_subject', orElse: () => kStandardPackages.first);
+    }
+    if (q.contains('exam') || q.contains('note')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'exam_prep_notes', orElse: () => kStandardPackages.first);
+    }
+    if (q.contains('video')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'video_lectures', orElse: () => kStandardPackages.first);
+    }
+    return kStandardPackages.firstWhere(
+      (p) => p.titleAm == rawPkg || p.titleEn == rawPkg,
+      orElse: () => kStandardPackages.first,
+    );
+  }
+
   Future<void> _loadSavedUserData() async {
+    final isAuth = await CredentialAuthService.isAuthenticated();
+    if (!isAuth) return;
     final prefs = await SharedPreferences.getInstance();
-    final phone = prefs.getString('student_phone') ??
-        prefs.getString('registered_phone') ??
-        prefs.getString('user_phoneNumber') ??
-        '';
-    final name = prefs.getString('student_full_name') ??
-        prefs.getString('student_name') ??
-        prefs.getString('user_fullName') ??
-        '';
+    final cached = await CredentialAuthService.getCachedCredentials();
+    final phone = (cached['phoneNumber']?.isNotEmpty ?? false)
+        ? cached['phoneNumber']!
+        : (prefs.getString('student_phone') ??
+            prefs.getString('registered_phone') ??
+            prefs.getString('user_phoneNumber') ??
+            '');
+    final name = (cached['fullName']?.isNotEmpty ?? false)
+        ? cached['fullName']!
+        : (prefs.getString('student_full_name') ??
+            prefs.getString('student_name') ??
+            prefs.getString('user_fullName') ??
+            prefs.getString('user_name') ??
+            '');
+    final savedGrade = prefs.getInt('user_grade') ?? prefs.getInt('selected_grade');
     if (mounted) {
       setState(() {
         if (phone.isNotEmpty) _phoneController.text = phone;
         if (name.isNotEmpty) _nameController.text = name;
+        if (savedGrade != null && [9, 10, 11, 12].contains(savedGrade) && widget.defaultGrade <= 0) {
+          _selectedGrade = savedGrade;
+        }
       });
     }
   }
 
   Future<void> _loadStudentHistory() async {
+    final isAuth = await CredentialAuthService.isAuthenticated();
+    if (!isAuth) {
+      if (mounted) {
+        setState(() {
+          _mySubmissions = [];
+          _isLoadingHistory = false;
+        });
+      }
+      return;
+    }
     setState(() => _isLoadingHistory = true);
     final list = await PaymentReceiptService.getStudentSubmissions(
       filterPhone: _phoneController.text.trim(),
@@ -234,7 +313,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       _errorMessage = null;
     });
 
-    final phone = _phoneController.text.trim();
+    String phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      final cached = await CredentialAuthService.getCachedCredentials();
+      phone = (cached['phoneNumber'] ?? '').trim();
+    }
     final name = _nameController.text.trim();
     final txRef = _txRefController.text.trim();
     final amount = double.tryParse(_amountController.text.trim()) ?? 499.0;
@@ -492,6 +575,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     Color subColor,
     Color borderColor,
   ) {
+    final currentPkg = kStandardPackages.firstWhere(
+      (p) => (isAm ? p.titleAm : p.titleEn) == _selectedPackage || p.titleAm == _selectedPackage || p.titleEn == _selectedPackage,
+      orElse: () => kStandardPackages.first,
+    );
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(18),
@@ -500,7 +588,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Error Banner if Database Insert Failed
             if (_errorMessage != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 14),
@@ -524,197 +611,109 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 ),
               ),
 
-            // 1. Grade Selection Section (የክፍል ደረጃ ይጠይቅ)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isAm ? '1. የክፍል ደረጃ ይምረጡ (Select Grade) *' : '1. Select Grade *',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
-                ),
-                Text(
-                  isAm ? 'ክፍል $_selectedGrade' : 'Grade $_selectedGrade',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: Color(0xFF2563EB)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [9, 10, 11, 12].map((g) {
-                  final isSelected = _selectedGrade == g;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(
-                        isAm ? '$gኛ ክፍል' : 'Grade $g',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                          color: isSelected ? Colors.white : textColor,
-                        ),
-                      ),
-                      selected: isSelected,
-                      selectedColor: const Color(0xFF2563EB),
-                      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      onSelected: (val) {
-                        if (val) setState(() => _selectedGrade = g);
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 2. Package Selection Section (የትምህርት ጥቅል)
-            Text(
-              isAm ? '2. የትምህርት ጥቅል (Select Package) *' : '2. Select Package *',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
-            ),
-            const SizedBox(height: 8),
-
+            // 1. Auto-filled Student Name & Amount Card
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: borderColor),
               ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<AvailablePackageOption>(
-                  isExpanded: true,
-                  value: kStandardPackages.firstWhere(
-                    (p) => (isAm ? p.titleAm : p.titleEn) == _selectedPackage,
-                    orElse: () => kStandardPackages.first,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isAm ? 'የተማሪ ስም እና ክፍያ (Auto-filled)' : 'Student & Payment Details',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: subColor),
                   ),
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                  items: kStandardPackages.map((pkg) {
-                    final title = isAm ? pkg.titleAm : pkg.titleEn;
-                    return DropdownMenuItem<AvailablePackageOption>(
-                      value: pkg,
-                      child: Row(
-                        children: [
-                          Icon(pkg.icon, size: 16, color: const Color(0xFF2563EB)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              title,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '${pkg.price.toStringAsFixed(0)} ETB',
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: Color(0xFF2563EB)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (pkg) {
-                    if (pkg != null) _onPackageSelected(pkg);
-                  },
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // 3. Amount Paid Section (የከፈሉት የብር መጠን ይሙላ)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isAm ? '3. የከፈሉት የብር መጠን (Amount Paid) *' : '3. Amount Paid (ETB) *',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
-                ),
-                Text(
-                  isAm ? 'በኢትዮጵያ ብር (ETB)' : 'Ethiopian Birr',
-                  style: TextStyle(fontSize: 11, color: subColor),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-
-            // Quick Amount Suggestion Chips
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [150, 299, 350, 499, 799].map((amt) {
-                  final isCurrent = _amountController.text.trim() == amt.toString();
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() => _amountController.text = amt.toString());
-                      },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                              : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isCurrent ? const Color(0xFF10B981) : borderColor,
-                          ),
-                        ),
-                        child: Text(
-                          '$amt ብር',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isCurrent ? FontWeight.w900 : FontWeight.w700,
-                            color: isCurrent ? const Color(0xFF059669) : textColor,
-                          ),
-                        ),
-                      ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _nameController,
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textColor),
+                    decoration: InputDecoration(
+                      labelText: isAm ? 'የተማሪ ሙሉ ስም *' : 'Student Name *',
+                      prefixIcon: const Icon(Icons.person_rounded, size: 18, color: Color(0xFF2563EB)),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                     ),
-                  );
-                }).toList(),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? (isAm ? 'የተማሪ ስም ያስፈልጋል' : 'Student name required')
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<AvailablePackageOption>(
+                              isExpanded: true,
+                              value: currentPkg,
+                              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              items: kStandardPackages.map((pkg) {
+                                final title = isAm ? pkg.titleAm : pkg.titleEn;
+                                return DropdownMenuItem<AvailablePackageOption>(
+                                  value: pkg,
+                                  child: Text(
+                                    title,
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (pkg) {
+                                if (pkg != null) _onPackageSelected(pkg);
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: TextFormField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: textColor),
+                          decoration: InputDecoration(
+                            suffixText: 'ETB',
+                            suffixStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: Color(0xFF10B981)),
+                            labelText: isAm ? 'መጠን *' : 'Amount *',
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                          ),
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) return isAm ? 'መጠን ያስገቡ' : 'Required';
+                            final n = double.tryParse(v.trim());
+                            if (n == null || n <= 0) return isAm ? 'ትክክለኛ መጠን' : 'Invalid';
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-
-            TextFormField(
-              controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: textColor),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.payments_rounded, color: Color(0xFF10B981), size: 19),
-                suffixText: 'ETB',
-                suffixStyle: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF10B981)),
-                labelText: isAm ? 'የተከፈለው የብር መጠን' : 'Amount Paid in ETB',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return isAm ? 'የከፈሉትን መጠን ያስገቡ' : 'Amount required';
-                final n = double.tryParse(v.trim());
-                if (n == null || n <= 0) return isAm ? 'ትክክለኛ የብር መጠን ያስገቡ' : 'Invalid amount';
-                return null;
-              },
             ),
 
             const SizedBox(height: 16),
 
-            // 4. Payment Account Selection (Telebirr / CBE)
+            // 2. Easy Bank Selection (Telebirr / CBE)
             Text(
-              isAm ? '4. ክፍያ የፈጸሙበት አካውንት' : '4. Payment Method & Account',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
+              isAm ? 'ባንክ / የክፍያ መንገድ ይምረጡ *' : 'Select Bank *',
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
             ),
             const SizedBox(height: 8),
 
@@ -725,10 +724,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     onTap: () => setState(() => _paymentMethod = 'telebirr'),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: _paymentMethod == 'telebirr'
-                            ? const Color(0xFF0284C7).withValues(alpha: 0.15)
+                            ? const Color(0xFF0284C7).withValues(alpha: 0.14)
                             : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
@@ -741,25 +740,30 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                           Icon(
                             _paymentMethod == 'telebirr' ? Icons.radio_button_checked : Icons.radio_button_off,
                             color: const Color(0xFF0284C7),
-                            size: 16,
+                            size: 18,
                           ),
-                          const SizedBox(width: 6),
-                          const Text('Telebirr (ቴሌብር)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Telebirr',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
                     onTap: () => setState(() => _paymentMethod = 'cbe'),
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       decoration: BoxDecoration(
                         color: _paymentMethod == 'cbe'
-                            ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
+                            ? const Color(0xFF8B5CF6).withValues(alpha: 0.14)
                             : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
@@ -772,10 +776,15 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                           Icon(
                             _paymentMethod == 'cbe' ? Icons.radio_button_checked : Icons.radio_button_off,
                             color: const Color(0xFF8B5CF6),
-                            size: 16,
+                            size: 18,
                           ),
-                          const SizedBox(width: 6),
-                          const Text('CBE (ንግድ ባንክ)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'CBE Bank',
+                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -784,11 +793,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               ],
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-            // Account Number Copy Box
+            // Selected Bank Account Copy Box
             Container(
-              padding: const EdgeInsets.all(11),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
@@ -801,16 +810,16 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _paymentMethod == 'telebirr' ? 'Telebirr: $telebirrPhone' : 'CBE Account: $cbeAccount',
+                        _paymentMethod == 'telebirr' ? 'Telebirr: $telebirrPhone' : 'CBE: $cbeAccount',
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w900,
-                          fontSize: 12.5,
+                          fontSize: 13,
                           color: _paymentMethod == 'telebirr' ? const Color(0xFF0284C7) : const Color(0xFF8B5CF6),
                         ),
                       ),
                       Text(
                         _paymentMethod == 'telebirr' ? telebirrName : cbeName,
-                        style: TextStyle(fontSize: 10, color: subColor),
+                        style: TextStyle(fontSize: 11, color: subColor),
                       ),
                     ],
                   ),
@@ -835,10 +844,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
 
             const SizedBox(height: 16),
 
-            // 5. Screenshot Upload Section
+            // 3. Screenshot Upload Box
             Text(
-              isAm ? '5. የክፍያ ስክሪንሾት (Screenshot) ይጫኑ *' : '5. Upload Payment Screenshot *',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
+              isAm ? 'የክፍያ ስክሪንሾት (Screenshot) *' : 'Payment Screenshot *',
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
             ),
             const SizedBox(height: 8),
 
@@ -852,8 +861,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _selectedImageBytes != null ? const Color(0xFF10B981) : const Color(0xFF2563EB).withValues(alpha: 0.5),
-                    width: 1.5,
+                    color: _selectedImageBytes != null ? const Color(0xFF10B981) : const Color(0xFF2563EB).withValues(alpha: 0.45),
+                    width: 1.4,
                   ),
                 ),
                 child: _selectedImageBytes != null
@@ -880,9 +889,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
-                                const Text(
-                                  'ስክሪንሾት ተመርጧል (Tap to change)',
-                                  style: TextStyle(color: Color(0xFF10B981), fontSize: 10.5, fontWeight: FontWeight.w700),
+                                Text(
+                                  isAm ? 'ስክሪንሾት ተመርጧል (ለመቀየር ይንኩ)' : 'Screenshot attached (Tap to change)',
+                                  style: const TextStyle(color: Color(0xFF10B981), fontSize: 10.5, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -892,7 +901,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       )
                     : Column(
                         children: [
-                          const Icon(Icons.add_photo_alternate_rounded, color: Color(0xFF2563EB), size: 34),
+                          const Icon(Icons.add_photo_alternate_rounded, color: Color(0xFF2563EB), size: 32),
                           const SizedBox(height: 6),
                           Text(
                             isAm ? 'የክፍያ ስክሪንሾት እዚህ ይጫኑ' : 'Tap to upload screenshot',
@@ -903,7 +912,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                             ),
                           ),
                           Text(
-                            isAm ? 'ከጋለሪ (Gallery) ወይም ካሜራ' : 'From Gallery or Camera (JPG, PNG)',
+                            isAm ? 'ከጋለሪ (Gallery) ወይም ካሜራ' : 'From Gallery or Camera',
                             style: TextStyle(fontSize: 10.5, color: subColor),
                           ),
                         ],
@@ -911,67 +920,19 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               ),
             ),
 
-            const SizedBox(height: 16),
-
-            // 6. Student Information Form Inputs
-            Text(
-              isAm ? '6. የተማሪ መረጃ' : '6. Student Information',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: textColor),
-            ),
-            const SizedBox(height: 8),
-
-            TextFormField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              style: TextStyle(fontSize: 13, color: textColor),
-              decoration: InputDecoration(
-                labelText: isAm ? 'ስልክ ቁጥር (የተከፈለበት ስልክ) *' : 'Phone Number (Used for payment) *',
-                prefixIcon: const Icon(Icons.phone_rounded, size: 18),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              ),
-              validator: (v) => (v == null || v.trim().length < 9)
-                  ? (isAm ? 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ' : 'Valid phone required')
-                  : null,
-            ),
-            const SizedBox(height: 10),
-
-            TextFormField(
-              controller: _nameController,
-              style: TextStyle(fontSize: 13, color: textColor),
-              decoration: InputDecoration(
-                labelText: isAm ? 'የተማሪ ሙሉ ስም' : 'Student Full Name',
-                prefixIcon: const Icon(Icons.person_rounded, size: 18),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            TextFormField(
-              controller: _txRefController,
-              style: TextStyle(fontSize: 13, color: textColor),
-              decoration: InputDecoration(
-                labelText: isAm ? 'የትራንዛክሽን ቁጥር (Transaction Ref / Code)' : 'Transaction Code / Ref (Optional)',
-                prefixIcon: const Icon(Icons.tag_rounded, size: 18),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              ),
-            ),
-
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
             // Submit Button
             SizedBox(
               width: double.infinity,
-              height: 48,
+              height: 46,
               child: ElevatedButton(
                 onPressed: _isUploading ? null : _submitReceipt,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2563EB),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
+                  elevation: 0,
                 ),
                 child: _isUploading
                     ? const Row(
@@ -979,11 +940,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         children: [
                           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
                           SizedBox(width: 10),
-                          Text('ወደ ዳታቤዝ በመመዝገብ ላይ...', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text('Submitting...', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                         ],
                       )
                     : Text(
-                        isAm ? 'ደረሰኙን ወደ ዳታቤዝ መዝግብ 🚀' : 'Submit Receipt to Database 🚀',
+                        isAm ? 'ደረሰኙን ላክ' : 'Submit Receipt',
                         style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w900, fontSize: 13.5),
                       ),
               ),

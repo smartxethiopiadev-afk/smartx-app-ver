@@ -527,21 +527,41 @@ class CredentialAuthService {
     return isAuth && token != null && token.isNotEmpty;
   }
 
-  /// Logs out the user, cancels session monitoring, and clears active session token.
+  /// Logs out the user, cancels session monitoring, and clears active session token & subscription session.
   static Future<void> logout() async {
     SessionGuard.stopMonitoring();
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
     await prefs.setBool(_keyIsAuth, false);
+    await prefs.remove(_keyFullName);
+    await prefs.remove('user_name');
+    await prefs.remove('student_full_name');
+    await prefs.remove('student_name');
+    await prefs.remove(_keyPhone);
+    await prefs.remove('phone_number');
+    await prefs.remove('student_phone');
+    await prefs.remove('registered_phone');
+    await prefs.remove('user_id');
+    await prefs.remove('has_registered');
+    await prefs.remove('payment_receipts_history_v2');
+    await prefs.remove('smart_learn_verified_session_token');
     await SessionService.clearSessionToken();
     if (phone.isNotEmpty) {
       await SessionService.clearRemoteSession(phone);
     }
-    await SubscriptionService.setUnlockedPackages([]);
+    await SubscriptionService.revokeSession();
   }
 
-  /// Returns cached credentials for rapid UI access.
+  /// Returns cached credentials for rapid UI access (only when authenticated).
   static Future<Map<String, String>> getCachedCredentials() async {
+    final bool authed = await isAuthenticated();
+    if (!authed) {
+      return {
+        'fullName': '',
+        'phoneNumber': '',
+        'sessionToken': '',
+      };
+    }
     final prefs = await SharedPreferences.getInstance();
     final token = await SessionService.getSessionToken();
     return {

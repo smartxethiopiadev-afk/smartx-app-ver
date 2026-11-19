@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import 'payment_receipt_dialog.dart';
+import 'register_student_dialog.dart';
 
-/// Interactive Payment Receipt Upload & "My Status" Dashboard Card for Account Screen
+/// Compact Payment Receipt & Status Card for Account Screen
 class AccountPaymentStatusCard extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
+  final bool isRegistered;
   final String? studentPhone;
+  final String? studentName;
   final int defaultGrade;
   final VoidCallback? onStatusChanged;
 
@@ -15,7 +19,9 @@ class AccountPaymentStatusCard extends StatefulWidget {
     super.key,
     required this.isDarkMode,
     required this.languageCode,
+    this.isRegistered = false,
     this.studentPhone,
+    this.studentName,
     this.defaultGrade = 9,
     this.onStatusChanged,
   });
@@ -26,7 +32,7 @@ class AccountPaymentStatusCard extends StatefulWidget {
 
 class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
   List<PaymentSubmissionModel> _submissions = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -37,12 +43,25 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
   @override
   void didUpdateWidget(covariant AccountPaymentStatusCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.studentPhone != widget.studentPhone || oldWidget.defaultGrade != widget.defaultGrade) {
+    if (oldWidget.isRegistered != widget.isRegistered ||
+        oldWidget.studentPhone != widget.studentPhone ||
+        oldWidget.defaultGrade != widget.defaultGrade) {
       _fetchSubmissions();
     }
   }
 
   Future<void> _fetchSubmissions() async {
+    final bool isAuth = await CredentialAuthService.isAuthenticated();
+    if (!widget.isRegistered || !isAuth) {
+      if (mounted) {
+        setState(() {
+          _submissions = [];
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       final list = await PaymentReceiptService.getStudentSubmissions(
@@ -59,7 +78,52 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
     }
   }
 
-  void _openDialog({int initialTabIndex = 0}) async {
+  Future<void> _handleAddReceiptTap({int initialTabIndex = 0}) async {
+    final bool isAm = widget.languageCode == 'am';
+    final bool isAuth = await CredentialAuthService.isAuthenticated();
+
+    if (!isAuth || !widget.isRegistered) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ ይመዝገቡ።'
+                : 'Please register first before uploading a payment receipt.',
+          ),
+          backgroundColor: const Color(0xFF0284C7),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      final registered = await RegisterStudentDialog.show(
+        context,
+        isDarkMode: widget.isDarkMode,
+        languageCode: widget.languageCode,
+        initialGrade: widget.defaultGrade,
+        onSuccess: () {
+          widget.onStatusChanged?.call();
+        },
+      );
+      if (registered == true && mounted) {
+        widget.onStatusChanged?.call();
+        await _fetchSubmissions();
+        if (!mounted) return;
+        final res = await PaymentReceiptDialog.show(
+          context,
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          defaultGrade: widget.defaultGrade,
+          initialTabIndex: 0,
+        );
+        if (res == true && mounted) {
+          await _fetchSubmissions();
+          widget.onStatusChanged?.call();
+        }
+      }
+      return;
+    }
+
+    if (!mounted) return;
     final res = await PaymentReceiptDialog.show(
       context,
       isDarkMode: widget.isDarkMode,
@@ -84,7 +148,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
     final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     final PaymentSubmissionModel? latest =
-        _submissions.isNotEmpty ? _submissions.first : null;
+        (widget.isRegistered && _submissions.isNotEmpty) ? _submissions.first : null;
 
     final bool isApproved = latest?.status == 'approved';
     final bool isRejected = latest?.status == 'rejected';
@@ -101,7 +165,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18.0),
+      padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(20.0),
@@ -120,7 +184,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Header with Icon, Title, and Live Database Indicator
+          // Header with single clean "+" Icon Button
           Row(
             children: [
               Container(
@@ -132,18 +196,11 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: const Icon(
                   Icons.receipt_long_rounded,
                   color: Colors.white,
-                  size: 22,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 12),
@@ -152,149 +209,66 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isAm ? 'የክፍያ ደረሰኝ እና የእኔ ሁኔታ' : 'Payment Receipt & My Status',
+                      isAm ? 'የክፍያ ደረሰኝ' : 'Payment Receipt',
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w900,
                         color: textColor,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isAm ? 'ከዳታቤዝ ጋር የተገናኘ (Supabase Live)' : 'Database Connected & Synced',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: subColor,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      widget.isRegistered
+                          ? (isAm ? 'ደረሰኝ ለመላክ + ይንኩ' : 'Tap + to submit payment receipt')
+                          : (isAm ? 'ደረሰኝ ለመላክ መጀመሪያ ይመዝገቡ' : 'Register first, then tap + to upload'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: subColor,
+                      ),
                     ),
                   ],
                 ),
               ),
+              if (widget.isRegistered)
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  tooltip: isAm ? 'ሁኔታውን አድስ' : 'Refresh Status',
+                  color: subColor,
+                  onPressed: _fetchSubmissions,
+                ),
               IconButton(
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                tooltip: isAm ? 'ሁኔታውን አድስ' : 'Refresh Status',
-                color: const Color(0xFF2563EB),
-                onPressed: _fetchSubmissions,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // 2. Action Buttons: [Upload Receipt] & [My Status (tab 1)]
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _openDialog(initialTabIndex: 0),
-                  icon: const Icon(Icons.cloud_upload_rounded, size: 17, color: Colors.white),
-                  label: Text(
-                    isAm ? 'ደረሰኝ ጫን' : 'Upload Receipt',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+                onPressed: () => _handleAddReceiptTap(initialTabIndex: 0),
+                tooltip: isAm ? 'ደረሰኝ ጨምር' : 'Add Receipt',
+                icon: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _openDialog(initialTabIndex: 1),
-                  icon: const Icon(Icons.manage_search_rounded, size: 18, color: Color(0xFF2563EB)),
-                  label: Text(
-                    isAm ? 'የእኔ ሁኔታ' : 'My Status',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF2563EB),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF2563EB), width: 1.3),
-                    padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 22,
                   ),
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 14),
-
-          // 3. Status Preview Container: Shows Pending, Approved, or Rejected state
-          if (_isLoading)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              alignment: Alignment.center,
-              child: const SizedBox(
-                width: 20,
-                height: 20,
+          if (_isLoading && widget.isRegistered) ...[
+            const SizedBox(height: 12),
+            const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
               ),
-            )
-          else if (latest != null) ...[
-            _buildLatestStatusBanner(latest, isAm, isLight),
-          ] else ...[
-            // Friendly prompt to upload receipt
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: borderColor),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.info_outline_rounded,
-                      color: Color(0xFF0284C7),
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isAm
-                          ? 'ክፍያ ፈጽመዋል? ደረሰኝዎን ከላይ ባለው ቁልፍ በመላክ የትምህርት ፓኬጅዎን በደቂቃዎች ውስጥ ያረጋግጡ።'
-                          : 'Made a transfer? Upload your receipt above to activate your learning package in minutes.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: subColor,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
+          ] else if (latest != null) ...[
+            const SizedBox(height: 12),
+            _buildLatestStatusBanner(latest, isAm, isLight),
           ],
         ],
       ),
@@ -309,36 +283,36 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
     final bool isApproved = sub.status == 'approved';
     final bool isRejected = sub.status == 'rejected';
 
-    Color bannerBg = const Color(0xFFF59E0B); // Amber for Pending
+    Color bannerBg = const Color(0xFFF59E0B);
     Color statusTextColor = const Color(0xFFB45309);
     IconData statusIcon = Icons.hourglass_top_rounded;
-    String statusTitle = isAm ? 'በመጠባበቅ ላይ (PENDING ⏳)' : 'Pending Verification ⏳';
+    String statusTitle = isAm ? 'በመጠባበቅ ላይ (PENDING)' : 'Pending Verification';
     String statusDesc = isAm
-        ? 'ደረሰኝዎ በዳታቤዝ ተመዝግቧል፤ አድሚኑ ፈትሾ እስኪያነቃ ጥቂት ደቂቃ ይጠብቁ።'
-        : 'Your receipt is recorded in database; admin will review and approve shortly.';
+        ? 'ደረሰኝዎ በዳታቤዝ ተመዝግቧል፤ አድሚኑ ፈትሾ እስኪያነቃ ይጠብቁ።'
+        : 'Receipt recorded; admin will review and activate shortly.';
 
     if (isApproved) {
       bannerBg = const Color(0xFF10B981);
       statusTextColor = const Color(0xFF047857);
       statusIcon = Icons.check_circle_rounded;
-      statusTitle = isAm ? 'ክፍያዎ ጸድቋል (APPROVED ✅)' : 'Payment Approved & Active ✅';
+      statusTitle = isAm ? 'ክፍያዎ ጸድቋል (APPROVED)' : 'Payment Approved';
       statusDesc = isAm
-          ? 'ክፍያዎ ተረጋግጦ ሙሉ የትምህርት ይዘቶች በተሳካ ሁኔታ ተከፍተዋል።'
-          : 'Payment verified! Full educational curriculum has been unlocked.';
+          ? 'ክፍያዎ ተረጋግጦ ሙሉ የትምህርት ይዘቶች ተከፍተዋል።'
+          : 'Payment verified! Curriculum unlocked.';
     } else if (isRejected) {
       bannerBg = const Color(0xFFEF4444);
       statusTextColor = const Color(0xFFB91C1C);
       statusIcon = Icons.cancel_rounded;
-      statusTitle = isAm ? 'ደረሰኙ ውድቅ ተደርጓል (REJECTED ❌)' : 'Receipt Rejected ❌';
+      statusTitle = isAm ? 'ደረሰኙ ውድቅ ተደርጓል (REJECTED)' : 'Receipt Rejected';
       statusDesc = sub.adminNotes?.isNotEmpty ?? false
           ? sub.adminNotes!
           : (isAm
               ? 'የትራንዛክሽን ቁጥሩ ወይም ደረሰኙ ትክክል አይደለም። እባክዎ እንደገና ይላኩ።'
-              : 'Transaction code or screenshot invalid. Please re-submit.');
+              : 'Invalid receipt or transaction details. Please re-submit.');
     }
 
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: bannerBg.withValues(alpha: isLight ? 0.08 : 0.15),
         borderRadius: BorderRadius.circular(14),
@@ -349,7 +323,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
         children: [
           Row(
             children: [
-              Icon(statusIcon, color: bannerBg, size: 18),
+              Icon(statusIcon, color: bannerBg, size: 17),
               const SizedBox(width: 6),
               Text(
                 statusTitle,
@@ -370,7 +344,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             statusDesc,
             style: TextStyle(
@@ -384,37 +358,26 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${sub.packageType} (ክፍል ${sub.grade})',
+                '${sub.packageType} (${isAm ? 'ክፍል' : 'Grade'} ${sub.grade})',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF2563EB),
                 ),
               ),
-              if (isRejected)
-                InkWell(
-                  onTap: () => _openDialog(initialTabIndex: 0),
-                  child: Text(
-                    isAm ? 'እንደገና ላክ 🔄' : 'Re-submit 🔄',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFFEF4444),
-                    ),
-                  ),
-                )
-              else
-                InkWell(
-                  onTap: () => _openDialog(initialTabIndex: 1),
-                  child: Text(
-                    isAm ? 'ዝርዝር እይ >' : 'View Details >',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF2563EB),
-                    ),
+              InkWell(
+                onTap: () => _handleAddReceiptTap(initialTabIndex: isRejected ? 0 : 1),
+                child: Text(
+                  isRejected
+                      ? (isAm ? 'እንደገና ላክ' : 'Re-submit')
+                      : (isAm ? 'ዝርዝር እይ >' : 'View Status >'),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: isRejected ? const Color(0xFFEF4444) : const Color(0xFF2563EB),
                   ),
                 ),
+              ),
             ],
           ),
         ],

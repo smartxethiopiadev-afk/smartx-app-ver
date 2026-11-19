@@ -321,7 +321,7 @@ class _VideoSubjectSelectionScreenState
                     GestureDetector(
                       onTap: () => _openSubjectVideos(subjectId, title, subjectColor),
                       child: AspectRatio(
-                        aspectRatio: 16 / 8.1,
+                        aspectRatio: 16 / 7.6,
                         child: (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
                             ? Image.network(
                                 coverUrl,
@@ -442,33 +442,28 @@ class _VideoSubjectSelectionScreenState
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () =>
-                                      _openSubjectVideos(subjectId, title, subjectColor),
-                                  icon: const Icon(
-                                    Icons.play_circle_fill_rounded,
-                                    size: 19,
-                                  ),
-                                  label: Text(
-                                    isEn ? 'Continue' : 'ቀጥል (Continue)',
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w900,
+                              const Spacer(),
+                              TextButton(
+                                onPressed: () =>
+                                    _openSubjectVideos(subjectId, title, subjectColor),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: subjectColor,
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      isEn ? 'Continue' : 'ቀጥል',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: subjectColor,
+                                      ),
                                     ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: subjectColor,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.arrow_forward_rounded, size: 16, color: subjectColor),
+                                  ],
                                 ),
                               ),
                             ],

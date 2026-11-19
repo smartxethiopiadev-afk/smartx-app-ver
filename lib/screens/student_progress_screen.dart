@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/student_progress_service.dart';
 import 'unit_selection_screen.dart';
-import 'feedback_report_screen.dart';
 
 class StudentProgressScreen extends StatefulWidget {
   final int initialGrade;
@@ -700,34 +699,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                 onPressed: () => _showReportCardDialog(isAm, isLight, cardBg, textColor, subColor, borderColor),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFEF4444),
-                  side: const BorderSide(color: Color(0xFFFCA5A5), width: 1.2),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.report_problem_rounded, size: 18),
-                label: Text(
-                  isAm ? 'ሪፖርት ታብ' : 'Report Tab',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => FeedbackReportScreen(
-                        isDarkMode: widget.isDarkMode,
-                        languageCode: widget.languageCode,
-                        initialTabIndex: 0,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
           ],
         ),
 
@@ -1260,35 +1231,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                         );
                       },
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFEF2F2),
-                      foregroundColor: const Color(0xFFDC2626),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                      side: const BorderSide(color: Color(0xFFFCA5A5), width: 1.0),
-                    ),
-                    icon: const Icon(Icons.report_problem_rounded, size: 18),
-                    label: Text(
-                      isAm ? 'ስህተት ሪፖርት' : 'Report',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FeedbackReportScreen(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                            initialTabIndex: 0, // Directly opens Report Tab
-                          ),
-                        ),
-                      );
-                    },
                   ),
                 ],
               ),
