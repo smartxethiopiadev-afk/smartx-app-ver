@@ -5,9 +5,11 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
+def newBuildDir = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.set(newBuildDir)
+
 subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    project.layout.buildDirectory.set(newBuildDir.dir(project.name))
 }
 
 subprojects { project ->
@@ -34,28 +36,17 @@ subprojects { project ->
         }
     }
 
-    def configureAndroid = {
-        if (project.hasProperty("android")) {
-            project.android {
-                compileSdkVersion 36
-                compileSdk 36
-            }
-        }
-    }
-
     project.pluginManager.withPlugin('com.android.library') {
-        configureAndroid()
-    }
-    project.pluginManager.withPlugin('com.android.application') {
-        configureAndroid()
-    }
-
-    // Modern Gradle safe evaluation check: only register afterEvaluate if the project is not already executed
-    if (project.state.executed) {
-        configureAndroid()
-    } else {
-        project.afterEvaluate {
-            configureAndroid()
+        if (!project.state.executed) {
+            project.afterEvaluate {
+                if (project.hasProperty("android")) {
+                    project.android {
+                        if (compileSdk == null || compileSdk < 36) {
+                            compileSdk 36
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -67,5 +58,5 @@ subprojects { project ->
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
