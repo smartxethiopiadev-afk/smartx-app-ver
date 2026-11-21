@@ -440,6 +440,12 @@ CREATE TABLE IF NOT EXISTS public.student_learning_progress (
     practice_accuracy INTEGER DEFAULT 0,                 -- 0 - 100%
     exam_attempts INTEGER DEFAULT 0,
     exam_average_score INTEGER DEFAULT 0,                -- 0 - 100%
+    exam_12_score INTEGER DEFAULT 0,                     -- Grade 12 Entrance Exam Best Score %
+    exam_12_time_seconds INTEGER DEFAULT 0,              -- Time spent in seconds for tie-breaking
+    exam_12_correct_count INTEGER DEFAULT 0,
+    exam_12_total_questions INTEGER DEFAULT 0,
+    exam_12_stream TEXT DEFAULT 'Natural',               -- 'Natural' or 'Social'
+    exam_12_updated_at TIMESTAMPTZ,
     videos_watched INTEGER DEFAULT 0,
     videos_downloaded INTEGER DEFAULT 0,
     study_streak_days INTEGER DEFAULT 1,
@@ -450,10 +456,20 @@ CREATE TABLE IF NOT EXISTS public.student_learning_progress (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
+-- Safe migration for existing databases
+ALTER TABLE public.student_learning_progress
+    ADD COLUMN IF NOT EXISTS exam_12_score INTEGER DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS exam_12_time_seconds INTEGER DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS exam_12_correct_count INTEGER DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS exam_12_total_questions INTEGER DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS exam_12_stream TEXT DEFAULT 'Natural',
+    ADD COLUMN IF NOT EXISTS exam_12_updated_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_progress_student ON public.student_learning_progress (student_phone);
 CREATE INDEX IF NOT EXISTS idx_progress_grade ON public.student_learning_progress (grade);
 CREATE INDEX IF NOT EXISTS idx_progress_subject ON public.student_learning_progress (subject);
 CREATE INDEX IF NOT EXISTS idx_progress_mastery ON public.student_learning_progress (composite_mastery);
+CREATE INDEX IF NOT EXISTS idx_progress_exam_12_leaderboard ON public.student_learning_progress (grade, subject, exam_12_score DESC, exam_12_time_seconds ASC);
 
 ALTER TABLE public.student_learning_progress ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow Public Insert Progress" ON public.student_learning_progress FOR INSERT WITH CHECK (true);
@@ -910,6 +926,73 @@ INSERT INTO public.price_plans (
 $HTML$,
     $HTML$<div>Grade 12 Entrance Pack</div>$HTML$
 );
+
+-- ==============================================================================
+-- 15. TABLE: question_reports (የጥያቄ ስህተት ማሳወቂያ ሰንጠረዥ - Grade 12 Entrance Exam)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.question_reports (
+    id TEXT PRIMARY KEY,
+    question_id TEXT NOT NULL,
+    grade INTEGER NOT NULL DEFAULT 12,
+    stream TEXT DEFAULT 'Natural',
+    subject TEXT NOT NULL,
+    question_number INTEGER DEFAULT 1,
+    question_excerpt TEXT,
+    report_reason TEXT NOT NULL,
+    details TEXT DEFAULT '',
+    reporter_phone TEXT DEFAULT '',
+    reporter_name TEXT DEFAULT 'Student',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewed', 'resolved', 'dismissed')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_question_reports_subject ON public.question_reports (grade, subject);
+CREATE INDEX IF NOT EXISTS idx_question_reports_question ON public.question_reports (question_id);
+CREATE INDEX IF NOT EXISTS idx_question_reports_status ON public.question_reports (status);
+
+ALTER TABLE public.question_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow public read for question_reports" ON public.question_reports;
+CREATE POLICY "Allow public read for question_reports"
+ON public.question_reports FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow public insert for question_reports" ON public.question_reports;
+CREATE POLICY "Allow public insert for question_reports"
+ON public.question_reports FOR INSERT WITH CHECK (true);
+
+-- ==============================================================================
+-- 16. TABLE: exam_questions (የብሔራዊ እና ሞዴል ፈተና ጥያቄዎች - Grade 12 Entrance Mode)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.exam_questions (
+    id TEXT PRIMARY KEY,
+    grade INTEGER NOT NULL DEFAULT 12 CHECK (grade IN (9, 10, 11, 12)),
+    stream TEXT DEFAULT 'General',
+    subject TEXT NOT NULL,
+    unit_number INTEGER DEFAULT 1,
+    question_number INTEGER NOT NULL DEFAULT 1,
+    order_index INTEGER NOT NULL DEFAULT 1,
+    question_type TEXT NOT NULL DEFAULT 'multiple_choice',
+    question_text TEXT NOT NULL,
+    question_image_url TEXT,
+    options JSONB NOT NULL DEFAULT '[]'::jsonb,
+    correct_answer TEXT,
+    explanation TEXT,
+    year TEXT,
+    exam_category TEXT DEFAULT 'entrance_12',
+    topic TEXT,
+    difficulty TEXT DEFAULT 'medium',
+    time_limit_seconds INTEGER DEFAULT 60,
+    is_free BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_questions_grade_subject ON public.exam_questions (grade, subject, question_number);
+
+ALTER TABLE public.exam_questions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public Read Exam Questions" ON public.exam_questions;
+CREATE POLICY "Public Read Exam Questions"
+ON public.exam_questions FOR SELECT USING (true);
 
 -- ============================================================================
 -- 5. Verification Query

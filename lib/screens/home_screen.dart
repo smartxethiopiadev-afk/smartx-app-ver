@@ -46,8 +46,9 @@ import '../services/contact_service.dart';
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
-import '../widgets/animated_login_banner.dart';
+import '../widgets/academic_downloads_analytics_widget.dart';
 import '../widgets/student_progress_overview_card.dart';
+import 'entrance_exam/entrance_stream_selection_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -989,86 +990,92 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: Container(
-            decoration: BoxDecoration(
-              color: isLight 
-                  ? Colors.white.withValues(alpha: 0.95) 
-                  : const Color(0xFF0F172A).withValues(alpha: 0.94),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                color: isLight 
-                    ? const Color(0xFFE2E8F0) 
-                    : const Color(0xFF334155).withValues(alpha: 0.8),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isLight ? const Color(0xFF0F1B2B) : Colors.black).withValues(alpha: isLight ? 0.09 : 0.45),
-                  blurRadius: 24.0,
-                  offset: const Offset(0, 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_currentIndex == 0) _buildEntranceExamFloatingCta(isLight),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isLight 
+                      ? Colors.white.withValues(alpha: 0.95) 
+                      : const Color(0xFF0F172A).withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: isLight 
+                        ? const Color(0xFFE2E8F0) 
+                        : const Color(0xFF334155).withValues(alpha: 0.8),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (isLight ? const Color(0xFF0F1B2B) : Colors.black).withValues(alpha: isLight ? 0.09 : 0.45),
+                      blurRadius: 24.0,
+                      offset: const Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: (isLight ? const Color(0xFF2563EB) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.04 : 0.08),
+                      blurRadius: 10.0,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
-                BoxShadow(
-                  color: (isLight ? const Color(0xFF2563EB) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.04 : 0.08),
-                  blurRadius: 10.0,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 24.0, sigmaY: 24.0),
-                child: SizedBox(
-                  height: 66.0,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 3.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildBottomNavItem(
-                          index: 0,
-                          iconActive: Icons.home_rounded,
-                          iconInactive: Icons.home_outlined,
-                          label: _local('nav_home'),
-                          isLight: isLight,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 24.0, sigmaY: 24.0),
+                    child: SizedBox(
+                      height: 66.0,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 3.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _buildBottomNavItem(
+                              index: 0,
+                              iconActive: Icons.home_rounded,
+                              iconInactive: Icons.home_outlined,
+                              label: _local('nav_home'),
+                              isLight: isLight,
+                            ),
+                            _buildBottomNavItem(
+                              index: 1,
+                              iconActive: Icons.play_circle_filled_rounded,
+                              iconInactive: Icons.play_circle_outline_rounded,
+                              label: _local('nav_videos'),
+                              isLight: isLight,
+                            ),
+                            _buildBottomNavItem(
+                              index: 2,
+                              iconActive: Icons.menu_book_rounded,
+                              iconInactive: Icons.menu_book_outlined,
+                              label: _local('nav_library'),
+                              isLight: isLight,
+                            ),
+                            _buildBottomNavItem(
+                              index: 3,
+                              iconActive: Icons.offline_bolt_rounded,
+                              iconInactive: Icons.offline_bolt_outlined,
+                              label: _local('nav_offline'),
+                              isLight: isLight,
+                            ),
+                            _buildBottomNavItem(
+                              index: 4,
+                              iconActive: Icons.person_rounded,
+                              iconInactive: Icons.person_outline_rounded,
+                              label: _local('nav_account'),
+                              isLight: isLight,
+                            ),
+                          ],
                         ),
-                        _buildBottomNavItem(
-                          index: 1,
-                          iconActive: Icons.play_circle_filled_rounded,
-                          iconInactive: Icons.play_circle_outline_rounded,
-                          label: _local('nav_videos'),
-                          isLight: isLight,
-                        ),
-                        _buildBottomNavItem(
-                          index: 2,
-                          iconActive: Icons.menu_book_rounded,
-                          iconInactive: Icons.menu_book_outlined,
-                          label: _local('nav_library'),
-                          isLight: isLight,
-                        ),
-                        _buildBottomNavItem(
-                          index: 3,
-                          iconActive: Icons.offline_bolt_rounded,
-                          iconInactive: Icons.offline_bolt_outlined,
-                          label: _local('nav_offline'),
-                          isLight: isLight,
-                        ),
-                        _buildBottomNavItem(
-                          index: 4,
-                          iconActive: Icons.person_rounded,
-                          iconInactive: Icons.person_outline_rounded,
-                          label: _local('nav_account'),
-                          isLight: isLight,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
       floatingActionButton: Padding(
@@ -1147,6 +1154,109 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+    );
+  }
+
+  Widget _buildEntranceExamFloatingCta(bool isLight) {
+    final bool isAm = widget.languageCode == 'am';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      child: Material(
+        color: isLight ? const Color(0xFF0F172A) : const Color(0xFF1E293B),
+        borderRadius: BorderRadius.circular(18),
+        elevation: 6,
+        shadowColor: const Color(0xFF0284C7).withValues(alpha: 0.25),
+        child: InkWell(
+          onTap: () {
+            EntranceStreamSelectionScreen.open(
+              context,
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+            );
+          },
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Entrance Exam 12',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        isAm
+                            ? 'Natural & Social · ሙሉ ትምህርት ፈተና'
+                            : 'Natural & Social · Full Subject Mode',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isAm ? 'ጀምር' : 'Start',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -5800,150 +5910,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ],
           ),
-          const SizedBox(height: 18.0),
-
-          // 4. Sleek Animated Login Banner (Modeled on How to Start, placed at bottom of Home)
-          _animateItem(
-            index: 7,
-            child: AnimatedLoginBanner(
-              isDarkMode: !isLight,
-              languageCode: widget.languageCode,
-              isLoggedIn: _isLoggedIn,
-              hasUnlockedPackages: SubscriptionService.getUnlockedPackagesSync().isNotEmpty,
-              userName: _userName,
-              onPressed: () async {
-                final res = await AccountUpgradeDialog.show(
-                  context,
-                  isDarkMode: widget.isDarkMode,
-                  languageCode: widget.languageCode,
-                  onSuccess: () async {
-                    await _loadProfileData();
-                    if (mounted) setState(() {});
-                  },
-                );
-                if (res == true) {
-                  await _loadProfileData();
-                  if (mounted) setState(() {});
-                }
-              },
-            ),
-          ),
-
-          const SizedBox(height: 10.0),
-
-          // 5. Register Student Card / Button (Moved from Account Page to Home Page bottom)
-          _animateItem(
-            index: 8,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.5),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(14.0),
-                border: Border.all(
-                  color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                  width: 1.1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isLight ? 0.035 : 0.18),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.2),
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.person_add_alt_1_rounded,
-                      color: Color(0xFF10B981),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.languageCode == 'am' ? 'አዲስ ተማሪ ምዝገባ' : 'New Student Registration',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          widget.languageCode == 'am'
-                              ? 'አዲስ የተማሪ መለያ በነጻ ይፍጠሩ'
-                              : 'Create a free student account to save progress',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    onPressed: () async {
-                      final res = await RegisterStudentDialog.show(
-                        context,
-                        isDarkMode: widget.isDarkMode,
-                        languageCode: widget.languageCode,
-                        initialGrade: _selectedGradeForLibraryTab,
-                        onSuccess: () async {
-                          await _loadProfileData();
-                          if (mounted) setState(() {});
-                        },
-                      );
-                      if (res == true) {
-                        await _loadProfileData();
-                        if (mounted) setState(() {});
-                      }
-                    },
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFF10B981), width: 1.3),
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Text(
-                      widget.languageCode == 'am' ? 'ይመዝገቡ' : 'Register',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF10B981),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 24.0),
+          const SizedBox(height: 16.0),
         ],
       ),
     ),
@@ -7285,8 +7252,112 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             const SizedBox(height: 18),
 
             // ----------------------------------------------------
-            // Login / Verify Upgrade Card (Register moved to Home tab bottom)
+            // Action Buttons: Register & Upgrade (Completely Separated Popups)
             // ----------------------------------------------------
+            // 1. Dedicated "Register New Student" Card / Button (Popup)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: isLight ? Colors.white : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(20.0),
+                border: Border.all(
+                  color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.22),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF10B981), size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAmharic ? 'አዲስ ተማሪ ምዝገባ' : 'Student Registration',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: textColor,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isAmharic
+                                  ? 'በይለፍ ቃል (Password) የተጠበቀ አዲስ የተማሪ መለያ ይፍጠሩ'
+                                  : 'Create a new account protected with password',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: subColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final res = await RegisterStudentDialog.show(
+                          context,
+                          isDarkMode: widget.isDarkMode,
+                          languageCode: widget.languageCode,
+                          initialGrade: _selectedGradeForLibraryTab,
+                          onSuccess: () async {
+                            await _loadProfileData();
+                            setState(() {});
+                          },
+                        );
+                        if (res == true) {
+                          await _loadProfileData();
+                          setState(() {});
+                        }
+                      },
+                      icon: const Icon(Icons.app_registration_rounded, size: 19, color: Color(0xFF10B981)),
+                      label: Text(
+                        isAmharic ? 'አዲስ ተማሪ ይመዝገቡ (Register)' : 'Register New Student',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF10B981), width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
 
             // 2. Dedicated "Upgrade & Login" Hero Card (Popup)
             Container(
@@ -7475,6 +7546,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
             ],
+
+            const SizedBox(height: 24),
+
+            // Download & Practice Mode Analysis Dashboard (PDF Short Notes, Practice Questions, Exam Sets & Learning Matrix Hub)
+            AcademicDownloadsAnalyticsWidget(
+              key: ValueKey('${unlockedPkgs.length}_${_userName}_$_selectedGradeForLibraryTab'),
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+              currentGrade: _selectedGradeForLibraryTab,
+            ),
 
             const SizedBox(height: 36),
           ],

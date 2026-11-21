@@ -1,0 +1,423 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/entrance_exam_models.dart';
+import '../models/question_model.dart';
+import 'download_analytics_service.dart';
+import 'entrance_exam_db.dart';
+import 'offline_manager.dart';
+import 'subscription_service.dart';
+
+class EntranceExamService {
+  static final SupabaseClient _supabase = Supabase.instance.client;
+  static const int freeQuestionLimit = 10;
+  static const int secondsPerQuestion = 60; // 1 minute per question
+
+  /// Checks whether the student currently holds a Grade 12 or All-Grades pass.
+  static Future<bool> hasGrade12Access() async {
+    await SubscriptionService.init();
+    return SubscriptionService.isGradeUnlocked(12);
+  }
+
+  /// Synchronous check for UI rendering.
+  static bool hasGrade12AccessSync() {
+    return SubscriptionService.isGradeUnlockedSync(12);
+  }
+
+  /// Fetches full-subject Grade 12 Entrance Exam questions (no unit restriction).
+  /// When online, fetches from Supabase `exam_questions`; when offline (or if online empty & cached), loads from sqflite.
+  static Future<({List<QuestionModel> questions, bool fromOfflineCache})>
+      loadSubjectExamQuestions({
+    required EntranceSubjectMeta subjectMeta,
+    bool preferOffline = false,
+  }) async {
+    final offlineQuestions =
+        await EntranceExamDb.getOfflineSubjectQuestions(subjectMeta.name);
+
+    if (preferOffline && offlineQuestions.isNotEmpty) {
+      return (questions: offlineQuestions, fromOfflineCache: true);
+    }
+
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      return (questions: offlineQuestions, fromOfflineCache: true);
+    }
+
+    final remoteQuestions = await _fetchRemoteSubjectQuestions(subjectMeta);
+    if (remoteQuestions.isNotEmpty) {
+      return (questions: remoteQuestions, fromOfflineCache: false);
+    }
+
+    return (
+      questions: offlineQuestions,
+      fromOfflineCache: offlineQuestions.isNotEmpty,
+    );
+  }
+
+  /// Downloads all Grade 12 Entrance Exam questions for a subject and persists them in sqflite.
+  static Future<int> downloadSubjectForOffline({
+    required EntranceSubjectMeta subjectMeta,
+    required EntranceStream stream,
+  }) async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      throw Exception('Internet connection required to download questions.');
+    }
+
+    final questions = await _fetchRemoteSubjectQuestions(subjectMeta);
+    if (questions.isEmpty) {
+      return 0;
+    }
+
+    await EntranceExamDb.saveSubjectQuestions(
+      subject: subjectMeta.name,
+      stream: stream.key,
+      questions: questions,
+    );
+
+    // Log analytics non-blockingly
+    DownloadAnalyticsService.logDownload(
+      contentType: 'exam_mode',
+      grade: 12,
+      subject: subjectMeta.name,
+      unitNumber: 0,
+      itemTitle: 'Grade 12 Entrance Exam - ${subjectMeta.name}',
+      questionCount: questions.length,
+    );
+
+    return questions.length;
+  }
+
+  /// Queries Supabase `exam_questions` for all Grade 12 questions in a subject (no unit filter).
+  static Future<List<QuestionModel>> _fetchRemoteSubjectQuestions(
+    EntranceSubjectMeta subjectMeta,
+  ) async {
+    final List<QuestionModel> rawList = [];
+
+    for (final stem in subjectMeta.queryStems) {
+      if (rawList.isNotEmpty) break;
+      try {
+        final response = await _supabase
+            .from('exam_questions')
+            .select('*')
+            .eq('grade', 12)
+            .ilike('subject', '%$stem%')
+            .order('order_index', ascending: true)
+            .order('question_number', ascending: true)
+            .timeout(const Duration(seconds: 8));
+
+        if (response.isNotEmpty) {
+          for (final item in response) {
+            rawList.add(QuestionModel.fromJson(Map<String, dynamic>.from(item)));
+          }
+          break;
+        }
+      } catch (e) {
+        debugPrint('[EntranceExamService] Query fallback for $stem: $e');
+        try {
+          final response = await _supabase
+              .from('exam_questions')
+              .select('*')
+              .eq('grade', 12)
+              .ilike('subject', '%$stem%')
+              .order('question_number', ascending: true)
+              .timeout(const Duration(seconds: 8));
+          if (response.isNotEmpty) {
+            for (final item in response) {
+              rawList.add(QuestionModel.fromJson(Map<String, dynamic>.from(item)));
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Deduplicate by ID and normalized text while keeping full subject order
+    final seenIds = <String>{};
+    final seenTexts = <String>{};
+    final List<QuestionModel> cleaned = [];
+
+    for (final q in rawList) {
+      if (q.grade != null && q.grade != 12) continue;
+      final idKey = q.id.trim();
+      final textKey = q.questionText.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      if (idKey.isNotEmpty && seenIds.contains(idKey)) continue;
+      if (textKey.isNotEmpty && seenTexts.contains(textKey)) continue;
+      if (idKey.isNotEmpty) seenIds.add(idKey);
+      if (textKey.isNotEmpty) seenTexts.add(textKey);
+      cleaned.add(q);
+    }
+
+    cleaned.sort((a, b) {
+      if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
+      if (a.questionNumber != b.questionNumber) return a.questionNumber.compareTo(b.questionNumber);
+      return a.id.compareTo(b.id);
+    });
+
+    return cleaned;
+  }
+
+  /// Submits Grade 12 Entrance Exam score to Supabase (`student_learning_progress.exam_12_score`).
+  /// Requires an active internet connection; if offline, stores locally as pending sync.
+  static Future<EntranceExamSubmission> submitExamScore({
+    required EntranceSubjectMeta subjectMeta,
+    required EntranceStream stream,
+    required int correctCount,
+    required int totalQuestions,
+    required int timeSpentSeconds,
+  }) async {
+    final int scorePercent = totalQuestions > 0
+        ? ((correctCount / totalQuestions) * 100).round().clamp(0, 100)
+        : 0;
+
+    final now = DateTime.now().toUtc();
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+
+    final localSubmission = EntranceExamSubmission(
+      subject: subjectMeta.name,
+      stream: stream.key,
+      scorePercent: scorePercent,
+      correctCount: correctCount,
+      totalQuestions: totalQuestions,
+      timeSpentSeconds: timeSpentSeconds,
+      submittedAt: now,
+      isSynced: false,
+    );
+
+    await EntranceExamDb.saveLocalResult(localSubmission);
+
+    if (!hasNet) {
+      return localSubmission;
+    }
+
+    final bool synced = await _upsertScoreToSupabase(localSubmission);
+    if (synced) {
+      await EntranceExamDb.markResultSynced(subjectMeta.name);
+      return EntranceExamSubmission(
+        subject: subjectMeta.name,
+        stream: stream.key,
+        scorePercent: scorePercent,
+        correctCount: correctCount,
+        totalQuestions: totalQuestions,
+        timeSpentSeconds: timeSpentSeconds,
+        submittedAt: now,
+        isSynced: true,
+      );
+    }
+
+    return localSubmission;
+  }
+
+  /// Syncs any locally saved offline exam scores to Supabase once internet is available.
+  static Future<int> syncPendingScoresOnline() async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) return 0;
+
+    final pending = await EntranceExamDb.getPendingSyncSubmissions();
+    int syncedCount = 0;
+    for (final item in pending) {
+      final ok = await _upsertScoreToSupabase(item);
+      if (ok) {
+        await EntranceExamDb.markResultSynced(item.subject);
+        syncedCount++;
+      }
+    }
+    return syncedCount;
+  }
+
+  static Future<bool> _upsertScoreToSupabase(EntranceExamSubmission sub) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final phone = prefs.getString('user_phoneNumber') ??
+          prefs.getString('phone_number') ??
+          prefs.getString('device_unique_id') ??
+          'guest_student';
+      final name = prefs.getString('user_fullName') ??
+          prefs.getString('user_name') ??
+          'Student';
+
+      final rowId = '${phone}_g12_${sub.subject.toLowerCase()}';
+
+      // Preserve higher score / faster tie-breaker if an existing record exists
+      int bestScore = sub.scorePercent;
+      int bestTime = sub.timeSpentSeconds;
+      int bestCorrect = sub.correctCount;
+      int bestTotal = sub.totalQuestions;
+      int prevExamAttempts = 0;
+
+      try {
+        final existing = await _supabase
+            .from('student_learning_progress')
+            .select(
+                'exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_attempts')
+            .eq('id', rowId)
+            .maybeSingle()
+            .timeout(const Duration(seconds: 5));
+
+        if (existing != null) {
+          prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
+          final prevScore = (existing['exam_12_score'] as num?)?.toInt() ?? 0;
+          final prevTime = (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
+          if (prevScore > bestScore ||
+              (prevScore == bestScore && prevTime > 0 && prevTime < bestTime)) {
+            bestScore = prevScore;
+            bestTime = prevTime;
+            bestCorrect = (existing['exam_12_correct_count'] as num?)?.toInt() ?? bestCorrect;
+            bestTotal = (existing['exam_12_total_questions'] as num?)?.toInt() ?? bestTotal;
+          }
+        }
+      } catch (_) {}
+
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      await _supabase.from('student_learning_progress').upsert({
+        'id': rowId,
+        'student_phone': phone,
+        'student_name': name,
+        'grade': 12,
+        'subject': sub.subject,
+        'exam_attempts': prevExamAttempts + 1,
+        'exam_12_score': bestScore,
+        'exam_12_time_seconds': bestTime,
+        'exam_12_correct_count': bestCorrect,
+        'exam_12_total_questions': bestTotal,
+        'exam_12_stream': sub.stream,
+        'exam_12_updated_at': nowIso,
+        'last_activity_at': nowIso,
+        'updated_at': nowIso,
+      }).timeout(const Duration(seconds: 6));
+
+      return true;
+    } catch (e) {
+      debugPrint('[EntranceExamService] Score sync error: $e');
+      return false;
+    }
+  }
+
+  /// Sends a question error report to the `question_reports` Supabase table.
+  /// Requires active online connection.
+  static Future<({bool success, bool isOffline, String message})>
+      submitQuestionReport(QuestionReportPayload payload) async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      return (
+        success: false,
+        isOffline: true,
+        message: 'Internet connection is required to submit an error report.',
+      );
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final phone = prefs.getString('user_phoneNumber') ??
+          prefs.getString('phone_number') ??
+          '';
+      final name = prefs.getString('user_fullName') ??
+          prefs.getString('user_name') ??
+          'Student';
+
+      final reportId =
+          'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
+
+      await _supabase.from('question_reports').insert({
+        'id': reportId,
+        'question_id': payload.questionId,
+        'grade': 12,
+        'stream': payload.stream,
+        'subject': payload.subject,
+        'question_number': payload.questionNumber,
+        'question_excerpt': payload.questionExcerpt.length > 240
+            ? '${payload.questionExcerpt.substring(0, 237)}...'
+            : payload.questionExcerpt,
+        'report_reason': payload.reportReason,
+        'details': payload.details.trim(),
+        'reporter_phone': phone,
+        'reporter_name': name,
+        'status': 'pending',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }).timeout(const Duration(seconds: 6));
+
+      return (
+        success: true,
+        isOffline: false,
+        message: 'Thank you! Your report has been sent for review.',
+      );
+    } catch (e) {
+      debugPrint('[EntranceExamService] submitQuestionReport error: $e');
+      return (
+        success: false,
+        isOffline: false,
+        message: 'Could not send report right now. Please try again.',
+      );
+    }
+  }
+
+  /// Fetches live Grade 12 Entrance Exam Leaderboard ranked by:
+  /// 1. Highest score percentage (`exam_12_score` DESC)
+  /// 2. Fastest time (`exam_12_time_seconds` ASC)
+  /// Requires online connection.
+  static Future<({List<EntranceLeaderboardEntry> entries, bool isOffline})>
+      fetchLiveLeaderboard({
+    required String subject,
+    String? streamFilter,
+    int limit = 50,
+  }) async {
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      return (entries: <EntranceLeaderboardEntry>[], isOffline: true);
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final currentPhone = prefs.getString('user_phoneNumber') ??
+          prefs.getString('phone_number') ??
+          '';
+
+      var query = _supabase
+          .from('student_learning_progress')
+          .select(
+              'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream, exam_12_updated_at')
+          .eq('grade', 12)
+          .gt('exam_12_score', 0);
+
+      if (subject.isNotEmpty && subject != 'All') {
+        query = query.eq('subject', subject);
+      }
+
+      if (streamFilter != null && streamFilter.isNotEmpty && streamFilter != 'All') {
+        query = query.eq('exam_12_stream', streamFilter);
+      }
+
+      final response = await query
+          .order('exam_12_score', ascending: false)
+          .order('exam_12_time_seconds', ascending: true)
+          .limit(limit)
+          .timeout(const Duration(seconds: 8));
+
+      final List<EntranceLeaderboardEntry> list = [];
+      int rank = 1;
+      for (final row in response) {
+        final phone = row['student_phone']?.toString() ?? '';
+        list.add(
+          EntranceLeaderboardEntry(
+            rank: rank++,
+            studentPhone: phone,
+            studentName: row['student_name']?.toString() ?? 'Student',
+            stream: row['exam_12_stream']?.toString() ?? 'Natural',
+            subject: row['subject']?.toString() ?? subject,
+            scorePercent: (row['exam_12_score'] as num?)?.toInt() ?? 0,
+            timeSpentSeconds: (row['exam_12_time_seconds'] as num?)?.toInt() ?? 0,
+            correctCount: (row['exam_12_correct_count'] as num?)?.toInt() ?? 0,
+            totalQuestions: (row['exam_12_total_questions'] as num?)?.toInt() ?? 0,
+            updatedAt: DateTime.tryParse(row['exam_12_updated_at']?.toString() ?? ''),
+            isCurrentUser: currentPhone.isNotEmpty && phone == currentPhone,
+          ),
+        );
+      }
+
+      return (entries: list, isOffline: false);
+    } catch (e) {
+      debugPrint('[EntranceExamService] fetchLiveLeaderboard error: $e');
+      return (entries: <EntranceLeaderboardEntry>[], isOffline: false);
+    }
+  }
+}

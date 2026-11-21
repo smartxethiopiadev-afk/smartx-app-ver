@@ -61,6 +61,8 @@ class StudentProgressDbRecord {
   final int practiceAccuracy;
   final int examAttempts;
   final int examAverageScore;
+  final int exam12Score;
+  final int exam12TimeSeconds;
   final int videosWatched;
   final int videosDownloaded;
   final int studyStreakDays;
@@ -80,6 +82,8 @@ class StudentProgressDbRecord {
     required this.practiceAccuracy,
     required this.examAttempts,
     required this.examAverageScore,
+    this.exam12Score = 0,
+    this.exam12TimeSeconds = 0,
     required this.videosWatched,
     required this.videosDownloaded,
     required this.studyStreakDays,
@@ -101,6 +105,8 @@ class StudentProgressDbRecord {
       practiceAccuracy: (map['practice_accuracy'] as num?)?.toInt() ?? 0,
       examAttempts: (map['exam_attempts'] as num?)?.toInt() ?? 0,
       examAverageScore: (map['exam_average_score'] as num?)?.toInt() ?? 0,
+      exam12Score: (map['exam_12_score'] as num?)?.toInt() ?? 0,
+      exam12TimeSeconds: (map['exam_12_time_seconds'] as num?)?.toInt() ?? 0,
       videosWatched: (map['videos_watched'] as num?)?.toInt() ?? 0,
       videosDownloaded: (map['videos_downloaded'] as num?)?.toInt() ?? 0,
       studyStreakDays: (map['study_streak_days'] as num?)?.toInt() ?? 1,
@@ -125,6 +131,8 @@ class StudentProgressDbRecord {
       'practice_accuracy': practiceAccuracy,
       'exam_attempts': examAttempts,
       'exam_average_score': examAverageScore,
+      'exam_12_score': exam12Score,
+      'exam_12_time_seconds': exam12TimeSeconds,
       'videos_watched': videosWatched,
       'videos_downloaded': videosDownloaded,
       'study_streak_days': studyStreakDays,
