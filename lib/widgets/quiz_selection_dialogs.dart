@@ -112,7 +112,7 @@ class QuizSelectionDialogs {
                   ),
                   const SizedBox(height: 22),
 
-                  // Option 1: Practice Mode Card
+                  // Practice Mode Card (Exam Mode removed for now)
                   _buildModeCard(
                     context: context,
                     icon: Icons.school_rounded,
@@ -129,27 +129,6 @@ class QuizSelectionDialogs {
                     onTap: () {
                       Navigator.of(ctx).pop();
                       onModeChosen(QuizMode.practice);
-                    },
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Option 2: Exam Mode Card
-                  _buildModeCard(
-                    context: context,
-                    icon: Icons.timer_outlined,
-                    iconColor: const Color(0xFFEA580C),
-                    iconBg: const Color(0xFFEA580C).withValues(alpha: 0.12),
-                    title: isAm ? "የፈተና ዓይነት (Exam Mode)" : "Exam Mode",
-                    subtitle: isAm
-                        ? "በተወሰነ ጊዜ ውስጥ የብሔራዊ ፈተናዎችን አስመስለው ይፈተኑ። ጥያቄዎች እና ምርጫዎች ይዘበራረቃሉ።"
-                        : "Timed simulation test with randomized questions, shuffled choices, and score evaluation.",
-                    badgeText: isAm ? "በጊዜ የተገደበ" : "Timed Test",
-                    badgeColor: const Color(0xFFEA580C),
-                    borderColor: borderColor,
-                    isDark: isDark,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      onModeChosen(QuizMode.exam);
                     },
                   ),
                 ],

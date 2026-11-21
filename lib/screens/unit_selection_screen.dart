@@ -226,63 +226,28 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   }
 
   void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, String unitTitle, bool isDownloaded) {
-    QuizSelectionDialogs.showModeSelectionModal(
+    // Practice Mode Only (Exam Mode removed for now)
+    QuizSelectionDialogs.showQuestionTypeModal(
       context: context,
       grade: widget.grade,
       subject: widget.languageCode == 'am' ? widget.amTitle : widget.enTitle,
       unitNumber: unitNumber,
-      unitTitle: unitTitle,
-      onModeChosen: (mode) {
-        if (mode == QuizMode.practice) {
-          // Practice Mode: Show Step 2 Question Type Modal (Blank Space, True/False, Multiple Choice, All)
-          QuizSelectionDialogs.showQuestionTypeModal(
-            context: context,
-            grade: widget.grade,
-            subject: widget.languageCode == 'am' ? widget.amTitle : widget.enTitle,
-            unitNumber: unitNumber,
-            onTypeSelected: (chosenType) {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => QuizScreen(
-                    grade: widget.grade,
-                    subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
-                    unit: unitNumber,
-                    mode: QuizMode.practice,
-                    initialQuestionType: chosenType,
-                    isOffline: isDownloaded,
-                    offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
-                  ),
-                ),
-              ).then((_) {
-                _loadBestScores();
-              });
-            },
-          );
-        } else {
-          // Exam Mode: Show confirmation modal with exam rules & start trigger
-          QuizSelectionDialogs.showExamConfirmationModal(
-            context: context,
-            grade: widget.grade,
-            subject: widget.languageCode == 'am' ? widget.amTitle : widget.enTitle,
-            unitNumber: unitNumber,
-            onStartExam: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => QuizScreen(
-                    grade: widget.grade,
-                    subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
-                    unit: unitNumber,
-                    mode: QuizMode.exam,
-                    isOffline: isDownloaded,
-                    offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
-                  ),
-                ),
-              ).then((_) {
-                _loadBestScores();
-              });
-            },
-          );
-        }
+      onTypeSelected: (chosenType) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => QuizScreen(
+              grade: widget.grade,
+              subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+              unit: unitNumber,
+              mode: QuizMode.practice,
+              initialQuestionType: chosenType,
+              isOffline: isDownloaded,
+              offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
+            ),
+          ),
+        ).then((_) {
+          _loadBestScores();
+        });
       },
     );
   }
@@ -394,7 +359,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
     // State trackers for this unit
     bool hasPdf = await OfflineManager.hasOfflinePdf(cleanUnitId);
-    bool hasExam = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'exam');
     bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'multiple_choice');
     bool hasPracticeTf = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'true_false');
     bool hasPracticeBlank = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'blank_space');
@@ -403,7 +367,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
     // Download progress trackers for each independent item
     double? pdfProgress;
-    double? examProgress;
     double? mcqProgress;
     double? tfProgress;
     double? blankProgress;
@@ -519,38 +482,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                           textColor: textColor,
                           subColor: subColor,
                         ),
-                        const SizedBox(height: 12),
-
-                        // 2. Exam Mode Questions (Independent)
-                        _buildDownloadOptionTile(
-                          title: 'Exam Mode Questions',
-                          subtitle: 'Timed simulator mimicking national standard exams',
-                          icon: Icons.timer_outlined,
-                          iconColor: const Color(0xFFF59E0B),
-                          isDownloaded: hasExam,
-                          isDownloading: examProgress != null,
-                          progress: examProgress,
-                          onDownload: () async {
-                            setModalState(() => examProgress = 0.1);
-                            await _downloadUnitQuestionsSeparately(
-                              cleanUnitId: cleanUnitId,
-                              activeUnitNum: activeUnitNum,
-                              mode: 'exam',
-                              type: null,
-                              onProgress: (p) => setModalState(() => examProgress = p),
-                            );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'exam');
-                            setModalState(() {
-                              examProgress = null;
-                              hasExam = updated;
-                            });
-                            _loadOfflineDownloads();
-                          },
-                          cardBg: cardBg,
-                          textColor: textColor,
-                          subColor: subColor,
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
 
                         // Section Header: Practice Mode by Type
                         Padding(

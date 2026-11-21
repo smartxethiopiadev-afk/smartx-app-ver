@@ -108,7 +108,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
     final int streak = _progressData['studyStreakDays'] ?? 1;
     final int totalNotes = _progressData['totalNotesDownloaded'] ?? 0;
     final int totalQs = _progressData['totalQuestionsSolved'] ?? 0;
-    final int examAvg = _progressData['overallExamAvg'] ?? 0;
     final int videos = _progressData['totalVideosOffline'] ?? 0;
 
     return Scaffold(
@@ -252,7 +251,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                           streak,
                           totalNotes,
                           totalQs,
-                          examAvg,
                           videos,
                           isAm,
                           isLight,
@@ -291,13 +289,12 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
     );
   }
 
-  /// 1. Comprehensive Progress Table View matching user prompt
+  /// 1. Comprehensive Progress Table View
   Widget _buildTableView(
     int overallMastery,
     int streak,
     int totalNotes,
     int totalQs,
-    int examAvg,
     int videos,
     bool isAm,
     bool isLight,
@@ -422,7 +419,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
 
         const SizedBox(height: 16),
 
-        // 4 KPI Summary Cards Row: Short Notes, Practice, Exams, Videos
+        // 3 KPI Summary Cards Row: Short Notes, Practice Qs, Videos
         Row(
           children: [
             Expanded(
@@ -455,34 +452,15 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
 
         const SizedBox(height: 10),
 
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricMiniCard(
-                icon: Icons.timer_rounded,
-                color: const Color(0xFFEA580C),
-                label: isAm ? 'የፈተና አማካይ' : 'Exam Score',
-                value: examAvg > 0 ? '$examAvg%' : (isAm ? 'ያልተሞከረ' : 'No tests'),
-                cardBg: cardBg,
-                borderColor: borderColor,
-                textColor: textColor,
-                subColor: subColor,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildMetricMiniCard(
-                icon: Icons.smart_display_rounded,
-                color: const Color(0xFF8B5CF6),
-                label: isAm ? 'የወረዱ ቪዲዮዎች' : 'Offline Videos',
-                value: '$videos ቪዲዮ',
-                cardBg: cardBg,
-                borderColor: borderColor,
-                textColor: textColor,
-                subColor: subColor,
-              ),
-            ),
-          ],
+        _buildMetricMiniCard(
+          icon: Icons.smart_display_rounded,
+          color: const Color(0xFF8B5CF6),
+          label: isAm ? 'የወረዱ ቪዲዮዎች' : 'Offline Videos',
+          value: '$videos ቪዲዮ',
+          cardBg: cardBg,
+          borderColor: borderColor,
+          textColor: textColor,
+          subColor: subColor,
         ),
 
         const SizedBox(height: 22),
@@ -557,12 +535,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                 ),
                 DataColumn(
                   label: Text(
-                    isAm ? 'ፈተና' : 'Exam Avg',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: textColor),
-                  ),
-                ),
-                DataColumn(
-                  label: Text(
                     isAm ? 'ብቃት' : 'Mastery',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: textColor),
                   ),
@@ -628,17 +600,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: item.practiceQuestionsAttempted > 0 ? const Color(0xFF2563EB) : subColor,
-                        ),
-                      ),
-                    ),
-                    // Exam Cell
-                    DataCell(
-                      Text(
-                        item.examAttempts > 0 ? '${item.examAverageScore}%' : '—',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: item.examAttempts > 0 ? const Color(0xFFEA580C) : subColor,
                         ),
                       ),
                     ),
@@ -851,7 +812,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
               const Divider(height: 1),
               const SizedBox(height: 10),
 
-              // Multi-system details: Notes, Practice, Exams, Videos
+              // Multi-system details: Notes, Practice, Videos
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
@@ -866,12 +827,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                     item.practiceQuestionsAttempted > 0 ? '${item.practiceAccuracy}%' : '—',
                     Icons.track_changes_outlined,
                     item.practiceQuestionsAttempted > 0 ? const Color(0xFF2563EB) : subColor,
-                  ),
-                  _buildSubStatItem(
-                    isAm ? 'ፈተናዎች' : 'Exams',
-                    item.examAttempts > 0 ? '${item.examAverageScore}%' : '—',
-                    Icons.timer_outlined,
-                    item.examAttempts > 0 ? const Color(0xFFEA580C) : subColor,
                   ),
                   _buildSubStatItem(
                     isAm ? 'ቪዲዮዎች' : 'Videos',
@@ -937,7 +892,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isAm ? 'የብቃት ማሻሻያ ምክር (Smart Study Plan)' : 'Personalized Exam Strategy',
+                      isAm ? 'የብቃት ማሻሻያ ምክር (Smart Study Plan)' : 'Personalized Practice Strategy',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -947,8 +902,8 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                     const SizedBox(height: 4),
                     Text(
                       isAm
-                          ? 'በብሄራዊ ፈተና ከፍተኛ ውጤት ለማስመዝገብ በመጀመሪያ የማጠቃለያ ማስታወሻዎችን ያንብቡ፤ በመቀጠል በምዕራፍ ደረጃ የልምምድ ጥያቄዎችን ሰርተው በፈተና ሞድ ራስዎን ይፈትሹ።'
-                          : 'To achieve distinction in national exams: first download chapter short notes, practice questions in study mode, and complete timed exam mode tests.',
+                          ? 'ከፍተኛ ውጤት ለማስመዝገብ በመጀመሪያ የማጠቃለያ ማስታወሻዎችን ያንብቡ፤ በመቀጠል በምዕራፍ ደረጃ የልምምድ ጥያቄዎችን በየቀኑ ይስሩ።'
+                          : 'To master every chapter: first download chapter short notes and practice chapter questions daily with detailed explanations.',
                       style: const TextStyle(fontSize: 12, color: Color(0xFF1E40AF), height: 1.35),
                     ),
                   ],
@@ -979,18 +934,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
           desc: isAm ? 'መልሶችን ከዝርዝር ማብራሪያና ቀመሮች ጋር ይመልከቱ።' : 'Instant explanations and step-by-step math formulas.',
           icon: Icons.track_changes_rounded,
           color: const Color(0xFF10B981),
-          cardBg: cardBg,
-          borderColor: borderColor,
-          textColor: textColor,
-          subColor: subColor,
-        ),
-        const SizedBox(height: 10),
-        _buildActionStepTile(
-          step: '3',
-          title: isAm ? 'በፈተና ሞድ (Exam Mode) ፍጥነትዎን ይለኩ' : 'Test Under Timed Exam Mode',
-          desc: isAm ? 'ትክክለኛውን የብሄራዊ ፈተና ሰዓት በመጠበቅ ራስዎን ያዘጋጁ።' : 'Strict time limits to simulate real Ethiopian national exams.',
-          icon: Icons.timer_rounded,
-          color: const Color(0xFFEA580C),
           cardBg: cardBg,
           borderColor: borderColor,
           textColor: textColor,
@@ -1168,15 +1111,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
                       color: const Color(0xFF10B981),
                       label: isAm ? 'የልምምድ ጥያቄዎች (Practice Qs)' : 'Practice Questions Solved',
                       value: '${item.practiceQuestionsAttempted} Qs (${item.practiceAccuracy}% Correct)',
-                      textColor: textColor,
-                      subColor: subColor,
-                    ),
-                    const Divider(height: 14),
-                    _buildModalMetricRow(
-                      icon: Icons.timer_rounded,
-                      color: const Color(0xFFEA580C),
-                      label: isAm ? 'የሞዴልና ብሔራዊ ፈተናዎች (Exams)' : 'Mock & National Exams',
-                      value: item.examAttempts > 0 ? '${item.examAttempts} taken (Avg: ${item.examAverageScore}%)' : (isAm ? 'ያልተሞከረ' : 'Not started'),
                       textColor: textColor,
                       subColor: subColor,
                     ),

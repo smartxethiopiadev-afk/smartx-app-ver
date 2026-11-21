@@ -129,8 +129,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     }
     if (_selectedQuestionMode == 'practice') {
       pkgResults = pkgResults.where((item) => (item.mcqCount + item.trueFalseCount + item.blankCount + item.matchingCount) > 0).toList();
-    } else if (_selectedQuestionMode == 'exam') {
-      pkgResults = pkgResults.where((item) => item.examCount > 0).toList();
     }
     if (query.isNotEmpty) {
       pkgResults = pkgResults.where((item) {
@@ -513,8 +511,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                   _buildQuestionModeChip('all', isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions', Icons.layers_rounded, const Color(0xFF9333EA), cardBg, textColor),
                   const SizedBox(width: 8),
                   _buildQuestionModeChip('practice', isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode', Icons.track_changes_rounded, const Color(0xFF059669), cardBg, textColor),
-                  const SizedBox(width: 8),
-                  _buildQuestionModeChip('exam', isAm ? '⏱️ የፈተና ጥያቄዎች (Exam)' : '⏱️ Exam Mode', Icons.timer_rounded, const Color(0xFFD97706), cardBg, textColor),
                 ],
               ),
             ),
@@ -538,7 +534,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                               icon: Icons.quiz_outlined,
                               title: _allQuestionPkgs.isEmpty ? 'No Downloaded Question Sets' : 'No Matching Question Sets',
                               description: _allQuestionPkgs.isEmpty
-                                  ? 'Download unit question sets to take Practice and Exam quizzes 100% offline.'
+                                  ? 'Download unit question sets to take Practice quizzes 100% offline.'
                                   : 'Try adjusting your search query or grade filter.',
                               textColor: textColor,
                               subColor: subColor,
@@ -1478,13 +1474,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     final subjectIcon = _getSubjectIcon(pkg.subject);
 
     final bool hasPracticeExplicit = (pkg.mcqCount + pkg.trueFalseCount + pkg.blankCount + pkg.matchingCount) > 0;
-    final bool hasExam = pkg.examCount > 0;
-    final bool hasPractice = hasPracticeExplicit || (!hasExam && pkg.totalQuestions > 0);
+    final bool hasPractice = hasPracticeExplicit || pkg.totalQuestions > 0;
 
     final int practiceTotal = hasPracticeExplicit
         ? (pkg.mcqCount + pkg.trueFalseCount + pkg.blankCount + pkg.matchingCount)
-        : (hasExam ? 0 : pkg.totalQuestions);
-    final int examTotal = pkg.examCount;
+        : pkg.totalQuestions;
 
     return Container(
       decoration: BoxDecoration(
@@ -1687,92 +1681,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF059669),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (hasPractice && hasExam) const SizedBox(height: 12),
-
-            // 2. Exam Mode Questions Box (Distinct Amber / Orange Styling)
-            if (hasExam) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.15 : 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.35 : 0.25),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD97706).withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.timer_rounded, size: 14, color: Color(0xFFD97706)),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isAm ? 'የፈተና ጥያቄዎች (Exam Mode)' : 'Exam Mode Questions',
-                          style: GoogleFonts.notoSansEthiopic(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFFD97706),
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD97706),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$examTotal ${isAm ? "ጥያቄዎች" : "Qns"}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isAm
-                          ? '⏱️ የጊዜ ገደብ ያለው የብሔራዊ ፈተና ማስመሰያ ፈተና'
-                          : '⏱️ Timed simulation mimicking national standard exams',
-                      style: GoogleFonts.notoSansEthiopic(
-                        fontSize: 11,
-                        color: isDark ? Colors.white70 : const Color(0xFF78350F),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.exam),
-                        icon: const Icon(Icons.flash_on_rounded, size: 16),
-                        label: Text(
-                          isAm ? 'ፈተና ጀምር (Start Exam)' : 'Start Exam Mode',
-                          style: GoogleFonts.notoSansEthiopic(fontSize: 12, fontWeight: FontWeight.w800),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD97706),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 9),

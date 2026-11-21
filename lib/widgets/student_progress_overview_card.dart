@@ -3,10 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/student_progress_service.dart';
 import '../screens/student_progress_screen.dart';
 
-/// Prominently featured Student Progress & Report Overview Card
-/// Connects to Supabase `student_learning_progress` database,
-/// aggregates multi-dimensional student analytics, and provides direct
-/// 1-tap access to Full Progress Matrix and Feedback/Report Center.
+/// Clean, lightweight Student Progress Overview Card for the Account tab.
+/// Displays overall mastery, grade filter, practice-mode stats, and
+/// a direct button to open the full StudentProgressScreen.
 class StudentProgressOverviewCard extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -20,14 +19,15 @@ class StudentProgressOverviewCard extends StatefulWidget {
   });
 
   @override
-  State<StudentProgressOverviewCard> createState() => _StudentProgressOverviewCardState();
+  State<StudentProgressOverviewCard> createState() =>
+      _StudentProgressOverviewCardState();
 }
 
-class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCard> {
+class _StudentProgressOverviewCardState
+    extends State<StudentProgressOverviewCard> {
   bool _isLoading = true;
   bool _isSyncing = false;
   Map<String, dynamic> _progressData = {};
-  List<SubjectProgressModel> _subjectList = [];
   late int _activeGrade;
 
   @override
@@ -40,7 +40,8 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
   @override
   void didUpdateWidget(covariant StudentProgressOverviewCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentGrade != widget.currentGrade && widget.currentGrade > 0) {
+    if (oldWidget.currentGrade != widget.currentGrade &&
+        widget.currentGrade > 0) {
       _activeGrade = widget.currentGrade;
       _loadProgress();
     }
@@ -49,11 +50,11 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
   Future<void> _loadProgress() async {
     setState(() => _isLoading = true);
     try {
-      final data = await StudentProgressService.loadFullStudentProgress(_activeGrade);
+      final data =
+          await StudentProgressService.loadFullStudentProgress(_activeGrade);
       if (mounted) {
         setState(() {
           _progressData = data;
-          _subjectList = (data['subjectProgressList'] as List<SubjectProgressModel>?) ?? [];
           _isLoading = false;
         });
       }
@@ -71,8 +72,8 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
         SnackBar(
           content: Text(
             widget.languageCode == 'am'
-                ? 'የተማሪው የጥናት ውጤት ከዳታቤዝ ጋር በተሳካ ሁኔታ ተገናኝቷል! 🟢'
-                : 'Student progress synchronized with database! 🟢',
+                ? 'የተማሪው የጥናት ውጤት ታድሷል!'
+                : 'Student progress updated!',
           ),
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
@@ -82,514 +83,359 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
     }
   }
 
-  Color _getSubjectColor(String sub) {
-    final s = sub.toLowerCase();
-    if (s.contains('math')) return const Color(0xFF2563EB);
-    if (s.contains('phys')) return const Color(0xFFEF4444);
-    if (s.contains('chem')) return const Color(0xFFEA580C);
-    if (s.contains('bio')) return const Color(0xFF16A34A);
-    if (s.contains('eng')) return const Color(0xFF7C3AED);
-    if (s.contains('civ')) return const Color(0xFF0284C7);
-    if (s.contains('econ')) return const Color(0xFFD97706);
-    if (s.contains('agri')) return const Color(0xFF059669);
-    if (s.contains('geo')) return const Color(0xFF0D9488);
-    if (s.contains('hist')) return const Color(0xFF9333EA);
-    if (s.contains('ict')) return const Color(0xFF4F46E5);
-    return const Color(0xFF2563EB);
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isAm = widget.languageCode == 'am';
     final bool isLight = !widget.isDarkMode;
 
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
+    final Color innerBg =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
-    final int overallMastery = (_progressData['overallMastery'] as num?)?.toInt() ?? 0;
-    final int streak = (_progressData['studyStreakDays'] as num?)?.toInt() ?? 1;
-    final int totalNotes = (_progressData['totalNotesDownloaded'] as num?)?.toInt() ?? 0;
-    final int totalQs = (_progressData['totalQuestionsSolved'] as num?)?.toInt() ?? 0;
-    final int examAvg = (_progressData['overallExamAvg'] as num?)?.toInt() ?? 0;
-    final int videos = (_progressData['totalVideosOffline'] as num?)?.toInt() ?? 0;
+    final int overallMastery =
+        (_progressData['overallMastery'] as num?)?.toInt() ?? 0;
+    final int streak =
+        (_progressData['studyStreakDays'] as num?)?.toInt() ?? 1;
+    final int totalNotes =
+        (_progressData['totalNotesDownloaded'] as num?)?.toInt() ?? 0;
+    final int totalQs =
+        (_progressData['totalQuestionsSolved'] as num?)?.toInt() ?? 0;
+    final int videos =
+        (_progressData['totalVideosOffline'] as num?)?.toInt() ?? 0;
 
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(22.0),
-        border: Border.all(
-          color: const Color(0xFF2563EB).withValues(alpha: isLight ? 0.35 : 0.6),
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(20.0),
+        border: Border.all(color: borderColor, width: 1.1),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: isLight ? 0.08 : 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: isLight ? 0.035 : 0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Glowing Header with Title & Supabase Sync Button
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isLight
-                    ? [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)]
-                    : [const Color(0xFF1E293B), const Color(0xFF0F172A)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.auto_graph_rounded, color: Colors.white, size: 22),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                child: const Icon(
+                  Icons.trending_up_rounded,
+                  color: Color(0xFF2563EB),
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAm ? 'የተማሪ የጥናት እድገት' : 'Student Progress',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      isAm
+                          ? 'የልምምድ ጥያቄዎች፣ ኖቶች እና ቪዲዮዎች'
+                          : 'Practice quizzes, notes & videos',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: subColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: _isSyncing ? null : _syncWithDatabase,
+                visualDensity: VisualDensity.compact,
+                icon: _isSyncing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF2563EB),
+                        ),
+                      )
+                    : Icon(
+                        Icons.refresh_rounded,
+                        color: subColor,
+                        size: 20,
+                      ),
+                tooltip: isAm ? 'አድስ' : 'Refresh',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [9, 10, 11, 12].map((g) {
+              final isSelected = _activeGrade == g;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: g == 12 ? 0 : 6),
+                  child: InkWell(
+                    onTap: () {
+                      if (_activeGrade != g) {
+                        setState(() => _activeGrade = g);
+                        _loadProgress();
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFF2563EB) : innerBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFF2563EB)
+                              : borderColor,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        isAm ? '$gኛ' : 'Grade $g',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: isSelected ? Colors.white : textColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 22),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: Color(0xFF2563EB),
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: innerBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      Text(
+                        isAm ? 'አጠቃላይ የጥናት ብቃት' : 'Learning Mastery',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                        ),
+                      ),
                       Row(
                         children: [
-                          Flexible(
-                            child: Text(
-                              isAm ? 'የተማሪ ውጤትና ሪፖርት' : 'Student Progress & Report',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                color: textColor,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: Color(0xFFF59E0B),
+                            size: 14,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            isAm ? '$streak ቀን' : '${streak}d streak',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFD97706),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.cloud_done_rounded, color: Color(0xFF10B981), size: 11),
-                                SizedBox(width: 3),
-                                Text(
-                                  'DB Live',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ],
+                          const SizedBox(width: 10),
+                          Text(
+                            '$overallMastery%',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF2563EB),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isAm
-                            ? 'የፈተና፣ የጥያቄ፣ የቪዲዮና ማጠቃለያዎች ብቃት'
-                            : 'Exams, Quizzes, Videos & Notes Analytics',
-                        style: TextStyle(fontSize: 11.5, color: subColor, fontWeight: FontWeight.w500),
-                      ),
                     ],
                   ),
+                  const SizedBox(height: 9),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: (overallMastery / 100.0).clamp(0.0, 1.0),
+                      minHeight: 7,
+                      backgroundColor: isLight
+                          ? const Color(0xFFE2E8F0)
+                          : const Color(0xFF334155),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        Color(0xFF2563EB),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _buildCompactStat(
+                  icon: Icons.check_circle_outline_rounded,
+                  iconColor: const Color(0xFF10B981),
+                  value: '$totalQs',
+                  label: isAm ? 'ልምምድ ጥያቄ' : 'Practice Qs',
+                  innerBg: innerBg,
+                  borderColor: borderColor,
+                  textColor: textColor,
+                  subColor: subColor,
                 ),
-                IconButton(
-                  onPressed: _isSyncing ? null : _syncWithDatabase,
-                  icon: _isSyncing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
-                        )
-                      : const Icon(Icons.sync_rounded, color: Color(0xFF2563EB), size: 21),
-                  tooltip: isAm ? 'ከዳታቤዝ አድስ' : 'Sync with Database',
+                const SizedBox(width: 8),
+                _buildCompactStat(
+                  icon: Icons.description_outlined,
+                  iconColor: const Color(0xFF2563EB),
+                  value: '$totalNotes',
+                  label: isAm ? 'ማስታወሻ' : 'Notes',
+                  innerBg: innerBg,
+                  borderColor: borderColor,
+                  textColor: textColor,
+                  subColor: subColor,
+                ),
+                const SizedBox(width: 8),
+                _buildCompactStat(
+                  icon: Icons.play_circle_outline_rounded,
+                  iconColor: const Color(0xFF8B5CF6),
+                  value: '$videos',
+                  label: isAm ? 'ቪዲዮዎች' : 'Videos',
+                  innerBg: innerBg,
+                  borderColor: borderColor,
+                  textColor: textColor,
+                  subColor: subColor,
                 ),
               ],
             ),
-          ),
-
-          // 2. Grade Filter Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [9, 10, 11, 12].map((g) {
-                  final isSelected = _activeGrade == g;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      onTap: () {
-                        if (_activeGrade != g) {
-                          setState(() => _activeGrade = g);
-                          _loadProgress();
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color(0xFF2563EB)
-                              : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A)),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected ? const Color(0xFF2563EB) : borderColor,
-                          ),
-                        ),
-                        child: Text(
-                          isAm ? '$gኛ ክፍል' : 'Grade $g',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                            color: isSelected ? Colors.white : textColor,
-                          ),
-                        ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentProgressScreen(
+                        initialGrade: _activeGrade,
+                        isDarkMode: widget.isDarkMode,
+                        languageCode: widget.languageCode,
                       ),
                     ),
                   );
-                }).toList(),
+                },
+                icon: const Icon(
+                  Icons.bar_chart_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+                label: Text(
+                  isAm ? 'ሙሉ የጥናት ሪፖርት እይ' : 'View Progress Report',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
               ),
             ),
-          ),
-
-          // 3. Main Metrics Grid & Progress Gauge
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: _isLoading
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF2563EB)),
-                    ),
-                  )
-                : Column(
-                    children: [
-                      // Mastery Bar Card
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(Icons.military_tech_rounded, color: Color(0xFF2563EB), size: 18),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      isAm ? 'አጠቃላይ የትምህርት ብቃት ደረጃ' : 'Overall Learning Mastery',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: textColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  '$overallMastery%',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF2563EB),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: LinearProgressIndicator(
-                                value: (overallMastery / 100.0).clamp(0.0, 1.0),
-                                minHeight: 8,
-                                backgroundColor: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.local_fire_department_rounded, color: Color(0xFFF59E0B), size: 15),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      isAm ? '$streak ተከታታይ ቀናት ጥናት' : '$streak Day Study Streak',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  overallMastery >= 80
-                                      ? (isAm ? 'ከፍተኛ ብቃት 🏆' : 'Mastered 🏆')
-                                      : (overallMastery >= 50
-                                          ? (isAm ? 'ጥሩ እድገት 🚀' : 'Advanced 🚀')
-                                          : (isAm ? 'በመሻሻል ላይ 📈' : 'In Progress 📈')),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: overallMastery >= 50 ? const Color(0xFF10B981) : const Color(0xFF0284C7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // 4 Metric Badges: Questions, Exams, Notes, Videos
-                      Row(
-                        children: [
-                          _buildMetricItem(
-                            icon: Icons.assignment_turned_in_rounded,
-                            iconColor: const Color(0xFF10B981),
-                            value: '$totalQs',
-                            label: isAm ? 'የተመለሱ ጥያቄዎች' : 'Questions Solved',
-                            isLight: isLight,
-                            textColor: textColor,
-                            subColor: subColor,
-                            borderColor: borderColor,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildMetricItem(
-                            icon: Icons.track_changes_rounded,
-                            iconColor: const Color(0xFF2563EB),
-                            value: '$examAvg%',
-                            label: isAm ? 'የፈተና አማካኝ' : 'Exam Average',
-                            isLight: isLight,
-                            textColor: textColor,
-                            subColor: subColor,
-                            borderColor: borderColor,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          _buildMetricItem(
-                            icon: Icons.picture_as_pdf_rounded,
-                            iconColor: const Color(0xFFEF4444),
-                            value: '$totalNotes',
-                            label: isAm ? 'የወረዱ ኖቶች' : 'Offline Notes',
-                            isLight: isLight,
-                            textColor: textColor,
-                            subColor: subColor,
-                            borderColor: borderColor,
-                          ),
-                          const SizedBox(width: 8),
-                          _buildMetricItem(
-                            icon: Icons.smart_display_rounded,
-                            iconColor: const Color(0xFF8B5CF6),
-                            value: '$videos',
-                            label: isAm ? 'የወረዱ ቪዲዮዎች' : 'Offline Videos',
-                            isLight: isLight,
-                            textColor: textColor,
-                            subColor: subColor,
-                            borderColor: borderColor,
-                          ),
-                        ],
-                      ),
-
-                      // Subject Mastery Preview
-                      if (_subjectList.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              isAm ? 'የትምህርት ዓይነቶች ብቃት (Subjects)' : 'Subject Mastery Breakdown',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: textColor,
-                              ),
-                            ),
-                            Text(
-                              '${_subjectList.length} ${isAm ? "ትምህርቶች" : "Subjects"}',
-                              style: TextStyle(fontSize: 11, color: subColor),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ..._subjectList.take(3).map((sub) {
-                          final color = _getSubjectColor(sub.subject);
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 90,
-                                  child: Text(
-                                    sub.subject,
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textColor),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: LinearProgressIndicator(
-                                      value: (sub.compositeMastery / 100.0).clamp(0.0, 1.0),
-                                      minHeight: 6,
-                                      backgroundColor: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                                      valueColor: AlwaysStoppedAnimation<Color>(color),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${sub.compositeMastery}%',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: color),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
-
-                      const SizedBox(height: 16),
-
-                      // 4. Single Action Button: Full Progress Report
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => StudentProgressScreen(
-                                  initialGrade: _activeGrade,
-                                  isDarkMode: widget.isDarkMode,
-                                  languageCode: widget.languageCode,
-                                ),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.analytics_rounded, size: 17, color: Colors.white),
-                          label: Text(
-                            isAm ? 'ሙሉ የትምህርት ሪፖርት' : 'Full Progress Report',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildMetricItem({
+  Widget _buildCompactStat({
     required IconData icon,
     required Color iconColor,
     required String value,
     required String label,
-    required bool isLight,
+    required Color innerBg,
+    required Color borderColor,
     required Color textColor,
     required Color subColor,
-    required Color borderColor,
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: BoxDecoration(
-          color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+          color: innerBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: borderColor),
         ),
-        child: Row(
+        child: Column(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
+            Icon(icon, color: iconColor, size: 17),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w900,
+                color: textColor,
               ),
-              child: Icon(icon, color: iconColor, size: 16),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    style: TextStyle(fontSize: 10, color: subColor, fontWeight: FontWeight.w600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+            const SizedBox(height: 1),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                color: subColor,
+                fontWeight: FontWeight.w600,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
