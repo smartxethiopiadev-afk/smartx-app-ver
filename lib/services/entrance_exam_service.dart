@@ -25,7 +25,7 @@ class EntranceExamService {
   }
 
   /// Fetches full-subject Grade 12 Entrance Exam questions (no unit restriction).
-  /// When online, fetches from Supabase `exam_questions`; when offline (or if online empty & cached), loads from sqflite.
+  /// When online, fetches from Supabase `exam_questions`; when offline (or if online empty & cached), loads from SharedPreferences.
   static Future<({List<QuestionModel> questions, bool fromOfflineCache})>
       loadSubjectExamQuestions({
     required EntranceSubjectMeta subjectMeta,
@@ -54,7 +54,7 @@ class EntranceExamService {
     );
   }
 
-  /// Downloads all Grade 12 Entrance Exam questions for a subject and persists them in sqflite.
+  /// Downloads all Grade 12 Entrance Exam questions for a subject and persists them in SharedPreferences.
   static Future<int> downloadSubjectForOffline({
     required EntranceSubjectMeta subjectMeta,
     required EntranceStream stream,

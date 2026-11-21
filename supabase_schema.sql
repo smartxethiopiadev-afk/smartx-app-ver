@@ -7,7 +7,7 @@
 -- 2. ሁሉም የደንበኝነት ምዝገባ፣ የፓኬጅ ፈቃድ፣ የማግበሪያ ኮድ፣ እና የጊዜ ቆጠራ በቀጥታ በ 'students' ሠንጠረዥ ላይ ተጠቃሏል።
 -- 3. የጊዜ ቆጠራ (Expiration) ንቁ ከሆነበት ሰዓት (subscription_activated_at) ጀምሮ ይቆጥራል
 --    (ከ 5 ደቂቃ እስከ 3 ዓመታት ድረስ መቆየት የሚችል)፤ ከመስመር ውጭም (Offline) ይሰራል!
--- 4. Single-Device Session Security: በይለፍ ቃል ሌላ ስልክ ላይ መግባት ይቻላል፤ አዲሱ ስልክ ሲገባ የድሮው session token ይሰረዛል።
+-- 4. Single-Device Session Security: Strict single-device lock (blocks Device B until Device A logs out).
 -- ==============================================================================
 
 -- 1. DROP UNWANTED TABLES (በተጠቃሚው ትዕዛዝ መሰረት የተሰረዙ ሠንጠረዦች)
@@ -20,17 +20,38 @@ DROP TABLE IF EXISTS public.subscriptions CASCADE;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
+-- Helper: Immutable Ethiopian Phone Normalizer (09... / +2519... -> 09...)
+CREATE OR REPLACE FUNCTION public.normalize_ethiopian_phone(p_phone TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+    v_digits TEXT;
+BEGIN
+    v_digits := regexp_replace(COALESCE(p_phone, ''), '\D', '', 'g');
+    IF v_digits LIKE '251%' AND length(v_digits) = 12 THEN
+        RETURN '0' || substr(v_digits, 4);
+    ELSIF length(v_digits) = 9 AND (v_digits LIKE '9%' OR v_digits LIKE '7%') THEN
+        RETURN '0' || v_digits;
+    END IF;
+    RETURN v_digits;
+END;
+$$;
+
 -- ==============================================================================
 -- 1. TABLE: students (ሁሉም መረጃዎች በአንድ ላይ የተጠቃለሉበት ዋና ሠንጠረዥ)
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.students (
-    phone_number TEXT PRIMARY KEY,                       -- e.g. '0911223344' ወይም '+251911223344'
+    phone_number TEXT PRIMARY KEY,                       -- e.g. '0911223344'
     full_name TEXT NOT NULL,                             -- የተማሪው ሙሉ ስም
     grade INTEGER NOT NULL DEFAULT 9 CHECK (grade IN (9, 10, 11, 12)),
     stream TEXT DEFAULT 'General' CHECK (stream IN ('Natural', 'Social', 'General')),
     password_hash TEXT,                                  -- SHA-256 + Salted Password Hash
     password_salt TEXT,                                  -- Random Cryptographic Salt
-    session_token TEXT,                                  -- UUID v4 ነጠላ መሣሪያ መለያ (Session File Theft Protection)
+    session_token TEXT,                                  -- Legacy/Synced UUID v4 token
+    active_session_token TEXT,                           -- Strict Active Single-Device Session Token
+    device_id TEXT,                                      -- Persistent Device Identifier bound while logged in
     
     -- የደንበኝነት ምዝገባ እና የጊዜ ቆጣሪ (Subscription & Expiration System)
     subscription_status TEXT NOT NULL DEFAULT 'free' CHECK (subscription_status IN ('free', 'active', 'expired', 'trial')),
@@ -45,11 +66,33 @@ CREATE TABLE IF NOT EXISTS public.students (
     last_login_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
     last_active_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CONSTRAINT uq_students_phone_number UNIQUE (phone_number)
 );
 
+-- Safe migrations for existing deployments
+ALTER TABLE public.students
+    ADD COLUMN IF NOT EXISTS active_session_token TEXT,
+    ADD COLUMN IF NOT EXISTS device_id TEXT;
+
+DO $$
+BEGIN
+    ALTER TABLE public.students
+        ADD CONSTRAINT uq_students_phone_number UNIQUE (phone_number);
+EXCEPTION
+    WHEN duplicate_table THEN NULL;
+    WHEN duplicate_object THEN NULL;
+END $$;
+
+UPDATE public.students
+SET active_session_token = session_token
+WHERE active_session_token IS NULL AND session_token IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_students_phone ON public.students (phone_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_normalized_phone_unique
+    ON public.students (public.normalize_ethiopian_phone(phone_number));
 CREATE INDEX IF NOT EXISTS idx_students_session_token ON public.students (session_token);
+CREATE INDEX IF NOT EXISTS idx_students_active_session ON public.students (phone_number, active_session_token, device_id);
 CREATE INDEX IF NOT EXISTS idx_students_grade ON public.students (grade);
 CREATE INDEX IF NOT EXISTS idx_students_sub_status ON public.students (subscription_status);
 CREATE INDEX IF NOT EXISTS idx_students_expires ON public.students (subscription_expires_at);
@@ -282,6 +325,420 @@ END;
 $$;
 
 -- ==============================================================================
+-- 7B. SERVER-SIDE AUTHENTICATION & STRICT SINGLE-DEVICE SESSION LOCK RPCs
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.hash_student_password(
+    p_password TEXT,
+    p_salt TEXT
+)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public, extensions
+AS $$
+    SELECT encode(
+        digest(convert_to(p_password || '::' || p_salt || '::smart_learn_ethiopia_sec_2026', 'UTF8'), 'sha256'),
+        'hex'
+    );
+$$;
+
+-- Checks whether a normalized phone number is already registered without exposing PII
+CREATE OR REPLACE FUNCTION public.check_phone_registered(p_phone_number TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_norm_phone TEXT;
+    v_exists BOOLEAN;
+BEGIN
+    v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
+    IF v_norm_phone IS NULL OR length(v_norm_phone) < 9 THEN
+        RETURN jsonb_build_object('registered', false);
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM public.students
+        WHERE public.normalize_ethiopian_phone(phone_number) = v_norm_phone
+    ) INTO v_exists;
+
+    RETURN jsonb_build_object('registered', COALESCE(v_exists, false));
+END;
+$$;
+
+-- Registers a new student strictly once per phone number (rejects duplicates at DB level)
+CREATE OR REPLACE FUNCTION public.register_student_strict(
+    p_phone_number TEXT,
+    p_full_name TEXT,
+    p_grade INTEGER,
+    p_stream TEXT,
+    p_password TEXT,
+    p_session_token TEXT,
+    p_device_id TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_norm_phone TEXT;
+    v_clean_name TEXT;
+    v_clean_pass TEXT;
+    v_clean_token TEXT;
+    v_clean_device TEXT;
+    v_stream TEXT;
+    v_grade INTEGER;
+    v_salt TEXT;
+    v_hash TEXT;
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+BEGIN
+    v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
+    v_clean_name := trim(COALESCE(p_full_name, ''));
+    v_clean_pass := trim(COALESCE(p_password, ''));
+    v_clean_token := trim(COALESCE(p_session_token, ''));
+    v_clean_device := trim(COALESCE(p_device_id, ''));
+    v_grade := CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 12 END;
+    v_stream := CASE
+        WHEN v_grade >= 11 AND p_stream IN ('Natural', 'Social') THEN p_stream
+        WHEN v_grade >= 11 THEN 'Natural'
+        ELSE 'General'
+    END;
+
+    IF v_norm_phone IS NULL OR length(v_norm_phone) < 9 THEN
+        RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Please enter a valid Ethiopian phone number.');
+    END IF;
+
+    IF length(v_clean_name) < 2 THEN
+        RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Please enter your full name.');
+    END IF;
+
+    IF length(v_clean_pass) < 4 THEN
+        RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Password must be at least 4 characters.');
+    END IF;
+
+    IF v_clean_token = '' OR v_clean_device = '' THEN
+        RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Device session identifier is required.');
+    END IF;
+
+    -- Enforce strict uniqueness before insert
+    IF EXISTS (
+        SELECT 1 FROM public.students
+        WHERE public.normalize_ethiopian_phone(phone_number) = v_norm_phone
+    ) THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error_code', 'ALREADY_REGISTERED',
+            'message', 'This phone number is already registered. Please log in instead.'
+        );
+    END IF;
+
+    v_salt := encode(gen_random_bytes(16), 'hex');
+    v_hash := public.hash_student_password(v_clean_pass, v_salt);
+
+    BEGIN
+        INSERT INTO public.students (
+            phone_number,
+            full_name,
+            grade,
+            stream,
+            password_hash,
+            password_salt,
+            session_token,
+            active_session_token,
+            device_id,
+            subscription_status,
+            unlocked_packages,
+            is_active,
+            last_login_at,
+            last_active_at,
+            created_at,
+            updated_at
+        ) VALUES (
+            v_norm_phone,
+            v_clean_name,
+            v_grade,
+            v_stream,
+            v_hash,
+            v_salt,
+            v_clean_token,
+            v_clean_token,
+            v_clean_device,
+            'free',
+            '{}'::TEXT[],
+            true,
+            v_now,
+            v_now,
+            v_now,
+            v_now
+        );
+    EXCEPTION
+        WHEN unique_violation THEN
+            RETURN jsonb_build_object(
+                'success', false,
+                'error_code', 'ALREADY_REGISTERED',
+                'message', 'This phone number is already registered. Please log in instead.'
+            );
+    END;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'phone_number', v_norm_phone,
+        'full_name', v_clean_name,
+        'grade', v_grade,
+        'stream', v_stream,
+        'active_session_token', v_clean_token,
+        'device_id', v_clean_device,
+        'unlocked_packages', '[]'::jsonb,
+        'subscription_status', 'free'
+    );
+END;
+$$;
+
+-- Server-side login enforcing strict single-device lock (blocks Device B until Device A explicitly logs out)
+CREATE OR REPLACE FUNCTION public.login_student_strict(
+    p_phone_number TEXT,
+    p_password TEXT,
+    p_new_session_token TEXT,
+    p_device_id TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_norm_phone TEXT;
+    v_clean_pass TEXT;
+    v_clean_token TEXT;
+    v_clean_device TEXT;
+    v_rec public.students%ROWTYPE;
+    v_expected_hash TEXT;
+    v_existing_token TEXT;
+    v_new_salt TEXT;
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+BEGIN
+    v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
+    v_clean_pass := trim(COALESCE(p_password, ''));
+    v_clean_token := trim(COALESCE(p_new_session_token, ''));
+    v_clean_device := trim(COALESCE(p_device_id, ''));
+
+    IF v_norm_phone IS NULL OR length(v_norm_phone) < 9 OR v_clean_pass = '' OR v_clean_token = '' OR v_clean_device = '' THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error_code', 'INVALID_CREDENTIALS',
+            'message', 'Phone number, password, and device identifier are required.'
+        );
+    END IF;
+
+    SELECT * INTO v_rec
+    FROM public.students
+    WHERE public.normalize_ethiopian_phone(phone_number) = v_norm_phone
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error_code', 'ACCOUNT_NOT_FOUND',
+            'message', 'Account not found. Please register first.'
+        );
+    END IF;
+
+    IF COALESCE(v_rec.is_active, true) = false THEN
+        RETURN jsonb_build_object(
+            'success', false,
+            'error_code', 'INACTIVE_ACCOUNT',
+            'message', 'This account is currently suspended. Please contact support.'
+        );
+    END IF;
+
+    -- Verify password hash server-side
+    IF v_rec.password_hash IS NOT NULL AND v_rec.password_hash <> '' AND v_rec.password_salt IS NOT NULL AND v_rec.password_salt <> '' THEN
+        v_expected_hash := public.hash_student_password(v_clean_pass, v_rec.password_salt);
+        IF v_expected_hash <> v_rec.password_hash THEN
+            RETURN jsonb_build_object(
+                'success', false,
+                'error_code', 'INVALID_PASSWORD',
+                'message', 'Incorrect password. Please try again.'
+            );
+        END IF;
+    ELSE
+        -- Legacy account migration: bind password on first login
+        v_new_salt := encode(gen_random_bytes(16), 'hex');
+        UPDATE public.students
+        SET password_salt = v_new_salt,
+            password_hash = public.hash_student_password(v_clean_pass, v_new_salt)
+        WHERE phone_number = v_rec.phone_number;
+    END IF;
+
+    -- STRICT SINGLE-DEVICE SESSION LOCK:
+    -- Block Device B whenever active_session_token is active on another device_id
+    v_existing_token := NULLIF(COALESCE(v_rec.active_session_token, v_rec.session_token, ''), '');
+    IF v_existing_token IS NOT NULL THEN
+        IF v_rec.device_id IS NULL OR trim(v_rec.device_id) = '' OR v_rec.device_id <> v_clean_device THEN
+            RETURN jsonb_build_object(
+                'success', false,
+                'error_code', 'ACCOUNT_ACTIVE_ON_OTHER_DEVICE',
+                'message', 'Account active on another device. Please log out from your previous device first'
+            );
+        END IF;
+    END IF;
+
+    -- Issue fresh session lock to this verified device
+    UPDATE public.students
+    SET active_session_token = v_clean_token,
+        session_token = v_clean_token,
+        device_id = v_clean_device,
+        last_login_at = v_now,
+        last_active_at = v_now,
+        updated_at = v_now
+    WHERE phone_number = v_rec.phone_number;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'phone_number', v_rec.phone_number,
+        'full_name', v_rec.full_name,
+        'grade', v_rec.grade,
+        'stream', v_rec.stream,
+        'active_session_token', v_clean_token,
+        'device_id', v_clean_device,
+        'unlocked_packages', to_jsonb(COALESCE(v_rec.unlocked_packages, '{}'::TEXT[])),
+        'subscription_status', v_rec.subscription_status,
+        'subscription_activated_at', v_rec.subscription_activated_at,
+        'subscription_expires_at', v_rec.subscription_expires_at,
+        'last_package_update', v_rec.last_package_update,
+        'is_active', v_rec.is_active
+    );
+END;
+$$;
+
+-- Server-side explicit logout: only the active device/token owner can release the session lock
+CREATE OR REPLACE FUNCTION public.logout_student_strict(
+    p_phone_number TEXT,
+    p_session_token TEXT,
+    p_device_id TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_norm_phone TEXT;
+    v_clean_token TEXT;
+    v_clean_device TEXT;
+    v_rec public.students%ROWTYPE;
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+BEGIN
+    v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
+    v_clean_token := trim(COALESCE(p_session_token, ''));
+    v_clean_device := trim(COALESCE(p_device_id, ''));
+
+    SELECT * INTO v_rec
+    FROM public.students
+    WHERE public.normalize_ethiopian_phone(phone_number) = v_norm_phone
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', true);
+    END IF;
+
+    IF (v_clean_token <> '' AND (v_rec.active_session_token = v_clean_token OR v_rec.session_token = v_clean_token))
+       OR (v_clean_device <> '' AND v_rec.device_id = v_clean_device) THEN
+        UPDATE public.students
+        SET active_session_token = NULL,
+            session_token = NULL,
+            device_id = NULL,
+            updated_at = v_now
+        WHERE phone_number = v_rec.phone_number;
+
+        RETURN jsonb_build_object('success', true);
+    END IF;
+
+    RETURN jsonb_build_object(
+        'success', false,
+        'error_code', 'UNAUTHORIZED_LOGOUT',
+        'message', 'Only the active device session can log out.'
+    );
+END;
+$$;
+
+-- Server-side continuous session & subscription check
+CREATE OR REPLACE FUNCTION public.validate_student_session(
+    p_phone_number TEXT,
+    p_session_token TEXT,
+    p_device_id TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+    v_norm_phone TEXT;
+    v_clean_token TEXT;
+    v_clean_device TEXT;
+    v_rec public.students%ROWTYPE;
+    v_remote_token TEXT;
+    v_now TIMESTAMPTZ := timezone('utc'::text, now());
+BEGIN
+    v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
+    v_clean_token := trim(COALESCE(p_session_token, ''));
+    v_clean_device := trim(COALESCE(p_device_id, ''));
+
+    IF v_norm_phone IS NULL OR v_norm_phone = '' OR v_clean_token = '' THEN
+        RETURN jsonb_build_object('valid', false, 'status', 'not_authenticated');
+    END IF;
+
+    SELECT * INTO v_rec
+    FROM public.students
+    WHERE public.normalize_ethiopian_phone(phone_number) = v_norm_phone;
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('valid', false, 'status', 'not_authenticated');
+    END IF;
+
+    IF COALESCE(v_rec.is_active, true) = false THEN
+        RETURN jsonb_build_object('valid', false, 'status', 'account_suspended');
+    END IF;
+
+    v_remote_token := NULLIF(COALESCE(v_rec.active_session_token, v_rec.session_token, ''), '');
+    IF v_remote_token IS NULL OR v_remote_token <> v_clean_token THEN
+        RETURN jsonb_build_object('valid', false, 'status', 'session_revoked');
+    END IF;
+
+    IF v_rec.device_id IS NOT NULL AND trim(v_rec.device_id) <> '' AND v_clean_device <> '' AND v_rec.device_id <> v_clean_device THEN
+        RETURN jsonb_build_object('valid', false, 'status', 'session_revoked');
+    END IF;
+
+    UPDATE public.students
+    SET last_active_at = v_now
+    WHERE phone_number = v_rec.phone_number;
+
+    RETURN jsonb_build_object(
+        'valid', true,
+        'status', 'valid',
+        'phone_number', v_rec.phone_number,
+        'full_name', v_rec.full_name,
+        'grade', v_rec.grade,
+        'stream', v_rec.stream,
+        'unlocked_packages', to_jsonb(COALESCE(v_rec.unlocked_packages, '{}'::TEXT[])),
+        'subscription_status', v_rec.subscription_status,
+        'subscription_activated_at', v_rec.subscription_activated_at,
+        'subscription_expires_at', v_rec.subscription_expires_at,
+        'is_active', v_rec.is_active
+    );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.check_phone_registered(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_student_strict(TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.login_student_strict(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.logout_student_strict(TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.validate_student_session(TEXT, TEXT, TEXT) TO anon, authenticated;
+
+-- ==============================================================================
 -- 8. ROW LEVEL SECURITY (RLS) POLICIES
 -- ==============================================================================
 ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
@@ -291,17 +748,34 @@ ALTER TABLE public.practice_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_tutorials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.video_favorites ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Public Read Videos" ON public.videos;
 CREATE POLICY "Public Read Videos" ON public.videos FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public Read Short Notes" ON public.short_notes;
 CREATE POLICY "Public Read Short Notes" ON public.short_notes FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public Read Practice Questions" ON public.practice_questions;
 CREATE POLICY "Public Read Practice Questions" ON public.practice_questions FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public Read App Tutorials" ON public.app_tutorials;
 CREATE POLICY "Public Read App Tutorials" ON public.app_tutorials FOR SELECT USING (is_active = true);
 
--- Student Authentication & Session Policies
-CREATE POLICY "Student Read Own Profile" ON public.students FOR SELECT USING (true);
-CREATE POLICY "Student Registration Insert" ON public.students FOR INSERT WITH CHECK (true);
-CREATE POLICY "Student Session Update" ON public.students FOR UPDATE USING (true) WITH CHECK (true);
+-- Hardened Student Policies:
+-- Direct anonymous INSERT / UPDATE / DELETE / SELECT on public.students are blocked
+-- so credentials, active_session_token, and device_id locks cannot be bypassed client-side.
+-- All auth, session validation, and logout calls execute exclusively via SECURITY DEFINER RPCs.
+DROP POLICY IF EXISTS "Student Read Own Profile" ON public.students;
+DROP POLICY IF EXISTS "Student Registration Insert" ON public.students;
+DROP POLICY IF EXISTS "Student Session Update" ON public.students;
+DROP POLICY IF EXISTS "Students Block Direct Select" ON public.students;
+DROP POLICY IF EXISTS "Students Block Direct Insert" ON public.students;
+DROP POLICY IF EXISTS "Students Block Direct Update" ON public.students;
+DROP POLICY IF EXISTS "Students Block Direct Delete" ON public.students;
+
+CREATE POLICY "Students Block Direct Select" ON public.students FOR SELECT USING (false);
+CREATE POLICY "Students Block Direct Insert" ON public.students FOR INSERT WITH CHECK (false);
+CREATE POLICY "Students Block Direct Update" ON public.students FOR UPDATE USING (false) WITH CHECK (false);
+CREATE POLICY "Students Block Direct Delete" ON public.students FOR DELETE USING (false);
 
 -- Favorites Policy
+DROP POLICY IF EXISTS "Favorites Access" ON public.video_favorites;
 CREATE POLICY "Favorites Access" ON public.video_favorites FOR ALL USING (true) WITH CHECK (true);
 
 -- ==============================================================================

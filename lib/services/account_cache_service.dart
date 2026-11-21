@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'device_service.dart';
 import 'offline_manager.dart';
+import 'session_service.dart';
 
 /// Subject Mastery Performance Model
 class SubjectMasteryData {
@@ -433,19 +433,14 @@ class AccountCacheService {
         final String? phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
         if (phone != null && phone.isNotEmpty) {
           final devId = await DeviceService.getDeviceId();
-          final client = Supabase.instance.client;
+          final validation = await SessionService.validateActiveSession(phone);
 
-          final studentData = await client
-              .from('students')
-              .select('*')
-              .eq('phone_number', phone)
-              .maybeSingle();
-
-          if (studentData != null) {
+          if (validation.isValid && validation.studentData != null) {
+            final studentData = validation.studentData!;
             final name = studentData['full_name']?.toString() ?? '';
             final subStatus = studentData['subscription_status']?.toString() ?? 'free';
             final grade = studentData['grade'] is int
-                ? studentData['grade']
+                ? studentData['grade'] as int
                 : int.tryParse(studentData['grade']?.toString() ?? '12') ?? 12;
             final stream = studentData['stream']?.toString() ?? 'Natural';
 

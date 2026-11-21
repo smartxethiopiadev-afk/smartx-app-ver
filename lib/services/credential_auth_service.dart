@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'device_service.dart';
 import 'session_guard.dart';
 import 'session_service.dart';
 import 'subscription_service.dart';
@@ -47,8 +48,8 @@ class CredentialAuthResult {
   bool get isSuccess => status == CredentialAuthStatus.success;
 }
 
-/// Authentication Service built on standard Session Token / UUID architecture
-/// and secure Password Hashing, interacting cleanly with the `students` table.
+/// Authentication Service with server-side Supabase RPC validation,
+/// unique phone number enforcement, and strict single-device session locking.
 class CredentialAuthService {
   static const String _keyIsAuth = 'is_authenticated';
   static const String _keyFullName = 'user_fullName';
@@ -60,14 +61,17 @@ class CredentialAuthService {
   static const String _keyFailedAttempts = 'auth_failed_login_attempts';
   static const String _keyLockoutExpiry = 'auth_lockout_expiry_ms';
 
-  /// Generates a random cryptographic salt for password hashing
+  static const String deviceBlockedMessage =
+      'Account active on another device. Please log out from your previous device first';
+
+  /// Generates a random cryptographic salt for local offline cache hashing
   static String generateSalt() {
     final rand = Random.secure();
     final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
     return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
-  /// Hashes a password with SHA-256 + salt + system pepper
+  /// Hashes a password with SHA-256 + salt + system pepper (matches PostgreSQL hash_student_password)
   static String hashPassword(String password, String salt) {
     const pepper = 'smart_learn_ethiopia_sec_2026';
     final bytes = utf8.encode('$password::$salt::$pepper');
@@ -81,14 +85,14 @@ class CredentialAuthService {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now < expiry) {
       final secondsLeft = ((expiry - now) / 1000).ceil();
-      return 'ተደጋጋሚ ያልተሳኩ ሙከራዎች ተደርገዋል! ለደህንነት ሲባል ለ$secondsLeft ሰከንዶች ታግዷል። እባክዎ ጥቂት ቆይተው ይሞክሩ። / Too many attempts. Try again in $secondsLeft seconds.';
+      return 'Too many failed attempts. Try again in $secondsLeft seconds.';
     }
     return null;
   }
 
   static Future<void> recordFailedAttempt() async {
     final prefs = await SharedPreferences.getInstance();
-    int count = (prefs.getInt(_keyFailedAttempts) ?? 0) + 1;
+    final int count = (prefs.getInt(_keyFailedAttempts) ?? 0) + 1;
     if (count >= 5) {
       final lockoutExpiry = DateTime.now().millisecondsSinceEpoch + (120 * 1000);
       await prefs.setInt(_keyLockoutExpiry, lockoutExpiry);
@@ -104,8 +108,28 @@ class CredentialAuthService {
     await prefs.remove(_keyLockoutExpiry);
   }
 
-  /// Authenticates a student using Phone Number + Password against the `students` table,
-  /// strictly enforcing Single Active Device per Phone Number.
+  /// Checks server-side whether a phone number is already registered (for registration UI guard).
+  static Future<bool> isPhoneAlreadyRegistered(String phoneNumber) async {
+    final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phoneNumber);
+    if (cleanPhone.isEmpty) return false;
+    try {
+      final res = await Supabase.instance.client.rpc(
+        'check_phone_registered',
+        params: {'p_phone_number': cleanPhone},
+      ).timeout(const Duration(seconds: 7));
+
+      if (res is Map && res['registered'] == true) {
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[Auth] isPhoneAlreadyRegistered check notice: $e');
+    }
+    return false;
+  }
+
+  /// Authenticates a student via server-side `login_student_strict` RPC.
+  /// Enforces strict single-device session locking: if Device A is active,
+  /// Device B is blocked until Device A explicitly logs out.
   static Future<CredentialAuthResult> loginWithPhoneAndPassword({
     required String phoneNumber,
     required String password,
@@ -126,227 +150,178 @@ class CredentialAuthService {
     if (cleanPhone.isEmpty) {
       return const CredentialAuthResult(
         status: CredentialAuthStatus.invalidCredentials,
-        message: 'እባክዎ ስልክ ቁጥርዎን ያስገቡ። / Please enter your phone number.',
+        message: 'Please enter your phone number.',
       );
     }
 
     if (cleanPassword.isEmpty) {
       return const CredentialAuthResult(
         status: CredentialAuthStatus.invalidCredentials,
-        message: 'እባክዎ የይለፍ ቃልዎን ያስገቡ። / Please enter your password.',
+        message: 'Please enter your password.',
       );
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final altPhone = cleanPhone.startsWith('0')
-        ? '+251${cleanPhone.substring(1)}'
-        : cleanPhone;
-
-    // Generate a fresh unique Session Token (UUID v4) for this device login
-    String sessionToken = await SessionService.rotateSessionToken();
-    final String nowIso = DateTime.now().toUtc().toIso8601String();
+    final String deviceId = await DeviceService.getPersistentDeviceId();
+    final String candidateSessionToken = SessionService.generateUuidV4();
 
     try {
       final supabase = Supabase.instance.client;
-      Map<String, dynamic>? studentRecord;
+      final rpcRes = await supabase.rpc(
+        'login_student_strict',
+        params: {
+          'p_phone_number': cleanPhone,
+          'p_password': cleanPassword,
+          'p_new_session_token': candidateSessionToken,
+          'p_device_id': deviceId,
+        },
+      ).timeout(const Duration(seconds: 10));
 
-      // Query `students` table
-      try {
-        final res = await supabase
-            .from('students')
-            .select()
-            .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
-            .maybeSingle();
-        if (res != null) {
-          studentRecord = res;
-        }
-      } catch (e) {
-        debugPrint('[Auth] students query notice: $e');
-      }
-
-      // If not found in database, check cached local credentials
-      if (studentRecord == null) {
-        final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
-        final cachedHash = prefs.getString(_keyPasswordHash);
-        final cachedSalt = prefs.getString(_keyPasswordSalt);
-
-        if (cachedPhone.isNotEmpty && (cachedPhone == cleanPhone || cachedPhone == altPhone)) {
-          if (cachedHash != null && cachedSalt != null) {
-            final testHash = hashPassword(cleanPassword, cachedSalt);
-            if (testHash != cachedHash) {
-              await recordFailedAttempt();
-              return const CredentialAuthResult(
-                status: CredentialAuthStatus.invalidCredentials,
-                message: 'የተሳሳተ የይለፍ ቃል አስገብተዋል። / Incorrect password.',
-              );
-            }
-          }
-
-          await resetFailedAttempts();
-          final savedName = prefs.getString(_keyFullName) ?? fullName ?? 'Student';
-          await prefs.setString(_keySessionToken, sessionToken);
-          await prefs.setBool(_keyIsAuth, true);
-
-          return CredentialAuthResult(
-            status: CredentialAuthStatus.success,
-            message: 'እንኳን በደህና ተመለሱ (ከመስመር ውጭ)! / Welcome back offline!',
-            studentName: savedName,
-            phoneNumber: cleanPhone,
-            sessionToken: sessionToken,
-          );
-        }
-
+      if (rpcRes is! Map) {
         return const CredentialAuthResult(
-          status: CredentialAuthStatus.invalidCredentials,
-          message: 'ይህ ስልክ ቁጥር በመረጃ ቋት ውስጥ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ። / Account not found. Please register first.',
+          status: CredentialAuthStatus.networkError,
+          message: 'Unexpected server response. Please try again.',
         );
       }
 
-      // Check Active Status
-      final bool isActive = studentRecord['is_active'] as bool? ?? true;
-      if (!isActive) {
-        return const CredentialAuthResult(
-          status: CredentialAuthStatus.inactiveAccount,
-          message: 'ይህ መለያ በአስተዳዳሪው ታግዷል። እባክዎ አድሚኑን ያነጋግሩ። / This account is currently suspended.',
-        );
-      }
+      final map = Map<String, dynamic>.from(rpcRes);
+      final bool success = map['success'] == true;
 
-      // Verify Password Hash
-      final String? dbHash = studentRecord['password_hash'] as String?;
-      final String? dbSalt = studentRecord['password_salt'] as String?;
+      if (!success) {
+        final String errorCode = map['error_code']?.toString() ?? '';
+        final String serverMsg = map['message']?.toString() ?? '';
 
-      if (dbHash != null && dbHash.isNotEmpty && dbSalt != null && dbSalt.isNotEmpty) {
-        final computedHash = hashPassword(cleanPassword, dbSalt);
-        if (computedHash != dbHash) {
-          await recordFailedAttempt();
-          return const CredentialAuthResult(
-            status: CredentialAuthStatus.invalidCredentials,
-            message: 'የተሳሳተ የይለፍ ቃል አስገብተዋል። እባክዎ ደግመው ይሞክሩ። / Incorrect password. Please try again.',
-          );
+        switch (errorCode) {
+          case 'ACCOUNT_ACTIVE_ON_OTHER_DEVICE':
+            return const CredentialAuthResult(
+              status: CredentialAuthStatus.alreadyActiveOnOtherDevice,
+              isDeviceExpired: true,
+              message: deviceBlockedMessage,
+            );
+          case 'ACCOUNT_NOT_FOUND':
+            return const CredentialAuthResult(
+              status: CredentialAuthStatus.invalidCredentials,
+              message: 'Account not found. Please register first.',
+            );
+          case 'INACTIVE_ACCOUNT':
+            return const CredentialAuthResult(
+              status: CredentialAuthStatus.inactiveAccount,
+              message: 'This account is currently suspended. Please contact support.',
+            );
+          case 'INVALID_PASSWORD':
+          case 'INVALID_CREDENTIALS':
+            await recordFailedAttempt();
+            return const CredentialAuthResult(
+              status: CredentialAuthStatus.invalidCredentials,
+              message: 'Incorrect phone number or password. Please try again.',
+            );
+          default:
+            return CredentialAuthResult(
+              status: CredentialAuthStatus.invalidCredentials,
+              message: serverMsg.isNotEmpty ? serverMsg : 'Login failed. Please try again.',
+            );
         }
-      } else {
-        // First login after migration / legacy registration: upgrade password
-        final newSalt = generateSalt();
-        final newHash = hashPassword(cleanPassword, newSalt);
-        try {
-          await supabase.from('students').update({
-            'password_hash': newHash,
-            'password_salt': newSalt,
-          }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-        } catch (_) {}
       }
 
-      // SINGLE ACTIVE DEVICE PER ACCOUNT & SESSION THEFT PROTECTION:
-      // "account page ላይ password እስካወቀ ድረስ ሌላ ስልክ ላይ login ይበል
-      //  አንድ phone number ለአንድ account session file እንዳይሰረቅ ይቀላከል በድንብ"
-      // ተጠቃሚው ትክክለኛውን የይለፍ ቃል ካወቀ በሌላ ስልክ ላይ Login ማድረግ ይችላል።
-      // ነገር ግን አዲሱ ስልክ ሲገባ አዲስ session_token ይመዘገባል፤ ይህም የቀድሞውን ስልክ ወዲያውኑ ውድቅ (Revoke) ያደርገዋል።
-      // በዚህም አንድ መለያ በአንድ ጊዜ በአንድ ስልክ ብቻ እንዲሰራና የ session ስርቆት እንዲጠበቅ ይደረጋል።
-      final String freshSessionToken = await SessionService.rotateSessionToken();
-      sessionToken = freshSessionToken;
-
+      // Server verified credentials & issued exclusive session lock for this device
       await resetFailedAttempts();
-      final dbName = (studentRecord['full_name'] as String?)?.trim();
-      final effectiveName = (dbName != null && dbName.isNotEmpty) ? dbName : (fullName?.trim().isNotEmpty == true ? fullName!.trim() : 'Student');
-      final int dbGrade = (studentRecord['grade'] as num?)?.toInt() ?? grade ?? 9;
+      await SessionService.setSessionToken(candidateSessionToken);
 
-      // Update Session Token (UUID) and login timestamp in Supabase
-      try {
-        await supabase.from('students').update({
-          'session_token': sessionToken,
-          'last_login_at': nowIso,
-          'last_active_at': nowIso,
-          'updated_at': nowIso,
-        }).or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone');
-      } catch (updErr) {
-        debugPrint('[Auth] session_token update note: $updErr');
-        await SessionService.syncSessionTokenToSupabase(
-          phoneNumber: cleanPhone,
-          sessionToken: sessionToken,
-          fullName: effectiveName,
-        );
-      }
+      final dbName = (map['full_name'] as String?)?.trim();
+      final effectiveName = (dbName != null && dbName.isNotEmpty)
+          ? dbName
+          : (fullName?.trim().isNotEmpty == true ? fullName!.trim() : 'Student');
+      final int dbGrade = (map['grade'] as num?)?.toInt() ?? grade ?? 12;
+      final String? dbStream = map['stream']?.toString();
+      final String resolvedPhone = map['phone_number']?.toString() ?? cleanPhone;
 
-      // Apply unlocked packages & subscription expiration directly from Supabase
       List<String> pkgs = [];
       try {
-        await SubscriptionService.applyStudentSubscriptionRecord(studentRecord);
+        await SubscriptionService.applyStudentSubscriptionRecord(map);
         pkgs = (await SubscriptionService.getUnlockedPackages()).toList();
       } catch (pkgErr) {
         debugPrint('[Auth] applyStudentSubscriptionRecord notice: $pkgErr');
       }
 
-      // Start periodic single-device session monitoring
-      SessionGuard.startPeriodicMonitoring();
+      // Cache salted hash locally for verified offline continuity on THIS device only
+      final localSalt = generateSalt();
+      final localHash = hashPassword(cleanPassword, localSalt);
+      await prefs.setString(_keyPasswordSalt, localSalt);
+      await prefs.setString(_keyPasswordHash, localHash);
 
-      // Cache password salt & hash locally
-      final saltToCache = dbSalt ?? generateSalt();
-      final hashToCache = dbHash ?? hashPassword(cleanPassword, saltToCache);
-      await prefs.setString(_keyPasswordSalt, saltToCache);
-      await prefs.setString(_keyPasswordHash, hashToCache);
-
-      // Save local authenticated session
       await prefs.setBool(_keyIsAuth, true);
       await prefs.setBool('has_registered', true);
       await prefs.setString(_keyFullName, effectiveName);
       await prefs.setString('user_name', effectiveName);
-      await prefs.setString(_keyPhone, cleanPhone);
-      await prefs.setString('phone_number', cleanPhone);
+      await prefs.setString(_keyPhone, resolvedPhone);
+      await prefs.setString('phone_number', resolvedPhone);
       await prefs.setInt('selected_grade', dbGrade);
       await prefs.setInt('user_grade', dbGrade);
-      await prefs.setString(_keySessionToken, sessionToken);
+      if (dbStream != null && dbStream.isNotEmpty) {
+        await prefs.setString('user_stream', dbStream);
+      }
+      await prefs.setString(_keySessionToken, candidateSessionToken);
 
-      // Package update status notification check
+      SessionGuard.startPeriodicMonitoring();
+
       bool hasPackageUpdate = false;
-      String packageMsg = 'ምንም አዲስ የፓኬጅ ማሻሻያ የለም - ሁሉም መረጃዎች ዘመናዊ ናቸው።';
-      try {
-        final String? lastPkgUpdate = studentRecord['last_package_update'] as String?;
-        if (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty) {
-          hasPackageUpdate = true;
-          packageMsg = 'አዲስ የትምህርት ፓኬጅ ማሻሻያ ተገኝቷል!';
-        }
-      } catch (_) {}
+      String packageMsg = 'All learning packages are up to date.';
+      final String? lastPkgUpdate = map['last_package_update']?.toString();
+      if (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty) {
+        hasPackageUpdate = true;
+        packageMsg = 'Your unlocked learning packages have been synced.';
+      }
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
-        message: 'በተሳካ ሁኔታ ገብተዋል! / Login successful!',
+        message: 'Login successful!',
         studentName: effectiveName,
-        phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
+        phoneNumber: resolvedPhone,
+        sessionToken: candidateSessionToken,
         unlockedPackages: pkgs,
         hasPackageUpdate: hasPackageUpdate,
         packageUpdateMessage: packageMsg,
       );
     } catch (e) {
       debugPrint('[Auth] login error: $e');
-      final cachedPhone = prefs.getString(_keyPhone) ?? '';
-      if (cachedPhone.isNotEmpty && (cachedPhone == cleanPhone || cachedPhone == altPhone)) {
+
+      // Only allow offline re-entry if THIS exact device already holds verified cached auth for this phone
+      final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+      final cachedHash = prefs.getString(_keyPasswordHash);
+      final cachedSalt = prefs.getString(_keyPasswordSalt);
+      final normalizedCached = SubscriptionService.sanitizeEthiopianPhone(cachedPhone);
+
+      if (normalizedCached.isNotEmpty &&
+          normalizedCached == cleanPhone &&
+          cachedHash != null &&
+          cachedSalt != null &&
+          hashPassword(cleanPassword, cachedSalt) == cachedHash) {
+        await resetFailedAttempts();
+        await SessionService.setSessionToken(candidateSessionToken);
         await prefs.setBool(_keyIsAuth, true);
-        await prefs.setString(_keySessionToken, sessionToken);
         return CredentialAuthResult(
           status: CredentialAuthStatus.success,
-          message: 'ከመስመር ውጭ ገብተዋል / Logged in offline',
+          message: 'Logged in offline with verified device cache.',
           studentName: prefs.getString(_keyFullName) ?? (fullName ?? 'Student'),
           phoneNumber: cleanPhone,
-          sessionToken: sessionToken,
+          sessionToken: candidateSessionToken,
         );
       }
 
       return const CredentialAuthResult(
         status: CredentialAuthStatus.networkError,
-        message: 'የኔትወርክ ችግር አጋጥሟል። እባክዎ ኢንተርኔትዎን ፈትሸው እንደገና ይሞክሩ።',
+        message: 'Network error. Please check your internet connection and try again.',
       );
     }
   }
 
-  /// Backward-compatible phone + name login
+  /// Backward-compatible alias
   static Future<CredentialAuthResult> loginWithPhoneAndName({
     required String fullName,
     required String phoneNumber,
     int? grade,
     String? subject,
   }) async {
-    // If no password provided in legacy flow, use default pin or delegates
     return loginWithPhoneAndPassword(
       phoneNumber: phoneNumber,
       password: '',
@@ -355,7 +330,8 @@ class CredentialAuthService {
     );
   }
 
-  /// Registers a student directly into the `students` table with Password Hashing & Session Token (UUID v4).
+  /// Registers a student strictly once per unique phone number via server-side `register_student_strict` RPC.
+  /// Registered phone numbers can NEVER create a second account.
   static Future<CredentialAuthResult> registerStudent({
     required String fullName,
     required String phoneNumber,
@@ -367,94 +343,69 @@ class CredentialAuthService {
     final cleanName = fullName.trim();
     final cleanPassword = password.trim();
 
-    if (cleanPhone.isEmpty || cleanName.isEmpty) {
+    if (cleanPhone.isEmpty || cleanPhone.length < 9 || cleanName.isEmpty) {
       return const CredentialAuthResult(
         status: CredentialAuthStatus.invalidCredentials,
-        message: 'እባክዎ ሙሉ ስም እና ስልክ ቁጥር ያስገቡ። / Please enter your full name and phone number.',
+        message: 'Please enter your full name and a valid Ethiopian phone number.',
       );
     }
 
     if (cleanPassword.length < 4) {
       return const CredentialAuthResult(
         status: CredentialAuthStatus.invalidCredentials,
-        message: 'የይለፍ ቃል ቢያንስ 4 ፊደላት ወይም ቁጥሮች መሆን አለበት። / Password must be at least 4 characters.',
+        message: 'Password must be at least 4 characters.',
       );
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final String sessionToken = await SessionService.rotateSessionToken();
-    final String nowIso = DateTime.now().toUtc().toIso8601String();
-
-    final salt = generateSalt();
-    final passwordHash = hashPassword(cleanPassword, salt);
-
-    final altPhone = cleanPhone.startsWith('0')
-        ? '+251${cleanPhone.substring(1)}'
-        : cleanPhone;
-
-    List<String> unlockedPackages = [];
+    final String deviceId = await DeviceService.getPersistentDeviceId();
+    final String sessionToken = SessionService.generateUuidV4();
 
     try {
       final supabase = Supabase.instance.client;
+      final rpcRes = await supabase.rpc(
+        'register_student_strict',
+        params: {
+          'p_phone_number': cleanPhone,
+          'p_full_name': cleanName,
+          'p_grade': grade,
+          'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
+          'p_password': cleanPassword,
+          'p_session_token': sessionToken,
+          'p_device_id': deviceId,
+        },
+      ).timeout(const Duration(seconds: 10));
 
-      // 1. Strict Check: One phone number can only be used ONCE!
-      // "የ አንድ ስልክ ቁጥር ለአንዴ ብቻ ያገልግል register ላይ ም"
-      try {
-        final existing = await supabase
-            .from('students')
-            .select('id, full_name, session_token')
-            .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
-            .maybeSingle();
+      if (rpcRes is! Map) {
+        return const CredentialAuthResult(
+          status: CredentialAuthStatus.networkError,
+          message: 'Unable to verify registration with server. Please try again.',
+        );
+      }
 
-        if (existing != null) {
+      final map = Map<String, dynamic>.from(rpcRes);
+      if (map['success'] != true) {
+        final String errorCode = map['error_code']?.toString() ?? '';
+        if (errorCode == 'ALREADY_REGISTERED') {
           return const CredentialAuthResult(
             status: CredentialAuthStatus.alreadyRegistered,
-            message: 'ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል! አንድ ስልክ ቁጥር ለአንድ ተማሪ ብቻ ያገለግላል። እባክዎ በቀጥታ "ግባ" (Login) የሚለውን ይጠቀሙ ወይም አድሚኑን ያነጋግሩ።',
+            message:
+                'This phone number is already registered. Please log in instead — a registered number cannot create a second account.',
           );
         }
-      } catch (e) {
-        debugPrint('[Auth] check existing student error: $e');
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.invalidCredentials,
+          message: map['message']?.toString() ?? 'Registration failed. Please check your details.',
+        );
       }
 
-      // Upsert into `students` table with session_token
-      final Map<String, dynamic> payload = {
-        'full_name': cleanName,
-        'phone_number': cleanPhone,
-        'grade': grade,
-        'stream': stream ?? (grade >= 11 ? 'Natural' : null),
-        'password_hash': passwordHash,
-        'password_salt': salt,
-        'session_token': sessionToken,
-        'last_login_at': nowIso,
-        'last_active_at': nowIso,
-        'is_active': true,
-        'unlocked_packages': unlockedPackages,
-        'updated_at': nowIso,
-      };
+      await SessionService.setSessionToken(sessionToken);
 
-      try {
-        await supabase.from('students').upsert(payload, onConflict: 'phone_number');
-      } catch (err) {
-        debugPrint('[Auth] upsert note: $err');
-        // Fallback without password columns if table wasn't migrated
-        try {
-          await supabase.from('students').upsert({
-            'full_name': cleanName,
-            'phone_number': cleanPhone,
-            'grade': grade,
-            'session_token': sessionToken,
-            'is_active': true,
-            'unlocked_packages': unlockedPackages,
-            'updated_at': nowIso,
-          }, onConflict: 'phone_number');
-        } catch (_) {}
-      }
+      final localSalt = generateSalt();
+      final localHash = hashPassword(cleanPassword, localSalt);
+      await prefs.setString(_keyPasswordSalt, localSalt);
+      await prefs.setString(_keyPasswordHash, localHash);
 
-      // Cache password locally
-      await prefs.setString(_keyPasswordSalt, salt);
-      await prefs.setString(_keyPasswordHash, passwordHash);
-
-      // Save local authenticated session
       await prefs.setBool(_keyIsAuth, true);
       await prefs.setBool('has_registered', true);
       await prefs.setString(_keyFullName, cleanName);
@@ -468,51 +419,36 @@ class CredentialAuthService {
       }
       await prefs.setString(_keySessionToken, sessionToken);
 
-      await SubscriptionService.setUnlockedPackages(unlockedPackages);
+      await SubscriptionService.setUnlockedPackages(const []);
+      SessionGuard.startPeriodicMonitoring();
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
-        message: 'ምዝገባው በተሳካ ሁኔታ ተጠናቋል! / Registration successful!',
+        message: 'Registration successful!',
         studentName: cleanName,
         phoneNumber: cleanPhone,
         sessionToken: sessionToken,
-        unlockedPackages: unlockedPackages,
+        unlockedPackages: const [],
       );
     } catch (e) {
-      debugPrint('[Auth] registerStudent general exception: $e');
-      // Offline fallback registration
-      await prefs.setBool(_keyIsAuth, true);
-      await prefs.setBool('has_registered', true);
-      await prefs.setString(_keyFullName, cleanName);
-      await prefs.setString('user_name', cleanName);
-      await prefs.setString(_keyPhone, cleanPhone);
-      await prefs.setString('phone_number', cleanPhone);
-      await prefs.setString(_keyPasswordSalt, salt);
-      await prefs.setString(_keyPasswordHash, passwordHash);
-      await prefs.setInt('selected_grade', grade);
-      await prefs.setInt('user_grade', grade);
-      await prefs.setString(_keySessionToken, sessionToken);
-
-      return CredentialAuthResult(
-        status: CredentialAuthStatus.success,
-        message: 'በተሳካ ሁኔታ ተመዝግበዋል (ከመስመር ውጭ)!',
-        studentName: cleanName,
-        phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
+      debugPrint('[Auth] registerStudent error: $e');
+      return const CredentialAuthResult(
+        status: CredentialAuthStatus.networkError,
+        message:
+            'Internet connection is required to verify phone uniqueness and create your account.',
       );
     }
   }
 
-  /// Verifies active session token against database. If another device logged in,
-  /// triggers SessionGuard lockout modal, clears local authentication and returns false.
+  /// Verifies active session token against database.
   static Future<bool> verifyAndEnforceSingleDeviceSession() async {
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
     if (phone.isEmpty) return true;
 
     final result = await SessionService.validateActiveSession(phone);
-    if (result.status == SessionValidationStatus.supersededByNewLogin) {
-      // Concurrent login detected! Enforce kill switch immediately
+    if (result.status == SessionValidationStatus.supersededByNewLogin ||
+        result.status == SessionValidationStatus.accountSuspended) {
       await SessionGuard.triggerSessionRevokedLockout();
       return false;
     }
@@ -527,11 +463,23 @@ class CredentialAuthService {
     return isAuth && token != null && token.isNotEmpty;
   }
 
-  /// Logs out the user, cancels session monitoring, and clears active session token & subscription session.
+  /// Explicitly logs out Device A, releasing the remote `active_session_token` & `device_id` lock
+  /// on Supabase so the user can log in on another device.
   static Future<void> logout() async {
     SessionGuard.stopMonitoring();
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+    final token = prefs.getString(_keySessionToken) ?? '';
+    final deviceId = await DeviceService.getPersistentDeviceId();
+
+    if (phone.isNotEmpty) {
+      await SessionService.clearRemoteSession(
+        phone,
+        sessionToken: token,
+        deviceId: deviceId,
+      );
+    }
+
     await prefs.setBool(_keyIsAuth, false);
     await prefs.remove(_keyFullName);
     await prefs.remove('user_name');
@@ -543,12 +491,11 @@ class CredentialAuthService {
     await prefs.remove('registered_phone');
     await prefs.remove('user_id');
     await prefs.remove('has_registered');
+    await prefs.remove(_keyPasswordHash);
+    await prefs.remove(_keyPasswordSalt);
     await prefs.remove('payment_receipts_history_v2');
     await prefs.remove('smart_learn_verified_session_token');
     await SessionService.clearSessionToken();
-    if (phone.isNotEmpty) {
-      await SessionService.clearRemoteSession(phone);
-    }
     await SubscriptionService.revokeSession();
   }
 
@@ -571,4 +518,3 @@ class CredentialAuthService {
     };
   }
 }
-

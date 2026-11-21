@@ -354,7 +354,7 @@ class SubscriptionService {
     await unlockPackage(pkgId, duration: duration, activationCode: activationCode);
   }
 
-  /// Silently validate session token and sync active subscriptions in background directly with `students` table
+  /// Silently validate session token and sync active subscriptions via server-side RPC
   static Future<void> validateAndSyncWithDatabase() async {
     try {
       await init();
@@ -366,31 +366,24 @@ class SubscriptionService {
         return;
       }
 
-      final sessionToken = await SessionService.getSessionToken();
-      if (sessionToken.isEmpty) return;
-
       final prefs = await SharedPreferences.getInstance();
       final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
 
       if (phone != null && phone.isNotEmpty) {
-        final cleanPhone = sanitizeEthiopianPhone(phone);
-        final client = Supabase.instance.client;
-        final resp = await client
-            .from('students')
-            .select('unlocked_packages, subscription_status, subscription_activated_at, subscription_expires_at, activation_code, is_active')
-            .eq('phone_number', cleanPhone)
-            .maybeSingle();
-
-        if (resp != null) {
-          final bool isActive = resp['is_active'] as bool? ?? true;
-          if (isActive) {
-            await applyStudentSubscriptionRecord(resp);
-          } else {
-            _unlockedPackages.clear();
-            await prefs.setStringList(_unlockedKey, []);
-            await prefs.setString(_statusKey, 'suspended');
-            _notifyListeners();
-          }
+        final validation = await SessionService.validateActiveSession(phone);
+        if (validation.status == SessionValidationStatus.accountSuspended) {
+          _unlockedPackages.clear();
+          await prefs.setStringList(_unlockedKey, []);
+          await prefs.setString(_statusKey, 'suspended');
+          _notifyListeners();
+          return;
+        }
+        if (validation.status == SessionValidationStatus.supersededByNewLogin) {
+          await revokeSession();
+          return;
+        }
+        if (validation.isValid && validation.studentData != null) {
+          await applyStudentSubscriptionRecord(validation.studentData!);
         }
       }
     } catch (e) {
@@ -601,71 +594,18 @@ class SubscriptionService {
     return isGradeUnlockedSync(grade, subject: subject);
   }
 
-  /// Syncs subscriptions against `students` table using phone number and session token.
+  /// Syncs subscriptions against Supabase via server-side `validate_student_session` RPC.
   static Future<bool> syncWithSupabase(String phoneNumber) async {
     final cleanPhone = sanitizeEthiopianPhone(phoneNumber);
     if (cleanPhone.isEmpty) return false;
-    final altPhone = cleanPhone.startsWith('0') ? '+251${cleanPhone.substring(1)}' : cleanPhone;
 
     try {
-      final supabase = Supabase.instance.client;
-      final sessionToken = await SessionService.getSessionToken();
-      final prefs = await SharedPreferences.getInstance();
-
-      final response = await supabase
-          .from('students')
-          .select('unlocked_packages, subscription_status, subscription_activated_at, subscription_expires_at, activation_code, is_active')
-          .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
-          .maybeSingle();
-
-      if (response == null) return false;
-
-      // 1. Account status check
-      final bool isActive = response['is_active'] as bool? ?? true;
-      if (!isActive) return false;
-
-      // Track activation timestamp
-      if (response['subscription_activated_at'] != null) {
-        final actStr = response['subscription_activated_at'].toString();
-        await prefs.setString(_activatedAtKey, actStr);
-        _cachedActivatedAt = DateTime.tryParse(actStr);
+      final validation = await SessionService.validateActiveSession(cleanPhone);
+      if (!validation.isValid || validation.studentData == null) {
+        return false;
       }
 
-      if (response['activation_code'] != null) {
-        await prefs.setString('smartx_activation_code', response['activation_code'].toString());
-      }
-
-      // 2. Expiration check (counting from activation)
-      if (response['subscription_expires_at'] != null) {
-        final expStr = response['subscription_expires_at'].toString();
-        await prefs.setString(_expiresAtKey, expStr);
-        final expiresAt = DateTime.tryParse(expStr);
-        _cachedExpiresAt = expiresAt;
-        if (isSubscriptionExpiredSync()) {
-          debugPrint('[SubscriptionService] Subscription expired for $cleanPhone at $expStr');
-          _unlockedPackages.clear();
-          await prefs.setStringList(_unlockedKey, []);
-          await prefs.setString(_statusKey, 'expired');
-          _notifyListeners();
-          return false;
-        }
-      } else {
-        await prefs.remove(_expiresAtKey);
-        _cachedExpiresAt = null;
-      }
-
-      // 3. Sync session token
-      await SessionService.syncSessionTokenToSupabase(
-        phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
-      );
-
-      // 4. Extract genuine unlocked packages
-      final List<dynamic>? rawPkgs = response['unlocked_packages'] as List<dynamic>?;
-      final List<String> pkgs = rawPkgs != null ? rawPkgs.map((e) => e.toString()).toList() : [];
-
-      await setUnlockedPackages(pkgs, mergeExisting: true);
-      await prefs.setString(_statusKey, response['subscription_status']?.toString() ?? 'active');
+      await applyStudentSubscriptionRecord(validation.studentData!);
       return true;
     } catch (e) {
       debugPrint("[SubscriptionService] Supabase sync packages error: $e");
@@ -749,7 +689,7 @@ class SubscriptionService {
     );
   }
 
-  /// Verifies student subscription directly in `students` table using Phone + Password
+  /// Verifies student subscription via strict server-side Phone + Password login & single-device lock.
   static Future<StudentUpgradeResult> verifyAndUpgradeStudent({
     String? fullName,
     String? phoneNumber,
@@ -763,148 +703,61 @@ class SubscriptionService {
     if (cleanPhone.isEmpty || cleanPhone.length < 9) {
       return const StudentUpgradeResult(
         isSuccess: false,
-        message: 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ። / Please enter a valid Ethiopian phone number.',
+        message: 'Please enter a valid Ethiopian phone number.',
       );
     }
 
-    // Rate Limiting Protection
-    if (_lastFailedAttemptTime != null) {
-      final diff = DateTime.now().difference(_lastFailedAttemptTime!);
-      if (_failedAttemptsCount >= 5 && diff.inMinutes < 2) {
-        final remainingSec = 120 - diff.inSeconds;
-        return StudentUpgradeResult(
-          isSuccess: false,
-          message: 'የተደጋጋሚ ሙከራ ገደብ አልፏል። እባክዎ ከ $remainingSec ሰከንድ በኋላ በድጋሚ ይሞክሩ።',
-        );
-      } else if (diff.inMinutes >= 2) {
-        _failedAttemptsCount = 0;
-      }
+    if (cleanPassword.isEmpty) {
+      return const StudentUpgradeResult(
+        isSuccess: false,
+        message: 'Please enter your password.',
+      );
     }
 
-    try {
-      final sessionToken = await SessionService.rotateSessionToken();
-      final supabase = Supabase.instance.client;
+    final authRes = await CredentialAuthService.loginWithPhoneAndPassword(
+      phoneNumber: cleanPhone,
+      password: cleanPassword,
+      fullName: fullName ?? name,
+    );
 
-      final altPhone = cleanPhone.startsWith('0') ? '+251${cleanPhone.substring(1)}' : cleanPhone;
-
-      // Query `students` table directly with both formats
-      final res = await supabase
-          .from('students')
-          .select('full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active, password_hash, password_salt')
-          .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
-          .maybeSingle();
-
-      if (res == null) {
-        _failedAttemptsCount++;
-        _lastFailedAttemptTime = DateTime.now();
-        return const StudentUpgradeResult(
-          isSuccess: false,
-          message: 'በዚህ ስልክ ቁጥር የተመዘገበ ተማሪ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ። / Account not found. Please register first.',
-        );
-      }
-
-      // Check Active Status
-      final bool isActive = res['is_active'] as bool? ?? true;
-      if (!isActive) {
-        return const StudentUpgradeResult(
-          isSuccess: false,
-          message: 'ይህ መለያ በአስተዳዳሪው ታግዷል። እባክዎ አድሚኑን ያነጋግሩ (Contact Admin)።',
-        );
-      }
-
-      // Check Password if provided and if record has password
-      final dbHash = res['password_hash'] as String?;
-      final dbSalt = res['password_salt'] as String?;
-      if (cleanPassword.isNotEmpty && dbHash != null && dbHash.isNotEmpty && dbSalt != null && dbSalt.isNotEmpty) {
-        final computed = CredentialAuthService.hashPassword(cleanPassword, dbSalt);
-        if (computed != dbHash) {
-          _failedAttemptsCount++;
-          _lastFailedAttemptTime = DateTime.now();
-          return const StudentUpgradeResult(
-            isSuccess: false,
-            message: 'የተሳሳተ የይለፍ ቃል አስገብተዋል። እባክዎ ደግመው ይሞክሩ። / Incorrect password.',
-          );
-        }
-      }
-
-      final studentNameFromDb = (res['full_name'] as String?)?.trim();
-      final cleanName = (studentNameFromDb != null && studentNameFromDb.isNotEmpty)
-          ? studentNameFromDb
-          : (fullName ?? name ?? 'Student').trim();
-
-      // Check Expiration
-      if (res['subscription_expires_at'] != null) {
-        final expiresAt = DateTime.tryParse(res['subscription_expires_at'].toString());
-        if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
-          return const StudentUpgradeResult(
-            isSuccess: false,
-            message: 'የደንበኝነት ምዝገባዎ ጊዜ አልቋል። እባክዎ ፈቃድዎን ያድሱ። / Subscription has expired.',
-          );
-        }
-      }
-
-      // Sync the active Session Token / UUID to the student's record in Supabase
-      await SessionService.syncSessionTokenToSupabase(
-        phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
-        fullName: cleanName,
+    if (authRes.status == CredentialAuthStatus.alreadyActiveOnOtherDevice) {
+      return const StudentUpgradeResult(
+        isSuccess: false,
+        isDeviceMismatch: true,
+        message: CredentialAuthService.deviceBlockedMessage,
       );
+    }
 
-      // Extract Legitimate Unlocked Packages
-      final List<dynamic>? rawPkgs = res['unlocked_packages'] as List<dynamic>?;
-      final List<String> pkgs = rawPkgs != null
-          ? rawPkgs.map((e) => e.toString()).toList()
-          : <String>[];
-
-      if (pkgs.isEmpty) {
-        return const StudentUpgradeResult(
-          isSuccess: false,
-          message: 'ስልክ ቁጥርዎ ተገኝቷል፤ ነገር ግን እስካሁን የተፈቀደ ንቁ የትምህርት ፓኬጅ የለም። እባክዎ መለያዎን ያረጋግጡ።',
-        );
-      }
-
-      _failedAttemptsCount = 0;
-      final int studentGrade = (res['grade'] as num?)?.toInt() ?? 12;
-
-      // Apply unlocks locally
-      await setUnlockedPackages(pkgs);
-
-      // Persist student profile locally
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('user_fullName', cleanName);
-      await prefs.setString('user_name', cleanName);
-      await prefs.setString('user_phoneNumber', cleanPhone);
-      await prefs.setString('phone_number', cleanPhone);
-      await prefs.setInt('user_grade', studentGrade);
-      await prefs.setBool('is_authenticated', true);
-      await prefs.setString('smart_learn_session_token', sessionToken);
-
-      if (res['subscription_expires_at'] != null) {
-        final expStr = res['subscription_expires_at'].toString();
-        await prefs.setString(_expiresAtKey, expStr);
-        _cachedExpiresAt = DateTime.tryParse(expStr);
-      } else {
-        await prefs.remove(_expiresAtKey);
-        _cachedExpiresAt = null;
-      }
-
-      return StudentUpgradeResult(
-        isSuccess: true,
-        message: 'እንኳን ደስ አለዎት! $cleanName፣ የትምህርት ፈቃድዎ በዚህ ስልክ ላይ በተሳካ ሁኔታ ተረጋግጦ ተከፍቷል!',
-        studentName: cleanName,
-        phoneNumber: cleanPhone,
-        grade: studentGrade,
-        unlockedPackages: pkgs,
-        sessionToken: sessionToken,
-      );
-    } catch (e) {
-      debugPrint('[SubscriptionService] verifyAndUpgradeStudent error: $e');
+    if (!authRes.isSuccess) {
       return StudentUpgradeResult(
         isSuccess: false,
-        message: 'የማረጋገጫ ስህተት አጋጥሟል: $e',
-        rawError: e.toString(),
+        message: authRes.message ?? 'Login verification failed.',
       );
     }
+
+    if (authRes.unlockedPackages.isEmpty) {
+      return StudentUpgradeResult(
+        isSuccess: true,
+        message: authRes.packageUpdateMessage ?? 'Signed in! All learning packages are up to date.',
+        studentName: authRes.studentName,
+        phoneNumber: authRes.phoneNumber,
+        unlockedPackages: const [],
+        sessionToken: authRes.sessionToken,
+      );
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final int studentGrade = prefs.getInt('user_grade') ?? 12;
+
+    return StudentUpgradeResult(
+      isSuccess: true,
+      message: 'Welcome back, ${authRes.studentName ?? 'Student'}! Your subscription is active on this device.',
+      studentName: authRes.studentName,
+      phoneNumber: authRes.phoneNumber,
+      grade: studentGrade,
+      unlockedPackages: authRes.unlockedPackages,
+      sessionToken: authRes.sessionToken,
+    );
   }
 
   /// Sanitizes phone numbers to standard format (09..., 07..., 251...)

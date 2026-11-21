@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/credential_auth_service.dart';
 import 'home_screen.dart';
 import 'login_activation_screen.dart';
@@ -136,29 +135,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     });
 
     try {
-      final supabase = Supabase.instance.client;
-      final String altPhone = formattedPhone.startsWith('0')
-          ? '+251${formattedPhone.substring(1)}'
-          : formattedPhone;
-
-      // 1. Strict Check: If phone number is already registered in 'students' table, notify student kindly
-      try {
-        final existing = await supabase
-            .from('students')
-            .select('unlocked_packages, full_name, session_token')
-            .or('phone_number.eq.$formattedPhone,phone_number.eq.$altPhone')
-            .maybeSingle()
-            .timeout(const Duration(seconds: 7));
-
-        if (existing != null) {
-          if (mounted) {
-            setState(() => _isLoading = false);
-            _showAlreadyRegisteredDialog(formattedPhone);
-          }
-          return;
+      // 1. Strict Check via server-side RPC: Registered phone numbers can NEVER create a second account
+      final alreadyRegistered =
+          await CredentialAuthService.isPhoneAlreadyRegistered(formattedPhone);
+      if (alreadyRegistered) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+          _showAlreadyRegisteredDialog(formattedPhone);
         }
-      } catch (err) {
-        debugPrint('[Registration] Check existing notice: $err');
+        return;
       }
 
       // 2. Perform student registration using the upgraded CredentialAuthService with Password

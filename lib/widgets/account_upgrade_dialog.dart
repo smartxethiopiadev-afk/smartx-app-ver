@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
 import 'friendly_error_card.dart';
 import 'register_student_dialog.dart';
-import 'payment_receipt_dialog.dart';
 
 class AccountUpgradeDialog extends StatefulWidget {
   final bool isDarkMode;
@@ -56,6 +57,9 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
   bool _isLoading = false;
   String? _errorMessage;
 
+  static const String supportPhoneDisplay = '+251 992 480 372';
+  static const String supportPhoneDial = '+251992480372';
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +78,105 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _callSupport() async {
+    final Uri telUri = Uri(scheme: 'tel', path: supportPhoneDial);
+    bool launched = false;
+    try {
+      if (await canLaunchUrl(telUri)) {
+        launched = await launchUrl(telUri);
+      }
+    } catch (_) {
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(const ClipboardData(text: supportPhoneDisplay));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Support phone copied: $supportPhoneDisplay'),
+            backgroundColor: Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _showDeviceBlockedAlert() async {
+    final bool isDark = widget.isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
+    final Color cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.phonelink_lock_rounded, color: Color(0xFFEF4444), size: 22),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isAm ? 'መለያው በሌላ ስልክ ላይ ክፍት ነው' : 'Active on Another Device',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              CredentialAuthService.deviceBlockedMessage,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFFEF4444),
+                height: 1.45,
+              ),
+            ),
+            if (isAm) ...[
+              const SizedBox(height: 8),
+              Text(
+                'ይህ መለያ በሌላ ስልክ ላይ ንቁ ነው። እባክዎ መጀመሪያ ከቀድሞው ስልክዎ ላይ ከመለያው ይውጡ (Log out)።',
+                style: TextStyle(fontSize: 12.5, color: textSecondary, height: 1.45),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0284C7),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _handleVerifyAndLogin() async {
@@ -124,60 +227,23 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
 
         widget.onSuccess?.call();
         Navigator.of(context).pop(true);
+      } else if (result.isDeviceMismatch) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = CredentialAuthService.deviceBlockedMessage;
+        });
+        await _showDeviceBlockedAlert();
       } else {
-        // If subscription verify failed due to no unlocked packages yet, try standard credential login
-        final authResult = await CredentialAuthService.loginWithPhoneAndPassword(
-          phoneNumber: phone,
-          password: password,
-        );
-
-        if (!mounted) return;
-
-        if (authResult.isSuccess) {
-          setState(() => _isLoading = false);
-
-          final pkgMessage = authResult.packageUpdateMessage ?? 'ምንም አዲስ የፓኬጅ ማሻሻያ (Package Update) የለም - ሁሉም መረጃዎች ዘመናዊ ናቸው።';
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.info_outline_rounded, color: Colors.white),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${authResult.message}\n$pkgMessage',
-                      style: GoogleFonts.notoSansEthiopic(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: const Color(0xFF10B981),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-
-          widget.onSuccess?.call();
-          Navigator.of(context).pop(true);
-        } else {
-          setState(() {
-            _isLoading = false;
-            _errorMessage = authResult.isDeviceExpired
-                ? 'ይህ አካውንት/መለያ በሌላ ስልክ ላይ ስለተረጋገጠ በዚህ ስልክ ላይ ጊዜው አልፎበታል (Expired)! በአንድ መለያ በአንድ ስልክ ብቻ ነው መጠቀም የሚቻለው።'
-                : (authResult.message ?? result.message);
-          });
-        }
+        setState(() {
+          _isLoading = false;
+          _errorMessage = result.message;
+        });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'የማረጋገጫ ስህተት አጋጥሟል: $e';
+          _errorMessage = 'Verification error: $e';
         });
       }
     }
@@ -220,7 +286,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header
                   Row(
                     children: [
                       Container(
@@ -286,7 +351,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                     const SizedBox(height: 14),
                   ],
 
-                  // Phone Number
                   Text(
                     isAm ? 'ስልክ ቁጥር (Phone Number)' : 'Phone Number',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
@@ -297,7 +361,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                     keyboardType: TextInputType.phone,
                     style: TextStyle(color: textColor, fontSize: 14),
                     decoration: InputDecoration(
-                      hintText: '09... ወይም 07...',
+                      hintText: '09... / 07...',
                       hintStyle: TextStyle(color: subColor.withValues(alpha: 0.7), fontSize: 13),
                       prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF0284C7), size: 20),
                       filled: true,
@@ -327,7 +391,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
 
                   const SizedBox(height: 14),
 
-                  // Password
                   Text(
                     isAm ? 'የይለፍ ቃል (Password)' : 'Password',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
@@ -375,7 +438,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
 
                   const SizedBox(height: 20),
 
-                  // Submit Button
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -417,35 +479,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
 
                   const SizedBox(height: 14),
 
-                  // Send Payment Receipt Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        PaymentReceiptDialog.show(
-                          context,
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
-                          defaultGrade: widget.initialGrade ?? 9,
-                        );
-                      },
-                      icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                      label: Text(
-                        isAm ? 'የክፍያ ስክሪንሾት ላክ (Send Payment Receipt)' : 'Send Payment Receipt',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF10B981),
-                        side: const BorderSide(color: Color(0xFF10B981)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Register link
                   Center(
                     child: TextButton.icon(
                       onPressed: () {
@@ -465,6 +498,23 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF0284C7),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: _callSupport,
+                      icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFF64748B)),
+                      label: Text(
+                        'Support: $supportPhoneDisplay',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: subColor,
                         ),
                       ),
                     ),

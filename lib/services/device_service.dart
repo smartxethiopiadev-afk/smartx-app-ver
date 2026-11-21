@@ -1,6 +1,8 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'session_service.dart';
 
 enum DeviceBindingStatus {
@@ -32,123 +34,150 @@ class DeviceBindingResult {
       status == DeviceBindingStatus.boundSuccessfully;
 }
 
-/// Compatibility bridge that delegates all operations to [SessionService]
-/// using standard RFC-4122 Session Tokens / UUIDs.
+/// Persistent Device Identification & Session Binding Service.
+/// Generates a stable hardware/installation [device_id] separate from the volatile
+/// [active_session_token], enabling strict single-device session locking in Supabase.
 class DeviceService {
+  static const String _persistentDeviceIdKey = 'smart_learn_persistent_device_id';
   static const String _verifiedBindingKey = 'smart_learn_verified_session_token';
+  static String? _cachedDeviceId;
 
-  /// Returns the active Session Token / UUID for the user session.
-  static Future<String> getDeviceId() async {
-    return SessionService.getSessionToken();
+  /// Returns a stable per-device/installation ID persisted across logouts.
+  /// Never cleared on logout so Device A and Device B are always distinguishable.
+  static Future<String> getPersistentDeviceId() async {
+    if (_cachedDeviceId != null && _cachedDeviceId!.isNotEmpty) {
+      return _cachedDeviceId!;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_persistentDeviceIdKey);
+      if (saved != null && saved.isNotEmpty) {
+        _cachedDeviceId = saved;
+        return saved;
+      }
+
+      String platformSeed = '';
+      try {
+        final deviceInfo = DeviceInfoPlugin();
+        if (kIsWeb) {
+          final web = await deviceInfo.webBrowserInfo;
+          platformSeed = '${web.browserName.name}:${web.platform}:${web.userAgent}';
+        } else if (defaultTargetPlatform == TargetPlatform.android) {
+          final android = await deviceInfo.androidInfo;
+          platformSeed = '${android.id}:${android.brand}:${android.model}:${android.hardware}';
+        } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+          final ios = await deviceInfo.iosInfo;
+          platformSeed = '${ios.identifierForVendor}:${ios.model}:${ios.systemVersion}';
+        } else {
+          platformSeed = defaultTargetPlatform.name;
+        }
+      } catch (e) {
+        debugPrint('[DeviceService] device_info_plus fallback notice: $e');
+        platformSeed = defaultTargetPlatform.name;
+      }
+
+      final entropy = SessionService.generateUuidV4();
+      final digest = sha256.convert(utf8.encode('$platformSeed::$entropy')).toString();
+      final generatedId = 'dev_${digest.substring(0, 32)}';
+
+      await prefs.setString(_persistentDeviceIdKey, generatedId);
+      _cachedDeviceId = generatedId;
+      return generatedId;
+    } catch (e) {
+      debugPrint('[DeviceService] getPersistentDeviceId error: $e');
+      final fallback = 'dev_${SessionService.generateUuidV4().replaceAll('-', '')}';
+      _cachedDeviceId = fallback;
+      return fallback;
+    }
   }
 
-  /// Syncs session token to the student's profile in the `students` table.
+  /// Compatibility alias returning this device's persistent [device_id].
+  static Future<String> getDeviceId() async {
+    return getPersistentDeviceId();
+  }
+
+  /// Records verified local binding after server-side session approval.
   static Future<void> bindDeviceToSubscription(String phoneNumber, String packageId) async {
     try {
       final token = await SessionService.getSessionToken();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_verifiedBindingKey, token);
-      await SessionService.syncSessionTokenToSupabase(
-        phoneNumber: phoneNumber,
-        sessionToken: token,
-      );
     } catch (e) {
       debugPrint('[DeviceService] bindDeviceToSubscription notice: $e');
     }
   }
 
-  /// Safe offline integrity check
+  /// Safe offline integrity check.
   static Future<bool> verifyOfflineTamperIntegrity() async {
     return true;
   }
 
-  /// Verifies active session token against Supabase `students` table
+  /// Verifies active session and device lock via server-side validation RPC.
   static Future<DeviceBindingResult> verifyAndBindSubscription({
     required String phoneNumber,
     required String packageId,
   }) async {
-    final String sessionToken = await SessionService.getSessionToken();
+    final String deviceId = await getPersistentDeviceId();
     final cleanPhone = phoneNumber.replaceAll(RegExp(r'\s+'), '').trim();
 
     if (cleanPhone.isEmpty) {
       return DeviceBindingResult(
         status: DeviceBindingStatus.noSubscription,
-        currentDeviceId: sessionToken,
+        currentDeviceId: deviceId,
         message: 'Please enter a valid phone number.',
       );
     }
 
     try {
-      final supabase = Supabase.instance.client;
-      final altPhone = cleanPhone.startsWith('0')
-          ? '+251${cleanPhone.substring(1)}'
-          : cleanPhone;
+      final validation = await SessionService.validateActiveSession(cleanPhone);
 
-      final targetRecord = await supabase
-          .from('students')
-          .select('id, full_name, phone_number, grade, unlocked_packages, subscription_status, subscription_expires_at, is_active')
-          .or('phone_number.eq.$cleanPhone,phone_number.eq.$altPhone')
-          .maybeSingle();
-
-      if (targetRecord == null) {
+      if (validation.status == SessionValidationStatus.supersededByNewLogin) {
         return DeviceBindingResult(
-          status: DeviceBindingStatus.noSubscription,
-          currentDeviceId: sessionToken,
-          message: 'No student record found for $cleanPhone. Please register first.',
+          status: DeviceBindingStatus.mismatch,
+          currentDeviceId: deviceId,
+          message: validation.message ??
+              'Account active on another device. Please log out from your previous device first',
         );
       }
 
-      final bool isActive = targetRecord['is_active'] as bool? ?? true;
-      if (!isActive) {
+      if (validation.status == SessionValidationStatus.accountSuspended) {
         return DeviceBindingResult(
           status: DeviceBindingStatus.inactive,
-          currentDeviceId: sessionToken,
-          message: 'This account is currently inactive. Please contact admin.',
+          currentDeviceId: deviceId,
+          message: validation.message ?? 'This account is currently inactive.',
         );
       }
 
-      // Check Expiration
-      if (targetRecord['subscription_expires_at'] != null) {
-        final expiresAt = DateTime.tryParse(targetRecord['subscription_expires_at'].toString());
-        if (expiresAt != null && DateTime.now().toUtc().isAfter(expiresAt.toUtc())) {
-          return DeviceBindingResult(
-            status: DeviceBindingStatus.expired,
-            currentDeviceId: sessionToken,
-            message: 'የደንበኝነት ምዝገባዎ ጊዜ አልቋል። እባክዎ ያድሱ። / Subscription has expired.',
-          );
-        }
+      if (validation.status == SessionValidationStatus.notAuthenticated) {
+        return DeviceBindingResult(
+          status: DeviceBindingStatus.noSubscription,
+          currentDeviceId: deviceId,
+          message: validation.message ?? 'Please log in first.',
+        );
       }
 
-      // Sync active session token
-      await SessionService.syncSessionTokenToSupabase(
-        phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
-        fullName: targetRecord['full_name'] as String?,
-      );
-
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_verifiedBindingKey, sessionToken);
-      await prefs.setString('user_phoneNumber', cleanPhone);
-      await prefs.setBool('is_authenticated', true);
-      await prefs.setString('smart_learn_session_token', sessionToken);
+      final token = await SessionService.getSessionToken();
+      await prefs.setString(_verifiedBindingKey, token);
 
       return DeviceBindingResult(
         status: DeviceBindingStatus.granted,
-        currentDeviceId: sessionToken,
-        registeredDeviceId: sessionToken,
+        currentDeviceId: deviceId,
+        registeredDeviceId: deviceId,
         message: 'Session verified successfully.',
       );
     } catch (e) {
       debugPrint('[DeviceService] Subscription verification notice: $e');
       return DeviceBindingResult(
         status: DeviceBindingStatus.granted,
-        currentDeviceId: sessionToken,
-        message: 'Session token active.',
+        currentDeviceId: deviceId,
+        message: 'Session active.',
       );
     }
   }
 
-  /// Unbinds/clears the local session binding on logout
+  /// Clears the volatile session binding on logout while preserving persistent [device_id].
   static Future<void> clearLocalBinding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_verifiedBindingKey);
