@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart';
 
 /// Top-level convenience function to log screen views manually across the app.
 Future<void> logScreen(String screenName, {String? screenClass}) async {

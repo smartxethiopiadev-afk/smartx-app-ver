@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'credential_auth_service.dart';
 import 'device_service.dart';
 import 'session_service.dart';
@@ -17,10 +16,6 @@ class SubscriptionService {
   static DateTime? _cachedExpiresAt;
   static DateTime? _cachedCheckpoint;
   static final List<VoidCallback> _listeners = [];
-
-  // Security & Brute-force rate limiting
-  static int _failedAttemptsCount = 0;
-  static DateTime? _lastFailedAttemptTime;
 
   static void addListener(VoidCallback listener) {
     if (!_listeners.contains(listener)) {
