@@ -1,5 +1,5 @@
 // ignore_for_file: prefer_const_declarations
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CompactGradeSelector extends StatelessWidget {
   final int selectedGrade;

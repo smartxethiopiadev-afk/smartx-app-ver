@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../services/download_service.dart';
@@ -82,33 +82,34 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
     // 2. Query `app_tutorials` as primary database source
     try {
-      final tutorials = await VideoService.fetchTutorialVideosList();
+      final results = await Future.wait([
+        VideoService.fetchTutorialVideosList(),
+        VideoService.fetchVideos(grade: 9),
+        VideoService.fetchVideos(grade: 10),
+        VideoService.fetchVideos(grade: 11),
+        VideoService.fetchVideos(grade: 12),
+      ]).timeout(const Duration(seconds: 7));
 
-      final g9Future = VideoService.fetchVideos(grade: 9);
-      final g10Future = VideoService.fetchVideos(grade: 10);
-      final g11Future = VideoService.fetchVideos(grade: 11);
-      final g12Future = VideoService.fetchVideos(grade: 12);
-
-      final results = await Future.wait([g9Future, g10Future, g11Future, g12Future]);
+      final tutorials = results[0];
 
       if (mounted) {
         setState(() {
           _tutorialVideos = tutorials;
           _gradeVideos = {
-            9: results[0],
-            10: results[1],
-            11: results[2],
-            12: results[3],
+            9: results[1],
+            10: results[2],
+            11: results[3],
+            12: results[4],
           };
           _isLoading = false;
         });
 
         // Persist to local cache for instant offline access
         VideoCacheService().cacheTutorialVideos(tutorials);
-        VideoCacheService().cacheGradeVideos(9, results[0]);
-        VideoCacheService().cacheGradeVideos(10, results[1]);
-        VideoCacheService().cacheGradeVideos(11, results[2]);
-        VideoCacheService().cacheGradeVideos(12, results[3]);
+        VideoCacheService().cacheGradeVideos(9, results[1]);
+        VideoCacheService().cacheGradeVideos(10, results[2]);
+        VideoCacheService().cacheGradeVideos(11, results[3]);
+        VideoCacheService().cacheGradeVideos(12, results[4]);
       }
     } catch (e) {
       debugPrint('[VideoCoursesCatalogTab] fetch error: $e');
@@ -157,6 +158,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       subjectColor = const Color(0xFF15803D);
     }
 
+    final List<VideoModel> preloaded = (_gradeVideos[grade] ?? [])
+        .where((v) => v.subject.trim().toLowerCase() == sub.trim())
+        .toList();
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => UnitVideoPlaylistScreen(
@@ -167,6 +172,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           unitTitle: 'Unit 1: $subject',
           isDarkMode: !widget.isLight,
           languageCode: widget.languageCode,
+          initialVideos: preloaded.isNotEmpty ? preloaded : null,
         ),
       ),
     );
@@ -284,34 +290,16 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: _isLoading &&
-              _tutorialVideos.isEmpty &&
-              _gradeVideos.values.every((list) => list.isEmpty)
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Color(0xFF0066FF),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isAmharic ? 'ኮርሶችን ከዳታቤዝ በመጫን ላይ...' : 'Loading courses from database...',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: subColor,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : RefreshIndicator(
+      body: Column(
+        children: [
+          if (_isLoading)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              color: Color(0xFF0066FF),
+              backgroundColor: Colors.transparent,
+            ),
+          Expanded(
+            child: RefreshIndicator(
               onRefresh: _fetchDatabaseData,
               color: const Color(0xFF0066FF),
               child: SingleChildScrollView(
@@ -345,6 +333,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 ),
               ),
             ),
+          ),
+        ],
+      ),
     );
   }
 

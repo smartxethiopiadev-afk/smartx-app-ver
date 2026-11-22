@@ -1,8 +1,8 @@
 import 'dart:io';
 // ignore_for_file: deprecated_member_use, overridden_fields, prefer_const_declarations, use_build_context_synchronously, unused_element
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:async';
-import 'dart:ui';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -142,6 +142,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final Set<String> _homeDownloadedVideoIds = {};
   bool _showAllGrade9Videos = false;
   final Map<int, bool> _expandedGradeSections = {};
+  final Map<String, Future<List<VideoModel>>> _videoFutureCache = {};
+
+  Future<List<VideoModel>> _getCachedVideoFuture({
+    required int grade,
+    String? subject,
+    int? unit,
+  }) {
+    final key = '$grade|${subject ?? ''}|${unit ?? ''}';
+    return _videoFutureCache.putIfAbsent(
+      key,
+      () => VideoService.fetchVideos(
+        grade: grade,
+        subject: subject,
+        unit: unit,
+      ),
+    );
+  }
 
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
@@ -987,95 +1004,83 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_currentIndex == 0) _buildEntranceExamFloatingCta(isLight),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isLight 
-                      ? Colors.white.withValues(alpha: 0.95) 
-                      : const Color(0xFF0F172A).withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(26),
-                  border: Border.all(
-                    color: isLight 
-                        ? const Color(0xFFE2E8F0) 
-                        : const Color(0xFF334155).withValues(alpha: 0.8),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isLight ? const Color(0xFF0F1B2B) : Colors.black).withValues(alpha: isLight ? 0.09 : 0.45),
-                      blurRadius: 24.0,
-                      offset: const Offset(0, 6),
-                    ),
-                    BoxShadow(
-                      color: (isLight ? const Color(0xFF2563EB) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.04 : 0.08),
-                      blurRadius: 10.0,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_currentIndex == 0) _buildEntranceExamFloatingCta(isLight),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: isLight ? Colors.white : const Color(0xFF0F172A),
+              border: Border(
+                top: BorderSide(
+                  color: isLight
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFF334155).withValues(alpha: 0.85),
+                  width: 1.0,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 24.0, sigmaY: 24.0),
-                    child: SizedBox(
-                      height: 66.0,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 3.0),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildBottomNavItem(
-                              index: 0,
-                              iconActive: Icons.home_rounded,
-                              iconInactive: Icons.home_outlined,
-                              label: _local('nav_home'),
-                              isLight: isLight,
-                            ),
-                            _buildBottomNavItem(
-                              index: 1,
-                              iconActive: Icons.play_circle_filled_rounded,
-                              iconInactive: Icons.play_circle_outline_rounded,
-                              label: _local('nav_videos'),
-                              isLight: isLight,
-                            ),
-                            _buildBottomNavItem(
-                              index: 2,
-                              iconActive: Icons.menu_book_rounded,
-                              iconInactive: Icons.menu_book_outlined,
-                              label: _local('nav_library'),
-                              isLight: isLight,
-                            ),
-                            _buildBottomNavItem(
-                              index: 3,
-                              iconActive: Icons.offline_bolt_rounded,
-                              iconInactive: Icons.offline_bolt_outlined,
-                              label: _local('nav_offline'),
-                              isLight: isLight,
-                            ),
-                            _buildBottomNavItem(
-                              index: 4,
-                              iconActive: Icons.person_rounded,
-                              iconInactive: Icons.person_outline_rounded,
-                              label: _local('nav_account'),
-                              isLight: isLight,
-                            ),
-                          ],
-                        ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (isLight ? const Color(0xFF0F1B2B) : Colors.black)
+                      .withValues(alpha: isLight ? 0.07 : 0.35),
+                  blurRadius: 16.0,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                height: 64.0,
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _buildBottomNavItem(
+                        index: 0,
+                        iconActive: Icons.home_rounded,
+                        iconInactive: Icons.home_outlined,
+                        label: _local('nav_home'),
+                        isLight: isLight,
                       ),
-                    ),
+                      _buildBottomNavItem(
+                        index: 1,
+                        iconActive: Icons.play_circle_filled_rounded,
+                        iconInactive: Icons.play_circle_outline_rounded,
+                        label: _local('nav_videos'),
+                        isLight: isLight,
+                      ),
+                      _buildBottomNavItem(
+                        index: 2,
+                        iconActive: Icons.menu_book_rounded,
+                        iconInactive: Icons.menu_book_outlined,
+                        label: _local('nav_library'),
+                        isLight: isLight,
+                      ),
+                      _buildBottomNavItem(
+                        index: 3,
+                        iconActive: Icons.offline_bolt_rounded,
+                        iconInactive: Icons.offline_bolt_outlined,
+                        label: _local('nav_offline'),
+                        isLight: isLight,
+                      ),
+                      _buildBottomNavItem(
+                        index: 4,
+                        iconActive: Icons.person_rounded,
+                        iconInactive: Icons.person_outline_rounded,
+                        label: _local('nav_account'),
+                        isLight: isLight,
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(bottom: 6),
@@ -2476,7 +2481,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
           // 3. Two Side-by-Side Video Boxes (App Tutorial Style)
           FutureBuilder<List<VideoModel>>(
-            future: VideoService.fetchVideos(
+            future: _getCachedVideoFuture(
               grade: gradeNum,
               subject: currentSubject == 'All' ? null : currentSubject,
             ),
@@ -2901,8 +2906,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       return;
     }
 
-    final sessionValid = await SessionGuard.validateBeforeAction(context);
-    if (!sessionValid || !mounted) return;
+    unawaited(SessionGuard.checkActiveSessionSilently());
+    if (!mounted) return;
 
     // Check local file
     if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
@@ -3528,7 +3533,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           // Videos Stream / Future Builder with Unit Filtering (Only if grade selected)
           if (_selectedGradeForVideosTab != null)
             FutureBuilder<List<VideoModel>>(
-              future: VideoService.fetchVideos(
+              future: _getCachedVideoFuture(
                 grade: _selectedGradeForVideosTab!,
                 subject: _selectedSubjectForVideosTab == 'All'
                     ? null
@@ -5528,6 +5533,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5909,7 +5915,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ],
           ),
-          const SizedBox(height: 16.0),
+          const SizedBox(height: 76.0),
         ],
       ),
     ),
@@ -7623,8 +7629,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
               padding: EdgeInsets.symmetric(
-                horizontal: isSelected ? 16.0 : 8.0,
-                vertical: 4.5,
+                horizontal: isSelected ? 12.0 : 8.0,
+                vertical: 4.0,
               ),
               decoration: BoxDecoration(
                 gradient: isSelected
@@ -7655,7 +7661,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     : null,
               ),
               child: AnimatedScale(
-                scale: isSelected ? 1.10 : 1.0,
+                scale: isSelected ? 1.08 : 1.0,
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutBack,
                 child: Icon(
@@ -7665,16 +7671,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
               ),
             ),
-            const SizedBox(height: 2.5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: isSelected ? 11.0 : 10.0,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? activeColor : inactiveColor,
-                letterSpacing: -0.15,
+            const SizedBox(height: 2.0),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2.0),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: isSelected ? 10.5 : 10.0,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? activeColor : inactiveColor,
+                    letterSpacing: -0.15,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 2.0),

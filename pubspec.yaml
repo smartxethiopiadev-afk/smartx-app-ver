@@ -10,6 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.11.1
 
   # Visual assets & Fonts
   google_fonts: ^6.2.0

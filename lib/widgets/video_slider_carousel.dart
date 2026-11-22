@@ -1,5 +1,5 @@
 // ignore_for_file: prefer_const_constructors
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 
 /// Modern, pure vector icon video carousel banner tailored for Ethio Concept Center

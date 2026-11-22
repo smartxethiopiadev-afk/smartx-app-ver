@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A pure vector emblem widget for Smart X Ethiopian.
 /// Features a dark midnight blue squircle badge, a bright white center circle,

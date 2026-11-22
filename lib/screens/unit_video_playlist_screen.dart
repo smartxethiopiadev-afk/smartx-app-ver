@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import '../services/download_service.dart';
@@ -48,6 +48,7 @@ class UnitVideoPlaylistScreen extends StatefulWidget {
 class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   bool _isLoading = true;
   bool _isUnlocked = false;
+  List<VideoModel> _allSubjectVideos = [];
   List<VideoModel> _videos = [];
   late int _selectedUnit;
   late String _currentUnitTitle;
@@ -67,11 +68,28 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     _currentUnitDesc = widget.unitDesc;
     _loadCurriculumUnits();
 
+    // Seed playlist synchronously so UI never renders blank
+    if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
+      _allSubjectVideos = List<VideoModel>.from(widget.initialVideos!);
+      final filtered = _filterVideosForUnit(_allSubjectVideos, _selectedUnit);
+      _videos = filtered.isNotEmpty ? filtered : _generateStandardUnitParts();
+    } else {
+      _videos = _generateStandardUnitParts();
+    }
+    _isUnlocked = _selectedUnit <= 1 ||
+        SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject) ||
+        SubscriptionService.isVideoUnitAccessibleSync(
+          widget.grade,
+          _selectedUnit,
+          subject: widget.subject,
+        );
+
     SubscriptionService.addListener(_onSubscriptionChanged);
     DownloadService.tasksNotifier.addListener(_onDownloadTaskUpdate);
     OfflineManager.addListener(_onOfflineChanged);
 
     _checkAccess();
+    _syncDownloadedIds();
     _loadUnitVideos();
   }
 
@@ -143,53 +161,89 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     }
   }
 
-  Future<void> _loadUnitVideos() async {
-    setState(() => _isLoading = true);
+  List<VideoModel> _filterVideosForUnit(List<VideoModel> source, int unitNum) {
+    final list = source.where((v) => v.unitNumber == unitNum).toList();
+    list.sort((a, b) => a.partNumber.compareTo(b.partNumber));
+    return list;
+  }
 
-    if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
-      final filtered = widget.initialVideos!
-          .where((v) => v.unitNumber == _selectedUnit)
-          .toList();
-      filtered.sort((a, b) => a.partNumber.compareTo(b.partNumber));
-      if (filtered.isNotEmpty) {
-        setState(() {
-          _videos = filtered;
-          _isLoading = false;
-        });
+  void _applySelectedUnitLocally(int unitNum) {
+    final unitList = _filterVideosForUnit(_allSubjectVideos, unitNum);
+    setState(() {
+      _videos = unitList.isNotEmpty ? unitList : _generateStandardUnitParts();
+      _isUnlocked = unitNum <= 1 ||
+          SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject) ||
+          SubscriptionService.isVideoUnitAccessibleSync(
+            widget.grade,
+            unitNum,
+            subject: widget.subject,
+          );
+    });
+    _checkAccess();
+  }
+
+  Future<void> _loadUnitVideos({bool forceRefresh = false}) async {
+    if (!forceRefresh && _allSubjectVideos.isNotEmpty) {
+      final cachedUnit = _filterVideosForUnit(_allSubjectVideos, _selectedUnit);
+      if (cachedUnit.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _videos = cachedUnit;
+            _isLoading = false;
+          });
+        }
+        return;
       }
     }
 
-    // 1. Check local cache
+    if (mounted) {
+      setState(() => _isLoading = true);
+    }
+
+    // 1. Fast load from local cache
     try {
       final cached = await VideoCacheService().getCachedSubjectVideos(
         widget.grade,
         widget.subject,
       );
-      final unitCached = cached.where((v) => v.unitNumber == _selectedUnit).toList();
-      if (unitCached.isNotEmpty && mounted) {
-        unitCached.sort((a, b) => a.partNumber.compareTo(b.partNumber));
-        setState(() {
-          _videos = unitCached;
-          _isLoading = false;
-        });
+      if (cached.isNotEmpty && mounted) {
+        _allSubjectVideos = cached;
+        final unitCached = _filterVideosForUnit(cached, _selectedUnit);
+        if (unitCached.isNotEmpty) {
+          setState(() {
+            _videos = unitCached;
+            _isLoading = false;
+          });
+        }
       }
     } catch (_) {}
 
-    // 2. Fetch from Supabase database `videos` table
+    // 2. Fetch fresh list from Supabase `videos` table with bounded timeout
     try {
       final fetched = await VideoService.fetchVideos(
         grade: widget.grade,
         subject: widget.subject,
+      ).timeout(const Duration(seconds: 7));
+
+      if (fetched.isNotEmpty) {
+        _allSubjectVideos = fetched;
+        VideoCacheService().cacheSubjectVideos(
+          widget.grade,
+          widget.subject,
+          fetched,
+        );
+      }
+
+      final unitList = _filterVideosForUnit(
+        fetched.isNotEmpty ? fetched : _allSubjectVideos,
+        _selectedUnit,
       );
-      final unitList = fetched.where((v) => v.unitNumber == _selectedUnit).toList();
-      unitList.sort((a, b) => a.partNumber.compareTo(b.partNumber));
 
       if (mounted) {
         setState(() {
           if (unitList.isNotEmpty) {
             _videos = unitList;
           } else if (_videos.isEmpty) {
-            // Generate standard syllabus parts from database pattern if empty
             _videos = _generateStandardUnitParts();
           }
           _isLoading = false;
@@ -198,19 +252,19 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     } catch (e) {
       debugPrint('[UnitVideoPlaylistScreen] fetch error: $e');
       if (mounted) {
-        if (_videos.isEmpty) {
-          setState(() {
+        setState(() {
+          if (_videos.isEmpty) {
             _videos = _generateStandardUnitParts();
-            _isLoading = false;
-          });
-        } else {
-          setState(() => _isLoading = false);
-        }
+          }
+          _isLoading = false;
+        });
       }
     }
 
-    await _syncDownloadedIds();
-    await _checkAccess();
+    await Future.wait([
+      _syncDownloadedIds(),
+      _checkAccess(),
+    ]);
   }
 
   List<VideoModel> _generateStandardUnitParts() {
@@ -349,19 +403,21 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
           IconButton(
             icon: Icon(Icons.refresh_rounded, color: textColor),
             tooltip: isAm ? 'አድስ' : 'Refresh',
-            onPressed: _loadUnitVideos,
+            onPressed: () => _loadUnitVideos(forceRefresh: true),
           ),
         ],
       ),
       body: SafeArea(
-        child: _isLoading && _videos.isEmpty
-            ? const Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: Color(0xFF2563EB),
-                ),
-              )
-            : ListView(
+        child: Column(
+          children: [
+            if (_isLoading)
+              LinearProgressIndicator(
+                minHeight: 2.5,
+                color: widget.subjectColor,
+                backgroundColor: Colors.transparent,
+              ),
+            Expanded(
+              child: ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 children: [
@@ -424,6 +480,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                   const SizedBox(height: 40),
                 ],
               ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -596,7 +655,10 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                   _currentUnitDesc = '';
                 }
               });
-              _loadUnitVideos();
+              _applySelectedUnitLocally(uNum);
+              if (_allSubjectVideos.isEmpty) {
+                _loadUnitVideos();
+              }
             },
             borderRadius: BorderRadius.circular(12),
             child: AnimatedContainer(

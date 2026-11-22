@@ -16,7 +16,7 @@ void main() {
 
     test('saves, reads, and deletes Grade 12 subject questions using SharedPreferences only', () async {
       final sampleQuestions = [
-        const QuestionModel(
+        QuestionModel(
           id: 'g12_phys_01',
           grade: 12,
           subject: 'Physics',

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../data/curriculum_units.dart';
 import '../models/video_model.dart';
@@ -93,38 +93,44 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
   }
 
   Future<void> _loadVideosWithCache() async {
-    // 1. Instant load from local cache
-    final cached = await VideoCacheService().getCachedSubjectVideos(
-      widget.grade,
-      widget.subject,
-    );
-    if (cached.isNotEmpty && mounted) {
-      _organizeVideos(cached);
-      setState(() => _isLoading = false);
-    }
+    // 1. Instant load from local cache and offline storage in parallel
+    try {
+      final results = await Future.wait([
+        VideoCacheService().getCachedSubjectVideos(widget.grade, widget.subject),
+        OfflineManager.getOfflineVideos(),
+      ]);
+      final cached = results[0];
+      final offlineVideos = results[1];
+      final downloaded = offlineVideos.map((v) => v.id).toSet();
 
-    // 2. Fetch latest videos from database / network
+      if (mounted) {
+        setState(() {
+          _downloadedIds.addAll(downloaded);
+          if (cached.isNotEmpty) {
+            _organizeVideos(cached);
+            _isLoading = false;
+          }
+        });
+      }
+    } catch (_) {}
+
+    // 2. Fetch latest videos from database / network with bounded timeout
     try {
       final fetched = await VideoService.fetchVideos(
         grade: widget.grade,
         subject: widget.subject,
-      );
+      ).timeout(const Duration(seconds: 7));
 
       if (mounted) {
-        _organizeVideos(fetched);
-        // Cache the newly fetched list
-        VideoCacheService().cacheSubjectVideos(
-          widget.grade,
-          widget.subject,
-          fetched,
-        );
-        // Update downloaded IDs
-        final offlineVideos = await OfflineManager.getOfflineVideos();
-        final downloaded = offlineVideos.map((v) => v.id).toSet();
-        setState(() {
-          _downloadedIds.addAll(downloaded);
-          _isLoading = false;
-        });
+        if (fetched.isNotEmpty) {
+          _organizeVideos(fetched);
+          VideoCacheService().cacheSubjectVideos(
+            widget.grade,
+            widget.subject,
+            fetched,
+          );
+        }
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       debugPrint('VideoUnitSelectionScreen: Failed to fetch videos: $e');
@@ -328,9 +334,16 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
         centerTitle: false,
       ),
       body: SafeArea(
-        child: _isLoading && _allVideos.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
+        child: Column(
+          children: [
+            if (_isLoading)
+              LinearProgressIndicator(
+                minHeight: 2.5,
+                color: widget.subjectColor,
+                backgroundColor: Colors.transparent,
+              ),
+            Expanded(
+              child: ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 children: [
@@ -395,6 +408,9 @@ class _VideoUnitSelectionScreenState extends State<VideoUnitSelectionScreen> {
                   }),
                 ],
               ),
+            ),
+          ],
+        ),
       ),
     );
   }

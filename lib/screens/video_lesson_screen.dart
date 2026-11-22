@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
@@ -43,7 +44,7 @@ class VideoLessonScreen extends StatefulWidget {
     this.initialVideos,
   });
 
-  /// Static helper to open video directly
+  /// Static helper to open video directly without blocking navigation
   static Future<void> openVideo(
     BuildContext context, {
     required VideoModel video,
@@ -51,8 +52,7 @@ class VideoLessonScreen extends StatefulWidget {
     required bool isDarkMode,
     required String languageCode,
   }) async {
-    final sessionValid = await SessionGuard.validateBeforeAction(context);
-    if (!sessionValid || !context.mounted) return;
+    if (!context.mounted) return;
 
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -87,6 +87,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   // Video Player Controller & UI State
   VideoPlayerController? _videoController;
   bool _isPlayerInitializing = false;
+  String? _playerErrorMessage;
   bool _showControls = true;
   Timer? _controlsHideTimer;
   double _playbackSpeed = 1.0;
@@ -109,6 +110,33 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     DownloadService.tasksNotifier.addListener(_onDownloadTaskUpdate);
     OfflineManager.addListener(_onOfflineChanged);
 
+    // Seed playlist & current video synchronously so the screen renders immediately
+    if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
+      _videos = List<VideoModel>.from(widget.initialVideos!);
+    } else if (widget.initialVideo != null) {
+      _videos = [widget.initialVideo!];
+    }
+
+    _isGradeUnlocked = SubscriptionService.isGradeUnlockedSync(
+      widget.grade,
+      subject: widget.subject,
+    );
+
+    if (_videos.isNotEmpty) {
+      _isLoading = false;
+      final unitMatches = _videos.where((v) => v.unitNumber == widget.unitNumber);
+      final VideoModel initialTarget = widget.initialVideo ??
+          (widget.unitNumber > 0 && unitMatches.isNotEmpty
+              ? unitMatches.first
+              : _videos.first);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _currentVideo == null) {
+          _selectAndPlayVideo(initialTarget, autoPlay: widget.initialVideo != null);
+        }
+      });
+    }
+
+    unawaited(SessionGuard.checkActiveSessionSilently());
     _checkSubscription();
     _loadBookmarks();
     _loadVideos();
@@ -240,9 +268,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   Future<void> _loadVideos() async {
-    setState(() => _isLoading = true);
+    if (_videos.isEmpty && mounted) {
+      setState(() => _isLoading = true);
+    }
 
-    // 1. Instant load from local cache
+    // 1. Instant load from local cache if we only had a single initial video
     try {
       final cached = await VideoCacheService().getCachedSubjectVideos(
         widget.grade,
@@ -257,7 +287,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       }
     } catch (_) {}
 
-    // 2. Fetch fresh videos from database / network
+    // 2. Fetch fresh videos from database / network with bounded timeout
     try {
       List<VideoModel> fetched = [];
       if (widget.initialVideos != null && widget.initialVideos!.isNotEmpty) {
@@ -266,7 +296,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         fetched = await VideoService.fetchVideos(
           grade: widget.grade,
           subject: widget.subject,
-        );
+        ).timeout(const Duration(seconds: 7));
       }
 
       if (mounted) {
@@ -275,11 +305,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             _videos = fetched;
             _isLoading = false;
           });
-          // Cache to local storage
           VideoCacheService().cacheSubjectVideos(widget.grade, widget.subject, fetched);
           _syncDownloadedIds();
           _initInitialVideo(fetched);
-        } else {
+        } else if (_videos.isEmpty) {
           // If network failed and cache was empty, check offline downloads
           final offlineList = await OfflineManager.getOfflineVideos();
           final matching = offlineList
@@ -292,6 +321,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           if (matching.isNotEmpty) {
             _initInitialVideo(matching);
           }
+        } else {
+          setState(() => _isLoading = false);
         }
       }
     } catch (e) {
@@ -345,6 +376,23 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     );
   }
 
+  bool _isYoutubeUrl(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('youtube.com') || lower.contains('youtu.be');
+  }
+
+  Future<void> _openExternalVideoUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {}
+    }
+  }
+
   Future<void> _selectAndPlayVideo(VideoModel video, {bool autoPlay = true}) async {
     if (!_isVideoUnlocked(video)) {
       _openLockedUnitPaywall(video);
@@ -355,60 +403,80 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     setState(() {
       _currentVideo = video;
       _isPlayerInitializing = true;
+      _playerErrorMessage = null;
       _showControls = true;
     });
 
+    VideoPlayerController? pendingController;
     try {
       // 1. Offline file on disk
       if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
         final file = File(video.localFilePath!);
         if (await file.exists()) {
-          final ctrl = VideoPlayerController.file(file);
-          await ctrl.initialize();
-          await ctrl.setPlaybackSpeed(_playbackSpeed);
-          ctrl.addListener(_onVideoTick);
-          if (autoPlay) await ctrl.play();
-          if (mounted) {
-            setState(() {
-              _videoController = ctrl;
-              _isPlayerInitializing = false;
-              _selectedQuality = 'Offline HD';
-            });
-            _startHideControlsTimer();
+          pendingController = VideoPlayerController.file(file);
+          await pendingController.initialize().timeout(const Duration(seconds: 12));
+          if (!mounted) {
+            await pendingController.dispose();
+            return;
           }
+          await pendingController.setPlaybackSpeed(_playbackSpeed);
+          pendingController.addListener(_onVideoTick);
+          if (autoPlay) await pendingController.play();
+          setState(() {
+            _videoController = pendingController;
+            _isPlayerInitializing = false;
+            _playerErrorMessage = null;
+            _selectedQuality = 'Offline HD';
+          });
+          _startHideControlsTimer();
           return;
         }
       }
 
-      // 2. Streamable direct MP4 / Cloud storage / Stream URL
+      // 2. Streamable direct MP4 / Cloud storage / Stream URL (skip HTML YouTube watch links)
       final String streamUrl = video.streamUrl.trim();
-      if (streamUrl.isNotEmpty && streamUrl.startsWith('http')) {
-        final ctrl = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
-        await ctrl.initialize();
-        await ctrl.setPlaybackSpeed(_playbackSpeed);
-        ctrl.addListener(_onVideoTick);
-        if (autoPlay) await ctrl.play();
-
-        if (mounted) {
-          setState(() {
-            _videoController = ctrl;
-            _isPlayerInitializing = false;
-          });
-          _startHideControlsTimer();
+      if (streamUrl.isNotEmpty && streamUrl.startsWith('http') && !_isYoutubeUrl(streamUrl)) {
+        pendingController = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+        await pendingController.initialize().timeout(const Duration(seconds: 12));
+        if (!mounted) {
+          await pendingController.dispose();
+          return;
         }
+        await pendingController.setPlaybackSpeed(_playbackSpeed);
+        pendingController.addListener(_onVideoTick);
+        if (autoPlay) await pendingController.play();
+
+        setState(() {
+          _videoController = pendingController;
+          _isPlayerInitializing = false;
+          _playerErrorMessage = null;
+        });
+        _startHideControlsTimer();
         return;
       }
 
-      // Fallback: coming soon or placeholder
+      // 3. YouTube or unavailable direct stream -> show responsive card instead of hanging
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
+          if (_isYoutubeUrl(streamUrl) || video.youtubeId.isNotEmpty) {
+            _playerErrorMessage = widget.languageCode == 'am'
+                ? 'ይህ ቪዲዮ በቀጥታ ማጫወቻ ላይ ዝግጁ አይደለም። በውጫዊ ማጫወቻ ይመልከቱ።'
+                : 'Stream ready via external player.';
+          }
         });
       }
     } catch (e) {
+      debugPrint('[VideoLessonScreen] Video init error/timeout: $e');
+      try {
+        await pendingController?.dispose();
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
+          _playerErrorMessage = widget.languageCode == 'am'
+              ? 'ቪዲዮውን መጫን አልተቻለም። የኢንተርኔት ግንኙነትዎን ያረጋግጡ ወይም እንደገና ይሞክሩ።'
+              : 'Video took too long to load. Check your connection and tap Retry.';
         });
       }
     }
@@ -666,7 +734,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Video Output or Thumbnail
+            // Video Output, Loading, Error, or Thumbnail
             if (isInitialized)
               Center(
                 child: AspectRatio(
@@ -675,27 +743,43 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 ),
               )
             else if (_isPlayerInitializing)
-              const Center(
-                child: SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.8),
+              Container(
+                color: const Color(0xFF0F172A),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: CircularProgressIndicator(color: Color(0xFF38BDF8), strokeWidth: 2.8),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        isAm ? 'ቪዲዮውን በመክፈት ላይ...' : 'Preparing video lesson...',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
               )
+            else if (_playerErrorMessage != null && _currentVideo != null)
+              _buildPlayerErrorOverlay(_currentVideo!, isAm)
             else
               _buildCoverOrPlaceholder(isAm),
 
-            // Tap detector to toggle custom controls
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () {
-                setState(() => _showControls = !_showControls);
-                if (_showControls) _startHideControlsTimer();
-              },
-            ),
+            // Tap detector to toggle custom controls (only when video is initialized)
+            if (isInitialized)
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  setState(() => _showControls = !_showControls);
+                  if (_showControls) _startHideControlsTimer();
+                },
+              ),
 
-            // Custom Controls Overlay
-            if (_showControls && !_isPlayerInitializing)
+            // Custom Controls Overlay (only shown when initialized to avoid covering error/fallback card)
+            if (_showControls && isInitialized && !_isPlayerInitializing)
               Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -785,7 +869,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                               boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10)],
                             ),
                             child: Icon(
-                              (ctrl != null && ctrl.value.isPlaying) ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                               color: Colors.white,
                               size: 34,
                             ),
@@ -827,7 +911,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                                         : 0.0,
                                     max: duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0,
                                     onChanged: (val) {
-                                      if (ctrl != null && ctrl.value.isInitialized) {
+                                      if (ctrl.value.isInitialized) {
                                         ctrl.seekTo(Duration(milliseconds: val.toInt()));
                                       }
                                     },
@@ -865,6 +949,69 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayerErrorOverlay(VideoModel video, bool isAm) {
+    final String extUrl = video.streamUrl.isNotEmpty
+        ? video.streamUrl
+        : (video.youtubeId.isNotEmpty
+            ? 'https://www.youtube.com/watch?v=${video.youtubeId}'
+            : '');
+
+    return Container(
+      color: const Color(0xFF0F172A),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.play_circle_outline_rounded, color: Color(0xFF38BDF8), size: 34),
+              const SizedBox(height: 8),
+              Text(
+                _playerErrorMessage ??
+                    (isAm ? 'ቪዲዮውን ማጫወት አልተቻለም' : 'Unable to stream video directly'),
+                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => _selectAndPlayVideo(video, autoPlay: true),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: Text(isAm ? 'እንደገና ሞክር' : 'Retry'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E60D5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                  if (extUrl.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () => _openExternalVideoUrl(extUrl),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 15, color: Color(0xFF38BDF8)),
+                      label: Text(
+                        isAm ? 'በውጭ አጫውት' : 'Open Externally',
+                        style: const TextStyle(color: Color(0xFF38BDF8)),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF38BDF8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

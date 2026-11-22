@@ -42,6 +42,8 @@ class VideoService {
     );
   }
 
+  static const Duration _networkTimeout = Duration(seconds: 6);
+
   /// Fetches the latest onboarding & tutorial video strictly from Supabase database.
   /// Checks `app_tutorials` or `videos` table.
   static Future<VideoModel> fetchAppTutorialVideo() async {
@@ -53,7 +55,8 @@ class VideoService {
             .select('*')
             .order('id', ascending: false)
             .limit(1)
-            .maybeSingle();
+            .maybeSingle()
+            .timeout(_networkTimeout);
 
         if (resp != null) {
           return VideoModel.fromJson(resp);
@@ -69,7 +72,8 @@ class VideoService {
             .ilike('subject', '%tutorial%')
             .order('order_index', ascending: true)
             .limit(1)
-            .maybeSingle();
+            .maybeSingle()
+            .timeout(_networkTimeout);
 
         if (vResp != null) {
           return VideoModel.fromJson(vResp);
@@ -106,7 +110,8 @@ class VideoService {
             .select('*')
             .not('price_plan_html', 'is', null)
             .limit(1)
-            .maybeSingle();
+            .maybeSingle()
+            .timeout(_networkTimeout);
 
         if (resp != null) {
           return {
@@ -125,7 +130,8 @@ class VideoService {
             .from('app_tutorials')
             .select('*')
             .limit(1)
-            .maybeSingle();
+            .maybeSingle()
+            .timeout(_networkTimeout);
 
         if (resp != null) {
           return {
@@ -156,7 +162,9 @@ class VideoService {
         if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
           query = query.eq('video_type', videoType);
         }
-        final resp = await query.order('order_index', ascending: true);
+        final resp = await query
+            .order('order_index', ascending: true)
+            .timeout(_networkTimeout);
 
         if (resp.isNotEmpty) {
           final list = (resp as List<dynamic>)
@@ -170,7 +178,11 @@ class VideoService {
         debugPrint('[VideoService] app_tutorials query note: $e');
         // If column query failed, try basic select and filter locally
         try {
-          final resp = await _supabase.from('app_tutorials').select('*').order('id', ascending: true);
+          final resp = await _supabase
+              .from('app_tutorials')
+              .select('*')
+              .order('id', ascending: true)
+              .timeout(_networkTimeout);
           if (resp.isNotEmpty) {
             final list = (resp as List<dynamic>)
                 .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
@@ -198,7 +210,9 @@ class VideoService {
         } else {
           vQuery = vQuery.or('subject.ilike.%tutorial%,subject.ilike.%motivation%');
         }
-        final vResp = await vQuery.order('order_index', ascending: true);
+        final vResp = await vQuery
+            .order('order_index', ascending: true)
+            .timeout(_networkTimeout);
 
         if (vResp.isNotEmpty) {
           final list = (vResp as List<dynamic>)
@@ -269,7 +283,8 @@ class VideoService {
             .from('videos')
             .select('subject, cover_image_url, thumbnail_url')
             .eq('grade', grade)
-            .order('order_index', ascending: true);
+            .order('order_index', ascending: true)
+            .timeout(_networkTimeout);
 
         if (response.isNotEmpty) {
           for (final row in (response as List<dynamic>)) {
@@ -303,7 +318,7 @@ class VideoService {
     return covers;
   }
 
-  /// Fetches video lessons from database. Returns curriculum lessons if database has no entries.
+  /// Fetches video lessons from database. Returns offline downloads if database is unreachable or empty.
   static Future<List<VideoModel>> fetchVideos({
     required int grade,
     String? subject,
@@ -332,7 +347,9 @@ class VideoService {
           query = query.eq('part_number', part);
         }
 
-        final response = await query.order('order_index', ascending: true);
+        final response = await query
+            .order('order_index', ascending: true)
+            .timeout(_networkTimeout);
 
         if (response.isNotEmpty) {
           final dbVideos = (response as List<dynamic>)

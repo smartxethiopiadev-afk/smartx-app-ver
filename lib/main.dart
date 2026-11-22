@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -361,6 +362,12 @@ class _EthioConceptCenterAppState extends State<EthioConceptCenterApp> {
         navigatorKey: SessionGuard.navigatorKey,
         title: 'Ethio Concept Center',
         debugShowCheckedModeBanner: false,
+        builder: (BuildContext context, Widget? child) {
+          // ignore: deprecated_member_use
+          return MaterialUiCompatibilityBridge(
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
         
         // Modern palette for light & dark modes with transparent splash/highlight to eliminate ugly dark touch overlays
         theme: ThemeData(

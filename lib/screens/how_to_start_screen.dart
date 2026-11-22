@@ -1,7 +1,8 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -179,30 +180,40 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     }
 
     if (targetStream != null && targetStream.isNotEmpty) {
+      VideoPlayerController? pendingController;
       try {
         if (targetStream.startsWith('http://') || targetStream.startsWith('https://')) {
-          _videoController = VideoPlayerController.networkUrl(Uri.parse(targetStream));
+          pendingController = VideoPlayerController.networkUrl(Uri.parse(targetStream));
         } else {
-          _videoController = VideoPlayerController.file(File(targetStream));
+          pendingController = VideoPlayerController.file(File(targetStream));
         }
+        _videoController = pendingController;
 
-        await _videoController!.initialize();
-        _videoController!.setLooping(_isAutoReplay);
-        _videoController!.setPlaybackSpeed(_playbackSpeed);
-        await _videoController!.play();
-
-        _videoController!.addListener(_videoListener);
-
-        if (mounted) {
-          setState(() {
-            _isPlayerInitialized = true;
-            _isPlayerLoading = false;
-          });
-          _startHideControlsTimer();
+        await pendingController.initialize().timeout(const Duration(seconds: 12));
+        if (!mounted) {
+          await pendingController.dispose();
+          return;
         }
+        pendingController.setLooping(_isAutoReplay);
+        pendingController.setPlaybackSpeed(_playbackSpeed);
+        await pendingController.play();
+
+        pendingController.addListener(_videoListener);
+
+        setState(() {
+          _isPlayerInitialized = true;
+          _isPlayerLoading = false;
+        });
+        _startHideControlsTimer();
         return;
       } catch (e) {
         debugPrint('[HowToStartScreen] Video controller init error: $e');
+        try {
+          await pendingController?.dispose();
+        } catch (_) {}
+        if (_videoController == pendingController) {
+          _videoController = null;
+        }
         if (mounted) {
           setState(() {
             _isPlayerLoading = false;

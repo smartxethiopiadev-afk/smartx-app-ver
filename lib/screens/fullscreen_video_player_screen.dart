@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
@@ -113,23 +114,33 @@ class _FullscreenVideoPlayerScreenState
       return;
     }
 
+    VideoPlayerController? pendingController;
     try {
       if (!kIsWeb && (url.startsWith('/') || !url.startsWith('http'))) {
-        _controller = VideoPlayerController.file(File(url));
+        pendingController = VideoPlayerController.file(File(url));
       } else {
-        _controller = VideoPlayerController.networkUrl(Uri.parse(url));
+        pendingController = VideoPlayerController.networkUrl(Uri.parse(url));
       }
+      _controller = pendingController;
       _ownsController = true;
 
-      await _controller!.initialize();
-      await _controller!.play();
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
-        _startHideTimer();
+      await pendingController.initialize().timeout(const Duration(seconds: 12));
+      if (!mounted) {
+        await pendingController.dispose();
+        return;
       }
+      await pendingController.play();
+      setState(() {
+        _isInitialized = true;
+      });
+      _startHideTimer();
     } catch (e) {
+      try {
+        await pendingController?.dispose();
+      } catch (_) {}
+      if (_controller == pendingController) {
+        _controller = null;
+      }
       if (mounted) {
         setState(() {
           _hasError = true;

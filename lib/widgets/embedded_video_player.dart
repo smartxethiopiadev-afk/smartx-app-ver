@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 
@@ -76,24 +76,34 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
       return;
     }
 
+    VideoPlayerController? controller;
     try {
       final uri = Uri.parse(url);
-      _controller = VideoPlayerController.networkUrl(uri);
+      controller = VideoPlayerController.networkUrl(uri);
+      _controller = controller;
 
-      await _controller!.initialize();
-      _controller!.addListener(_onPlayerStateChanged);
+      await controller.initialize().timeout(const Duration(seconds: 12));
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      controller.addListener(_onPlayerStateChanged);
 
       if (widget.autoPlay) {
-        await _controller!.play();
+        await controller.play();
       }
 
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
-        _startHideControlsTimer();
-      }
+      setState(() {
+        _isInitialized = true;
+      });
+      _startHideControlsTimer();
     } catch (e) {
+      try {
+        await controller?.dispose();
+      } catch (_) {}
+      if (_controller == controller) {
+        _controller = null;
+      }
       if (mounted) {
         setState(() {
           _hasError = true;

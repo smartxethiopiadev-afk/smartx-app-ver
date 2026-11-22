@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_vector_logo.dart';
 
 /// A robust image widget that loads a network image with timeout & error handling,
