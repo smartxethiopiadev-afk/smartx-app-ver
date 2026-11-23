@@ -1783,6 +1783,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                   ],
                 ),
               ),
+            ],
             // 2. Unit Exam Mode Box (when unit package contains Exam Mode questions)
             if (pkg.examCount > 0) ...[
               if (hasPractice) const SizedBox(height: 10),
