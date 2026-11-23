@@ -12,6 +12,12 @@ class EntranceExamDb {
 
   static String _subjectKey(String subject) => subject.trim().toLowerCase();
 
+  static String _scopedKey(String subject, {String? stream}) {
+    final s = _subjectKey(subject);
+    if (stream == null || stream.trim().isEmpty) return s;
+    return '${stream.trim().toLowerCase()}_$s';
+  }
+
   /// Saves downloaded Grade 12 subject questions to SharedPreferences for offline practice.
   static Future<void> saveSubjectQuestions({
     required String subject,
@@ -19,27 +25,56 @@ class EntranceExamDb {
     required List<QuestionModel> questions,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = _subjectKey(subject);
+    final scoped = _scopedKey(subject, stream: stream);
+    final legacy = _subjectKey(subject);
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
     final encoded = questions.map((q) => jsonEncode(q.toJson())).toList();
-    await prefs.setStringList('$_prefixQuestions$key', encoded);
-    await prefs.setString(
-      '$_prefixMeta$key',
-      jsonEncode({
-        'subject': subject,
-        'stream': stream,
-        'question_count': questions.length,
-        'downloaded_at': nowMs,
-      }),
-    );
+    final metaJson = jsonEncode({
+      'subject': subject,
+      'stream': stream,
+      'question_count': questions.length,
+      'downloaded_at': nowMs,
+    });
+
+    await prefs.setStringList('$_prefixQuestions$scoped', encoded);
+    await prefs.setString('$_prefixMeta$scoped', metaJson);
+    if (stream.trim().isEmpty) {
+      await prefs.setStringList('$_prefixQuestions$legacy', encoded);
+      await prefs.setString('$_prefixMeta$legacy', metaJson);
+    }
   }
 
-  /// Loads offline subject questions from SharedPreferences.
-  static Future<List<QuestionModel>> getOfflineSubjectQuestions(String subject) async {
+  /// Loads offline subject questions from SharedPreferences scoped by stream.
+  static Future<List<QuestionModel>> getOfflineSubjectQuestions(
+    String subject, {
+    String? stream,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = _subjectKey(subject);
-    final raw = prefs.getStringList('$_prefixQuestions$key') ?? const [];
+    final scoped = _scopedKey(subject, stream: stream);
+    var raw = prefs.getStringList('$_prefixQuestions$scoped');
+    if ((raw == null || raw.isEmpty) && stream != null) {
+      final legacyMetaRaw = prefs.getString('$_prefixMeta${_subjectKey(subject)}');
+      if (legacyMetaRaw != null && legacyMetaRaw.isNotEmpty) {
+        try {
+          final meta = jsonDecode(legacyMetaRaw) as Map<String, dynamic>;
+          final savedStream = (meta['stream'] ?? '').toString().trim().toLowerCase();
+          if (savedStream.isEmpty || savedStream == stream.trim().toLowerCase()) {
+            raw = prefs.getStringList('$_prefixQuestions${_subjectKey(subject)}');
+          }
+        } catch (_) {}
+      }
+    } else if ((raw == null || raw.isEmpty) && stream == null) {
+      for (final st in ['natural', 'social']) {
+        final candidate =
+            prefs.getStringList('$_prefixQuestions${st}_${_subjectKey(subject)}');
+        if (candidate != null && candidate.isNotEmpty) {
+          raw = candidate;
+          break;
+        }
+      }
+    }
+    raw ??= const [];
 
     final List<QuestionModel> parsed = [];
     for (final item in raw) {
@@ -60,18 +95,31 @@ class EntranceExamDb {
     return parsed;
   }
 
-  /// Removes offline cached questions for a subject.
-  static Future<void> deleteOfflineSubject(String subject) async {
+  /// Removes offline cached questions for a stream + subject.
+  static Future<void> deleteOfflineSubject(
+    String subject, {
+    String? stream,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = _subjectKey(subject);
-    await prefs.remove('$_prefixQuestions$key');
-    await prefs.remove('$_prefixMeta$key');
+    final scoped = _scopedKey(subject, stream: stream);
+    await prefs.remove('$_prefixQuestions$scoped');
+    await prefs.remove('$_prefixMeta$scoped');
+    if (stream == null) {
+      final legacy = _subjectKey(subject);
+      await prefs.remove('$_prefixQuestions$legacy');
+      await prefs.remove('$_prefixMeta$legacy');
+      for (final st in ['natural', 'social']) {
+        await prefs.remove('$_prefixQuestions${st}_$legacy');
+        await prefs.remove('$_prefixMeta${st}_$legacy');
+      }
+    }
   }
 
   /// Records the student's local result (with pending sync status if offline).
   static Future<void> saveLocalResult(EntranceExamSubmission submission) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = '$_prefixResult${_subjectKey(submission.subject)}';
+    final key =
+        '$_prefixResult${_scopedKey(submission.subject, stream: submission.stream)}';
     final existingRaw = prefs.getString(key);
 
     int bestScore = submission.scorePercent;
@@ -110,16 +158,26 @@ class EntranceExamDb {
   }
 
   /// Marks a subject's pending local score as synced online.
-  static Future<void> markResultSynced(String subject) async {
+  static Future<void> markResultSynced(
+    String subject, {
+    String? stream,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    final key = '$_prefixResult${_subjectKey(subject)}';
-    final raw = prefs.getString(key);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        decoded['is_synced'] = true;
-        await prefs.setString(key, jsonEncode(decoded));
-      } catch (_) {}
+    final keysToUpdate = <String>[
+      '$_prefixResult${_scopedKey(subject, stream: stream)}',
+      if (stream == null) '$_prefixResult${_scopedKey(subject, stream: 'Natural')}',
+      if (stream == null) '$_prefixResult${_scopedKey(subject, stream: 'Social')}',
+      '$_prefixResult${_subjectKey(subject)}',
+    ];
+    for (final key in keysToUpdate) {
+      final raw = prefs.getString(key);
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          decoded['is_synced'] = true;
+          await prefs.setString(key, jsonEncode(decoded));
+        } catch (_) {}
+      }
     }
   }
 
@@ -127,16 +185,22 @@ class EntranceExamDb {
   static Future<List<EntranceExamSubmission>> getPendingSyncSubmissions() async {
     final prefs = await SharedPreferences.getInstance();
     final List<EntranceExamSubmission> pending = [];
+    final seenKeys = <String>{};
 
-    for (final meta in EntranceSubjectMeta.allUniqueSubjects) {
-      final raw = prefs.getString('$_prefixResult${_subjectKey(meta.name)}');
-      if (raw != null && raw.isNotEmpty) {
-        try {
-          final map = jsonDecode(raw) as Map<String, dynamic>;
-          if (map['is_synced'] != true && map['is_synced'] != 1) {
-            pending.add(EntranceExamSubmission.fromMap(map));
-          }
-        } catch (_) {}
+    for (final stream in EntranceStream.values) {
+      for (final meta in EntranceSubjectMeta.subjectsForStream(stream)) {
+        final key = '$_prefixResult${_scopedKey(meta.name, stream: stream.key)}';
+        if (seenKeys.contains(key)) continue;
+        seenKeys.add(key);
+        final raw = prefs.getString(key);
+        if (raw != null && raw.isNotEmpty) {
+          try {
+            final map = jsonDecode(raw) as Map<String, dynamic>;
+            if (map['is_synced'] != true && map['is_synced'] != 1) {
+              pending.add(EntranceExamSubmission.fromMap(map));
+            }
+          } catch (_) {}
+        }
       }
     }
     return pending;
@@ -151,13 +215,13 @@ class EntranceExamDb {
     final Map<String, OfflineExamSubjectStatus> result = {};
 
     for (final sub in subjects) {
-      final key = _subjectKey(sub.name);
+      final scoped = _scopedKey(sub.name, stream: stream.key);
       int qCount = 0;
       DateTime? dlAt;
       int? bestScore;
       bool hasPending = false;
 
-      final metaRaw = prefs.getString('$_prefixMeta$key');
+      final metaRaw = prefs.getString('$_prefixMeta$scoped');
       if (metaRaw != null && metaRaw.isNotEmpty) {
         try {
           final meta = jsonDecode(metaRaw) as Map<String, dynamic>;
@@ -167,7 +231,7 @@ class EntranceExamDb {
         } catch (_) {}
       }
 
-      final resRaw = prefs.getString('$_prefixResult$key');
+      final resRaw = prefs.getString('$_prefixResult$scoped');
       if (resRaw != null && resRaw.isNotEmpty) {
         try {
           final res = jsonDecode(resRaw) as Map<String, dynamic>;
@@ -189,14 +253,63 @@ class EntranceExamDb {
     return result;
   }
 
-  /// Returns all downloaded Grade 12 Entrance Exam subjects across Natural & Social streams.
+  /// Fetches all Grade 12 Entrance Exam subjects currently cached offline across Natural & Social streams.
   static Future<List<OfflineExamSubjectStatus>> getDownloadedOfflineExamStatuses() async {
-    final naturalMap = await getStreamStatuses(EntranceStream.natural);
-    final socialMap = await getStreamStatuses(EntranceStream.social);
-    final Map<String, OfflineExamSubjectStatus> combined = {
-      ...naturalMap,
-      ...socialMap,
-    };
-    return combined.values.where((s) => s.questionCount > 0).toList();
+    final List<OfflineExamSubjectStatus> allDownloaded = [];
+    for (final stream in EntranceStream.values) {
+      final map = await getStreamStatuses(stream);
+      for (final status in map.values) {
+        if (status.isDownloaded) {
+          allDownloaded.add(status);
+        }
+      }
+    }
+    allDownloaded.sort((a, b) {
+      final at = a.downloadedAt?.millisecondsSinceEpoch ?? 0;
+      final bt = b.downloadedAt?.millisecondsSinceEpoch ?? 0;
+      return bt.compareTo(at);
+    });
+    return allDownloaded;
+  }
+
+  /// Returns the user's best local submission matching subject and optional stream filter.
+  static Future<EntranceExamSubmission?> getBestLocalSubmission({
+    required String subject,
+    String? streamFilter,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    EntranceExamSubmission? best;
+    for (final stream in EntranceStream.values) {
+      if (streamFilter != null &&
+          streamFilter.isNotEmpty &&
+          streamFilter != 'All' &&
+          stream.key.toLowerCase() != streamFilter.toLowerCase()) {
+        continue;
+      }
+      for (final sub in EntranceSubjectMeta.subjectsForStream(stream)) {
+        if (subject.isNotEmpty &&
+            subject != 'All' &&
+            sub.name.toLowerCase() != subject.toLowerCase()) {
+          continue;
+        }
+        final key = '$_prefixResult${_scopedKey(sub.name, stream: stream.key)}';
+        final raw = prefs.getString(key);
+        if (raw == null || raw.isEmpty) continue;
+        try {
+          final parsed = EntranceExamSubmission.fromMap(
+            jsonDecode(raw) as Map<String, dynamic>,
+          );
+          if (best == null ||
+              parsed.scorePercent > best.scorePercent ||
+              (parsed.scorePercent == best.scorePercent &&
+                  parsed.timeSpentSeconds > 0 &&
+                  (best.timeSpentSeconds <= 0 ||
+                      parsed.timeSpentSeconds < best.timeSpentSeconds))) {
+            best = parsed;
+          }
+        } catch (_) {}
+      }
+    }
+    return best;
   }
 }
