@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'entrance_exam_db.dart';
 import 'offline_manager.dart';
 
 /// Represents a student's progress across multiple learning dimensions for a subject
@@ -29,12 +30,13 @@ class SubjectProgressModel {
     required this.videosDownloaded,
   });
 
-  /// Computes composite mastery percentage (0 - 100) across Notes, Practice & Videos
+  /// Computes composite mastery percentage (0 - 100)
   int get compositeMastery {
-    final noteWeight = (notesDownloaded / (totalUnits > 0 ? totalUnits : 1)).clamp(0.0, 1.0) * 30;
-    final practiceWeight = (practiceAccuracy / 100.0).clamp(0.0, 1.0) * 50;
-    final videoWeight = (videosWatched / (totalUnits > 0 ? totalUnits : 1)).clamp(0.0, 1.0) * 20;
-    return (noteWeight + practiceWeight + videoWeight).round().clamp(0, 100);
+    final noteWeight = (notesDownloaded / (totalUnits > 0 ? totalUnits : 1)).clamp(0.0, 1.0) * 25;
+    final practiceWeight = (practiceAccuracy / 100.0).clamp(0.0, 1.0) * 35;
+    final examWeight = (examAverageScore / 100.0).clamp(0.0, 1.0) * 25;
+    final videoWeight = (videosWatched / (totalUnits > 0 ? totalUnits : 1)).clamp(0.0, 1.0) * 15;
+    return (noteWeight + practiceWeight + examWeight + videoWeight).round().clamp(0, 100);
   }
 
   /// Status badge key: mastered, advanced, in_progress, needs_work
@@ -230,6 +232,15 @@ class StudentProgressService {
         if (eScore != null && eScore > 0) {
           examAttempts++;
           examScoreSum += eScore;
+        }
+      }
+
+      // Include Grade 12 Entrance Exam local result if completed
+      if (grade == 12) {
+        final eeSub = await EntranceExamDb.getBestLocalSubmission(subject: sub);
+        if (eeSub != null && eeSub.scorePercent > 0) {
+          examAttempts++;
+          examScoreSum += eeSub.scorePercent;
         }
       }
 

@@ -293,6 +293,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         icon: _getSubjectIcon(status.subject),
         accentColor: _getSubjectColor(status.subject),
         queryStems: [status.subject.toLowerCase()],
+        stream: stream,
       ),
     );
     await Navigator.of(context).push(
@@ -302,6 +303,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
           subjectMeta: meta,
           isDarkMode: appConfig.isDarkMode,
           languageCode: appConfig.languageCode,
+          preferOffline: true,
         ),
       ),
     );
@@ -309,7 +311,10 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   }
 
   Future<void> _deleteOfflineEntranceExam(OfflineExamSubjectStatus status) async {
-    await EntranceExamDb.deleteOfflineSubject(status.subject);
+    await EntranceExamDb.deleteOfflineSubject(
+      status.subject,
+      stream: status.stream,
+    );
     await _loadAllDownloads();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1768,6 +1773,80 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF059669),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            // 2. Unit Exam Mode Box (when unit package contains Exam Mode questions)
+            if (pkg.examCount > 0) ...[
+              if (hasPractice) const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.16 : 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.35 : 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.school_rounded, size: 14, color: Color(0xFF2563EB)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isAm ? 'የፈተና ጥያቄዎች (Exam Mode)' : 'Exam Mode Questions',
+                          style: GoogleFonts.notoSansEthiopic(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF2563EB),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${pkg.examCount} ${isAm ? "ጥያቄዎች" : "Qns"}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.exam, initialType: 'all'),
+                        icon: const Icon(Icons.timer_rounded, size: 16),
+                        label: Text(
+                          isAm ? 'ፈተና ጀምር (Start Exam)' : 'Start Exam Mode',
+                          style: GoogleFonts.notoSansEthiopic(fontSize: 12, fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 9),

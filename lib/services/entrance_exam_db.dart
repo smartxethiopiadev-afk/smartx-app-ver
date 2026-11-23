@@ -188,15 +188,4 @@ class EntranceExamDb {
 
     return result;
   }
-
-  /// Returns all downloaded Grade 12 Entrance Exam subjects across Natural & Social streams.
-  static Future<List<OfflineExamSubjectStatus>> getDownloadedOfflineExamStatuses() async {
-    final naturalMap = await getStreamStatuses(EntranceStream.natural);
-    final socialMap = await getStreamStatuses(EntranceStream.social);
-    final Map<String, OfflineExamSubjectStatus> combined = {
-      ...naturalMap,
-      ...socialMap,
-    };
-    return combined.values.where((s) => s.questionCount > 0).toList();
-  }
 }

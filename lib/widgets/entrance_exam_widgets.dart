@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/entrance_exam_models.dart';
 import '../models/question_model.dart';
 import '../screens/price_plans_screen.dart';
-import 'register_student_dialog.dart';
+import '../screens/upgrade_registration_screen.dart';
 import '../services/entrance_exam_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
@@ -214,11 +214,12 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
       );
       if (mounted) await _recheckSubscription();
     } else if (choice == 'register') {
-      await RegisterStudentDialog.show(
+      await UpgradeRegistrationScreen.push(
         context,
         isDarkMode: widget.isHighContrastDark,
         languageCode: widget.languageCode,
         initialGrade: 12,
+        initialSubject: widget.subjectName,
       );
       if (mounted) await _recheckSubscription();
     } else if (choice == 'verify') {
