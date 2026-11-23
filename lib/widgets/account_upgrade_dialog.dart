@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -311,7 +311,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAm ? 'በመለያ ይግቡ (Login)' : 'Student Login',
+                              isAm ? 'መለያ ይግቡ / ፈቃድ ያረጋግጡ' : 'Login / Verify Upgrade',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
@@ -463,10 +463,10 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.login_rounded, size: 20),
+                                const Icon(Icons.verified_user_rounded, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  isAm ? 'ግባ (Sign In)' : 'Sign In',
+                                  isAm ? 'ፈቃድ አረጋግጥና ግባ' : 'Verify & Sign In',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,

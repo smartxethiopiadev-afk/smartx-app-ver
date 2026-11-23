@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 enum EntranceStream {
   natural,
@@ -22,10 +22,6 @@ extension EntranceStreamExt on EntranceStream {
       ? const Color(0xFF0284C7)
       : const Color(0xFFD97706);
 
-  Color get secondaryColor => this == EntranceStream.natural
-      ? const Color(0xFF0369A1)
-      : const Color(0xFFB45309);
-
   IconData get icon => this == EntranceStream.natural
       ? Icons.biotech_rounded
       : Icons.public_rounded;
@@ -38,7 +34,6 @@ class EntranceSubjectMeta {
   final IconData icon;
   final Color accentColor;
   final List<String> queryStems;
-  final EntranceStream? stream;
 
   const EntranceSubjectMeta({
     required this.name,
@@ -47,7 +42,6 @@ class EntranceSubjectMeta {
     required this.icon,
     required this.accentColor,
     required this.queryStems,
-    this.stream,
   });
 
   static const EntranceSubjectMeta english = EntranceSubjectMeta(
@@ -68,26 +62,6 @@ class EntranceSubjectMeta {
     queryStems: ['math', 'mathematics'],
   );
 
-  static const EntranceSubjectMeta mathematicsNatural = EntranceSubjectMeta(
-    name: 'Mathematics',
-    amharicName: 'ሂሳብ (Natural)',
-    subtitle: 'Natural Stream · Calculus, Vectors & 3D Geometry',
-    icon: Icons.functions_rounded,
-    accentColor: Color(0xFF7C3AED),
-    queryStems: ['math', 'mathematics'],
-    stream: EntranceStream.natural,
-  );
-
-  static const EntranceSubjectMeta mathematicsSocial = EntranceSubjectMeta(
-    name: 'Mathematics',
-    amharicName: 'ሂሳብ (Social)',
-    subtitle: 'Social Stream · Matrices, Linear Prog. & Stats',
-    icon: Icons.functions_rounded,
-    accentColor: Color(0xFFD97706),
-    queryStems: ['math', 'mathematics'],
-    stream: EntranceStream.social,
-  );
-
   static const EntranceSubjectMeta satAptitude = EntranceSubjectMeta(
     name: 'SAT-Aptitude',
     amharicName: 'የአእምሮ ብቃት (SAT)',
@@ -97,26 +71,6 @@ class EntranceSubjectMeta {
     queryStems: ['sat', 'aptitude', 'sat-aptitude'],
   );
 
-  static const EntranceSubjectMeta satAptitudeNatural = EntranceSubjectMeta(
-    name: 'SAT-Aptitude',
-    amharicName: 'የአእምሮ ብቃት (Natural SAT)',
-    subtitle: 'Natural Stream · Verbal & Quantitative Reasoning',
-    icon: Icons.psychology_alt_rounded,
-    accentColor: Color(0xFF0891B2),
-    queryStems: ['sat', 'aptitude', 'sat-aptitude'],
-    stream: EntranceStream.natural,
-  );
-
-  static const EntranceSubjectMeta satAptitudeSocial = EntranceSubjectMeta(
-    name: 'SAT-Aptitude',
-    amharicName: 'የአእምሮ ብቃት (Social SAT)',
-    subtitle: 'Social Stream · Verbal & Quantitative Reasoning',
-    icon: Icons.psychology_alt_rounded,
-    accentColor: Color(0xFF0E7490),
-    queryStems: ['sat', 'aptitude', 'sat-aptitude'],
-    stream: EntranceStream.social,
-  );
-
   static const EntranceSubjectMeta physics = EntranceSubjectMeta(
     name: 'Physics',
     amharicName: 'ፊዚክስ',
@@ -124,7 +78,6 @@ class EntranceSubjectMeta {
     icon: Icons.bolt_rounded,
     accentColor: Color(0xFF0284C7),
     queryStems: ['physics', 'phys'],
-    stream: EntranceStream.natural,
   );
 
   static const EntranceSubjectMeta chemistry = EntranceSubjectMeta(
@@ -134,7 +87,6 @@ class EntranceSubjectMeta {
     icon: Icons.science_rounded,
     accentColor: Color(0xFF059669),
     queryStems: ['chemistry', 'chem'],
-    stream: EntranceStream.natural,
   );
 
   static const EntranceSubjectMeta biology = EntranceSubjectMeta(
@@ -144,7 +96,6 @@ class EntranceSubjectMeta {
     icon: Icons.eco_rounded,
     accentColor: Color(0xFF16A34A),
     queryStems: ['biology', 'bio'],
-    stream: EntranceStream.natural,
   );
 
   static const EntranceSubjectMeta history = EntranceSubjectMeta(
@@ -154,7 +105,6 @@ class EntranceSubjectMeta {
     icon: Icons.account_balance_rounded,
     accentColor: Color(0xFFB45309),
     queryStems: ['history', 'hist'],
-    stream: EntranceStream.social,
   );
 
   static const EntranceSubjectMeta geography = EntranceSubjectMeta(
@@ -164,7 +114,6 @@ class EntranceSubjectMeta {
     icon: Icons.terrain_rounded,
     accentColor: Color(0xFFD97706),
     queryStems: ['geography', 'geog', 'geo'],
-    stream: EntranceStream.social,
   );
 
   static const EntranceSubjectMeta economics = EntranceSubjectMeta(
@@ -174,15 +123,14 @@ class EntranceSubjectMeta {
     icon: Icons.trending_up_rounded,
     accentColor: Color(0xFFDC2626),
     queryStems: ['economics', 'econ'],
-    stream: EntranceStream.social,
   );
 
   static List<EntranceSubjectMeta> subjectsForStream(EntranceStream stream) {
     if (stream == EntranceStream.natural) {
       return const [
         english,
-        mathematicsNatural,
-        satAptitudeNatural,
+        mathematics,
+        satAptitude,
         physics,
         chemistry,
         biology,
@@ -190,8 +138,8 @@ class EntranceSubjectMeta {
     }
     return const [
       english,
-      mathematicsSocial,
-      satAptitudeSocial,
+      mathematics,
+      satAptitude,
       history,
       geography,
       economics,
@@ -290,7 +238,6 @@ class EntranceLeaderboardEntry {
   final int totalQuestions;
   final DateTime? updatedAt;
   final bool isCurrentUser;
-  final bool isPendingLocal;
 
   const EntranceLeaderboardEntry({
     required this.rank,
@@ -304,7 +251,6 @@ class EntranceLeaderboardEntry {
     required this.totalQuestions,
     this.updatedAt,
     this.isCurrentUser = false,
-    this.isPendingLocal = false,
   });
 
   String get formattedTime {
@@ -313,20 +259,6 @@ class EntranceLeaderboardEntry {
     final secs = timeSpentSeconds % 60;
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
-}
-
-class EntranceLeaderboardResult {
-  final List<EntranceLeaderboardEntry> entries;
-  final EntranceLeaderboardEntry? currentUserEntry;
-  final int totalParticipants;
-  final bool isOffline;
-
-  const EntranceLeaderboardResult({
-    this.entries = const [],
-    this.currentUserEntry,
-    this.totalParticipants = 0,
-    this.isOffline = false,
-  });
 }
 
 class QuestionReportPayload {

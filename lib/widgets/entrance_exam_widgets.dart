@@ -1,13 +1,13 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/entrance_exam_models.dart';
 import '../models/question_model.dart';
 import '../screens/price_plans_screen.dart';
+import 'register_student_dialog.dart';
 import '../services/entrance_exam_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import 'account_upgrade_dialog.dart';
-import 'payment_receipt_dialog.dart';
 
 /// Clean Paywall Gate Prompt shown at Q11 or after finishing Q10 for free users.
 /// Features the primary CTA: "Upgrade and View My Results".
@@ -122,7 +122,7 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               ),
               const SizedBox(height: 16),
               Text(
-                isAm ? 'የ12ኛ ክፍል ኢንትራንስ ፈተና ጥቅል ይክፈቱ' : 'Unlock Grade 12 Exam Mode',
+                isAm ? 'ፓኬጅ ይምረጡ ወይም ያረጋግጡ' : 'Complete Upgrade',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
@@ -132,8 +132,8 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               const SizedBox(height: 6),
               Text(
                 isAm
-                    ? 'የክፍል 12 ኢንትራንስ (Exam Mode) ወይም የሁሉም ክፍሎች ፓኬጅ ሲከፈት ጥያቄ 11+ እና ውጤትዎ ወዲያውኑ ይከፈታል።'
-                    : 'Grade 12 Exam Mode, Grade 12, or All-Grades pass unlocks Q11+ and reveals your Entrance Exam results.',
+                    ? 'ክፍል 12 ወይም የሁሉም ክፍሎች ፓኬጅ ሲከፈት ጥያቄ 11+ እና ውጤትዎ ወዲያውኑ ይከፈታል።'
+                    : 'Grade 12 or All-Grades pass unlocks Q11+ and reveals your Entrance Exam results.',
                 style: TextStyle(
                   fontSize: 13,
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
@@ -141,14 +141,14 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                onPressed: () => Navigator.of(ctx).pop('receipt'),
-                icon: const Icon(Icons.receipt_long_rounded, size: 20),
+                onPressed: () => Navigator.of(ctx).pop('plans'),
+                icon: const Icon(Icons.payments_rounded, size: 20),
                 label: Text(
-                  isAm ? 'የክፍያ ደረሰኝ ላክ (Exam Mode)' : 'Upload Exam Mode Receipt',
+                  isAm ? 'የዋጋ ዝርዝርና ክፍያ (Price Plans)' : 'View Price Plans & Pay',
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
+                  backgroundColor: const Color(0xFF0284C7),
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
@@ -159,14 +159,17 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(ctx).pop('plans'),
-                icon: const Icon(Icons.payments_rounded, size: 19, color: Color(0xFF0284C7)),
+                onPressed: () => Navigator.of(ctx).pop('register'),
+                icon: const Icon(Icons.send_rounded, size: 19),
                 label: Text(
-                  isAm ? 'የዋጋ ዝርዝርና ባንኮች (Price Plans)' : 'View Price Plans & Banks',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0284C7)),
+                  isAm ? 'በቴሌግራም አድሚን አስከፍት' : 'Register & Activate with Admin',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF0284C7)),
+                  foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+                  side: BorderSide(
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                  ),
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -175,20 +178,18 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(ctx).pop('login'),
-                icon: const Icon(Icons.login_rounded, size: 19),
+                onPressed: () => Navigator.of(ctx).pop('verify'),
+                icon: const Icon(Icons.verified_user_rounded, size: 19, color: Color(0xFF10B981)),
                 label: Text(
-                  isAm ? 'መለያ አለኝ · በመለያ ግባ (Login)' : 'Have an Account? Sign In',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
+                  isAm ? 'ክፍያ ፈጽሜያለሁ · አካውንት አረጋግጥ' : 'Already Paid · Verify Account',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: Color(0xFF10B981),
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                  ),
+                  side: const BorderSide(color: Color(0xFF10B981)),
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -203,16 +204,7 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
 
     if (!mounted || choice == null) return;
 
-    if (choice == 'receipt') {
-      await PaymentReceiptDialog.show(
-        context,
-        isDarkMode: widget.isHighContrastDark,
-        languageCode: widget.languageCode,
-        defaultGrade: 12,
-        defaultPackage: 'exam_mode_12',
-      );
-      if (mounted) await _recheckSubscription();
-    } else if (choice == 'plans') {
+    if (choice == 'plans') {
       await PricePlansScreen.open(
         context,
         grade: 12,
@@ -221,7 +213,15 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
         languageCode: widget.languageCode,
       );
       if (mounted) await _recheckSubscription();
-    } else if (choice == 'login') {
+    } else if (choice == 'register') {
+      await RegisterStudentDialog.show(
+        context,
+        isDarkMode: widget.isHighContrastDark,
+        languageCode: widget.languageCode,
+        initialGrade: 12,
+      );
+      if (mounted) await _recheckSubscription();
+    } else if (choice == 'verify') {
       await AccountUpgradeDialog.show(
         context,
         isDarkMode: widget.isHighContrastDark,

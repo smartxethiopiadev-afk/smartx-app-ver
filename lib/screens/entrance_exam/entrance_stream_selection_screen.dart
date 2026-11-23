@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_service.dart';
@@ -228,130 +228,98 @@ class _StreamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isLight = !isDark;
-    final Color cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final Color cardBg = isDark ? const Color(0xFF111827) : Colors.white;
+    final Color border = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
     final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
     final Color accent = stream.accentColor;
-    final Color secondary = stream.secondaryColor;
 
     return Material(
       color: cardBg,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: accent.withValues(alpha: isLight ? 0.30 : 0.45),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: isLight ? 0.08 : 0.20),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: border, width: 1.2),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [accent, secondary],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(stream.icon, color: accent, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isAm ? stream.amharicName : stream.displayName,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: textColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${subjects.length} Full Subjects · Grade 12',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: accent,
+                          ),
                         ),
                       ],
                     ),
-                    child: Icon(stream.icon, color: Colors.white, size: 24),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isLight ? 0.12 : 0.25),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${stream.key.toUpperCase()} STREAM',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: accent,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ),
+                  Icon(Icons.arrow_forward_ios_rounded, size: 18, color: subColor),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                isAm ? stream.amharicName : stream.displayName,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 14),
               Text(
                 subjects.map((s) => s.name).join(' · '),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: subColor,
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
               const SizedBox(height: 14),
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                height: 44,
                 decoration: BoxDecoration(
-                  color: isLight ? Colors.white : const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: accent, width: 1.6),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.14),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: accent,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      isAm
-                          ? '${stream.key} ፈተናዎችን ክፈት'
-                          : 'Open ${stream.key} Exam',
+                      isAm ? 'ትምህርቶችን ክፈት' : 'Select ${stream.key} Subjects',
                       style: GoogleFonts.plusJakartaSans(
-                        color: accent,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Icon(Icons.arrow_forward_rounded, color: accent, size: 16),
+                    const Icon(Icons.arrow_forward_rounded,
+                        color: Colors.white, size: 18),
                   ],
                 ),
               ),

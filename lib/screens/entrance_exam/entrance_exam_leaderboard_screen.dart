@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_service.dart';
@@ -29,8 +29,6 @@ class _EntranceExamLeaderboardScreenState
   bool _isLoading = true;
   bool _isOffline = false;
   List<EntranceLeaderboardEntry> _entries = [];
-  EntranceLeaderboardEntry? _currentUserEntry;
-  int _totalParticipants = 0;
 
   static const List<String> _subjectFilters = [
     'All',
@@ -66,8 +64,6 @@ class _EntranceExamLeaderboardScreenState
       _isLoading = false;
       _isOffline = res.isOffline;
       _entries = res.entries;
-      _currentUserEntry = res.currentUserEntry;
-      _totalParticipants = res.totalParticipants;
     });
   }
 
@@ -103,9 +99,7 @@ class _EntranceExamLeaderboardScreenState
               ),
             ),
             Text(
-              _totalParticipants > 0
-                  ? '$_totalParticipants ${isAm ? "ተወዳዳሪዎች" : "Ranked Students"} · Top Score & Time'
-                  : 'Ranked by highest score % · fastest time',
+              'Ranked by highest score % · fastest time',
               style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
             ),
           ],
@@ -201,257 +195,28 @@ class _EntranceExamLeaderboardScreenState
                   ? const Center(child: CircularProgressIndicator())
                   : _isOffline
                       ? _buildOfflineState(textColor, subColor)
-                      : (_entries.isEmpty && _currentUserEntry == null)
+                      : _entries.isEmpty
                           ? _buildEmptyState(textColor, subColor)
-                          : ListView(
+                          : ListView.separated(
                               padding: const EdgeInsets.all(16),
                               physics: const BouncingScrollPhysics(),
-                              children: [
-                                _buildMyStandingCard(
-                                  isDark: isDark,
-                                  isAm: isAm,
+                              itemCount: _entries.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (ctx, idx) {
+                                final entry = _entries[idx];
+                                return _buildRankRow(
+                                  entry,
                                   cardBg: cardBg,
                                   border: border,
                                   textColor: textColor,
                                   subColor: subColor,
-                                ),
-                                const SizedBox(height: 14),
-                                if (_entries.isNotEmpty) ...[
-                                  Row(
-                                    children: [
-                                      Text(
-                                        isAm
-                                            ? 'የሁሉም ተማሪዎች ደረጃ'
-                                            : 'All Participants Ranking',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        '$_totalParticipants ${isAm ? "ተማሪዎች" : "entries"}',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: subColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  ...List.generate(_entries.length, (idx) {
-                                    final entry = _entries[idx];
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 10),
-                                      child: _buildRankRow(
-                                        entry,
-                                        cardBg: cardBg,
-                                        border: border,
-                                        textColor: textColor,
-                                        subColor: subColor,
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ],
+                                );
+                              },
                             ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildMyStandingCard({
-    required bool isDark,
-    required bool isAm,
-    required Color cardBg,
-    required Color border,
-    required Color textColor,
-    required Color subColor,
-  }) {
-    final me = _currentUserEntry;
-    if (me == null) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF131C31) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.person_search_rounded,
-                  color: Color(0xFF0284C7), size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAm ? 'የእርስዎ ደረጃ ገና አልተመዘገበም' : 'Your Rank Not Recorded Yet',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isAm
-                        ? 'የ $_selectedSubject ፈተናን ሲጨርሱ እዚህ ስንተኛ እንደሆኑ እና ውጤትዎ ይታያል።'
-                        : 'Finish a $_selectedSubject Entrance Exam to see your exact # rank here.',
-                    style: TextStyle(fontSize: 11.5, color: subColor, height: 1.35),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final String totalLabel =
-        _totalParticipants > 0 ? ' / $_totalParticipants' : '';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.28),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  isAm ? 'ደረጃዎ' : 'YOUR RANK',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFE0F2FE),
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '#${me.rank}$totalLabel',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        me.studentName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: me.isPendingLocal
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF10B981),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        me.isPendingLocal ? 'LOCAL' : 'LIVE',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${me.subject} · ${me.stream} · Time ${me.formattedTime}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFE0F2FE),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${me.scorePercent}%',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (me.totalQuestions > 0)
-                Text(
-                  '${me.correctCount}/${me.totalQuestions} Qs',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFBAE6FD),
-                  ),
-                ),
-            ],
-          ),
-        ],
       ),
     );
   }
