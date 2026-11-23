@@ -47,6 +47,13 @@ const List<AvailablePackageOption> kStandardPackages = [
     icon: Icons.stars_rounded,
   ),
   AvailablePackageOption(
+    id: 'exam_mode_12',
+    titleAm: 'የ12ኛ ክፍል ኢንትራንስ ፈተና (Exam Mode)',
+    titleEn: 'Grade 12 Entrance Exam (Exam Mode)',
+    price: 399.0,
+    icon: Icons.school_rounded,
+  ),
+  AvailablePackageOption(
     id: 'exam_prep_notes',
     titleAm: 'የፈተና ዝግጅትና ማጠቃለያዎች (Exam Prep & PDF)',
     titleEn: 'Exam Prep & Short Notes Package',
@@ -187,6 +194,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       return kStandardPackages.first;
     }
     final q = rawPkg.toLowerCase();
+    if (q.contains('exam_mode') || q.contains('exam mode') || q.contains('entrance') || q.contains('matric')) {
+      return kStandardPackages.firstWhere((p) => p.id == 'exam_mode_12', orElse: () => kStandardPackages.first);
+    }
     if (q.contains('vip') || q.contains('all grades')) {
       return kStandardPackages.firstWhere((p) => p.id == 'vip_all_grades', orElse: () => kStandardPackages.first);
     }
@@ -203,7 +213,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       return kStandardPackages.firstWhere((p) => p.id == 'video_lectures', orElse: () => kStandardPackages.first);
     }
     return kStandardPackages.firstWhere(
-      (p) => p.titleAm == rawPkg || p.titleEn == rawPkg,
+      (p) => p.titleAm == rawPkg || p.titleEn == rawPkg || p.id == rawPkg,
       orElse: () => kStandardPackages.first,
     );
   }

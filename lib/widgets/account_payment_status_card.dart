@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
+import '../screens/payment_receipt_control_screen.dart';
 import 'payment_receipt_dialog.dart';
 import 'register_student_dialog.dart';
 
@@ -270,6 +271,36 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
             const SizedBox(height: 12),
             _buildLatestStatusBanner(latest, isAm, isLight),
           ],
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await PaymentReceiptControlScreen.open(
+                  context,
+                  isDarkMode: widget.isDarkMode,
+                  languageCode: widget.languageCode,
+                  defaultGrade: widget.defaultGrade,
+                );
+                await _fetchSubmissions();
+                widget.onStatusChanged?.call();
+              },
+              icon: const Icon(Icons.tune_rounded, size: 17, color: Color(0xFF2563EB)),
+              label: Text(
+                isAm ? 'የደረሰኝ እና Exam 12 መቆጣጠሪያ ገጽ' : 'Receipt & Exam 12 Control Page',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF2563EB),
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.45)),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
         ],
       ),
     );

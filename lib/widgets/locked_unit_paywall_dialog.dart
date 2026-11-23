@@ -381,8 +381,8 @@ class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
                       const SizedBox(height: 3),
                       Text(
                         isAm
-                            ? 'በነበረዎት መለያ ፈቃድዎን ያረጋግጡ'
-                            : 'Verify Upgrade with existing credentials',
+                            ? 'በነበረዎት ስልክ ቁጥርና የይለፍ ቃል ይግቡ'
+                            : 'Sign in with your phone number & password',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),

@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS public.students (
     last_package_update TIMESTAMPTZ,
     
     is_active BOOLEAN NOT NULL DEFAULT true,             -- አካውንቱ እንዳይዘጋ
+    is_admin BOOLEAN NOT NULL DEFAULT false,             -- የአድሚን መቆጣጠሪያ ፈቃድ
     last_login_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
     last_active_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
@@ -73,7 +74,8 @@ CREATE TABLE IF NOT EXISTS public.students (
 -- Safe migrations for existing deployments
 ALTER TABLE public.students
     ADD COLUMN IF NOT EXISTS active_session_token TEXT,
-    ADD COLUMN IF NOT EXISTS device_id TEXT;
+    ADD COLUMN IF NOT EXISTS device_id TEXT,
+    ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT false;
 
 DO $$
 BEGIN
@@ -242,7 +244,11 @@ BEGIN
     v_clean_phone := trim(p_phone_number);
     v_activated_at := timezone('utc'::text, now());
 
-    SELECT * INTO v_student_rec FROM public.students WHERE phone_number = v_clean_phone;
+    SELECT * INTO v_student_rec
+    FROM public.students
+    WHERE public.normalize_ethiopian_phone(phone_number) = public.normalize_ethiopian_phone(v_clean_phone)
+       OR phone_number = v_clean_phone
+    LIMIT 1;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'ተማሪው በመረጃ ቋቱ ውስጥ አልተገኘም።');
     END IF;
@@ -264,7 +270,7 @@ BEGIN
 
     -- 2. Dynamic Package Array Append without duplicates:
     v_packages := COALESCE(v_student_rec.unlocked_packages, '{}'::TEXT[]);
-    IF NOT (p_package_id = ANY(v_packages)) THEN
+    IF p_package_id IS NOT NULL AND trim(p_package_id) <> '' AND NOT (p_package_id = ANY(v_packages)) THEN
         v_packages := array_append(v_packages, p_package_id);
     END IF;
 
@@ -279,7 +285,7 @@ BEGIN
         activation_code = COALESCE(p_code, v_student_rec.activation_code),
         last_package_update = v_activated_at,
         updated_at = v_activated_at
-    WHERE phone_number = v_clean_phone;
+    WHERE phone_number = v_student_rec.phone_number;
 
     RETURN jsonb_build_object(
         'success', true,
@@ -608,7 +614,8 @@ BEGIN
         'subscription_activated_at', v_rec.subscription_activated_at,
         'subscription_expires_at', v_rec.subscription_expires_at,
         'last_package_update', v_rec.last_package_update,
-        'is_active', v_rec.is_active
+        'is_active', v_rec.is_active,
+        'is_admin', COALESCE(v_rec.is_admin, false)
     );
 END;
 $$;
@@ -727,7 +734,8 @@ BEGIN
         'subscription_status', v_rec.subscription_status,
         'subscription_activated_at', v_rec.subscription_activated_at,
         'subscription_expires_at', v_rec.subscription_expires_at,
-        'is_active', v_rec.is_active
+        'is_active', v_rec.is_active,
+        'is_admin', COALESCE(v_rec.is_admin, false)
     );
 END;
 $$;
@@ -1074,6 +1082,65 @@ DROP POLICY IF EXISTS "Allow public update for payment_submissions" ON public.pa
 CREATE POLICY "Allow public update for payment_submissions"
 ON public.payment_submissions FOR UPDATE USING (true);
 
+-- Helper: Maps a payment submission's package_type & grade to canonical package IDs
+CREATE OR REPLACE FUNCTION public.resolve_package_id_from_submission(
+    p_package_type TEXT,
+    p_grade INTEGER DEFAULT 9
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+    v_pkg_lower TEXT := lower(COALESCE(p_package_type, ''));
+    v_grade INTEGER := CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 9 END;
+BEGIN
+    IF v_pkg_lower LIKE '%vip%' OR v_pkg_lower LIKE '%all grades%' OR v_pkg_lower LIKE '%9-12%' THEN
+        RETURN 'pkg_all_grades';
+    ELSIF v_pkg_lower LIKE '%exam_mode%' OR v_pkg_lower LIKE '%exam mode%' OR v_pkg_lower LIKE '%entrance%' OR v_pkg_lower LIKE '%matric%' THEN
+        RETURN 'pkg_exam_' || CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 12 END;
+    ELSE
+        RETURN 'pkg_grade_' || v_grade;
+    END IF;
+END;
+$$;
+
+-- Trigger Function: Automatically upgrades public.students whenever a payment_submission is set to 'approved'
+-- (Works seamlessly whether approved via RPC OR directly edited in Supabase Table Editor!)
+CREATE OR REPLACE FUNCTION public.sync_student_on_payment_approval()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    v_pkg TEXT;
+BEGIN
+    IF NEW.status = 'approved' AND (TG_OP = 'INSERT' OR COALESCE(OLD.status, '') <> 'approved') THEN
+        v_pkg := public.resolve_package_id_from_submission(NEW.package_type, NEW.grade);
+
+        IF NEW.verified_at IS NULL THEN
+            UPDATE public.payment_submissions
+            SET verified_at = timezone('utc'::text, now())
+            WHERE id = NEW.id AND verified_at IS NULL;
+        END IF;
+
+        PERFORM public.activate_student_package(
+            p_phone_number := NEW.user_phone,
+            p_package_id := v_pkg,
+            p_code := 'PAY_' || COALESCE(NULLIF(NEW.transaction_ref, ''), NEW.id),
+            p_duration_days := 365
+        );
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_student_on_payment_approval ON public.payment_submissions;
+CREATE TRIGGER trg_sync_student_on_payment_approval
+    AFTER INSERT OR UPDATE OF status ON public.payment_submissions
+    FOR EACH ROW
+    EXECUTE FUNCTION public.sync_student_on_payment_approval();
+
 -- 12. STORED PROCEDURE: approve_payment_submission (አድሚኑ በአንድ ክሊክ ክፍያ አረጋግጦ ጥቅል የሚከፍትበት)
 CREATE OR REPLACE FUNCTION public.approve_payment_submission(
     p_submission_id TEXT,
@@ -1086,29 +1153,25 @@ AS $$
 DECLARE
     v_sub RECORD;
     v_pkg TEXT;
+    v_act_res JSONB;
 BEGIN
     SELECT * INTO v_sub FROM public.payment_submissions WHERE id = p_submission_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'የክፍያ መዝገቡ አልተገኘም።');
     END IF;
 
-    -- Determine package
-    IF lower(v_sub.package_type) LIKE '%vip%' OR lower(v_sub.package_type) LIKE '%all%' THEN
-        v_pkg := 'pkg_all_grades';
-    ELSE
-        v_pkg := 'pkg_grade_' || v_sub.grade;
-    END IF;
+    v_pkg := public.resolve_package_id_from_submission(v_sub.package_type, v_sub.grade);
 
-    -- Update submission status to 'approved'
+    -- Update submission status to 'approved' (also fires trigger as belt-and-suspenders)
     UPDATE public.payment_submissions
     SET 
         status = 'approved',
         verified_at = timezone('utc'::text, now()),
-        admin_notes = p_admin_notes
+        admin_notes = COALESCE(NULLIF(trim(p_admin_notes), ''), 'ክፍያዎ ተረጋግጦ ጥቅልዎ በተሳካ ሁኔታ ተከፍቷል!')
     WHERE id = p_submission_id;
 
     -- Unlock student package atomically
-    PERFORM public.activate_student_package(
+    v_act_res := public.activate_student_package(
         p_phone_number := v_sub.user_phone,
         p_package_id := v_pkg,
         p_code := 'PAY_' || v_sub.transaction_ref,
@@ -1119,7 +1182,8 @@ BEGIN
         'success', true,
         'message', 'ክፍያው ጸድቋል፤ የተማሪው ጥቅል በዳታቤዝ ተከፍቷል!',
         'status', 'approved',
-        'unlocked_package', v_pkg
+        'unlocked_package', v_pkg,
+        'student_upgrade', v_act_res
     );
 END;
 $$;
@@ -1152,6 +1216,10 @@ BEGIN
     );
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.resolve_package_id_from_submission(TEXT, INTEGER) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.approve_payment_submission(TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reject_payment_submission(TEXT, TEXT) TO anon, authenticated;
 
 -- Sample Seed Data for Payment Submissions
 INSERT INTO public.payment_submissions (

@@ -13,15 +13,15 @@ class EntranceExamService {
   static const int freeQuestionLimit = 10;
   static const int secondsPerQuestion = 60; // 1 minute per question
 
-  /// Checks whether the student currently holds a Grade 12 or All-Grades pass.
+  /// Checks whether the student currently holds a Grade 12 Exam Mode, Grade 12, or All-Grades pass.
   static Future<bool> hasGrade12Access() async {
     await SubscriptionService.init();
-    return SubscriptionService.isGradeUnlocked(12);
+    return SubscriptionService.hasExamMode12AccessSync();
   }
 
   /// Synchronous check for UI rendering.
   static bool hasGrade12AccessSync() {
-    return SubscriptionService.isGradeUnlockedSync(12);
+    return SubscriptionService.hasExamMode12AccessSync();
   }
 
   /// Fetches full-subject Grade 12 Entrance Exam questions strictly scoped by stream.

@@ -131,6 +131,22 @@ class PaymentReceiptService {
   static const String _localReceiptsKey = 'payment_receipts_history_v2';
   static SupabaseClient get _supabase => Supabase.instance.client;
 
+  /// Resolves canonical package ID stored in `public.students.unlocked_packages`
+  static String resolvePackageId(String packageType, int grade) {
+    final lower = packageType.trim().toLowerCase();
+    final safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
+    if (lower.contains('vip') || lower.contains('all grades') || lower.contains('9-12')) {
+      return 'pkg_all_grades';
+    }
+    if (lower.contains('exam_mode') ||
+        lower.contains('exam mode') ||
+        lower.contains('entrance') ||
+        lower.contains('matric')) {
+      return 'pkg_exam_${[9, 10, 11, 12].contains(grade) ? grade : 12}';
+    }
+    return 'pkg_grade_$safeGrade';
+  }
+
   /// Picks an image from the device gallery or camera
   static Future<XFile?> pickReceiptImage({ImageSource source = ImageSource.gallery}) async {
     try {
@@ -426,9 +442,7 @@ class PaymentReceiptService {
       // 3. If any submission is 'approved', automatically unlock package in SubscriptionService!
       for (final sub in combined) {
         if (sub.status == 'approved') {
-          final pkgId = sub.packageType.toLowerCase().contains('vip') || sub.packageType.toLowerCase().contains('all grades')
-              ? 'pkg_all_grades'
-              : 'pkg_grade_${sub.grade}';
+          final pkgId = resolvePackageId(sub.packageType, sub.grade);
           try {
             await SubscriptionService.unlockPackage(pkgId);
           } catch (_) {}
@@ -484,22 +498,42 @@ class PaymentReceiptService {
 
       // 2. If approved, unlock package in SubscriptionService
       if (newStatus == 'approved' && targetItem != null) {
-        final pkgId = (packageType ?? targetItem.packageType).toLowerCase().contains('vip')
-            ? 'pkg_all_grades'
-            : 'pkg_grade_${grade ?? targetItem.grade}';
+        final pkgId = resolvePackageId(
+          packageType ?? targetItem.packageType,
+          grade ?? targetItem.grade,
+        );
         await SubscriptionService.unlockPackage(pkgId);
       }
 
-      // 3. Sync to Supabase if connected
+      // 3. Sync to Supabase if connected (prefer SECURITY DEFINER RPCs so students table upgrades atomically)
       if (await OfflineManager.isNetworkAvailable()) {
         try {
-          await _supabase.from('payment_submissions').update({
-            'status': newStatus,
-            'verified_at': now.toIso8601String(),
-            'admin_notes': adminNotes,
-          }).eq('id', submissionId);
+          if (newStatus == 'approved') {
+            await _supabase.rpc('approve_payment_submission', params: {
+              'p_submission_id': submissionId,
+              if (adminNotes != null && adminNotes.isNotEmpty) 'p_admin_notes': adminNotes,
+            }).timeout(const Duration(seconds: 8));
+          } else if (newStatus == 'rejected') {
+            await _supabase.rpc('reject_payment_submission', params: {
+              'p_submission_id': submissionId,
+              if (adminNotes != null && adminNotes.isNotEmpty) 'p_reason': adminNotes,
+            }).timeout(const Duration(seconds: 8));
+          } else {
+            await _supabase.from('payment_submissions').update({
+              'status': newStatus,
+              'verified_at': now.toIso8601String(),
+              'admin_notes': adminNotes,
+            }).eq('id', submissionId);
+          }
         } catch (dbErr) {
-          debugPrint('[PaymentReceiptService] DB status update notice: $dbErr');
+          debugPrint('[PaymentReceiptService] DB status RPC/update fallback notice: $dbErr');
+          try {
+            await _supabase.from('payment_submissions').update({
+              'status': newStatus,
+              'verified_at': now.toIso8601String(),
+              'admin_notes': adminNotes,
+            }).eq('id', submissionId);
+          } catch (_) {}
         }
       }
 

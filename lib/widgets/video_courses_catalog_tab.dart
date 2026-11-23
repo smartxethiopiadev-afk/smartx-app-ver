@@ -9,7 +9,6 @@ import '../services/video_cache_service.dart';
 import '../services/offline_manager.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
-import '../screens/video_subject_selection_screen.dart';
 import '../screens/unit_video_playlist_screen.dart';
 
 class VideoCoursesCatalogTab extends StatefulWidget {
@@ -117,18 +116,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  void _navigateToGrade(int grade) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VideoSubjectSelectionScreen(
-          grade: grade,
-          isDarkMode: !widget.isLight,
-          languageCode: widget.languageCode,
-        ),
-      ),
-    );
   }
 
   void _openUnitPlaylist(int grade, String subject, String title) {
@@ -558,33 +545,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => _navigateToGrade(grade),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: gradeColor.withValues(alpha: widget.isLight ? 0.08 : 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isAmharic ? 'ሙሉ እይ' : 'Explore',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: gradeColor,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Icon(Icons.arrow_forward_ios_rounded, size: 10, color: gradeColor),
-                      ],
-                    ),
                   ),
                 ),
               ],

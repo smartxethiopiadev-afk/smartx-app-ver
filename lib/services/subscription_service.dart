@@ -10,8 +10,10 @@ class SubscriptionService {
   static const String _expiresAtKey = 'smartx_subscription_expires_at';
   static const String _checkpointKey = 'smartx_subscription_last_checkpoint';
   static const String _statusKey = 'smartx_subscription_status';
+  static const String _isAdminKey = 'smartx_is_admin_flag';
   static Set<String> _unlockedPackages = {};
   static bool _isLoaded = false;
+  static bool _isAdmin = false;
   static DateTime? _cachedActivatedAt;
   static DateTime? _cachedExpiresAt;
   static DateTime? _cachedCheckpoint;
@@ -68,6 +70,7 @@ class SubscriptionService {
   /// Completely revokes and clears any active premium package session locally
   static Future<void> revokeSession() async {
     _unlockedPackages.clear();
+    _isAdmin = false;
     _cachedActivatedAt = null;
     _cachedExpiresAt = null;
     _cachedCheckpoint = null;
@@ -78,6 +81,7 @@ class SubscriptionService {
       await prefs.remove(_activatedAtKey);
       await prefs.remove(_expiresAtKey);
       await prefs.remove(_checkpointKey);
+      await prefs.remove(_isAdminKey);
       await prefs.remove('smartx_activation_code');
       await prefs.setString(_statusKey, 'revoked');
     } catch (e) {
@@ -96,13 +100,17 @@ class SubscriptionService {
 
       if (!isAuth || sessionToken == null || sessionToken.isEmpty) {
         _unlockedPackages.clear();
+        _isAdmin = false;
         _cachedActivatedAt = null;
         _cachedExpiresAt = null;
         _cachedCheckpoint = null;
         await prefs.remove(_unlockedKey);
+        await prefs.remove(_isAdminKey);
         _isLoaded = true;
         return;
       }
+
+      _isAdmin = prefs.getBool(_isAdminKey) ?? false;
 
       final List<String>? savedList = prefs.getStringList(_unlockedKey);
       if (savedList != null) {
@@ -293,7 +301,12 @@ class SubscriptionService {
       await prefs.setString(_expiresAtKey, expDate.toIso8601String());
     }
 
-    // 4. Update status and verify expiration
+    // 4. Cache DB-backed admin flag
+    final bool dbAdmin = record['is_admin'] == true;
+    _isAdmin = dbAdmin;
+    await prefs.setBool(_isAdminKey, dbAdmin);
+
+    // 5. Update status and verify expiration
     if (isSubscriptionExpiredSync()) {
       _unlockedPackages.clear();
       await prefs.setStringList(_unlockedKey, []);
@@ -469,6 +482,27 @@ class SubscriptionService {
     }
 
     return false;
+  }
+
+  /// Synchronous check for Grade 12 Entrance Exam (Exam Mode) access.
+  /// Unlocks for dedicated `pkg_exam_12` / `exam_mode_12`, full Grade 12 (`pkg_grade_12`), or All-Grades VIP.
+  static bool hasExamMode12AccessSync() {
+    if (isSubscriptionExpiredSync()) return false;
+    if (_unlockedPackages.contains('pkg_exam_12') ||
+        _unlockedPackages.contains('exam_mode_12') ||
+        _unlockedPackages.contains('pkg_entrance_12') ||
+        _unlockedPackages.contains('entrance_12')) {
+      return true;
+    }
+    return isGradeUnlockedSync(12);
+  }
+
+  /// Whether the currently logged-in student holds database admin privileges
+  static bool isAdminSync() => _isAdmin;
+
+  static Future<bool> isAdmin() async {
+    await init();
+    return _isAdmin;
   }
 
   /// Synchronous check if full access (both video and PDF/notes) is unlocked
