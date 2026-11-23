@@ -28,6 +28,8 @@ class _EntranceSubjectSelectionScreenState
     extends State<EntranceSubjectSelectionScreen> {
   Map<String, OfflineExamSubjectStatus> _statuses = {};
   final Set<String> _downloadingSubjects = {};
+  bool _isBatchDownloading = false;
+  String _batchDownloadLabel = '';
   bool _isLoadingStatus = true;
   bool _isSyncingScores = false;
   bool _hasGrade12Pass = false;
@@ -88,6 +90,63 @@ class _EntranceSubjectSelectionScreenState
     } finally {
       if (mounted) {
         setState(() => _downloadingSubjects.remove(meta.name));
+      }
+    }
+  }
+
+  Future<void> _downloadAllStreamSubjects() async {
+    if (_isBatchDownloading) return;
+    setState(() {
+      _isBatchDownloading = true;
+      _batchDownloadLabel = 'Preparing stream download...';
+    });
+    try {
+      final result = await EntranceExamService.downloadAllStreamSubjects(
+        widget.stream,
+        onProgress: (completed, total, currentSubject) {
+          if (!mounted) return;
+          setState(() {
+            _batchDownloadLabel = currentSubject.isNotEmpty
+                ? 'Downloading $currentSubject ($completed/$total)...'
+                : 'Finalizing $completed/$total subjects...';
+          });
+        },
+      );
+      if (!mounted) return;
+      await _loadStatuses();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.downloadedSubjects > 0
+                ? 'Saved ${result.downloadedSubjects} subjects (${result.totalQuestions} Qs) for Offline Exam!'
+                : 'No Grade 12 Entrance questions found online yet.',
+          ),
+          backgroundColor: result.downloadedSubjects > 0
+              ? const Color(0xFF10B981)
+              : const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.toString().contains('Internet')
+                ? 'Online connection required to download exams offline.'
+                : 'Batch download failed. Please try again.',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isBatchDownloading = false;
+          _batchDownloadLabel = '';
+        });
       }
     }
   }
@@ -285,6 +344,124 @@ class _EntranceSubjectSelectionScreenState
                       ),
                     ),
                   ),
+
+                  // Batch Download All Stream Exams Offline Card
+                  Builder(builder: (_) {
+                    final downloadedCount =
+                        _statuses.values.where((s) => s.isDownloaded).length;
+                    final totalSubjects = subjects.length;
+                    final allSaved =
+                        totalSubjects > 0 && downloadedCount == totalSubjects;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            widget.stream.accentColor
+                                .withValues(alpha: isDark ? 0.22 : 0.12),
+                            const Color(0xFF10B981)
+                                .withValues(alpha: isDark ? 0.14 : 0.08),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: widget.stream.accentColor
+                              .withValues(alpha: isDark ? 0.45 : 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: widget.stream.accentColor
+                                  .withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              allSaved
+                                  ? Icons.offline_pin_rounded
+                                  : Icons.cloud_download_rounded,
+                              color: allSaved
+                                  ? const Color(0xFF10B981)
+                                  : widget.stream.accentColor,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isAm
+                                      ? 'ሁሉንም ${widget.stream.key} ፈተናዎች ኦፍላይን አውርድ'
+                                      : 'Download All ${widget.stream.key} Exams',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _isBatchDownloading
+                                      ? _batchDownloadLabel
+                                      : '$downloadedCount / $totalSubjects ${isAm ? "ትምህርቶች ወርደዋል" : "subjects saved offline"}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: allSaved
+                                        ? const Color(0xFF10B981)
+                                        : subColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: _isBatchDownloading
+                                ? null
+                                : _downloadAllStreamSubjects,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: allSaved
+                                  ? const Color(0xFF10B981)
+                                  : widget.stream.accentColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 9),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isBatchDownloading
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    allSaved
+                                        ? (isAm ? 'አድስ' : 'Refresh')
+                                        : (isAm ? 'ሁሉንም አውርድ' : 'Download All'),
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
 
                   ...subjects.map((meta) {
                     final status = _statuses[meta.name] ??

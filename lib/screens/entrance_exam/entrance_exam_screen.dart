@@ -14,6 +14,7 @@ class EntranceExamScreen extends StatefulWidget {
   final EntranceSubjectMeta subjectMeta;
   final bool isDarkMode;
   final String languageCode;
+  final bool preferOffline;
 
   const EntranceExamScreen({
     super.key,
@@ -21,6 +22,7 @@ class EntranceExamScreen extends StatefulWidget {
     required this.subjectMeta,
     required this.isDarkMode,
     required this.languageCode,
+    this.preferOffline = false,
   });
 
   @override
@@ -71,6 +73,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
     final loaded = await EntranceExamService.loadSubjectExamQuestions(
       subjectMeta: widget.subjectMeta,
       stream: widget.stream,
+      preferOffline: widget.preferOffline,
     );
 
     if (!mounted) return;

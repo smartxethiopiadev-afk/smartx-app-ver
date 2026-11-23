@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'entrance_exam_db.dart';
 import 'offline_manager.dart';
 
 /// Represents a student's progress across multiple learning dimensions for a subject
@@ -234,6 +235,15 @@ class StudentProgressService {
         }
       }
 
+      // Include Grade 12 Entrance Exam local result if completed
+      if (grade == 12) {
+        final eeSub = await EntranceExamDb.getBestLocalSubmission(subject: sub);
+        if (eeSub != null && eeSub.scorePercent > 0) {
+          examAttempts++;
+          examScoreSum += eeSub.scorePercent;
+        }
+      }
+
       totalQuestionsSolved += practiceCount;
       totalExamAttempts += examAttempts;
       totalExamScoreSum += examScoreSum;
@@ -277,13 +287,27 @@ class StudentProgressService {
     };
   }
 
-  /// Syncs real student progress to Supabase database for owner analytics
-  static void _syncProgressToSupabase(
+  /// Syncs only active, non-empty student progress summaries to Supabase (batch upsert with 3-min cooldown)
+  static Future<void> _syncProgressToSupabase(
     int grade,
     List<SubjectProgressModel> list,
     int streakDays,
   ) async {
     try {
+      final online = await OfflineManager.isNetworkAvailable();
+      if (!online) return;
+
+      // Only push subjects with actual learning activity so zero-activity rows never bloat the DB
+      final activeItems = list
+          .where((item) =>
+              item.notesDownloaded > 0 ||
+              item.practiceQuestionsAttempted > 0 ||
+              item.examAttempts > 0 ||
+              item.videosWatched > 0 ||
+              item.videosDownloaded > 0)
+          .toList();
+      if (activeItems.isEmpty) return;
+
       final prefs = await SharedPreferences.getInstance();
       final phone = prefs.getString('user_phoneNumber') ??
           prefs.getString('phone_number') ??
@@ -293,10 +317,25 @@ class StudentProgressService {
           prefs.getString('user_name') ??
           'Student';
 
-      for (final item in list) {
-        final rowId = '${phone}_g${grade}_${item.subject.toLowerCase()}';
-        await Supabase.instance.client.from('student_learning_progress').upsert({
-          'id': rowId,
+      // Build lightweight digest to avoid redundant DB writes for unchanged stats
+      final digest = activeItems
+          .map((i) =>
+              '${i.subject}:${i.notesDownloaded}:${i.practiceQuestionsAttempted}:${i.practiceAccuracy}:${i.examAttempts}:${i.examAverageScore}:${i.videosWatched}:${i.videosDownloaded}')
+          .join('|');
+      final hashKey = 'last_progress_sync_hash_g$grade';
+      final tsKey = 'last_progress_sync_ts_g$grade';
+      final lastHash = prefs.getString(hashKey);
+      final lastTs = prefs.getInt(tsKey) ?? 0;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+      if (lastHash == digest && (nowMs - lastTs) < const Duration(minutes: 3).inMilliseconds) {
+        return;
+      }
+
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final List<Map<String, dynamic>> batchRows = activeItems.map((item) {
+        return {
+          'id': '${phone}_g${grade}_${item.subject.toLowerCase()}',
           'student_phone': phone,
           'student_name': name,
           'grade': grade,
@@ -312,22 +351,31 @@ class StudentProgressService {
           'study_streak_days': streakDays,
           'composite_mastery': item.compositeMastery,
           'mastery_level': item.masteryLevel,
-          'last_activity_at': DateTime.now().toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
-        });
-      }
+          'last_activity_at': nowIso,
+          'updated_at': nowIso,
+        };
+      }).toList();
+
+      await Supabase.instance.client
+          .from('student_learning_progress')
+          .upsert(batchRows)
+          .timeout(const Duration(seconds: 6));
+
+      await prefs.setString(hashKey, digest);
+      await prefs.setInt(tsKey, nowMs);
     } catch (e) {
       debugPrint('[StudentProgressService] Database sync notice: $e');
     }
   }
 
-  /// Fetches aggregated learning statistics across all students in the database for the owner
+  /// Fetches lightweight aggregated learning statistics across students for analysis
   static Future<Map<String, dynamic>> fetchDatabaseProgressOverview(int grade) async {
     try {
       final response = await Supabase.instance.client
           .from('student_learning_progress')
-          .select()
+          .select('student_phone, composite_mastery, notes_downloaded, practice_questions_solved')
           .eq('grade', grade)
+          .limit(100)
           .timeout(const Duration(seconds: 4));
 
       if (response.isNotEmpty) {
@@ -367,15 +415,15 @@ class StudentProgressService {
     };
   }
 
-  /// Fetches all individual student progress records from the Supabase student_learning_progress table
-  /// for the owner/supervisor's live monitoring table.
+  /// Fetches slim student progress records for analytics monitoring without pulling bulky fields
   static Future<List<StudentProgressDbRecord>> fetchAllDatabaseProgressRecords({int? gradeFilter}) async {
     List<StudentProgressDbRecord> list = [];
 
     try {
       var query = Supabase.instance.client
           .from('student_learning_progress')
-          .select();
+          .select(
+              'id, student_phone, student_name, grade, subject, total_units, notes_downloaded, practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score, exam_12_score, exam_12_time_seconds, videos_watched, videos_downloaded, study_streak_days, composite_mastery, mastery_level, last_activity_at');
 
       if (gradeFilter != null && gradeFilter > 0) {
         query = query.eq('grade', gradeFilter);
@@ -383,6 +431,7 @@ class StudentProgressService {
 
       final response = await query
           .order('composite_mastery', ascending: false)
+          .limit(100)
           .timeout(const Duration(seconds: 4));
 
       if (response.isNotEmpty) {

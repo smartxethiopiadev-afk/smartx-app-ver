@@ -3,10 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../main.dart';
+import '../models/entrance_exam_models.dart';
 import '../models/video_model.dart';
+import '../services/entrance_exam_db.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
 import '../services/session_guard.dart';
+import 'entrance_exam/entrance_exam_screen.dart';
 import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';
@@ -43,6 +46,9 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
   List<OfflineQuestionPackage> _allQuestionPkgs = [];
   List<OfflineQuestionPackage> _filteredQuestionPkgs = [];
+
+  List<OfflineExamSubjectStatus> _allEntranceExams = [];
+  List<OfflineExamSubjectStatus> _filteredEntranceExams = [];
 
   List<VideoModel> _allVideos = [];
   List<VideoModel> _filteredVideos = [];
@@ -89,6 +95,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
     final pdfs = await OfflineManager.getAllOfflinePdfs();
     final pkgs = await OfflineManager.getAllQuestionPackages();
+    final entranceExams = await EntranceExamDb.getDownloadedOfflineExamStatuses();
     final videos = await OfflineManager.getOfflineVideos();
     final storage = await OfflineManager.getStorageUsageBytes();
 
@@ -96,6 +103,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       setState(() {
         _allPdfs = pdfs;
         _allQuestionPkgs = pkgs;
+        _allEntranceExams = entranceExams;
         _allVideos = videos;
         _totalPdfBytes = storage['pdfBytes'] ?? 0;
         _totalQuestionBytes = storage['questionBytes'] ?? 0;
@@ -128,7 +136,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       pkgResults = pkgResults.where((item) => item.grade == _selectedGradeFilter).toList();
     }
     if (_selectedQuestionMode == 'practice') {
-      pkgResults = pkgResults.where((item) => (item.mcqCount + item.trueFalseCount + item.blankCount + item.matchingCount) > 0).toList();
+      pkgResults = pkgResults
+          .where((item) => (item.mcqCount + item.trueFalseCount + item.blankCount + item.matchingCount) > 0)
+          .toList();
+    } else if (_selectedQuestionMode == 'exam') {
+      pkgResults = pkgResults.where((item) => item.examCount > 0).toList();
     }
     if (query.isNotEmpty) {
       pkgResults = pkgResults.where((item) {
@@ -136,6 +148,22 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         final sMatch = item.subject.toLowerCase().contains(query);
         final uMatch = 'unit ${item.unit}'.contains(query);
         return tMatch || sMatch || uMatch;
+      }).toList();
+    }
+
+    // 2b. Filter Grade 12 Entrance Offline Exams
+    List<OfflineExamSubjectStatus> entranceResults =
+        _selectedQuestionMode == 'practice'
+            ? <OfflineExamSubjectStatus>[]
+            : List.from(_allEntranceExams);
+    if (_selectedGradeFilter != null && _selectedGradeFilter != 12) {
+      entranceResults = <OfflineExamSubjectStatus>[];
+    }
+    if (query.isNotEmpty) {
+      entranceResults = entranceResults.where((item) {
+        final sMatch = item.subject.toLowerCase().contains(query);
+        final stMatch = item.stream.toLowerCase().contains(query);
+        return sMatch || stMatch || 'grade 12'.contains(query) || 'entrance'.contains(query);
       }).toList();
     }
 
@@ -170,6 +198,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     setState(() {
       _filteredPdfs = pdfResults;
       _filteredQuestionPkgs = pkgResults;
+      _filteredEntranceExams = entranceResults;
       _filteredVideos = videoResults;
     });
   }
@@ -245,6 +274,56 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         ),
       ),
     );
+  }
+
+  Future<void> _startOfflineEntranceExam(OfflineExamSubjectStatus status) async {
+    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    if (!sessionValid || !mounted) return;
+    final appConfig = AppStateProvider.of(context);
+    final stream = status.stream.toLowerCase() == 'social'
+        ? EntranceStream.social
+        : EntranceStream.natural;
+    final subjects = EntranceSubjectMeta.subjectsForStream(stream);
+    final meta = subjects.firstWhere(
+      (m) => m.name.toLowerCase() == status.subject.toLowerCase(),
+      orElse: () => EntranceSubjectMeta(
+        name: status.subject,
+        amharicName: status.subject,
+        subtitle: 'Grade 12 ${stream.key} Entrance Exam',
+        icon: _getSubjectIcon(status.subject),
+        accentColor: _getSubjectColor(status.subject),
+        queryStems: [status.subject.toLowerCase()],
+        stream: stream,
+      ),
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EntranceExamScreen(
+          stream: stream,
+          subjectMeta: meta,
+          isDarkMode: appConfig.isDarkMode,
+          languageCode: appConfig.languageCode,
+          preferOffline: true,
+        ),
+      ),
+    );
+    if (mounted) _loadAllDownloads();
+  }
+
+  Future<void> _deleteOfflineEntranceExam(OfflineExamSubjectStatus status) async {
+    await EntranceExamDb.deleteOfflineSubject(
+      status.subject,
+      stream: status.stream,
+    );
+    await _loadAllDownloads();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${status.subject} (${status.stream}) offline exam removed'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _confirmDeletePdf(OfflinePdfModel item) async {
@@ -511,6 +590,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                   _buildQuestionModeChip('all', isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions', Icons.layers_rounded, const Color(0xFF9333EA), cardBg, textColor),
                   const SizedBox(width: 8),
                   _buildQuestionModeChip('practice', isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode', Icons.track_changes_rounded, const Color(0xFF059669), cardBg, textColor),
+                  const SizedBox(width: 8),
+                  _buildQuestionModeChip('exam', isAm ? '🎓 የፈተና ጥያቄዎች (Exam Mode)' : '🎓 Exam Mode (G12)', Icons.school_rounded, const Color(0xFF2563EB), cardBg, textColor),
                 ],
               ),
             ),
@@ -528,23 +609,34 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                 : TabBarView(
                     controller: _tabController,
                     children: [
-                      // Tab 1: Question Packages List (QUIZ)
-                      _filteredQuestionPkgs.isEmpty
+                      // Tab 1: Question Packages & Grade 12 Offline Exams List (QUIZ)
+                      (_filteredQuestionPkgs.isEmpty && _filteredEntranceExams.isEmpty)
                           ? _buildEmptyState(
                               icon: Icons.quiz_outlined,
-                              title: _allQuestionPkgs.isEmpty ? 'No Downloaded Question Sets' : 'No Matching Question Sets',
-                              description: _allQuestionPkgs.isEmpty
-                                  ? 'Download unit question sets to take Practice quizzes 100% offline.'
+                              title: (_allQuestionPkgs.isEmpty && _allEntranceExams.isEmpty)
+                                  ? 'No Downloaded Question or Exam Sets'
+                                  : 'No Matching Question Sets',
+                              description: (_allQuestionPkgs.isEmpty && _allEntranceExams.isEmpty)
+                                  ? 'Download Grade 12 Entrance Exams or unit question sets to practice 100% offline.'
                                   : 'Try adjusting your search query or grade filter.',
                               textColor: textColor,
                               subColor: subColor,
                             )
                           : ListView.separated(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _filteredQuestionPkgs.length,
+                              itemCount: _filteredEntranceExams.length + _filteredQuestionPkgs.length,
                               separatorBuilder: (_, __) => const SizedBox(height: 12),
                               itemBuilder: (context, index) {
-                                final pkg = _filteredQuestionPkgs[index];
+                                if (index < _filteredEntranceExams.length) {
+                                  return _buildEntranceExamOfflineCard(
+                                    _filteredEntranceExams[index],
+                                    cardBg,
+                                    textColor,
+                                    subColor,
+                                    borderColor,
+                                  );
+                                }
+                                final pkg = _filteredQuestionPkgs[index - _filteredEntranceExams.length];
                                 return _buildQuestionPackageCard(pkg, cardBg, textColor, subColor, borderColor);
                               },
                             ),
@@ -1019,7 +1111,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     final tabs = [
       {
         'title': 'QUIZ',
-        'count': _allQuestionPkgs.length,
+        'count': _allQuestionPkgs.length + _allEntranceExams.length,
         'icon': Icons.offline_bolt_rounded,
         'color': const Color(0xFF9333EA),
       },
@@ -1691,7 +1783,223 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
                   ],
                 ),
               ),
+            // 2. Unit Exam Mode Box (when unit package contains Exam Mode questions)
+            if (pkg.examCount > 0) ...[
+              if (hasPractice) const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.16 : 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.35 : 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.school_rounded, size: 14, color: Color(0xFF2563EB)),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isAm ? 'የፈተና ጥያቄዎች (Exam Mode)' : 'Exam Mode Questions',
+                          style: GoogleFonts.notoSansEthiopic(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF2563EB),
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${pkg.examCount} ${isAm ? "ጥያቄዎች" : "Qns"}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.exam, initialType: 'all'),
+                        icon: const Icon(Icons.timer_rounded, size: 16),
+                        label: Text(
+                          isAm ? 'ፈተና ጀምር (Start Exam)' : 'Start Exam Mode',
+                          style: GoogleFonts.notoSansEthiopic(fontSize: 12, fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEntranceExamOfflineCard(
+    OfflineExamSubjectStatus item,
+    Color cardBg,
+    Color textColor,
+    Color subColor,
+    Color borderColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAm = AppStateProvider.of(context).languageCode == 'am';
+    final isSocial = item.stream.toLowerCase() == 'social';
+    final streamColor = isSocial ? const Color(0xFFD97706) : const Color(0xFF0284C7);
+    final subjectColor = _getSubjectColor(item.subject);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: streamColor.withValues(alpha: isDark ? 0.45 : 0.30),
+          width: 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: streamColor.withValues(alpha: isDark ? 0.16 : 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: subjectColor.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(_getSubjectIcon(item.subject), color: subjectColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: streamColor.withValues(alpha: isDark ? 0.25 : 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'GRADE 12 • ${item.stream.toUpperCase()}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: streamColor,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${item.questionCount} Qs',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF10B981),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '${item.subject} Entrance Exam',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: isAm ? 'ሰርዝ' : 'Delete Offline Exam',
+                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
+                  onPressed: () => _deleteOfflineEntranceExam(item),
+                ),
+              ],
+            ),
+            if (item.bestLocalScore != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Best Score: ${item.bestLocalScore}%${item.hasPendingSync ? " · Pending Sync" : ""}',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: subColor,
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _startOfflineEntranceExam(item),
+                icon: const Icon(Icons.offline_pin_rounded, size: 17),
+                label: Text(
+                  isAm ? 'ኦፍላይን ፈተና ጀምር (Start Offline Exam)' : 'Start Offline Entrance Exam',
+                  style: GoogleFonts.notoSansEthiopic(fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: streamColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
           ],
         ),
       ),

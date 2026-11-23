@@ -114,7 +114,9 @@ CREATE TABLE IF NOT EXISTS public.videos (
     title TEXT NOT NULL,
     description TEXT,
     cover_image_url TEXT,                                -- 16:9 Banner Image URL
-    video_url TEXT NOT NULL,                             -- MP4 Streaming / Storage URL
+    video_url TEXT NOT NULL,                             -- MP4 Streaming or YouTube URL
+    download_url TEXT,                                   -- Optional direct Supabase/Google Drive download URL
+    youtube_video_id TEXT,                               -- Optional YouTube Video ID (11 chars)
     storage_path TEXT,
     thumbnail_url TEXT,
     duration_text TEXT NOT NULL DEFAULT '18 mins',
@@ -124,6 +126,10 @@ CREATE TABLE IF NOT EXISTS public.videos (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+ALTER TABLE public.videos
+    ADD COLUMN IF NOT EXISTS download_url TEXT,
+    ADD COLUMN IF NOT EXISTS youtube_video_id TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_videos_lookup ON public.videos (grade, subject, unit_number, part_number);
 CREATE INDEX IF NOT EXISTS idx_videos_order ON public.videos (grade, subject, order_index);
@@ -190,6 +196,9 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
     video_type TEXT NOT NULL CHECK (video_type IN ('how_to_start', 'motivation', 'app_tutorial')),
     cover_image_url TEXT,
     video_url TEXT,
+    download_url TEXT,
+    youtube_video_id TEXT,
+    storage_path TEXT,
     thumbnail_url TEXT,
     price_plan_html TEXT,                                -- Responsive HTML የዋጋ ሰንጠረዥ
     bank_account_info TEXT,                              -- የባንክ ሂሳብ ቁጥሮች
@@ -200,6 +209,11 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+ALTER TABLE public.app_tutorials
+    ADD COLUMN IF NOT EXISTS download_url TEXT,
+    ADD COLUMN IF NOT EXISTS youtube_video_id TEXT,
+    ADD COLUMN IF NOT EXISTS storage_path TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_app_tutorials_type ON public.app_tutorials (video_type, order_index);
 
@@ -952,6 +966,7 @@ CREATE INDEX IF NOT EXISTS idx_progress_grade ON public.student_learning_progres
 CREATE INDEX IF NOT EXISTS idx_progress_subject ON public.student_learning_progress (subject);
 CREATE INDEX IF NOT EXISTS idx_progress_mastery ON public.student_learning_progress (composite_mastery);
 CREATE INDEX IF NOT EXISTS idx_progress_exam_12_leaderboard ON public.student_learning_progress (grade, subject, exam_12_score DESC, exam_12_time_seconds ASC);
+CREATE INDEX IF NOT EXISTS idx_progress_exam_12_all ON public.student_learning_progress (grade, exam_12_score DESC, exam_12_time_seconds ASC);
 
 ALTER TABLE public.student_learning_progress ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow Public Insert Progress" ON public.student_learning_progress FOR INSERT WITH CHECK (true);
@@ -1535,6 +1550,50 @@ ALTER TABLE public.exam_questions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public Read Exam Questions" ON public.exam_questions;
 CREATE POLICY "Public Read Exam Questions"
 ON public.exam_questions FOR SELECT USING (true);
+
+-- ==============================================================================
+-- 17. TABLE: app_announcements (የመነሻ ገጽ ማስታወቂያዎች እና ሊንኮች - Home Notifications)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.app_announcements (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general' CHECK (category IN ('general', 'exam', 'video', 'update', 'urgent')),
+    link_url TEXT,                                       -- External / Telegram / YouTube / Drive link
+    link_label TEXT,                                     -- Button label e.g. 'Open Telegram Channel'
+    target_grade INTEGER,                                -- NULL = All Grades, or 9 / 10 / 11 / 12
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.app_announcements
+    ADD COLUMN IF NOT EXISTS link_url TEXT,
+    ADD COLUMN IF NOT EXISTS link_label TEXT,
+    ADD COLUMN IF NOT EXISTS target_grade INTEGER,
+    ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'general',
+    ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
+
+CREATE INDEX IF NOT EXISTS idx_app_announcements_active ON public.app_announcements (is_active, created_at DESC);
+
+ALTER TABLE public.app_announcements ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public Read Active Announcements" ON public.app_announcements;
+CREATE POLICY "Public Read Active Announcements"
+ON public.app_announcements FOR SELECT USING (is_active = true);
+
+INSERT INTO public.app_announcements (id, title, message, category, link_url, link_label, target_grade, is_active)
+VALUES
+(
+    'ann_welcome_2026',
+    'Grade 12 Entrance Exam Mode & Offline Ready!',
+    'Practice Natural & Social stream National Entrance exams offline and compete on the live Leaderboard. Join our Telegram community for weekly study tips and updates.',
+    'exam',
+    'https://t.me/SmartX_Discussion',
+    'Join Telegram Channel',
+    NULL,
+    true
+)
+ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================
 -- 5. Verification Query

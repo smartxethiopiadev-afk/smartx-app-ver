@@ -290,6 +290,7 @@ class EntranceLeaderboardEntry {
   final int totalQuestions;
   final DateTime? updatedAt;
   final bool isCurrentUser;
+  final bool isPendingLocal;
 
   const EntranceLeaderboardEntry({
     required this.rank,
@@ -303,6 +304,7 @@ class EntranceLeaderboardEntry {
     required this.totalQuestions,
     this.updatedAt,
     this.isCurrentUser = false,
+    this.isPendingLocal = false,
   });
 
   String get formattedTime {
@@ -311,6 +313,20 @@ class EntranceLeaderboardEntry {
     final secs = timeSpentSeconds % 60;
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
+}
+
+class EntranceLeaderboardResult {
+  final List<EntranceLeaderboardEntry> entries;
+  final EntranceLeaderboardEntry? currentUserEntry;
+  final int totalParticipants;
+  final bool isOffline;
+
+  const EntranceLeaderboardResult({
+    this.entries = const [],
+    this.currentUserEntry,
+    this.totalParticipants = 0,
+    this.isOffline = false,
+  });
 }
 
 class QuestionReportPayload {

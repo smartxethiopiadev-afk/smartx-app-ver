@@ -252,4 +252,64 @@ class EntranceExamDb {
 
     return result;
   }
+
+  /// Fetches all Grade 12 Entrance Exam subjects currently cached offline across Natural & Social streams.
+  static Future<List<OfflineExamSubjectStatus>> getDownloadedOfflineExamStatuses() async {
+    final List<OfflineExamSubjectStatus> allDownloaded = [];
+    for (final stream in EntranceStream.values) {
+      final map = await getStreamStatuses(stream);
+      for (final status in map.values) {
+        if (status.isDownloaded) {
+          allDownloaded.add(status);
+        }
+      }
+    }
+    allDownloaded.sort((a, b) {
+      final at = a.downloadedAt?.millisecondsSinceEpoch ?? 0;
+      final bt = b.downloadedAt?.millisecondsSinceEpoch ?? 0;
+      return bt.compareTo(at);
+    });
+    return allDownloaded;
+  }
+
+  /// Returns the user's best local submission matching subject and optional stream filter.
+  static Future<EntranceExamSubmission?> getBestLocalSubmission({
+    required String subject,
+    String? streamFilter,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    EntranceExamSubmission? best;
+    for (final stream in EntranceStream.values) {
+      if (streamFilter != null &&
+          streamFilter.isNotEmpty &&
+          streamFilter != 'All' &&
+          stream.key.toLowerCase() != streamFilter.toLowerCase()) {
+        continue;
+      }
+      for (final sub in EntranceSubjectMeta.subjectsForStream(stream)) {
+        if (subject.isNotEmpty &&
+            subject != 'All' &&
+            sub.name.toLowerCase() != subject.toLowerCase()) {
+          continue;
+        }
+        final key = '$_prefixResult${_scopedKey(sub.name, stream: stream.key)}';
+        final raw = prefs.getString(key);
+        if (raw == null || raw.isEmpty) continue;
+        try {
+          final parsed = EntranceExamSubmission.fromMap(
+            jsonDecode(raw) as Map<String, dynamic>,
+          );
+          if (best == null ||
+              parsed.scorePercent > best.scorePercent ||
+              (parsed.scorePercent == best.scorePercent &&
+                  parsed.timeSpentSeconds > 0 &&
+                  (best.timeSpentSeconds <= 0 ||
+                      parsed.timeSpentSeconds < best.timeSpentSeconds))) {
+            best = parsed;
+          }
+        } catch (_) {}
+      }
+    }
+    return best;
+  }
 }
