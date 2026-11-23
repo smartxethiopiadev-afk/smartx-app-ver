@@ -19,7 +19,7 @@ class SessionGuard {
   static bool _isChecking = false;
   static bool _isLockoutDialogShown = false;
 
-  static const String supportPhone = '0992480372';
+  static const String supportPhone = '09xxxxxxxx';
   static const String supersededMessageAm =
       'ይህ መለያ በሌላ ስልክ ላይ አሁን ገብቷል። አንድ መለያ በአንድ ጊዜ በአንድ ስልክ ብቻ ነው የሚፈቀደው።';
   static const String supersededMessageEn =
@@ -223,7 +223,7 @@ class SessionGuard {
                 ),
                 const SizedBox(height: 16),
 
-                // Direct Support Badge (0992480372)
+                // Direct Support Badge ($supportPhone)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

@@ -71,8 +71,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  static const String _telebirrPhone = '0992480372';
-  static const String _cbeAccount = '1000589234821';
+  static const String _telebirrPhone = '09xxxxxxxx';
+  static const String _cbeAccount = '1000xxxxxxxxx';
 
   @override
   void initState() {

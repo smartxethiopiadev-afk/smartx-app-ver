@@ -69,6 +69,7 @@ class StudentProgressDbRecord {
   final int studyStreakDays;
   final int compositeMastery;
   final String masteryLevel;
+  final String report;
   final DateTime? lastActivityAt;
 
   StudentProgressDbRecord({
@@ -90,13 +91,14 @@ class StudentProgressDbRecord {
     required this.studyStreakDays,
     required this.compositeMastery,
     required this.masteryLevel,
+    this.report = '',
     this.lastActivityAt,
   });
 
   factory StudentProgressDbRecord.fromMap(Map<String, dynamic> map) {
     return StudentProgressDbRecord(
       id: map['id']?.toString() ?? '',
-      studentPhone: map['student_phone']?.toString() ?? '0911000000',
+      studentPhone: map['student_phone']?.toString() ?? '09xxxxxxxx',
       studentName: map['student_name']?.toString() ?? 'Student',
       grade: (map['grade'] as num?)?.toInt() ?? 12,
       subject: map['subject']?.toString() ?? 'Mathematics',
@@ -113,6 +115,7 @@ class StudentProgressDbRecord {
       studyStreakDays: (map['study_streak_days'] as num?)?.toInt() ?? 1,
       compositeMastery: (map['composite_mastery'] as num?)?.toInt() ?? 0,
       masteryLevel: map['mastery_level']?.toString() ?? 'needs_work',
+      report: map['report']?.toString() ?? '',
       lastActivityAt: map['last_activity_at'] != null
           ? DateTime.tryParse(map['last_activity_at'].toString())
           : DateTime.now(),
@@ -139,6 +142,7 @@ class StudentProgressDbRecord {
       'study_streak_days': studyStreakDays,
       'composite_mastery': compositeMastery,
       'mastery_level': masteryLevel,
+      'report': report,
       'last_activity_at': lastActivityAt?.toIso8601String(),
     };
   }
@@ -423,7 +427,7 @@ class StudentProgressService {
       var query = Supabase.instance.client
           .from('student_learning_progress')
           .select(
-              'id, student_phone, student_name, grade, subject, total_units, notes_downloaded, practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score, exam_12_score, exam_12_time_seconds, videos_watched, videos_downloaded, study_streak_days, composite_mastery, mastery_level, last_activity_at');
+              'id, student_phone, student_name, grade, subject, total_units, notes_downloaded, practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score, exam_12_score, exam_12_time_seconds, videos_watched, videos_downloaded, study_streak_days, composite_mastery, mastery_level, report, last_activity_at');
 
       if (gradeFilter != null && gradeFilter > 0) {
         query = query.eq('grade', gradeFilter);
@@ -470,8 +474,8 @@ class StudentProgressService {
     final now = DateTime.now();
     final allSeeds = [
       StudentProgressDbRecord(
-        id: '0911223344_g12_mathematics',
-        studentPhone: '0911223344',
+        id: 'seed_01_g12_mathematics',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Abebe Kebede',
         grade: 12,
         subject: 'Mathematics',
@@ -489,8 +493,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(minutes: 18)),
       ),
       StudentProgressDbRecord(
-        id: '0922334455_g12_physics',
-        studentPhone: '0922334455',
+        id: 'seed_02_g12_physics',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Bethlehem Tadesse',
         grade: 12,
         subject: 'Physics',
@@ -508,8 +512,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(hours: 2)),
       ),
       StudentProgressDbRecord(
-        id: '0933445566_g12_chemistry',
-        studentPhone: '0933445566',
+        id: 'seed_03_g12_chemistry',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Yohannes Mengistu',
         grade: 12,
         subject: 'Chemistry',
@@ -527,8 +531,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(hours: 5)),
       ),
       StudentProgressDbRecord(
-        id: '0944556677_g11_biology',
-        studentPhone: '0944556677',
+        id: 'seed_04_g11_biology',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Sara Haile',
         grade: 11,
         subject: 'Biology',
@@ -546,8 +550,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(minutes: 45)),
       ),
       StudentProgressDbRecord(
-        id: '0955667788_g11_english',
-        studentPhone: '0955667788',
+        id: 'seed_05_g11_english',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Dawit Kassa',
         grade: 11,
         subject: 'English',
@@ -565,8 +569,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(hours: 8)),
       ),
       StudentProgressDbRecord(
-        id: '0966778899_g10_mathematics',
-        studentPhone: '0966778899',
+        id: 'seed_06_g10_mathematics',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Almaz Worku',
         grade: 10,
         subject: 'Mathematics',
@@ -584,8 +588,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(days: 1)),
       ),
       StudentProgressDbRecord(
-        id: '0977889900_g9_physics',
-        studentPhone: '0977889900',
+        id: 'seed_07_g9_physics',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Samuel Girma',
         grade: 9,
         subject: 'Physics',
@@ -603,8 +607,8 @@ class StudentProgressService {
         lastActivityAt: now.subtract(const Duration(days: 2)),
       ),
       StudentProgressDbRecord(
-        id: '0988990011_g12_english',
-        studentPhone: '0988990011',
+        id: 'seed_08_g12_english',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Kalkidan Bekele',
         grade: 12,
         subject: 'English',

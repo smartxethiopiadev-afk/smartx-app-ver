@@ -82,5 +82,32 @@ void main() {
       final fallbackCover = VideoModel.defaultSubjectCoverUrl('Physics');
       expect(fallbackCover, isNotEmpty);
     });
+
+    test('VideoModel prioritizes play_link and derives YouTube thumbnails accurately', () {
+      final json = {
+        'id': 'vid_yt_play_1',
+        'grade': 11,
+        'subject': 'Physics',
+        'unit_number': 1,
+        'part_number': 1,
+        'title': 'Vectors and Kinematics',
+        'video_url': 'https://example.com/fallback.mp4',
+        'play_link': 'https://youtu.be/dQw4w9WgXcQ',
+      };
+
+      final model = VideoModel.fromJson(json);
+      expect(model.playLink, equals('https://youtu.be/dQw4w9WgXcQ'));
+      expect(model.streamUrl, equals('https://youtu.be/dQw4w9WgXcQ'));
+      expect(model.youtubeId, equals('dQw4w9WgXcQ'));
+      expect(
+        model.thumbnailUrl,
+        equals('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+      );
+      expect(
+        model.effectiveCoverUrl,
+        equals('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+      );
+      expect(model.toJson()['play_link'], equals('https://youtu.be/dQw4w9WgXcQ'));
+    });
   });
 }

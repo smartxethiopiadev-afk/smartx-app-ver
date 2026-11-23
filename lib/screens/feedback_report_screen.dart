@@ -273,13 +273,11 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             TextButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
-                FeedbackService.openTelegramSupport(
-                  message: 'ሰላም! የሪፖርት ቲኬት ቁጥር $ticketId አስመልክቶ ፈጣን ድጋፍ እፈልጋለሁ።',
-                );
+                _tabController.animateTo(2);
               },
-              icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
+              icon: const Icon(Icons.track_changes_rounded, size: 16, color: Color(0xFF0284C7)),
               label: Text(
-                isAm ? 'በቴሌግራም አግኝ' : 'Telegram Support',
+                isAm ? 'ሁኔታውን ተከታተል' : 'Track Ticket',
                 style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w700),
               ),
             ),
@@ -352,9 +350,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         ),
         actions: [
           IconButton(
-            tooltip: isAm ? 'የቴሌግራም ድጋፍ' : 'Telegram Support',
+            tooltip: isAm ? 'ችግር ሪፖርት አድርግ' : 'Report Issue',
             icon: const Icon(Icons.headset_mic_rounded, color: Color(0xFF0284C7)),
-            onPressed: () => FeedbackService.openTelegramSupport(),
+            onPressed: () => _tabController.animateTo(0),
           ),
         ],
         bottom: TabBar(

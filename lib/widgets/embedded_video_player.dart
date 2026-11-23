@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
+import '../models/video_model.dart';
+import 'youtube_embed_player.dart';
 
 /// Embedded in-app video player widget for streaming Supabase Storage videos directly.
 class EmbeddedVideoPlayer extends StatefulWidget {
@@ -32,6 +34,7 @@ class EmbeddedVideoPlayer extends StatefulWidget {
 
 class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
   VideoPlayerController? _controller;
+  String? _youtubeId;
   bool _isInitialized = false;
   bool _hasError = false;
   String _errorMessage = '';
@@ -60,6 +63,7 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
 
   Future<void> _initializePlayer() async {
     setState(() {
+      _youtubeId = null;
       _isInitialized = false;
       _hasError = false;
       _errorMessage = '';
@@ -72,6 +76,16 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
         _errorMessage = widget.languageCode == 'am'
             ? 'የቪዲዮ ማጫወቻ አድራሻ አልተገኘም።'
             : 'No streaming video URL provided.';
+      });
+      return;
+    }
+
+    final String ytId = VideoModel.extractYoutubeIdFromUrl(url);
+    if (ytId.isNotEmpty) {
+      setState(() {
+        _youtubeId = ytId;
+        _hasError = false;
+        _isInitialized = false;
       });
       return;
     }
@@ -126,6 +140,7 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
     _controller?.removeListener(_onPlayerStateChanged);
     _controller?.dispose();
     _controller = null;
+    _youtubeId = null;
   }
 
   @override
@@ -249,7 +264,15 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
               alignment: Alignment.center,
               children: [
                 // 1. Video Player Surface
-                if (_isInitialized && _controller != null)
+                if (_youtubeId != null && _youtubeId!.isNotEmpty)
+                  YoutubeEmbedPlayer(
+                    videoId: _youtubeId!,
+                    title: widget.title,
+                    autoPlay: widget.autoPlay,
+                    languageCode: widget.languageCode,
+                    onClose: widget.onClose,
+                  )
+                else if (_isInitialized && _controller != null)
                   GestureDetector(
                     onTap: _toggleControlsVisibility,
                     child: Center(
@@ -267,7 +290,9 @@ class _EmbeddedVideoPlayerState extends State<EmbeddedVideoPlayer> {
                   _buildLoadingSurface(isAm),
 
                 // 2. Interactive Controls Overlay
-                if (_isInitialized && _controller != null)
+                if ((_youtubeId == null || _youtubeId!.isEmpty) &&
+                    _isInitialized &&
+                    _controller != null)
                   AnimatedOpacity(
                     opacity: _showControls ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 250),

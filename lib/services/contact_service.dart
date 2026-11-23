@@ -6,9 +6,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// Handles phone dialer (tel:), email client (mailto:), and Telegram
 /// with robust fallback mechanisms and clipboard copy support.
 class ContactService {
-  static const String developerPhone = '+251900297614';
-  static const String developerEmail = 'habtamu.yifiru.official@gmail.com';
-  static const String developerTelegram = 'https://t.me/HabIT_Dev';
+  static const String developerPhone = '09xxxxxxxx';
+  static const String developerEmail = 'support@ethioconcept.app';
+  static const String developerTelegram = '';
 
   /// Launches native phone app dialer with pre-filled phone number
   static Future<void> callDeveloper(BuildContext context, {bool isAmharic = true}) async {
@@ -115,18 +115,14 @@ class ContactService {
     }
   }
 
-  /// Opens Telegram profile or channel
+  /// Shows support contact notice when direct channel is requested
   static Future<void> openTelegram(BuildContext context) async {
-    final Uri uri = Uri.parse(developerTelegram);
-    try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched) {
-        await launchUrl(uri);
-      }
-    } catch (_) {
-      try {
-        await launchUrl(uri);
-      } catch (_) {}
-    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Please use Feedback & Report inside the app for support.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }

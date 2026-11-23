@@ -56,8 +56,16 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   @override
   void initState() {
     super.initState();
-    _isHighContrastDark = true; // Default to high-contrast focus mode
+    _isHighContrastDark = widget.isDarkMode;
     _initializeExam();
+  }
+
+  @override
+  void didUpdateWidget(covariant EntranceExamScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isDarkMode != widget.isDarkMode) {
+      setState(() => _isHighContrastDark = widget.isDarkMode);
+    }
   }
 
   @override

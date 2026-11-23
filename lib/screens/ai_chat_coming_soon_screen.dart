@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'feedback_report_screen.dart';
 
 /// Interactive AI Chat Assistant Coming Soon Screen
 /// Features rich preview of upcoming AI tutor capabilities (24/7 Question Answering,
@@ -358,15 +358,19 @@ class _AiChatComingSoonScreenState extends State<AiChatComingSoonScreen>
                       ),
                       const SizedBox(width: 10),
                       ElevatedButton.icon(
-                        onPressed: () async {
-                          final uri = Uri.parse('https://t.me/smart_x_help');
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
-                          }
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => FeedbackReportScreen(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
                         },
-                        icon: const Icon(Icons.send_rounded, size: 16, color: Colors.white),
+                        icon: const Icon(Icons.support_agent_rounded, size: 16, color: Colors.white),
                         label: Text(
-                          isAm ? 'ቴሌግራም' : 'Telegram',
+                          isAm ? 'ድጋፍ' : 'Support',
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
                         ),
                         style: ElevatedButton.styleFrom(

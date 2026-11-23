@@ -16,6 +16,8 @@ import '../services/video_service.dart';
 import '../services/video_cache_service.dart';
 import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../widgets/youtube_embed_player.dart';
+import 'feedback_report_screen.dart';
 import 'fullscreen_video_player_screen.dart';
 
 /// Redesigned Modern In-App Video Lesson Screen
@@ -86,6 +88,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   // Video Player Controller & UI State
   VideoPlayerController? _videoController;
+  String? _activeYoutubeId;
   bool _isPlayerInitializing = false;
   String? _playerErrorMessage;
   bool _showControls = true;
@@ -156,6 +159,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     _videoController?.removeListener(_onVideoTick);
     _videoController?.dispose();
     _videoController = null;
+    _activeYoutubeId = null;
   }
 
   void _onSubscriptionChanged() {
@@ -433,8 +437,23 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         }
       }
 
-      // 2. Streamable direct MP4 / Cloud storage / Stream URL (skip HTML YouTube watch links)
+      // 2. YouTube link / play_link -> In-app YoutubeEmbedPlayer
       final String streamUrl = video.streamUrl.trim();
+      final String ytId = video.youtubeId.isNotEmpty
+          ? video.youtubeId
+          : VideoModel.extractYoutubeIdFromUrl(streamUrl);
+      if (ytId.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _activeYoutubeId = ytId;
+            _isPlayerInitializing = false;
+            _playerErrorMessage = null;
+          });
+        }
+        return;
+      }
+
+      // 3. Streamable direct MP4 / Cloud storage / Stream URL
       if (streamUrl.isNotEmpty && streamUrl.startsWith('http') && !_isYoutubeUrl(streamUrl)) {
         pendingController = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
         await pendingController.initialize().timeout(const Duration(seconds: 12));
@@ -455,14 +474,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         return;
       }
 
-      // 3. YouTube or unavailable direct stream -> show responsive card instead of hanging
+      // 4. Unavailable stream -> show cover card
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          if (_isYoutubeUrl(streamUrl) || video.youtubeId.isNotEmpty) {
+          if (streamUrl.isEmpty) {
             _playerErrorMessage = widget.languageCode == 'am'
-                ? 'ይህ ቪዲዮ በቀጥታ ማጫወቻ ላይ ዝግጁ አይደለም። በውጫዊ ማጫወቻ ይመልከቱ።'
-                : 'Stream ready via external player.';
+                ? 'የቪዲዮ ማጫወቻ አድራሻ አልተገኘም።'
+                : 'No playback link available for this lesson.';
           }
         });
       }
@@ -591,7 +610,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   void _shareLesson(VideoModel video) {
     Share.share(
-      '${video.title}\nGrade ${widget.grade} ${widget.subject} on Ethio Concept Center App!\nhttps://t.me/Ethio_concept_center',
+      '${video.title}\nGrade ${widget.grade} ${widget.subject} — Ethio Concept Center App',
     );
   }
 
@@ -734,8 +753,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Video Output, Loading, Error, or Thumbnail
-            if (isInitialized)
+            // Video Output, YouTube Embed, Loading, Error, or Thumbnail
+            if (_activeYoutubeId != null && _activeYoutubeId!.isNotEmpty)
+              YoutubeEmbedPlayer(
+                videoId: _activeYoutubeId!,
+                title: _currentVideo?.title ?? '',
+                autoPlay: true,
+                languageCode: widget.languageCode,
+              )
+            else if (isInitialized)
               Center(
                 child: AspectRatio(
                   aspectRatio: ctrl.value.aspectRatio,
@@ -1685,22 +1711,27 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             const SizedBox(height: 10),
             Text(
               isAm
-                  ? 'በቪዲዮው ላይ ያልገባዎትን ማንኛውንም ጥያቄ በቀጥታ ለቴሌግራም አስተማሪዎ በመላክ ፈጣን ማብራሪያ ማግኘት ይችላሉ።'
-                  : 'Ask any questions directly to our subject specialists on Telegram and get priority concept walkthroughs.',
+                  ? 'በቪዲዮው ላይ ያልገባዎትን ማንኛውንም ጥያቄ ወይም አስተያየት በቀጥታ በመተግበሪያው ውስጥ መላክ ይችላሉ።'
+                  : 'Send any lesson questions or topic requests directly through our in-app student support form.',
               style: TextStyle(fontSize: 12.5, color: subColor, height: 1.4),
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
-              onPressed: () async {
-                final uri = Uri.parse('https://t.me/Ethio_concept_center');
-                if (await canLaunchUrl(uri)) {
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                }
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => FeedbackReportScreen(
+                      isDarkMode: widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                      initialTabIndex: 1,
+                    ),
+                  ),
+                );
               },
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: Text(isAm ? 'በቴሌግራም አስተማሪን ጠይቅ' : 'Ask Tutor on Telegram'),
+              icon: const Icon(Icons.support_agent_rounded, size: 16),
+              label: Text(isAm ? 'ጥያቄ / ሪፖርት ላክ' : 'Ask Tutor / Send Question'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0088CC),
+                backgroundColor: const Color(0xFF1E60D5),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),

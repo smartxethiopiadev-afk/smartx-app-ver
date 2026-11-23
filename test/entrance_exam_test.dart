@@ -32,27 +32,30 @@ void main() {
       expect(EntranceExamService.secondsPerQuestion, 60);
     });
 
-    test('StudentProgressDbRecord parses exam_12_score and exam_12_time_seconds', () {
+    test('StudentProgressDbRecord parses exam_12_score, exam_12_time_seconds, and report', () {
       final record = StudentProgressDbRecord.fromMap({
-        'id': '0911223344_g12_physics',
-        'student_phone': '0911223344',
+        'id': 'test_g12_physics',
+        'student_phone': '09xxxxxxxx',
         'student_name': 'Abebe',
         'grade': 12,
         'subject': 'Physics',
         'exam_12_score': 88,
         'exam_12_time_seconds': 2415,
+        'report': 'Strong conceptual grasp on kinematics',
       });
 
       expect(record.exam12Score, 88);
       expect(record.exam12TimeSeconds, 2415);
+      expect(record.report, 'Strong conceptual grasp on kinematics');
       expect(record.toMap()['exam_12_score'], 88);
       expect(record.toMap()['exam_12_time_seconds'], 2415);
+      expect(record.toMap()['report'], 'Strong conceptual grasp on kinematics');
     });
 
     test('Leaderboard entry formats elapsed time accurately', () {
       const entry = EntranceLeaderboardEntry(
         rank: 1,
-        studentPhone: '0911223344',
+        studentPhone: '09xxxxxxxx',
         studentName: 'Selam',
         stream: 'Natural',
         subject: 'Physics',

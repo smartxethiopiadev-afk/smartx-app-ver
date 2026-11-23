@@ -117,7 +117,7 @@ class VideoService {
           return {
             'html': resp['price_plan_html']?.toString() ?? '',
             'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? '',
           };
         }
       } catch (e) {
@@ -137,7 +137,7 @@ class VideoService {
           return {
             'html': resp['price_plan_html']?.toString() ?? '',
             'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
+            'telegram_url': resp['telegram_admin_url']?.toString() ?? '',
           };
         }
       } catch (e) {
@@ -148,7 +148,7 @@ class VideoService {
     return {
       'html': '',
       'bank_info': '',
-      'telegram_url': 'https://t.me/ECC_PaymentBot',
+      'telegram_url': '',
     };
   }
 
@@ -281,7 +281,7 @@ class VideoService {
       try {
         final response = await _supabase
             .from('videos')
-            .select('subject, cover_image_url, thumbnail_url')
+            .select('subject, cover_image_url, thumbnail_url, play_link, video_url, youtube_video_id')
             .eq('grade', grade)
             .order('order_index', ascending: true)
             .timeout(_networkTimeout);
@@ -292,10 +292,20 @@ class VideoService {
             final rawSubj = map['subject']?.toString() ?? '';
             if (rawSubj.isEmpty) continue;
             final normSubj = _normalizeSubject(rawSubj);
-            final coverUrl = map['cover_image_url']?.toString() ??
+            String coverUrl = map['cover_image_url']?.toString() ??
                 map['thumbnail_url']?.toString() ??
                 '';
-            if (coverUrl.isNotEmpty) {
+            if (coverUrl.trim().isEmpty || coverUrl.trim() == 'null') {
+              final yid = (map['youtube_video_id']?.toString().trim().isNotEmpty ?? false)
+                  ? map['youtube_video_id'].toString().trim()
+                  : VideoModel.extractYoutubeIdFromUrl(
+                      map['play_link']?.toString() ?? map['video_url']?.toString(),
+                    );
+              if (yid.isNotEmpty) {
+                coverUrl = 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
+              }
+            }
+            if (coverUrl.isNotEmpty && coverUrl != 'null') {
               covers[normSubj] = coverUrl;
             }
           }

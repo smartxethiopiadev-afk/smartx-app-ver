@@ -15,7 +15,7 @@ class PricePlanResult {
     required this.htmlContent,
     this.title,
     this.grade,
-    this.telegramUrl = 'https://t.me/ECC_PaymentBot',
+    this.telegramUrl = '',
     this.bankInfo = '',
     this.isFromCache = false,
   });
@@ -59,7 +59,7 @@ class PricePlanService {
             htmlContent: html,
             title: resp['title']?.toString(),
             grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? '',
             bankInfo: resp['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
@@ -85,7 +85,7 @@ class PricePlanService {
             htmlContent: html,
             title: resp['title']?.toString(),
             grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? 'https://t.me/ECC_PaymentBot',
+            telegramUrl: resp['telegram_admin_url']?.toString() ?? '',
             bankInfo: resp['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
@@ -171,21 +171,14 @@ class PricePlanService {
 
   <!-- Payment Instructions Box -->
   <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
-    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች (Bank Accounts):</div>
+    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች (Payment Options):</div>
     <div style="font-size: 11.5px; color: #334155; line-height: 1.6;">
-      • <b>Telebirr:</b> 0911223344 (Habtamu Y.)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000123456789 (Ethio Concept Center)
+      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
     <div style="margin-top: 6px; font-size: 10.5px; color: #64748b;">
-      * ክፍያ ከፈጸሙ በኋላ ደረሰኙን ወይም ስልክ ቁጥርዎን በቴሌግራም ይላኩልን፤ ወዲያውኑ ይከፈታል።
+      * ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።
     </div>
-  </div>
-
-  <!-- Telegram Contact Button -->
-  <div style="text-align: center;">
-    <a href="https://t.me/ECC_PaymentBot" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,136,204,0.3);">
-      💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
-    </a>
   </div>
 </div>
 ''';

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'feedback_report_screen.dart';
 
 class VideoComingSoonScreen extends StatelessWidget {
   final int grade;
@@ -20,30 +20,15 @@ class VideoComingSoonScreen extends StatelessWidget {
     required this.languageCode,
   });
 
-  Future<void> _launchTelegram(BuildContext context) async {
-    final String msg = Uri.encodeComponent(
-      'ሰላም Ethio Concept Center, Grade $grade $subject Unit $unitNumber የቪዲዮ ትምህርት መቼ እንደሚለቀቅ ለማወቅ እና ቻናሉን ለመቀላቀል ፈልጌ ነው።',
+  void _openInAppSupport(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FeedbackReportScreen(
+          isDarkMode: isDarkMode,
+          languageCode: languageCode,
+        ),
+      ),
     );
-    final Uri telegramUri = Uri.parse('https://t.me/SmartX_Discussion?text=$msg');
-    try {
-      if (await canLaunchUrl(telegramUri)) {
-        await launchUrl(telegramUri, mode: LaunchMode.externalApplication);
-      } else {
-        final Uri fallbackUri = Uri.parse('https://t.me/SmartX_Discussion');
-        await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(languageCode == 'am'
-                ? 'ቴሌግራም መክፈት አልተቻለም። እባክዎ አድሚኑን ያነጋግሩ (Contact Admin)'
-                : 'Could not open Telegram. Please contact admin (Contact Admin)'),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
-    }
   }
 
   @override
@@ -222,8 +207,8 @@ class VideoComingSoonScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                             isEn
-                                ? 'Join our Telegram channel to receive instant notification as soon as new video lessons are uploaded.'
-                                : 'አዳዲስ የቪዲዮ ትምህርቶች ሲጫኑ ፈጥነው ለማግኘት የቴሌግራም ቻናላችንን ይቀላቀሉ።',
+                                ? 'Request specific lessons or report questions anytime using our in-app Support & Feedback page.'
+                                : 'የሚፈልጉትን የቪዲዮ ትምህርት ወይም ጥያቄ በመተግበሪያው የድጋፍ ገጽ በኩል መላክ ይችላሉ።',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -242,7 +227,7 @@ class VideoComingSoonScreen extends StatelessWidget {
 
               // Action 1: Contact Admin
               ElevatedButton.icon(
-                onPressed: () => _launchTelegram(context),
+                onPressed: () => _openInAppSupport(context),
                 icon: const Icon(Icons.support_agent_rounded, size: 20),
                 label: Text(
                   isEn ? 'Contact Admin' : 'አድሚኑን ያግኙ (Contact Admin)',

@@ -8,6 +8,7 @@ class VideoModel {
   final int partNumber;
   final String title;
   final String? videoUrl;
+  final String? playLink;
   final String? storagePath;
   final String? customThumbnailUrl;
   final String? coverImageUrl;
@@ -34,6 +35,7 @@ class VideoModel {
     required this.title,
     this.description,
     this.videoUrl,
+    this.playLink,
     this.storagePath,
     this.customThumbnailUrl,
     this.coverImageUrl,
@@ -51,17 +53,43 @@ class VideoModel {
     this.telegramAdminUrl,
   });
 
+  static String? _cleanNullableUrl(dynamic raw) {
+    if (raw == null) return null;
+    final s = raw.toString().trim();
+    if (s.isEmpty || s.toLowerCase() == 'null') return null;
+    return s;
+  }
+
+  /// Extracts an 11-character YouTube Video ID from watch, youtu.be, embed, shorts, or live URLs.
+  static String extractYoutubeIdFromUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return '';
+    final url = rawUrl.trim();
+    if (isValidYoutubeId(url)) return url;
+
+    final RegExp regExp = RegExp(
+      r'(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})',
+      caseSensitive: false,
+    );
+    final match = regExp.firstMatch(url);
+    if (match != null && match.groupCount >= 1) {
+      return match.group(1) ?? '';
+    }
+    return '';
+  }
+
   factory VideoModel.fromJson(Map<String, dynamic> json) {
-    final String ytid = json['youtube_video_id']?.toString() ?? '';
-    final String? sPath = json['storage_path']?.toString();
-    String? vUrl = json['video_url']?.toString() ??
-        json['direct_video_url']?.toString() ??
-        json['hls_url']?.toString();
-    final String? cUrl = json['cover_image_url']?.toString() ??
-        json['subject_cover_url']?.toString() ??
-        json['banner_url']?.toString();
-    final String? tUrl = json['thumbnail_url']?.toString() ??
-        json['custom_thumbnail_url']?.toString() ??
+    final String ytid = _cleanNullableUrl(json['youtube_video_id']) ?? '';
+    final String? sPath = _cleanNullableUrl(json['storage_path']);
+    final String? pLink = _cleanNullableUrl(json['play_link']) ??
+        _cleanNullableUrl(json['playLink']);
+    String? vUrl = _cleanNullableUrl(json['video_url']) ??
+        _cleanNullableUrl(json['direct_video_url']) ??
+        _cleanNullableUrl(json['hls_url']);
+    final String? cUrl = _cleanNullableUrl(json['cover_image_url']) ??
+        _cleanNullableUrl(json['subject_cover_url']) ??
+        _cleanNullableUrl(json['banner_url']);
+    final String? tUrl = _cleanNullableUrl(json['thumbnail_url']) ??
+        _cleanNullableUrl(json['custom_thumbnail_url']) ??
         cUrl;
 
     // If videoUrl is empty but storage_path exists in Supabase Storage
@@ -114,6 +142,7 @@ class VideoModel {
       title: title,
       description: description,
       videoUrl: vUrl,
+      playLink: pLink,
       storagePath: sPath,
       customThumbnailUrl: tUrl,
       coverImageUrl: cUrl ?? tUrl,
@@ -150,6 +179,7 @@ class VideoModel {
       'title': title,
       'description': description,
       'video_url': videoUrl,
+      'play_link': playLink,
       'storage_path': storagePath,
       'thumbnail_url': customThumbnailUrl,
       'cover_image_url': coverImageUrl ?? customThumbnailUrl,
@@ -176,6 +206,7 @@ class VideoModel {
     String? title,
     String? description,
     String? videoUrl,
+    String? playLink,
     String? storagePath,
     String? customThumbnailUrl,
     String? coverImageUrl,
@@ -198,6 +229,7 @@ class VideoModel {
       title: title ?? this.title,
       description: description ?? this.description,
       videoUrl: videoUrl ?? this.videoUrl,
+      playLink: playLink ?? this.playLink,
       storagePath: storagePath ?? this.storagePath,
       customThumbnailUrl: customThumbnailUrl ?? this.customThumbnailUrl,
       coverImageUrl: coverImageUrl ?? this.coverImageUrl,
@@ -255,32 +287,46 @@ class VideoModel {
   /// Returns true if this video is unlocked by default (e.g. Unit 1 content)
   bool get isUnlocked => unitNumber <= 1;
 
-  /// Returns true if this video has a direct secure streaming URL (MP4, HLS, Supabase Storage, Google Drive)
+  /// Returns true if this video has a playable link or direct stream URL
   bool get hasDirectStream =>
-      (videoUrl != null && videoUrl!.isNotEmpty) ||
-      (storagePath != null && storagePath!.isNotEmpty) ||
+      (playLink != null && playLink!.trim().isNotEmpty) ||
+      (videoUrl != null && videoUrl!.trim().isNotEmpty) ||
+      (storagePath != null && storagePath!.trim().isNotEmpty) ||
+      youtubeId.isNotEmpty ||
       isGoogleDrive;
 
-  /// Whether this video is hosted on Google Drive
-  bool get isGoogleDrive {
-    if (videoUrl == null || videoUrl!.isEmpty) return false;
-    final v = videoUrl!.toLowerCase();
+  static bool _isGoogleDriveUrl(String? url) {
+    if (url == null || url.isEmpty) return false;
+    final v = url.toLowerCase();
     return v.contains('drive.google.com') || v.contains('docs.google.com');
   }
 
+  String? get _primaryPlaybackSource {
+    if (playLink != null && playLink!.trim().isNotEmpty) {
+      return playLink!.trim();
+    }
+    if (videoUrl != null && videoUrl!.trim().isNotEmpty) {
+      return videoUrl!.trim();
+    }
+    return null;
+  }
+
+  /// Whether this video is hosted on Google Drive
+  bool get isGoogleDrive => _isGoogleDriveUrl(_primaryPlaybackSource);
+
   /// Extracts the Google Drive file ID if present
   String get googleDriveFileId {
-    if (!isGoogleDrive || videoUrl == null) return '';
-    final url = videoUrl!;
+    final source = _primaryPlaybackSource;
+    if (!_isGoogleDriveUrl(source) || source == null) return '';
     // Match /file/d/<id>/
     final dRegex = RegExp(r'/file/d/([a-zA-Z0-9_-]+)');
-    final dMatch = dRegex.firstMatch(url);
+    final dMatch = dRegex.firstMatch(source);
     if (dMatch != null && dMatch.groupCount >= 1) {
       return dMatch.group(1) ?? '';
     }
     // Match id=<id>
     final idRegex = RegExp(r'[?&]id=([a-zA-Z0-9_-]+)');
-    final idMatch = idRegex.firstMatch(url);
+    final idMatch = idRegex.firstMatch(source);
     if (idMatch != null && idMatch.groupCount >= 1) {
       return idMatch.group(1) ?? '';
     }
@@ -290,60 +336,68 @@ class VideoModel {
   /// Returns direct streaming/download URL for Google Drive
   String get googleDriveDirectUrl {
     final fileId = googleDriveFileId;
-    if (fileId.isEmpty) return videoUrl ?? '';
+    if (fileId.isEmpty) return _primaryPlaybackSource ?? '';
     return 'https://drive.google.com/uc?export=download&id=$fileId&confirm=t';
   }
 
   /// Returns web preview/watch URL for Google Drive
   String get googleDrivePreviewUrl {
     final fileId = googleDriveFileId;
-    if (fileId.isEmpty) return videoUrl ?? '';
+    if (fileId.isEmpty) return _primaryPlaybackSource ?? '';
     return 'https://drive.google.com/file/d/$fileId/view';
   }
 
-  /// Returns the streaming URL, resolving Supabase Storage bucket and Google Drive if necessary
+  /// Returns the streaming URL, prioritizing `play_link` over `video_url`, Supabase Storage, and Google Drive.
   String get streamUrl {
     if (isGoogleDrive) {
       return googleDriveDirectUrl;
     }
-    if (videoUrl != null && videoUrl!.isNotEmpty) {
-      return videoUrl!;
+    final primary = _primaryPlaybackSource;
+    if (primary != null && primary.isNotEmpty) {
+      return primary;
     }
-    if (storagePath != null && storagePath!.isNotEmpty) {
+    if (storagePath != null && storagePath!.trim().isNotEmpty) {
       try {
-        return Supabase.instance.client.storage.from('videos').getPublicUrl(storagePath!);
+        return Supabase.instance.client.storage.from('videos').getPublicUrl(storagePath!.trim());
       } catch (_) {}
+    }
+    if (youtubeVideoId.trim().isNotEmpty) {
+      return 'https://www.youtube.com/watch?v=${youtubeVideoId.trim()}';
     }
     return '';
   }
 
-  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`) or local cache.
-  /// Falls back to default subject 16:9 banner when not provided.
+  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`/`thumbnail_url`),
+  /// auto-derived YouTube thumbnail, or default subject 16:9 banner.
   String get effectiveCoverUrl {
-    if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
-      return localThumbnailPath!;
+    if (localThumbnailPath != null && localThumbnailPath!.trim().isNotEmpty) {
+      return localThumbnailPath!.trim();
     }
-    if (coverImageUrl != null && coverImageUrl!.isNotEmpty) {
-      return coverImageUrl!;
+    if (coverImageUrl != null && coverImageUrl!.trim().isNotEmpty) {
+      return coverImageUrl!.trim();
     }
-    if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
-      return customThumbnailUrl!;
+    if (customThumbnailUrl != null && customThumbnailUrl!.trim().isNotEmpty) {
+      return customThumbnailUrl!.trim();
+    }
+    final yid = youtubeId;
+    if (yid.isNotEmpty) {
+      return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
     return defaultSubjectCoverUrl(subject);
   }
 
-  /// Returns the best available thumbnail (prioritizing local offline thumbnail if downloaded)
+  /// Returns the best available thumbnail (prioritizing local offline thumbnail, then DB thumbnail, then YouTube thumbnail)
   String get thumbnailUrl {
-    if (localThumbnailPath != null && localThumbnailPath!.isNotEmpty) {
-      return localThumbnailPath!;
+    if (localThumbnailPath != null && localThumbnailPath!.trim().isNotEmpty) {
+      return localThumbnailPath!.trim();
     }
-    if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
-      return customThumbnailUrl!;
+    if (customThumbnailUrl != null && customThumbnailUrl!.trim().isNotEmpty) {
+      return customThumbnailUrl!.trim();
     }
-    if (coverImageUrl != null && coverImageUrl!.isNotEmpty) {
-      return coverImageUrl!;
+    if (coverImageUrl != null && coverImageUrl!.trim().isNotEmpty) {
+      return coverImageUrl!.trim();
     }
-    String yid = youtubeVideoId;
+    final yid = youtubeId;
     if (yid.isNotEmpty) {
       return 'https://img.youtube.com/vi/$yid/hqdefault.jpg';
     }
@@ -358,19 +412,13 @@ class VideoModel {
     return streamUrl;
   }
 
-  /// Returns the extracted 11-character YouTube Video ID if present
+  /// Returns the extracted 11-character YouTube Video ID if present in youtubeVideoId, play_link, or video_url
   String get youtubeId {
-    if (youtubeVideoId.isNotEmpty) return youtubeVideoId;
-    if (videoUrl != null && videoUrl!.isNotEmpty) {
-      final RegExp regExp = RegExp(
-        r'(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})',
-        caseSensitive: false,
-      );
-      final match = regExp.firstMatch(videoUrl!);
-      if (match != null && match.groupCount >= 1) {
-        return match.group(1) ?? '';
-      }
-    }
+    if (youtubeVideoId.trim().isNotEmpty) return youtubeVideoId.trim();
+    final fromPlayLink = extractYoutubeIdFromUrl(playLink);
+    if (fromPlayLink.isNotEmpty) return fromPlayLink;
+    final fromVideoUrl = extractYoutubeIdFromUrl(videoUrl);
+    if (fromVideoUrl.isNotEmpty) return fromVideoUrl;
     return '';
   }
 
@@ -406,4 +454,3 @@ class VideoModel {
     return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
   }
 }
-

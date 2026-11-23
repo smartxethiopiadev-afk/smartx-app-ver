@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.price_plans (
     title TEXT NOT NULL,
     html_content TEXT NOT NULL,
     price_plan_html TEXT,
-    telegram_url TEXT DEFAULT 'https://t.me/smart_x_help',
+    telegram_url TEXT DEFAULT '',
     bank_info TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -50,8 +50,8 @@ INSERT INTO public.price_plans (
 ) VALUES (
     NULL,
     'Ethio Concept Center - All Grades Premium Packages',
-    'https://t.me/smart_x_help',
-    'Telebirr: 0911223344 (Habtamu Y.) | CBE: 1000123456789 (Ethio Concept Center)',
+    '',
+    'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
 <div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
@@ -65,7 +65,7 @@ INSERT INTO public.price_plans (
       የትምህርት ፓኬጆች (Learning Plans)
     </h2>
     <p style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;">
-      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በቴሌግራም ወይም በቀጥታ ባንክ ይክፈቱ
+      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በመተግበሪያው Account ገጽ ደረሰኝ በመላክ ይክፈቱ
     </p>
   </div>
 
@@ -119,19 +119,12 @@ INSERT INTO public.price_plans (
       💳 የክፍያ አማራጮች (Bank Accounts):
     </div>
     <div style="font-size: 11.5px; color: #334155; line-height: 1.65;">
-      • <b>Telebirr:</b> 0911223344 (Habtamu Y.)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000123456789 (Ethio Concept Center)
+      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
     <div style="margin-top: 6px; font-size: 10.5px; color: #64748b; line-height: 1.4;">
-      * ክፍያ ከፈጸሙ በኋላ የክፍያ ደረሰኙን (Screenshot) ወይም ስልክ ቁጥርዎን በቴሌግራም ይላኩልን፤ በደቂቃዎች ውስጥ ይከፈታል።
+      * ክፍያ ከፈጸሙ በኋላ የክፍያ ደረሰኙን (Screenshot) በመተግበሪያው Account ገጽ ላይ ይላኩ፤ በደቂቃዎች ውስጥ ይከፈታል።
     </div>
-  </div>
-
-  <!-- Telegram Contact CTA Button -->
-  <div style="text-align: center;">
-    <a href="https://t.me/smart_x_help" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,136,204,0.3);">
-      💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
-    </a>
   </div>
 
 </div>
@@ -162,8 +155,8 @@ INSERT INTO public.price_plans (
 ) VALUES (
     12,
     'Grade 12 Entrance & Matric Special Pack',
-    'https://t.me/smart_x_help',
-    'Telebirr: 0911223344 (Habtamu Y.) | CBE: 1000123456789 (Ethio Concept Center)',
+    '',
+    'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
 <div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
@@ -202,15 +195,9 @@ INSERT INTO public.price_plans (
   <div style="background-color: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
     <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች:</div>
     <div style="font-size: 11.5px; color: #334155; line-height: 1.6;">
-      • <b>Telebirr:</b> 0911223344 (Habtamu Y.)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000123456789 (Ethio Concept Center)
+      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
-  </div>
-
-  <div style="text-align: center;">
-    <a href="https://t.me/smart_x_help" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px;">
-      💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
-    </a>
   </div>
 </div>
 $HTML$,

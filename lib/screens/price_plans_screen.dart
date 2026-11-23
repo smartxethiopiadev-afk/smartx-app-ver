@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/offline_manager.dart';
 import '../services/price_plan_service.dart';
+import 'feedback_report_screen.dart';
 
 /// Standalone Full-Screen Page for Viewing Pricing Plans & Subscriptions
 /// Exclusively queries the `app_tutorials` database table as requested.
@@ -56,7 +57,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   bool _isLoading = true;
   bool _isOffline = false;
   String _htmlContent = '';
-  String _telegramUrl = 'https://t.me/ECC_PaymentBot';
+  String _telegramUrl = '';
   String _bankInfo = '';
   bool _isFromCache = false;
   String _userPhoneNumber = '';
@@ -125,9 +126,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           _isOffline = false;
           if (plan != null && plan.htmlContent.trim().isNotEmpty) {
             _htmlContent = plan.htmlContent;
-            _telegramUrl = plan.telegramUrl.isNotEmpty
-                ? plan.telegramUrl
-                : 'https://t.me/ECC_PaymentBot';
+            _telegramUrl = plan.telegramUrl;
             _bankInfo = plan.bankInfo;
             _isFromCache = plan.isFromCache;
           } else {
@@ -146,28 +145,26 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     }
   }
 
-  Future<void> _launchTelegram() async {
-    final Uri uri = Uri.parse(_telegramUrl);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.languageCode == 'am'
-                  ? 'ቴሌግራም መክፈት አልተቻለም። አድሚን: @HabIT_Dev'
-                  : 'Could not open Telegram. Admin: @HabIT_Dev',
-            ),
-            backgroundColor: const Color(0xFFEF4444),
-          ),
-        );
-      }
+  Future<void> _openSupportAction() async {
+    if (_telegramUrl.trim().isNotEmpty && _telegramUrl.startsWith('http')) {
+      final Uri uri = Uri.parse(_telegramUrl);
+      try {
+        if (await canLaunchUrl(uri)) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+          return;
+        }
+      } catch (_) {}
     }
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FeedbackReportScreen(
+          isDarkMode: !widget.isLight,
+          languageCode: widget.languageCode,
+          initialTabIndex: 1,
+        ),
+      ),
+    );
   }
 
   void _copyToClipboard(String text, String label) {
@@ -528,17 +525,17 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
 
         const SizedBox(height: 16),
 
-        // 5. Contact Admin on Telegram Button (Primary CTA)
+        // 5. In-App Support / Receipt Info Button
         SizedBox(
           width: double.infinity,
           height: 48,
           child: ElevatedButton.icon(
-            onPressed: _launchTelegram,
-            icon: const Icon(Icons.send_rounded, size: 20),
+            onPressed: _openSupportAction,
+            icon: const Icon(Icons.support_agent_rounded, size: 20),
             label: Text(
               isAm
-                  ? 'አድሚኑን በቴሌግራም አግኝና አስከፍት'
-                  : 'Contact Admin on Telegram to Activate',
+                  ? 'እርዳታ ወይም የክፍያ ጥያቄ ላክ'
+                  : 'Contact Support / Ask Payment Question',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
@@ -557,12 +554,11 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
 
         const SizedBox(height: 10),
 
-        // Note: No continue button as requested
         Center(
           child: Text(
             isAm
-                ? 'ክፍያ ከፈጸሙ በኋላ ደረሰኙን ለቴሌግራም አድሚናችን ይላኩ'
-                : 'After payment, send the screenshot/receipt to our Telegram admin',
+                ? 'ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በ (+) ደረሰኝዎን ይላኩ'
+                : 'After payment, submit your receipt on the Account tab using +',
             textAlign: TextAlign.center,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 10.5,
@@ -637,8 +633,8 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           // CBE Account
           _buildBankRow(
             bankName: 'Commercial Bank of Ethiopia (CBE)',
-            accountNumber: '1000345678901',
-            accountName: 'Ethio Concept Center / Habtamu Y.',
+            accountNumber: '1000xxxxxxxxx',
+            accountName: 'Ethio Concept Center',
             badgeColor: const Color(0xFF9333EA),
             isAm: isAm,
             textColor: textColor,
@@ -650,8 +646,8 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           // Telebirr Account
           _buildBankRow(
             bankName: 'Telebirr',
-            accountNumber: '0911223344',
-            accountName: 'Habtamu Yifiru',
+            accountNumber: '09xxxxxxxx',
+            accountName: 'Ethio Concept Center',
             badgeColor: const Color(0xFF0284C7),
             isAm: isAm,
             textColor: textColor,

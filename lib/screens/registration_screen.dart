@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
+import 'feedback_report_screen.dart';
 import 'home_screen.dart';
 import 'login_activation_screen.dart';
 
@@ -124,8 +124,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (formattedPhone == null) {
       setState(() {
         _validationErrorBanner = isAm
-            ? 'እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 0911234567 ወይም 0712345678)'
-            : 'Invalid Phone Number! Enter a valid Ethiopian phone number (e.g. 0911234567 or 0712345678).';
+            ? 'እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 09xxxxxxxx ወይም 07xxxxxxxx)'
+            : 'Invalid Phone Number! Enter a valid Ethiopian phone number (e.g. 09xxxxxxxx or 07xxxxxxxx).';
       });
       return;
     }
@@ -246,11 +246,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         ),
         actions: [
           TextButton.icon(
-            onPressed: () async {
-              final uri = Uri.parse('https://t.me/smart_x_help');
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => FeedbackReportScreen(
+                    isDarkMode: widget.isDarkMode,
+                    languageCode: widget.languageCode,
+                  ),
+                ),
+              );
             },
             icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFFEF4444)),
             label: Text(
@@ -593,8 +598,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               }
                               if (_formatEthiopianPhone(val.trim()) == null) {
                                 return isAm
-                                    ? 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 0911234567)'
-                                    : 'Enter a valid Ethiopian phone number (e.g. 0911234567)';
+                                    ? 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ 09xxxxxxxx)'
+                                    : 'Enter a valid Ethiopian phone number (e.g. 09xxxxxxxx)';
                               }
                               return null;
                             },

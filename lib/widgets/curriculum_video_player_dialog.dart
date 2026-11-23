@@ -2,7 +2,7 @@ import '../screens/video_coming_soon_screen.dart';
 import '../screens/video_lesson_screen.dart';
 // ignore_for_file: deprecated_member_use
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../screens/feedback_report_screen.dart';
 import '../models/video_model.dart';
 import '../services/analytics_service.dart';
 import '../services/offline_manager.dart';
@@ -573,15 +573,15 @@ class _CurriculumVideoPlayerDialogState extends State<CurriculumVideoPlayerDialo
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () async {
-                        final msg = Uri.encodeComponent(
-                            'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ ስለ Grade ${widget.video.grade} ${widget.video.subject} Unit ${widget.video.unitNumber} Part ${widget.video.partNumber} (${widget.video.title}) ጥያቄ አለኝ።');
-                        final uri = Uri.parse(
-                            'https://t.me/smart_x_help?text=$msg');
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri,
-                              mode: LaunchMode.externalApplication);
-                        }
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => FeedbackReportScreen(
+                              isDarkMode: widget.isDarkMode,
+                              languageCode: widget.languageCode,
+                            ),
+                          ),
+                        );
                       },
                       icon: const Icon(
                         Icons.support_agent_rounded,

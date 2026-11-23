@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../screens/feedback_report_screen.dart';
 import '../services/device_service.dart';
 import '../services/offline_manager.dart';
 import '../services/price_plan_service.dart';
@@ -71,7 +72,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
   bool _isOffline = false;
   bool _isVerifying = false;
   String _htmlContent = '';
-  String _telegramUrl = 'https://t.me/ECC_PaymentBot';
+  String _telegramUrl = '';
 
   final TextEditingController _phoneVerifyController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
@@ -157,7 +158,20 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
         "ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ የ Grade ${widget.grade} ክፍያ ፈጽሜ ማስከፈት እፈልጋለሁ። የተማሪ ስም: $cleanName፣ ስልክ ቁጥር: $cleanPhone፣ የመሳሪያ ID: $_deviceId።";
 
     final encodedMsg = Uri.encodeComponent(message);
-    String base = customUrl ?? _telegramUrl;
+    String base = (customUrl != null && customUrl.isNotEmpty) ? customUrl : _telegramUrl;
+    if (base.isEmpty) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => FeedbackReportScreen(
+            isDarkMode: widget.isDarkMode,
+            languageCode: widget.languageCode,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (!base.contains('?text=') && !base.contains('&text=')) {
       base = base.contains('?') ? '$base&text=$encodedMsg' : '$base?text=$encodedMsg';
     }
@@ -177,8 +191,8 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
         SnackBar(
           content: Text(
             widget.languageCode == 'am'
-                ? 'የመልእክት መረጃው ተቀድቷል! እባክዎ ለአድሚን በቴሌግራም ይላኩ'
-                : 'Message copied to clipboard! Please send to admin on Telegram.',
+                ? 'መረጃው ተቀድቷል። እባክዎ የድጋፍ ገጹን ይጠቀሙ።'
+                : 'Details copied! Please use our in-app support page.',
           ),
           backgroundColor: const Color(0xFF0088CC),
           behavior: SnackBarBehavior.floating,
@@ -392,12 +406,8 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                                   : PricePlanService.getDefaultWhitePricingHtml(grade: widget.grade),
                               onTapUrl: (url) async {
                                 if (url.startsWith('http://') || url.startsWith('https://')) {
-                                  if (url.contains('t.me')) {
-                                    await _launchTelegramUrl(url);
-                                  } else {
-                                    final Uri uri = Uri.parse(url);
-                                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                  }
+                                  final Uri uri = Uri.parse(url);
+                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
                                   return true;
                                 }
                                 return false;
@@ -417,7 +427,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
 
                           const SizedBox(height: 14),
 
-                          // Contact Telegram Floating Card
+                          // In-App Support Card
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
@@ -434,7 +444,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
-                                    Icons.send_rounded,
+                                    Icons.support_agent_rounded,
                                     color: Colors.white,
                                     size: 20,
                                   ),
@@ -445,7 +455,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        isAm ? 'ፈጣን ማግበሪያ (Telegram)' : 'Fast Telegram Activation',
+                                        isAm ? 'ፈጣን የውስጥ ድጋፍ (Support)' : 'Fast In-App Support',
                                         style: const TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w900,
@@ -455,8 +465,8 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                                       const SizedBox(height: 2),
                                       Text(
                                         isAm
-                                            ? 'ክፍያዎን በቴሌግራም ልከው በደቂቃዎች ውስጥ ያስከፍቱ'
-                                            : 'Send payment receipt on Telegram to activate instantly',
+                                            ? 'ስለ ክፍያ ወይም ማሻሻያ ጥያቄ ካለዎት በቀጥታ በመተግበሪያው ይላኩ'
+                                            : 'Send any payment or activation inquiry directly inside the app',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           color: Color(0xFF047857),
@@ -476,7 +486,7 @@ class _UpgradeTelegramModalState extends State<UpgradeTelegramModal> {
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                   ),
                                   child: Text(
-                                    isAm ? 'አግኝ' : 'Chat',
+                                    isAm ? 'ድጋፍ' : 'Help',
                                     style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
                                   ),
                                 ),

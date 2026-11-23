@@ -553,7 +553,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           // Horizontal List of Subject Cards for this grade
           SizedBox(
-            height: 174,
+            height: 196,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -637,7 +637,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
         // Horizontal List of Tutorial Cards
         SizedBox(
-          height: 178,
+          height: 196,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -681,6 +681,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
     final bool hasValidCover = video.thumbnailUrl.isNotEmpty &&
         (video.thumbnailUrl.startsWith('http://') || video.thumbnailUrl.startsWith('https://'));
+    final bool hasDirectFileDownload = hasValidCover &&
+        video.streamUrl.isNotEmpty &&
+        video.youtubeId.isEmpty;
 
     return Container(
       width: 182,
@@ -774,8 +777,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Row(
               children: [
-                // Download button if thumbnail is present and video URL available
-                if (hasValidCover && (video.videoUrl?.isNotEmpty ?? false))
+                // Download button if thumbnail is present and direct downloadable stream available
+                if (hasDirectFileDownload)
                   Expanded(
                     child: InkWell(
                       onTap: isDownloading
@@ -900,7 +903,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     ),
                   ),
 
-                if (hasValidCover && (video.videoUrl?.isNotEmpty ?? false)) ...[
+                if (hasDirectFileDownload) ...[
                   const SizedBox(width: 6),
                   InkWell(
                     onTap: () {

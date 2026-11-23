@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../main.dart';
 import '../services/offline_manager.dart';
 import '../services/short_note_service.dart';
+import 'feedback_report_screen.dart';
 
 /// Ultra High-Definition Full-Screen In-App PDF Viewer Screen
 /// Features:
@@ -943,13 +943,15 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
               ),
               const SizedBox(height: 14),
               TextButton.icon(
-                onPressed: () async {
-                  final msg = Uri.encodeComponent(
-                      'ሰላም ኢትዮ ኮንሰፕት ሴንተር አድሚን፣ የ $unitLabel አጭር ማስታወሻ ፒዲኤፍ እንዲጫንልኝ እፈልጋለሁ።');
-                  final uri = Uri.parse('https://t.me/smart_x_help?text=$msg');
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  }
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => FeedbackReportScreen(
+                        isDarkMode: !isLight,
+                        languageCode: isAm ? 'am' : 'en',
+                      ),
+                    ),
+                  );
                 },
                 icon: const Icon(Icons.support_agent_rounded, size: 18, color: Color(0xFF0284C7)),
                 label: Text(

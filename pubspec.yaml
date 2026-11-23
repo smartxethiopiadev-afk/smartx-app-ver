@@ -38,6 +38,7 @@ dependencies:
   pdfrx: ^2.4.8
   chewie: ^1.13.1
   flutter_widget_from_html_core: ^0.17.4
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:

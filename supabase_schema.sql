@@ -43,7 +43,7 @@ $$;
 -- 1. TABLE: students (ሁሉም መረጃዎች በአንድ ላይ የተጠቃለሉበት ዋና ሠንጠረዥ)
 -- ==============================================================================
 CREATE TABLE IF NOT EXISTS public.students (
-    phone_number TEXT PRIMARY KEY,                       -- e.g. '0911223344'
+    phone_number TEXT PRIMARY KEY,                       -- e.g. '09xxxxxxxx'
     full_name TEXT NOT NULL,                             -- የተማሪው ሙሉ ስም
     grade INTEGER NOT NULL DEFAULT 9 CHECK (grade IN (9, 10, 11, 12)),
     stream TEXT DEFAULT 'General' CHECK (stream IN ('Natural', 'Social', 'General')),
@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS public.videos (
     description TEXT,
     cover_image_url TEXT,                                -- 16:9 Banner Image URL
     video_url TEXT NOT NULL,                             -- MP4 Streaming or YouTube URL
+    play_link TEXT,                                      -- Dedicated playback URL (YouTube / Direct Stream)
     download_url TEXT,                                   -- Optional direct Supabase/Google Drive download URL
     youtube_video_id TEXT,                               -- Optional YouTube Video ID (11 chars)
     storage_path TEXT,
@@ -129,7 +130,8 @@ CREATE TABLE IF NOT EXISTS public.videos (
 
 ALTER TABLE public.videos
     ADD COLUMN IF NOT EXISTS download_url TEXT,
-    ADD COLUMN IF NOT EXISTS youtube_video_id TEXT;
+    ADD COLUMN IF NOT EXISTS youtube_video_id TEXT,
+    ADD COLUMN IF NOT EXISTS play_link TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_videos_lookup ON public.videos (grade, subject, unit_number, part_number);
 CREATE INDEX IF NOT EXISTS idx_videos_order ON public.videos (grade, subject, order_index);
@@ -196,13 +198,14 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
     video_type TEXT NOT NULL CHECK (video_type IN ('how_to_start', 'motivation', 'app_tutorial')),
     cover_image_url TEXT,
     video_url TEXT,
+    play_link TEXT,
     download_url TEXT,
     youtube_video_id TEXT,
     storage_path TEXT,
     thumbnail_url TEXT,
     price_plan_html TEXT,                                -- Responsive HTML የዋጋ ሰንጠረዥ
     bank_account_info TEXT,                              -- የባንክ ሂሳብ ቁጥሮች
-    telegram_admin_url TEXT DEFAULT 'https://t.me/smart_x_help',
+    telegram_admin_url TEXT DEFAULT '',
     duration_text TEXT NOT NULL DEFAULT '5 mins',
     order_index INTEGER NOT NULL DEFAULT 1,
     is_active BOOLEAN NOT NULL DEFAULT true,
@@ -213,7 +216,8 @@ CREATE TABLE IF NOT EXISTS public.app_tutorials (
 ALTER TABLE public.app_tutorials
     ADD COLUMN IF NOT EXISTS download_url TEXT,
     ADD COLUMN IF NOT EXISTS youtube_video_id TEXT,
-    ADD COLUMN IF NOT EXISTS storage_path TEXT;
+    ADD COLUMN IF NOT EXISTS storage_path TEXT,
+    ADD COLUMN IF NOT EXISTS play_link TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_app_tutorials_type ON public.app_tutorials (video_type, order_index);
 
@@ -806,20 +810,21 @@ CREATE POLICY "Favorites Access" ON public.video_favorites FOR ALL USING (true) 
 
 -- A. SAMPLE APP TUTORIALS & HTML PRICING TABLE
 INSERT INTO public.app_tutorials (
-    id, title, video_type, video_url, thumbnail_url, duration_text, order_index, is_active,
+    id, title, video_type, video_url, play_link, thumbnail_url, duration_text, order_index, is_active,
     price_plan_html, bank_account_info, telegram_admin_url
 ) VALUES (
     'tut_how_to_start_01',
     'እንዴት እንደሚጀመር - የመተግበሪያው አጠቃቀም ሙሉ መመሪያ (How to Start)',
     'how_to_start',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
     '4 mins',
     1,
     true,
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; } body { background: #0F172A; color: #F8FAFC; padding: 16px; line-height: 1.5; } .header-banner { background: linear-gradient(135deg, #0284C7, #0369A1); padding: 18px; border-radius: 16px; text-align: center; margin-bottom: 20px; } .header-banner h1 { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 4px; } .card-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; } .plan-card { background: #1E293B; border: 1.5px solid #334155; border-radius: 16px; padding: 18px; position: relative; } .plan-card.featured { border-color: #10B981; background: linear-gradient(180deg, #132E27 0%, #1E293B 100%); } .badge { position: absolute; top: -11px; right: 16px; background: #10B981; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 12px; } .plan-name { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 6px; } .price { font-size: 24px; font-weight: 900; color: #38BDF8; margin-bottom: 12px; } .bank-section { background: #1E293B; border: 1px solid #334155; border-radius: 16px; padding: 18px; margin-bottom: 18px; } .bank-row { background: #0F172A; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; } .bank-acc { font-size: 15px; font-weight: 900; color: #38BDF8; margin-top: 3px; }</style></head><body><div class="header-banner"><h1>Ethio Concept Center • የክፍያ እቅዶች</h1><p>የማትሪክ እና የከፍተኛ ውጤት ማረጋገጫ የትምህርት ጥቅሎች</p></div><div class="card-grid"><div class="plan-card"><div class="plan-name">1. የቪዲዮ ትምህርት ጥቅል (Video Only)</div><div class="price">299 ETB <span>/ አመት</span></div></div><div class="plan-card featured"><div class="badge">🔥 COMPLETE VIP</div><div class="plan-name">2. ሙሉ የትምህርት ጥቅል (Complete VIP)</div><div class="price">499 ETB <span>/ አመት</span></div></div></div><div class="bank-section"><div class="bank-row"><div>የኢትዮጵያ ንግድ ባንክ (CBE)</div><div class="bank-acc">1000297614234</div><div>ስም፡ Habtamu Yifiru</div></div><div class="bank-row"><div>ቴሌብር (Telebirr)</div><div class="bank-acc">0900297614</div><div>ስም፡ Habtamu Yifiru</div></div></div></body></html>',
-    'CBE Bank: 1000297614234 (Habtamu Yifiru)\nTelebirr: 0900297614 (Habtamu Yifiru)\nAwash Bank: 01425112345600 (Habtamu Yifiru)',
-    'https://t.me/smart_x_help'
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; } body { background: #0F172A; color: #F8FAFC; padding: 16px; line-height: 1.5; } .header-banner { background: linear-gradient(135deg, #0284C7, #0369A1); padding: 18px; border-radius: 16px; text-align: center; margin-bottom: 20px; } .header-banner h1 { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 4px; } .card-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 22px; } .plan-card { background: #1E293B; border: 1.5px solid #334155; border-radius: 16px; padding: 18px; position: relative; } .plan-card.featured { border-color: #10B981; background: linear-gradient(180deg, #132E27 0%, #1E293B 100%); } .badge { position: absolute; top: -11px; right: 16px; background: #10B981; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 12px; } .plan-name { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 6px; } .price { font-size: 24px; font-weight: 900; color: #38BDF8; margin-bottom: 12px; } .bank-section { background: #1E293B; border: 1px solid #334155; border-radius: 16px; padding: 18px; margin-bottom: 18px; } .bank-row { background: #0F172A; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; } .bank-acc { font-size: 15px; font-weight: 900; color: #38BDF8; margin-top: 3px; }</style></head><body><div class="header-banner"><h1>Ethio Concept Center • የክፍያ እቅዶች</h1><p>የማትሪክ እና የከፍተኛ ውጤት ማረጋገጫ የትምህርት ጥቅሎች</p></div><div class="card-grid"><div class="plan-card"><div class="plan-name">1. የቪዲዮ ትምህርት ጥቅል (Video Only)</div><div class="price">299 ETB <span>/ አመት</span></div></div><div class="plan-card featured"><div class="badge">🔥 COMPLETE VIP</div><div class="plan-name">2. ሙሉ የትምህርት ጥቅል (Complete VIP)</div><div class="price">499 ETB <span>/ አመት</span></div></div></div><div class="bank-section"><div class="bank-row"><div>የኢትዮጵያ ንግድ ባንክ (CBE)</div><div class="bank-acc">1000xxxxxxxxx</div><div>ስም፡ Ethio Concept Center</div></div><div class="bank-row"><div>ቴሌብር (Telebirr)</div><div class="bank-acc">09xxxxxxxx</div><div>ስም፡ Ethio Concept Center</div></div></div></body></html>',
+    'CBE Bank: 1000xxxxxxxxx (Ethio Concept Center)\nTelebirr: 09xxxxxxxx (Ethio Concept Center)',
+    ''
 ) ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
 
 -- B. SAMPLE CURRICULUM VIDEOS (Unit 1 Free, Unit 2 Locked)
@@ -947,6 +952,7 @@ CREATE TABLE IF NOT EXISTS public.student_learning_progress (
     study_streak_days INTEGER DEFAULT 1,
     composite_mastery INTEGER DEFAULT 0,                 -- 0 - 100%
     mastery_level TEXT DEFAULT 'needs_work',             -- 'mastered', 'advanced', 'in_progress', 'needs_work'
+    report TEXT DEFAULT '',                              -- Summary report status / notes for student progress
     last_activity_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()),
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
@@ -959,7 +965,8 @@ ALTER TABLE public.student_learning_progress
     ADD COLUMN IF NOT EXISTS exam_12_correct_count INTEGER DEFAULT 0,
     ADD COLUMN IF NOT EXISTS exam_12_total_questions INTEGER DEFAULT 0,
     ADD COLUMN IF NOT EXISTS exam_12_stream TEXT DEFAULT 'Natural',
-    ADD COLUMN IF NOT EXISTS exam_12_updated_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS exam_12_updated_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS report TEXT DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_progress_student ON public.student_learning_progress (student_phone);
 CREATE INDEX IF NOT EXISTS idx_progress_grade ON public.student_learning_progress (grade);
@@ -980,14 +987,14 @@ VALUES
     '#ECC-1001', 'report', 'Wrong Quiz Answer Key', 5, 'Grade 12', 'Mathematics', 1,
     'Unit 1 Q5 formula has typo in option B',
     'Question 5 option B had arithmetic sum written as S_n = n/2(a + l) instead of (2a + (n-1)d).',
-    'Abebe Kebede', '0911223344', 'high', 'resolved',
+    'Student Demo 1', '09xxxxxxxx', 'high', 'resolved',
     'እናመሰግናለን! የቀመሩ ግድፈት በዳታቤዝ ላይ ተስተካክሏል።'
 ),
 (
     '#ECC-1002', 'feedback', 'Content Quality', 5, 'Grade 11', 'Physics', 2,
     'Great explanation on Newton laws and friction',
     'The practice questions are very aligned with the national matric exam format.',
-    'Selamawit D.', '0922334455', 'normal', 'under_review',
+    'Student Demo 2', '09xxxxxxxx', 'normal', 'under_review',
     'መልካም አስተያየትዎን ተቀብለናል፤ በቅርቡ ተጨማሪ የሞዴል ፈተናዎች ይለቀቃሉ!'
 )
 ON CONFLICT (id) DO NOTHING;
@@ -1001,32 +1008,12 @@ INSERT INTO public.student_learning_progress (
 )
 VALUES
 (
-    '0911223344_g12_mathematics', '0911223344', 'Abebe Kebede', 12, 'Mathematics', 6, 6,
+    '09xxxxxxxx_g12_mathematics', '09xxxxxxxx', 'Student Demo 1', 12, 'Mathematics', 6, 6,
     60, 94, 4, 91, 6, 4, 14, 93, 'mastered', timezone('utc'::text, now()) - interval '18 minutes'
 ),
 (
-    '0922334455_g12_physics', '0922334455', 'Bethlehem Tadesse', 12, 'Physics', 6, 5,
+    '09xxxxxxxx_g12_physics', '09xxxxxxxx', 'Student Demo 2', 12, 'Physics', 6, 5,
     50, 88, 3, 85, 5, 3, 9, 86, 'mastered', timezone('utc'::text, now()) - interval '2 hours'
-),
-(
-    '0933445566_g12_chemistry', '0933445566', 'Yohannes Mengistu', 12, 'Chemistry', 6, 4,
-    40, 81, 2, 78, 4, 2, 6, 77, 'advanced', timezone('utc'::text, now()) - interval '5 hours'
-),
-(
-    '0944556677_g11_biology', '0944556677', 'Sara Haile', 11, 'Biology', 6, 6,
-    55, 90, 3, 88, 6, 5, 12, 90, 'mastered', timezone('utc'::text, now()) - interval '45 minutes'
-),
-(
-    '0955667788_g11_english', '0955667788', 'Dawit Kassa', 11, 'English', 6, 3,
-    30, 72, 2, 68, 3, 1, 4, 67, 'advanced', timezone('utc'::text, now()) - interval '8 hours'
-),
-(
-    '0966778899_g10_mathematics', '0966778899', 'Almaz Worku', 10, 'Mathematics', 6, 4,
-    42, 76, 2, 74, 4, 2, 5, 73, 'advanced', timezone('utc'::text, now()) - interval '1 day'
-),
-(
-    '0977889900_g9_physics', '0977889900', 'Samuel Girma', 9, 'Physics', 6, 2,
-    20, 62, 1, 56, 2, 1, 2, 54, 'advanced', timezone('utc'::text, now()) - interval '2 days'
 )
 ON CONFLICT (id) DO NOTHING;
 
@@ -1243,19 +1230,19 @@ INSERT INTO public.payment_submissions (
 )
 VALUES
 (
-    'pay_1001_demo', '0911223344', 'Abebe Kebede', 12, 'Grade 12 VIP All Subjects',
+    'pay_1001_demo', '09xxxxxxxx', 'Student Demo 1', 12, 'Grade 12 VIP All Subjects',
     'telebirr', 'TELE_4982194821', 350.00, 'pending',
     timezone('utc'::text, now()) - interval '30 minutes', NULL, NULL
 ),
 (
-    'pay_1002_demo', '0922334455', 'Bethlehem Tadesse', 11, 'All Subjects Complete VIP',
+    'pay_1002_demo', '09xxxxxxxx', 'Student Demo 2', 11, 'All Subjects Complete VIP',
     'cbe', 'CBE_FT243019842', 499.00, 'approved',
     timezone('utc'::text, now()) - interval '4 hours',
     timezone('utc'::text, now()) - interval '3 hours',
     'ክፍያዎ በንግድ ባንክ ተረጋግጦ ጥቅልዎ ተከፍቷል!'
 ),
 (
-    'pay_1003_demo', '0933445566', 'Yohannes Mengistu', 10, 'Grade 10 Video Package',
+    'pay_1003_demo', '09xxxxxxxx', 'Student Demo 3', 10, 'Grade 10 Video Package',
     'telebirr', 'TXN-INVALID', 299.00, 'rejected',
     timezone('utc'::text, now()) - interval '1 day',
     timezone('utc'::text, now()) - interval '20 hours',
@@ -1277,7 +1264,7 @@ CREATE TABLE IF NOT EXISTS public.price_plans (
     title TEXT NOT NULL,
     html_content TEXT NOT NULL,
     price_plan_html TEXT,
-    telegram_url TEXT DEFAULT 'https://t.me/smart_x_help',
+    telegram_url TEXT DEFAULT '',
     bank_info TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -1317,8 +1304,8 @@ INSERT INTO public.price_plans (
 ) VALUES (
     NULL,
     'Ethio Concept Center - All Grades Premium Packages',
-    'https://t.me/smart_x_help',
-    'Telebirr: 0911223344 (Habtamu Y.) | CBE: 1000123456789 (Ethio Concept Center)',
+    '',
+    'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
 <div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
@@ -1332,7 +1319,7 @@ INSERT INTO public.price_plans (
       የትምህርት ፓኬጆች (Learning Plans)
     </h2>
     <p style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;">
-      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በቴሌግራም ወይም በቀጥታ ባንክ ይክፈቱ
+      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በመተግበሪያው ውስጥ ደረሰኝ በመላክ ይክፈቱ
     </p>
   </div>
 
@@ -1386,19 +1373,12 @@ INSERT INTO public.price_plans (
       💳 የክፍያ አማራጮች (Bank Accounts):
     </div>
     <div style="font-size: 11.5px; color: #334155; line-height: 1.65;">
-      • <b>Telebirr:</b> 0911223344 (Habtamu Y.)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000123456789 (Ethio Concept Center)
+      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
     <div style="margin-top: 6px; font-size: 10.5px; color: #64748b; line-height: 1.4;">
-      * ክፍያ ከፈጸሙ በኋላ የክፍያ ደረሰኙን (Screenshot) ወይም ስልክ ቁጥርዎን በቴሌግራም ይላኩልን፤ በደቂቃዎች ውስጥ ይከፈታል።
+      * ክፍያ ከፈጸሙ በኋላ የክፍያ ደረሰኙን (Screenshot) በመተግበሪያው Account ገጽ ላይ ይላኩ፤ በደቂቃዎች ውስጥ ይከፈታል።
     </div>
-  </div>
-
-  <!-- Telegram Contact CTA Button -->
-  <div style="text-align: center;">
-    <a href="https://t.me/smart_x_help" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,136,204,0.3);">
-      💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
-    </a>
   </div>
 
 </div>
@@ -1429,8 +1409,8 @@ INSERT INTO public.price_plans (
 ) VALUES (
     12,
     'Grade 12 Entrance & Matric Special Pack',
-    'https://t.me/smart_x_help',
-    'Telebirr: 0911223344 (Habtamu Y.) | CBE: 1000123456789 (Ethio Concept Center)',
+    '',
+    'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
 <div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
@@ -1469,15 +1449,9 @@ INSERT INTO public.price_plans (
   <div style="background-color: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
     <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች:</div>
     <div style="font-size: 11.5px; color: #334155; line-height: 1.6;">
-      • <b>Telebirr:</b> 0911223344 (Habtamu Y.)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000123456789 (Ethio Concept Center)
+      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
-  </div>
-
-  <div style="text-align: center;">
-    <a href="https://t.me/smart_x_help" style="display: block; background-color: #0088cc; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 18px; border-radius: 14px;">
-      💬 በቴሌግራም አድሚኑን አግኝ (Contact Admin)
-    </a>
   </div>
 </div>
 $HTML$,
@@ -1586,10 +1560,10 @@ VALUES
 (
     'ann_welcome_2026',
     'Grade 12 Entrance Exam Mode & Offline Ready!',
-    'Practice Natural & Social stream National Entrance exams offline and compete on the live Leaderboard. Join our Telegram community for weekly study tips and updates.',
+    'Practice Natural & Social stream National Entrance exams offline and compete on the live Leaderboard inside Ethio Concept Center.',
     'exam',
-    'https://t.me/SmartX_Discussion',
-    'Join Telegram Channel',
+    '',
+    'Explore Exams',
     NULL,
     true
 )

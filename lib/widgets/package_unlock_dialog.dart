@@ -44,7 +44,7 @@ class PackageUnlockDialog extends StatelessWidget {
     );
   }
 
-  static const String supportPhone = '0992480372';
+  static const String supportPhone = '09xxxxxxxx';
 
   @override
   Widget build(BuildContext context) {
@@ -202,7 +202,7 @@ class PackageUnlockDialog extends StatelessWidget {
               },
               icon: const Icon(Icons.phone_forwarded_rounded, size: 18),
               label: const Text(
-                'ለእርዳታ ደውል (0992480372)',
+                'ለእርዳታ ደውል ($supportPhone)',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               ),
               style: OutlinedButton.styleFrom(

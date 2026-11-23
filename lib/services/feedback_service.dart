@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class FeedbackReportItem {
   final String id;
@@ -296,7 +295,7 @@ class FeedbackService {
         title: 'Unit 1 Q5 formula typo in option B',
         description: 'Question 5 option B had arithmetic sum written as S_n = n/2(a + l) instead of (2a + (n-1)d).',
         authorName: 'Abebe Kebede',
-        authorPhone: '0911223344',
+        authorPhone: '09xxxxxxxx',
         urgency: 'high',
         status: 'resolved',
         adminNotes: 'እናመሰግናለን! የቀመሩ ግድፈት በዳታቤዝ ላይ ተስተካክሏል።',
@@ -313,7 +312,7 @@ class FeedbackService {
         title: 'Great explanation on Newton laws',
         description: 'The practice questions and video breakdown for mechanics were very helpful for entrance exam prep.',
         authorName: 'Selamawit D.',
-        authorPhone: '0922334455',
+        authorPhone: '09xxxxxxxx',
         urgency: 'normal',
         status: 'under_review',
         adminNotes: 'መልካም አስተያየትዎን ተቀብለናል፤ በቅርቡ ተጨማሪ የሞዴል ፈተናዎች ይለቀቃሉ!',
@@ -322,17 +321,7 @@ class FeedbackService {
     ];
   }
 
-  /// Opens Telegram support chat directly
-  static Future<void> openTelegramSupport({String? message}) async {
-    final text = message != null
-        ? Uri.encodeComponent(message)
-        : Uri.encodeComponent('ሰላም! ከ Ethio Concept Center መተግበሪያ ድጋፍ እፈልጋለሁ።');
-    final tgUri = Uri.parse('https://t.me/Ethio_concept_center?text=$text');
-    try {
-      if (await canLaunchUrl(tgUri)) {
-        await launchUrl(tgUri, mode: LaunchMode.externalApplication);
-      }
-    } catch (_) {}
-  }
+  /// No-op compatibility stub (support handled in-app via FeedbackReportScreen)
+  static Future<void> openTelegramSupport({String? message}) async {}
 }
 

@@ -166,9 +166,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   List<PaymentSubmissionModel> _mySubmissions = [];
   bool _isLoadingHistory = false;
 
-  static const String telebirrPhone = '0992480372';
+  static const String telebirrPhone = '09xxxxxxxx';
   static const String telebirrName = 'Ethio Concept Center';
-  static const String cbeAccount = '1000589234821';
+  static const String cbeAccount = '1000xxxxxxxxx';
   static const String cbeName = 'Ethio Concept Center';
 
   @override

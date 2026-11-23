@@ -5,12 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import '../models/video_model.dart';
 import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/video_service.dart';
+import '../widgets/youtube_embed_player.dart';
+import 'feedback_report_screen.dart';
 
 /// Standalone, dedicated video player and guide screen for "How to Start" (የመተግበሪያ አጠቃቀም)
 /// and Motivation videos. Supports portrait and landscape orientations, playback speed,
@@ -60,6 +61,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   // Video Controller State
   VideoPlayerController? _videoController;
+  String? _activeYoutubeId;
   bool _isPlayerInitialized = false;
   bool _isPlayerLoading = false;
   bool _showControls = true;
@@ -167,26 +169,68 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   Future<void> _initPlayerForVideo(VideoModel video) async {
     setState(() {
+      _activeYoutubeId = null;
       _isPlayerLoading = true;
       _isPlayerInitialized = false;
     });
 
-    String? targetStream;
     // 1. Check local offline download
-    if (video.localFilePath != null && video.localFilePath!.isNotEmpty) {
-      targetStream = video.localFilePath;
-    } else if (video.hasDirectStream && video.streamUrl.isNotEmpty) {
-      targetStream = video.streamUrl;
+    if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
+      final file = File(video.localFilePath!);
+      if (await file.exists()) {
+        VideoPlayerController? offlineController;
+        try {
+          offlineController = VideoPlayerController.file(file);
+          _videoController = offlineController;
+          await offlineController.initialize().timeout(const Duration(seconds: 12));
+          if (!mounted) {
+            await offlineController.dispose();
+            return;
+          }
+          offlineController.setLooping(_isAutoReplay);
+          offlineController.setPlaybackSpeed(_playbackSpeed);
+          await offlineController.play();
+          offlineController.addListener(_videoListener);
+          setState(() {
+            _isPlayerInitialized = true;
+            _isPlayerLoading = false;
+          });
+          _startHideControlsTimer();
+          return;
+        } catch (e) {
+          debugPrint('[HowToStartScreen] Offline file init error: $e');
+          try {
+            await offlineController?.dispose();
+          } catch (_) {}
+          if (_videoController == offlineController) {
+            _videoController = null;
+          }
+        }
+      }
     }
 
-    if (targetStream != null && targetStream.isNotEmpty) {
+    // 2. Check YouTube play_link / video_url / youtube_video_id -> In-app YoutubeEmbedPlayer
+    final String targetStream = video.streamUrl.trim();
+    final String ytId = video.youtubeId.isNotEmpty
+        ? video.youtubeId
+        : VideoModel.extractYoutubeIdFromUrl(targetStream);
+    if (ytId.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _activeYoutubeId = ytId;
+          _isPlayerLoading = false;
+          _isPlayerInitialized = false;
+        });
+      }
+      return;
+    }
+
+    // 3. Direct streaming video file URL
+    if (targetStream.isNotEmpty &&
+        (targetStream.startsWith('http://') || targetStream.startsWith('https://'))) {
       VideoPlayerController? pendingController;
       try {
-        if (targetStream.startsWith('http://') || targetStream.startsWith('https://')) {
-          pendingController = VideoPlayerController.networkUrl(Uri.parse(targetStream));
-        } else {
-          pendingController = VideoPlayerController.file(File(targetStream));
-        }
+        pendingController = VideoPlayerController.networkUrl(Uri.parse(targetStream));
         _videoController = pendingController;
 
         await pendingController.initialize().timeout(const Duration(seconds: 12));
@@ -240,46 +284,23 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     setState(() {});
   }
 
-  Future<void> _contactAdminTelegram() async {
-    String url = 'https://t.me/ECC_PaymentBot';
-    try {
-      final info = await VideoService.fetchPricePlanInfo();
-      if ((info['telegram_url'] as String).isNotEmpty) {
-        url = info['telegram_url'] as String;
-      }
-    } catch (_) {}
-    final uri = Uri.parse(url);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(uri);
-      }
-    } catch (_) {
-      try {
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      } catch (_) {
-        if (mounted) {
-          Clipboard.setData(ClipboardData(text: url));
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                widget.languageCode == 'am'
-                    ? 'የቴሌግራም አድራሻ ተቀድቷል: $url'
-                    : 'Telegram link copied: $url',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
-    }
+  void _openSupportFeedback() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FeedbackReportScreen(
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          initialTabIndex: 1,
+        ),
+      ),
+    );
   }
 
   void _disposePlayer() {
     _videoController?.removeListener(_videoListener);
     _videoController?.dispose();
     _videoController = null;
+    _activeYoutubeId = null;
   }
 
   void _startHideControlsTimer() {
@@ -542,7 +563,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
               ),
             ),
 
-            // Prominent "Contact Admin" Telegram Button (ONLY under How to Start video as requested)
+            // Support & Feedback Button under How to Start video
             if (isHowToStartVideo)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -550,14 +571,14 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0088CC), Color(0xFF229ED9)],
+                      colors: [Color(0xFF0284C7), Color(0xFF2563EB)],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                     ),
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0088CC).withValues(alpha: 0.32),
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.28),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -566,20 +587,20 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: _contactAdminTelegram,
+                      onTap: _openSupportFeedback,
                       borderRadius: BorderRadius.circular(14),
                       child: Center(
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const Icon(
-                              Icons.send_rounded,
+                              Icons.support_agent_rounded,
                               color: Colors.white,
                               size: 19,
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              isAm ? 'አድሚኑን በቴሌግራም አግኙ (Contact Admin)' : 'Contact Admin via Telegram',
+                              isAm ? 'ጥያቄ / እርዳታ ጠይቅ (Support)' : 'Contact Support Team',
                               style: GoogleFonts.plusJakartaSans(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -589,9 +610,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                             ),
                             const SizedBox(width: 6),
                             const Icon(
-                              Icons.open_in_new_rounded,
+                              Icons.arrow_forward_rounded,
                               color: Colors.white70,
-                              size: 15,
+                              size: 16,
                             ),
                           ],
                         ),
@@ -869,6 +890,15 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   /// Builds the Video Player Area with Full YouTube/Chewie style controls
   Widget _buildVideoPlayerArea(Color accentColor, bool isDark, bool isAm, bool isFullscreen) {
+    if (_activeYoutubeId != null && _activeYoutubeId!.isNotEmpty) {
+      return YoutubeEmbedPlayer(
+        videoId: _activeYoutubeId!,
+        title: _currentVideo.title,
+        autoPlay: true,
+        languageCode: widget.languageCode,
+      );
+    }
+
     if (_isPlayerLoading) {
       return Center(
         child: Column(
