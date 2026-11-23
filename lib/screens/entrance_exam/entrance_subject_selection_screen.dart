@@ -93,12 +93,15 @@ class _EntranceSubjectSelectionScreenState
   }
 
   Future<void> _deleteOfflineSubject(EntranceSubjectMeta meta) async {
-    await EntranceExamDb.deleteOfflineSubject(meta.name);
+    await EntranceExamDb.deleteOfflineSubject(
+      meta.name,
+      stream: widget.stream.key,
+    );
     await _loadStatuses();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${meta.name} offline cache cleared.'),
+        content: Text('${meta.name} (${widget.stream.key}) offline cache cleared.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -297,7 +300,17 @@ class _EntranceSubjectSelectionScreenState
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: border, width: 1.2),
+                        border: Border.all(
+                          color: meta.accentColor.withValues(alpha: isDark ? 0.45 : 0.28),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: meta.accentColor.withValues(alpha: isDark ? 0.18 : 0.07),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,24 +321,63 @@ class _EntranceSubjectSelectionScreenState
                                 width: 46,
                                 height: 46,
                                 decoration: BoxDecoration(
-                                  color: meta.accentColor.withValues(alpha: 0.14),
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      meta.accentColor,
+                                      meta.accentColor.withValues(alpha: 0.78),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: meta.accentColor.withValues(alpha: 0.30),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                 ),
-                                child: Icon(meta.icon,
-                                    color: meta.accentColor, size: 24),
+                                child: Icon(meta.icon, color: Colors.white, size: 23),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      meta.name,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: textColor,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            meta.name,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w900,
+                                              color: textColor,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: widget.stream.accentColor
+                                                .withValues(alpha: isDark ? 0.24 : 0.12),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            widget.stream.key.toUpperCase(),
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w900,
+                                              color: widget.stream.accentColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
@@ -374,22 +426,28 @@ class _EntranceSubjectSelectionScreenState
                             children: [
                               Expanded(
                                 child: SizedBox(
-                                  height: 46,
-                                  child: ElevatedButton.icon(
+                                  height: 44,
+                                  child: OutlinedButton.icon(
                                     onPressed: () => _startExam(meta),
-                                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                                    icon: Icon(Icons.play_arrow_rounded,
+                                        size: 19, color: meta.accentColor),
                                     label: Text(
                                       isAm ? 'ፈተና ጀምር' : 'Start Exam',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 13.5,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                        color: meta.accentColor,
                                       ),
                                     ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: meta.accentColor,
-                                      foregroundColor: Colors.white,
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor:
+                                          isDark ? const Color(0xFF0F172A) : Colors.white,
+                                      side: BorderSide(
+                                        color: meta.accentColor,
+                                        width: 1.6,
+                                      ),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
                                       elevation: 0,
                                     ),
@@ -398,7 +456,7 @@ class _EntranceSubjectSelectionScreenState
                               ),
                               const SizedBox(width: 10),
                               SizedBox(
-                                height: 46,
+                                height: 44,
                                 child: OutlinedButton.icon(
                                   onPressed: isDownloading
                                       ? null
@@ -416,7 +474,7 @@ class _EntranceSubjectSelectionScreenState
                                           status.isDownloaded
                                               ? Icons.offline_pin_rounded
                                               : Icons.download_rounded,
-                                          size: 19,
+                                          size: 18,
                                           color: status.isDownloaded
                                               ? const Color(0xFF10B981)
                                               : textColor,
@@ -426,7 +484,7 @@ class _EntranceSubjectSelectionScreenState
                                         ? 'Saving...'
                                         : (status.isDownloaded ? 'Offline' : 'Download'),
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 12.5,
                                       color: status.isDownloaded
                                           ? const Color(0xFF10B981)
@@ -438,12 +496,13 @@ class _EntranceSubjectSelectionScreenState
                                       color: status.isDownloaded
                                           ? const Color(0xFF10B981)
                                           : border,
+                                      width: 1.4,
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(20),
                                     ),
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 12),
+                                        horizontal: 14),
                                   ),
                                 ),
                               ),

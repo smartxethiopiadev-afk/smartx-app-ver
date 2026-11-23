@@ -164,49 +164,56 @@ class _StudentProgressScreenState extends State<StudentProgressScreen>
           children: [
             // 1. Grade Filter Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               color: cardBg,
               child: Row(
                 children: [
                   Text(
-                    isAm ? 'ክፍል ምረጥ:' : 'Grade:',
+                    isAm ? 'ክፍል:' : 'Grade:',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: subColor,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [9, 10, 11, 12].map((g) {
-                          final bool isSel = _selectedGrade == g;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                    child: Row(
+                      children: [9, 10, 11, 12].map((g) {
+                        final bool isSel = _selectedGrade == g;
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: g == 12 ? 0 : 6),
                             child: InkWell(
                               onTap: () => _switchGrade(g),
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(14),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
                                 decoration: BoxDecoration(
-                                  color: isSel ? const Color(0xFF2563EB) : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155)),
-                                  borderRadius: BorderRadius.circular(16),
+                                  color: isSel
+                                      ? const Color(0xFF2563EB)
+                                      : (isLight
+                                          ? const Color(0xFFF1F5F9)
+                                          : const Color(0xFF334155)),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: Text(
-                                  isAm ? '$gኛ ክፍል' : 'Grade $g',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                                    color: isSel ? Colors.white : textColor,
+                                alignment: Alignment.center,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    isAm ? '$gኛ ክፍል' : 'Grade $g',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                      color: isSel ? Colors.white : textColor,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
                 ],

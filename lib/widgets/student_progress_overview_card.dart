@@ -178,9 +178,9 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
                         children: [
                           Flexible(
                             child: Text(
-                              isAm ? 'የተማሪ ውጤትና ሪፖርት' : 'Student Progress & Report',
+                              isAm ? 'የተማሪ ውጤት' : 'Student Progress',
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w900,
                                 color: textColor,
                               ),
@@ -202,7 +202,7 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
                                 Icon(Icons.cloud_done_rounded, color: Color(0xFF10B981), size: 11),
                                 SizedBox(width: 3),
                                 Text(
-                                  'DB Live',
+                                  'Live',
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w900,
@@ -218,7 +218,7 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
                       Text(
                         isAm
                             ? 'የፈተና፣ የጥያቄ፣ የቪዲዮና ማጠቃለያዎች ብቃት'
-                            : 'Exams, Quizzes, Videos & Notes Analytics',
+                            : 'Exams, Quizzes, Videos & Notes',
                         style: TextStyle(fontSize: 11.5, color: subColor, fontWeight: FontWeight.w500),
                       ),
                     ],
@@ -236,6 +236,45 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
                   tooltip: isAm ? 'ከዳታቤዝ አድስ' : 'Sync with Database',
                 ),
               ],
+            ),
+          ),
+
+          // 1.5. Full Progress Report Button at the TOP
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentProgressScreen(
+                        initialGrade: _activeGrade,
+                        isDarkMode: widget.isDarkMode,
+                        languageCode: widget.languageCode,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.analytics_rounded, size: 18, color: Colors.white),
+                label: Text(
+                  isAm ? 'ሙሉ የትምህርት ሪፖርት (Full Progress Report)' : 'Full Progress Report',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 0,
+                ),
+              ),
             ),
           ),
 
@@ -496,43 +535,6 @@ class _StudentProgressOverviewCardState extends State<StudentProgressOverviewCar
                         }),
                       ],
 
-                      const SizedBox(height: 16),
-
-                      // 4. Single Action Button: Full Progress Report
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => StudentProgressScreen(
-                                  initialGrade: _activeGrade,
-                                  isDarkMode: widget.isDarkMode,
-                                  languageCode: widget.languageCode,
-                                ),
-                              ),
-                            );
-                          },
-                          icon: const Icon(Icons.analytics_rounded, size: 17, color: Colors.white),
-                          label: Text(
-                            isAm ? 'ሙሉ የትምህርት ሪፖርት' : 'Full Progress Report',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
-                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            elevation: 0,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
           ),

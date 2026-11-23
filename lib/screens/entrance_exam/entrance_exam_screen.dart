@@ -70,6 +70,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
     final access = await EntranceExamService.hasGrade12Access();
     final loaded = await EntranceExamService.loadSubjectExamQuestions(
       subjectMeta: widget.subjectMeta,
+      stream: widget.stream,
     );
 
     if (!mounted) return;
