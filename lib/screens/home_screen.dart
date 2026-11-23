@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'subject_selection_screen.dart';
 import 'splash_screen.dart';
 import 'unit_selection_screen.dart';
-import 'video_subject_selection_screen.dart';
+import 'grade_video_lessons_screen.dart';
 import 'unit_video_playlist_screen.dart';
 import '../widgets/account_payment_status_card.dart';
 import 'video_lesson_screen.dart';
@@ -46,7 +46,7 @@ import '../services/contact_service.dart';
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
-import '../widgets/academic_downloads_analytics_widget.dart';
+import '../widgets/animated_login_banner.dart';
 import '../widgets/student_progress_overview_card.dart';
 import 'entrance_exam/entrance_stream_selection_screen.dart';
 
@@ -790,8 +790,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     icon: Icons.table_chart_rounded,
                     iconBg: const Color(0xFFFEF3C7),
                     iconColor: const Color(0xFFD97706),
-                    title: widget.languageCode == 'am' ? 'የትምህርት እድገት እና ሰንጠረዥ' : 'Progress & Mastery Table',
-                    subtitle: widget.languageCode == 'am' ? 'የማስታወሻ፣ ልምምድና ፈተና ውጤት' : 'Notes, Practice & Exams Matrix',
+                    title: widget.languageCode == 'am' ? 'የትምህርት እድገት እና ሂደት' : 'Progress & Study Process',
+                    subtitle: widget.languageCode == 'am' ? 'የማስታወሻ፣ ልምምድና ቪዲዮ እድገት' : 'Notes, Practice & Video Progress',
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
@@ -3109,7 +3109,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => VideoSubjectSelectionScreen(
+                builder: (_) => GradeVideoLessonsScreen(
                   grade: gradeNum,
                   isDarkMode: !isLight,
                   languageCode: widget.languageCode,
@@ -5911,6 +5911,124 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             ],
           ),
           const SizedBox(height: 16.0),
+
+          // 4. Sleek Animated Login Banner (placed below Grades)
+          AnimatedLoginBanner(
+            isDarkMode: !isLight,
+            languageCode: widget.languageCode,
+            isLoggedIn: _isLoggedIn,
+            hasUnlockedPackages: SubscriptionService.getUnlockedPackagesSync().isNotEmpty,
+            userName: _userName,
+            onPressed: () async {
+              final res = await AccountUpgradeDialog.show(
+                context,
+                isDarkMode: widget.isDarkMode,
+                languageCode: widget.languageCode,
+                onSuccess: () async {
+                  await _loadProfileData();
+                  if (mounted) setState(() {});
+                },
+              );
+              if (res == true && mounted) {
+                await _loadProfileData();
+                setState(() {});
+              }
+            },
+          ),
+
+          const SizedBox(height: 12.0),
+
+          // 5. Compact New Student Registration Card on Home tab
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14.0),
+            decoration: BoxDecoration(
+              color: isLight ? Colors.white : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(18.0),
+              border: Border.all(
+                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.18),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.22),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF10B981), size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.languageCode == 'am' ? 'አዲስ ተማሪ ምዝገባ' : 'New Student Registration',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.languageCode == 'am'
+                            ? 'አዲስ የተማሪ መለያ በቀላሉ ይፍጠሩ'
+                            : 'Create your student account in seconds',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: subColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () async {
+                    final res = await RegisterStudentDialog.show(
+                      context,
+                      isDarkMode: widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                      initialGrade: _selectedGradeForLibraryTab,
+                      onSuccess: () async {
+                        await _loadProfileData();
+                        if (mounted) setState(() {});
+                      },
+                    );
+                    if (res == true && mounted) {
+                      await _loadProfileData();
+                      setState(() {});
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                  ),
+                  child: Text(
+                    widget.languageCode == 'am' ? 'ይመዝገቡ' : 'Register',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24.0),
         ],
       ),
     ),
@@ -7249,117 +7367,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               currentGrade: _selectedGradeForLibraryTab,
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
             // ----------------------------------------------------
-            // Action Buttons: Register & Upgrade (Completely Separated Popups)
+            // Dedicated "Upgrade & Login" Hero Card (Popup)
             // ----------------------------------------------------
-            // 1. Dedicated "Register New Student" Card / Button (Popup)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(20.0),
-                border: Border.all(
-                  color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isLight ? 0.04 : 0.2),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: isLight ? 0.12 : 0.22),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF10B981), size: 24),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isAmharic ? 'አዲስ ተማሪ ምዝገባ' : 'Student Registration',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                                color: textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              isAmharic
-                                  ? 'በይለፍ ቃል (Password) የተጠበቀ አዲስ የተማሪ መለያ ይፍጠሩ'
-                                  : 'Create a new account protected with password',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: subColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final res = await RegisterStudentDialog.show(
-                          context,
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
-                          initialGrade: _selectedGradeForLibraryTab,
-                          onSuccess: () async {
-                            await _loadProfileData();
-                            setState(() {});
-                          },
-                        );
-                        if (res == true) {
-                          await _loadProfileData();
-                          setState(() {});
-                        }
-                      },
-                      icon: const Icon(Icons.app_registration_rounded, size: 19, color: Color(0xFF10B981)),
-                      label: Text(
-                        isAmharic ? 'አዲስ ተማሪ ይመዝገቡ (Register)' : 'Register New Student',
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF10B981),
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF10B981), width: 1.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // 2. Dedicated "Upgrade & Login" Hero Card (Popup)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18.0),
@@ -7547,17 +7559,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ),
             ],
 
-            const SizedBox(height: 24),
-
-            // Download & Practice Mode Analysis Dashboard (PDF Short Notes, Practice Questions, Exam Sets & Learning Matrix Hub)
-            AcademicDownloadsAnalyticsWidget(
-              key: ValueKey('${unlockedPkgs.length}_${_userName}_$_selectedGradeForLibraryTab'),
-              isDarkMode: widget.isDarkMode,
-              languageCode: widget.languageCode,
-              currentGrade: _selectedGradeForLibraryTab,
-            ),
-
-            const SizedBox(height: 36),
+            const SizedBox(height: 28),
           ],
         ),
       ),

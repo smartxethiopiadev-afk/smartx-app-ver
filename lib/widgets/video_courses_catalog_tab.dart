@@ -297,23 +297,23 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     const SizedBox(height: 8),
 
                     // =========================================================
-                    // 1. MODERN GRADE SWITCHER (Grades 9 - 12)
+                    // 1. APP TUTORIALS & STARTER GUIDES FIRST (from `app_tutorials`)
+                    // =========================================================
+                    _buildTutorialsAndGuidesSection(textColor, subColor, isAmharic),
+
+                    const SizedBox(height: 18),
+
+                    // =========================================================
+                    // 2. MODERN GRADE SWITCHER (Grades 9 - 12)
                     // =========================================================
                     _buildGradeSwitcher(textColor, subColor, isAmharic),
 
                     const SizedBox(height: 14),
 
                     // =========================================================
-                    // 2. SELECTED GRADE CURRICULUM SUBJECTS (Horizontal / Cards)
+                    // 3. SELECTED GRADE CURRICULUM SUBJECTS (Horizontal / Cards)
                     // =========================================================
                     _buildSelectedGradeSubjects(textColor, subColor, isAmharic),
-
-                    const SizedBox(height: 20),
-
-                    // =========================================================
-                    // 3. TUTORIALS & STARTER GUIDES (from `app_tutorials`)
-                    // =========================================================
-                    _buildTutorialsAndGuidesSection(textColor, subColor, isAmharic),
 
                     const SizedBox(height: 48),
                   ],
