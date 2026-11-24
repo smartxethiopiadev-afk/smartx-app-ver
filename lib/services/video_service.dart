@@ -292,9 +292,10 @@ class VideoService {
             final rawSubj = map['subject']?.toString() ?? '';
             if (rawSubj.isEmpty) continue;
             final normSubj = _normalizeSubject(rawSubj);
-            String coverUrl = map['cover_image_url']?.toString() ??
-                map['thumbnail_url']?.toString() ??
-                '';
+            String coverUrl =
+                VideoModel.resolveThumbnailUrl(map['thumbnail_url']) ??
+                    VideoModel.resolveThumbnailUrl(map['cover_image_url']) ??
+                    '';
             if (coverUrl.trim().isEmpty || coverUrl.trim() == 'null') {
               final yid = (map['youtube_video_id']?.toString().trim().isNotEmpty ?? false)
                   ? map['youtube_video_id'].toString().trim()

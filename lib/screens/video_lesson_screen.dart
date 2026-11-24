@@ -554,6 +554,21 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       return;
     }
 
+    if (video.isYoutubeVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.languageCode == 'am'
+                ? 'ይህ video download እንዳይሆን ተደርጓል'
+                : 'This video is disabled from downloading',
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
       setState(() => _downloadingIds.add(video.id));
 
@@ -601,9 +616,25 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _downloadingIds.remove(video.id));
+        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ytBlocked
+                  ? (widget.languageCode == 'am'
+                      ? 'ይህ video download እንዳይሆን ተደርጓል'
+                      : 'This video is disabled from downloading')
+                  : (widget.languageCode == 'am'
+                      ? 'ቪዲዮውን ማውረድ አልተቻለም'
+                      : 'Could not download video'),
+            ),
+            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }

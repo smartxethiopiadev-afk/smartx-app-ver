@@ -191,6 +191,21 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       return;
     }
 
+    if (video.isYoutubeVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ይህ video download እንዳይሆን ተደርጓል'
+                : 'This video is disabled from downloading',
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     // Start download with real progress
     setState(() {
       _downloadProgress[video.id] = 0.05;
@@ -266,10 +281,17 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         setState(() {
           _downloadProgress.remove(video.id);
         });
+        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isAm ? 'ቪዲዮውን ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
-            backgroundColor: const Color(0xFFEF4444),
+            content: Text(
+              ytBlocked
+                  ? (isAm
+                      ? 'ይህ video download እንዳይሆን ተደርጓል'
+                      : 'This video is disabled from downloading')
+                  : (isAm ? 'ቪዲዮውን ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
+            ),
+            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );

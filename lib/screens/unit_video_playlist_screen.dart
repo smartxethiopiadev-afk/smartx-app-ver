@@ -317,6 +317,21 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
       return;
     }
 
+    if (video.isYoutubeVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.languageCode == 'am'
+                ? 'ይህ video download እንዳይሆን ተደርጓል'
+                : 'This video is disabled from downloading',
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
       setState(() => _downloadingIds.add(video.id));
       await DownloadService.downloadVideo(video: video);
@@ -337,17 +352,22 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _downloadingIds.remove(video.id));
+        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              widget.languageCode == 'am'
-                  ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
-                  : 'Could not download video. Please check connection.',
+              ytBlocked
+                  ? (widget.languageCode == 'am'
+                      ? 'ይህ video download እንዳይሆን ተደርጓል'
+                      : 'This video is disabled from downloading')
+                  : (widget.languageCode == 'am'
+                      ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
+                      : 'Could not download video. Please check connection.'),
             ),
-            backgroundColor: const Color(0xFFEF4444),
+            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );

@@ -486,13 +486,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Section Header Card with Grade Badge
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -551,9 +551,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             ),
           ),
 
-          // Horizontal List of Subject Cards for this grade
+          // Horizontal List of Subject Cards for this grade (~5% shorter)
           SizedBox(
-            height: 196,
+            height: 184,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -635,9 +635,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           ),
         ),
 
-        // Horizontal List of Tutorial Cards
+        // Horizontal List of Tutorial Cards (~5% shorter)
         SizedBox(
-          height: 196,
+          height: 184,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -683,7 +683,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         (video.thumbnailUrl.startsWith('http://') || video.thumbnailUrl.startsWith('https://'));
     final bool hasDirectFileDownload = hasValidCover &&
         video.streamUrl.isNotEmpty &&
-        video.youtubeId.isEmpty;
+        !video.isYoutubeVideo;
 
     return Container(
       width: 182,
@@ -722,7 +722,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 7.8,
+              aspectRatio: 16 / 7.4,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -756,16 +756,16 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           // 2. Title (Snug to thumbnail, clean bold font)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 2),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
             child: Text(
               courseTitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
+                fontSize: 12.2,
                 fontWeight: FontWeight.w800,
                 color: textColor,
-                height: 1.25,
+                height: 1.2,
               ),
             ),
           ),
@@ -774,7 +774,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           // 3. Action Row: "offline download" button when cover is present, or Watch button
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
             child: Row(
               children: [
                 // Download button if thumbnail is present and direct downloadable stream available
@@ -784,6 +784,20 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                       onTap: isDownloading
                           ? null
                           : () async {
+                              if (video.isYoutubeVideo) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isAmharic
+                                          ? 'ይህ video download እንዳይሆን ተደርጓል'
+                                          : 'This video is disabled from downloading',
+                                    ),
+                                    backgroundColor: const Color(0xFFF59E0B),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                                return;
+                              }
                               setState(() => _downloadingIds.add(video.id));
                               try {
                                 await DownloadService.downloadVideo(video: video);
@@ -804,9 +818,22 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                                     ),
                                   );
                                 }
-                              } catch (_) {
+                              } catch (e) {
                                 if (mounted) {
                                   setState(() => _downloadingIds.remove(video.id));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        e.toString().contains('download እንዳይሆን')
+                                            ? 'ይህ video download እንዳይሆን ተደርጓል'
+                                            : (isAmharic
+                                                ? 'ማውረድ አልተሳካም'
+                                                : 'Download failed'),
+                                      ),
+                                      backgroundColor: const Color(0xFFF59E0B),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                                 }
                               }
                             },
@@ -1041,6 +1068,16 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
   void initState() {
     super.initState();
     _resolveAndCacheThumbnail();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AutoCachingThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.video.thumbnailUrl != widget.video.thumbnailUrl ||
+        oldWidget.video.localThumbnailPath != widget.video.localThumbnailPath) {
+      _localThumbnailPath = null;
+      _resolveAndCacheThumbnail();
+    }
   }
 
   void _resolveAndCacheThumbnail() async {

@@ -60,6 +60,30 @@ class VideoModel {
     return s;
   }
 
+  /// Resolves a database thumbnail/cover value to a loadable URL.
+  /// Supports full HTTP(S) links (such as Supabase Storage public URLs),
+  /// local file paths, or relative storage object paths inside `thumbnails`.
+  static String? resolveThumbnailUrl(dynamic raw) {
+    final s = _cleanNullableUrl(raw);
+    if (s == null) return null;
+    final lower = s.toLowerCase();
+    if (lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        s.startsWith('/')) {
+      return s;
+    }
+    try {
+      final String cleanPath = s.startsWith('thumbnails/')
+          ? s.substring('thumbnails/'.length)
+          : s;
+      return Supabase.instance.client.storage
+          .from('thumbnails')
+          .getPublicUrl(cleanPath);
+    } catch (_) {
+      return s;
+    }
+  }
+
   /// Extracts an 11-character YouTube Video ID from watch, youtu.be, embed, shorts, or live URLs.
   static String extractYoutubeIdFromUrl(String? rawUrl) {
     if (rawUrl == null || rawUrl.trim().isEmpty) return '';
@@ -85,11 +109,15 @@ class VideoModel {
     String? vUrl = _cleanNullableUrl(json['video_url']) ??
         _cleanNullableUrl(json['direct_video_url']) ??
         _cleanNullableUrl(json['hls_url']);
-    final String? cUrl = _cleanNullableUrl(json['cover_image_url']) ??
-        _cleanNullableUrl(json['subject_cover_url']) ??
-        _cleanNullableUrl(json['banner_url']);
-    final String? tUrl = _cleanNullableUrl(json['thumbnail_url']) ??
-        _cleanNullableUrl(json['custom_thumbnail_url']) ??
+    final String? cUrl = resolveThumbnailUrl(json['cover_image_url']) ??
+        resolveThumbnailUrl(json['cover_url']) ??
+        resolveThumbnailUrl(json['subject_cover_url']) ??
+        resolveThumbnailUrl(json['banner_url']);
+    final String? tUrl = resolveThumbnailUrl(json['thumbnail_url']) ??
+        resolveThumbnailUrl(json['thumbnail']) ??
+        resolveThumbnailUrl(json['thumbnail_link']) ??
+        resolveThumbnailUrl(json['image_url']) ??
+        resolveThumbnailUrl(json['custom_thumbnail_url']) ??
         cUrl;
 
     // If videoUrl is empty but storage_path exists in Supabase Storage
@@ -367,17 +395,17 @@ class VideoModel {
     return '';
   }
 
-  /// Returns the 16:9 Subject Cover Banner URL from database (`cover_image_url`/`thumbnail_url`),
+  /// Returns the 16:9 Cover / Thumbnail URL from database (`thumbnail_url` / `cover_image_url`),
   /// auto-derived YouTube thumbnail, or default subject 16:9 banner.
   String get effectiveCoverUrl {
     if (localThumbnailPath != null && localThumbnailPath!.trim().isNotEmpty) {
       return localThumbnailPath!.trim();
     }
-    if (coverImageUrl != null && coverImageUrl!.trim().isNotEmpty) {
-      return coverImageUrl!.trim();
-    }
     if (customThumbnailUrl != null && customThumbnailUrl!.trim().isNotEmpty) {
       return customThumbnailUrl!.trim();
+    }
+    if (coverImageUrl != null && coverImageUrl!.trim().isNotEmpty) {
+      return coverImageUrl!.trim();
     }
     final yid = youtubeId;
     if (yid.isNotEmpty) {
@@ -420,6 +448,17 @@ class VideoModel {
     final fromVideoUrl = extractYoutubeIdFromUrl(videoUrl);
     if (fromVideoUrl.isNotEmpty) return fromVideoUrl;
     return '';
+  }
+
+  /// True when the video source is a YouTube link/ID (disallowed from offline download)
+  bool get isYoutubeVideo {
+    if (youtubeId.isNotEmpty) return true;
+    final p = (playLink ?? '').toLowerCase();
+    final v = (videoUrl ?? '').toLowerCase();
+    return p.contains('youtube.com') ||
+        p.contains('youtu.be') ||
+        v.contains('youtube.com') ||
+        v.contains('youtu.be');
   }
 
   /// Returns true if the given string is a valid 11-character YouTube ID

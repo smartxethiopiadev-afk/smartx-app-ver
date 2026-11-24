@@ -1459,61 +1459,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Academic Library Header
-            Padding(
-              padding: const EdgeInsets.only(top: 4.0, bottom: 12.0),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isAmharic ? 'የትምህርት ላይብረሪ' : 'Academic Library',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
-                            color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          isAmharic
-                              ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች እና ፈተናዎች'
-                              : 'Curriculum short notes & practice quizzes',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: subColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 4.0),
 
             // Grade Selector
             _buildUnifiedSegmentedGradeSelectorForLibrary(isLight),
@@ -2766,6 +2712,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   void _downloadTutorialVideo(VideoModel video) async {
     final bool isAm = widget.languageCode == 'am';
+    if (video.isYoutubeVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ይህ video download እንዳይሆን ተደርጓል'
+                : 'This video is disabled from downloading',
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -2832,10 +2792,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       }
     } catch (e) {
       if (mounted) {
+        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isAm ? 'ማውረድ አልተሳካም' : 'Download failed'),
-            backgroundColor: const Color(0xFFEF4444),
+            content: Text(
+              ytBlocked
+                  ? (isAm
+                      ? 'ይህ video download እንዳይሆን ተደርጓል'
+                      : 'This video is disabled from downloading')
+                  : (isAm ? 'ማውረድ አልተሳካም' : 'Download failed'),
+            ),
+            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -4910,6 +4877,22 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
       return;
     }
 
+    final VideoModel targetVideo = _localVideo ?? widget.video;
+    if (targetVideo.isYoutubeVideo) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isAmharic
+                ? 'ይህ video download እንዳይሆን ተደርጓል'
+                : 'This video is disabled from downloading',
+          ),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (_isVideoDownloading) return;
 
     if (_isVideoDownloaded) {
@@ -4952,12 +4935,17 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
     } catch (e) {
       if (mounted) {
         setState(() => _isVideoDownloading = false);
+        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              widget.isAmharic ? 'ማውረድ አልተሳካም: $e' : 'Download failed: $e',
+              ytBlocked
+                  ? (widget.isAmharic
+                      ? 'ይህ video download እንዳይሆን ተደርጓል'
+                      : 'This video is disabled from downloading')
+                  : (widget.isAmharic ? 'ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
             ),
-            backgroundColor: const Color(0xFFEF4444),
+            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );

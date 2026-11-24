@@ -222,6 +222,9 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 onTap: () {
                   setState(() {
                     _selectedGrade = gradeNum;
+                    if (gradeNum != 12) {
+                      _selectedStream = 'all';
+                    }
                   });
                 },
                 child: AnimatedContainer(
@@ -645,8 +648,8 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 _buildModeSelector(isLight, isAmharic, subColor),
                 const SizedBox(height: 14.0),
 
-                // Stream Selector (Natural Science vs Social Science) for Grades 11 and 12
-                if (_selectedGrade == 11 || _selectedGrade == 12) ...[
+                // Stream Selector (Natural Science vs Social Science) for Grade 12 only
+                if (_selectedGrade == 12) ...[
                   _buildStreamSelector(isLight, isAmharic, subColor),
                 ],
                 const SizedBox(height: 6.0),

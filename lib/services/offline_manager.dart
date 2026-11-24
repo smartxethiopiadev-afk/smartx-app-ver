@@ -1380,8 +1380,12 @@ class OfflineManager {
     String localThumbPath = video.localThumbnailPath ?? '';
     int fileSize = 0;
 
-    // 0. VERIFY VIDEO EXISTS IN DATABASE & HAS VALID URL:
-    // "የ video part ጋር offline download ማረጊያው icon or button ሲነካ video data base ከሌለ download እንዳድል እዛው ይቅር error ያሳይ"
+    // 0. BLOCK YOUTUBE LINKS FROM DOWNLOADING:
+    if (video.isYoutubeVideo) {
+      throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
+    }
+
+    // VERIFY VIDEO EXISTS IN DATABASE & HAS VALID NON-YOUTUBE URL:
     String streamUrl = video.streamUrl.isNotEmpty
         ? video.streamUrl
         : (video.videoUrl ?? '');
@@ -1394,7 +1398,7 @@ class OfflineManager {
         try {
           dbRow = await supabase
               .from('videos')
-              .select('id, video_url, storage_path')
+              .select('id, video_url, play_link, youtube_video_id, storage_path')
               .eq('id', video.id)
               .maybeSingle();
         } catch (_) {}
@@ -1403,7 +1407,7 @@ class OfflineManager {
           try {
             dbRow = await supabase
                 .from('app_tutorials')
-                .select('id, video_url, storage_path')
+                .select('id, video_url, play_link, youtube_video_id, storage_path')
                 .eq('id', video.id)
                 .maybeSingle();
           } catch (_) {}
@@ -1414,23 +1418,41 @@ class OfflineManager {
         }
 
         if (dbRow != null) {
+          final String? dbPlayLink = (dbRow['play_link'] as String?)?.trim();
           final String? dbUrl = (dbRow['video_url'] as String?)?.trim();
+          final String? dbYtId = (dbRow['youtube_video_id'] as String?)?.trim();
           final String? dbStorage = (dbRow['storage_path'] as String?)?.trim();
 
-          if ((dbUrl == null || dbUrl.isEmpty) &&
+          final bool dbIsYoutube = (dbYtId != null && dbYtId.isNotEmpty) ||
+              VideoModel.extractYoutubeIdFromUrl(dbPlayLink).isNotEmpty ||
+              VideoModel.extractYoutubeIdFromUrl(dbUrl).isNotEmpty ||
+              ((dbPlayLink ?? '').toLowerCase().contains('youtube.com') ||
+                  (dbPlayLink ?? '').toLowerCase().contains('youtu.be')) ||
+              ((dbUrl ?? '').toLowerCase().contains('youtube.com') ||
+                  (dbUrl ?? '').toLowerCase().contains('youtu.be'));
+          if (dbIsYoutube) {
+            throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
+          }
+
+          if ((dbPlayLink == null || dbPlayLink.isEmpty) &&
+              (dbUrl == null || dbUrl.isEmpty) &&
               (dbStorage == null || dbStorage.isEmpty) &&
               streamUrl.isEmpty) {
             throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video URL is empty in database)');
           }
 
-          if (dbUrl != null && dbUrl.isNotEmpty) {
-            final tempModel = video.copyWith(videoUrl: dbUrl);
-            streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : dbUrl;
+          final String? effectiveDbLink = (dbPlayLink != null && dbPlayLink.isNotEmpty)
+              ? dbPlayLink
+              : dbUrl;
+          if (effectiveDbLink != null && effectiveDbLink.isNotEmpty) {
+            final tempModel = video.copyWith(playLink: effectiveDbLink, videoUrl: dbUrl);
+            streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : effectiveDbLink;
           }
         }
       } catch (e) {
         if (e.toString().contains('Video not found') ||
             e.toString().contains('ቪዲዮ') ||
+            e.toString().contains('download እንዳይሆን') ||
             e.toString().contains('empty in database')) {
           rethrow;
         }
@@ -1511,15 +1533,7 @@ class OfflineManager {
           throw Exception('ቪዲዮውን ማውረድ አልተሳካም። እባክዎ ኢንተርኔት ያረጋግጡ። ($e)');
         }
       } else {
-        // Progress steps for stream metadata / YouTube hybrid lessons
-        if (onProgress != null) {
-          onProgress(0.35, 750000, 2200000);
-          await Future.delayed(const Duration(milliseconds: 220));
-          onProgress(0.75, 1650000, 2200000);
-          await Future.delayed(const Duration(milliseconds: 220));
-          onProgress(1.0, 2200000, 2200000);
-        }
-        fileSize = 1024 * 1024 * 3;
+        throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
       }
     } else {
       // Web environment progress
@@ -1649,7 +1663,7 @@ class OfflineManager {
       final hasConn = await isNetworkAvailable();
       if (hasConn) {
         final resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
-        if (resp.statusCode == 200) {
+        if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
           final dir = await getApplicationDocumentsDirectory();
           final cacheDir = Directory('${dir.path}/cached_images');
           if (!await cacheDir.exists()) {
