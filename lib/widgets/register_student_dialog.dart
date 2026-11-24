@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
+import 'account_upgrade_dialog.dart';
 import 'friendly_error_card.dart';
 
 class RegisterStudentDialog extends StatefulWidget {
@@ -56,6 +57,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
 
   bool _isLoading = false;
   String? _errorMessage;
+  ErrorCategory? _errorCategory;
 
   @override
   void initState() {
@@ -74,6 +76,32 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
     super.dispose();
   }
 
+  static ErrorCategory _categoryForStatus(CredentialAuthStatus status) {
+    switch (status) {
+      case CredentialAuthStatus.networkError:
+        return ErrorCategory.network;
+      case CredentialAuthStatus.serverError:
+        return ErrorCategory.serverError;
+      case CredentialAuthStatus.alreadyRegistered:
+        return ErrorCategory.alreadyRegistered;
+      case CredentialAuthStatus.rateLimited:
+        return ErrorCategory.rateLimited;
+      case CredentialAuthStatus.validationError:
+        return ErrorCategory.validation;
+      case CredentialAuthStatus.invalidCredentials:
+        return ErrorCategory.invalidCredentials;
+      case CredentialAuthStatus.accountNotFound:
+        return ErrorCategory.accountNotFound;
+      case CredentialAuthStatus.inactiveAccount:
+        return ErrorCategory.inactiveAccount;
+      case CredentialAuthStatus.alreadyActiveOnOtherDevice:
+      case CredentialAuthStatus.sessionSuperseded:
+        return ErrorCategory.deviceMismatch;
+      case CredentialAuthStatus.success:
+        return ErrorCategory.general;
+    }
+  }
+
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -82,6 +110,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
 
     if (pass != confirmPass) {
       setState(() {
+        _errorCategory = ErrorCategory.validation;
         _errorMessage = widget.languageCode == 'am'
             ? 'የይለፍ ቃሎቹ አይመሳሰሉም። እባክዎ ደግመው ያረጋግጡ።'
             : 'Passwords do not match. Please verify.';
@@ -92,6 +121,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _errorCategory = null;
     });
 
     final name = _nameController.text.trim();
@@ -104,6 +134,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
         password: pass,
         grade: _selectedGrade,
         stream: _selectedGrade >= 11 ? _selectedStream : null,
+        languageCode: widget.languageCode,
       );
 
       if (!mounted) return;
@@ -142,16 +173,21 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
       } else {
         setState(() {
           _isLoading = false;
+          _errorCategory = _categoryForStatus(result.status);
           _errorMessage = result.message ?? (widget.languageCode == 'am'
-              ? 'ምዝገባው አልተሳካም። እባክዎ ደግመው ይሞክሩ።'
-              : 'Registration failed.');
+              ? 'ምዝገባው አልተሳካም። እባክዎ መረጃዎን አረጋግጠው እንደገና ይሞክሩ።'
+              : 'Registration failed. Please check your details and try again.');
         });
       }
     } catch (e) {
+      debugPrint('[RegisterStudentDialog] unexpected error: $e');
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'ስህተት: $e';
+          _errorCategory = ErrorCategory.serverError;
+          _errorMessage = widget.languageCode == 'am'
+              ? 'ምዝገባውን በማጠናቀቅ ላይ ያልተጠበቀ የአገልግሎት ችግር አጋጥሟል። እባክዎ እንደገና ይሞክሩ።'
+              : 'An unexpected service error occurred while creating your account. Please try again.';
         });
       }
     }
@@ -248,7 +284,30 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                       errorMessage: _errorMessage!,
                       isDarkMode: isDark,
                       languageCode: widget.languageCode,
-                      onDismiss: () => setState(() => _errorMessage = null),
+                      category: _errorCategory,
+                      onRetry: (_errorCategory == ErrorCategory.network ||
+                              _errorCategory == ErrorCategory.serverError)
+                          ? _handleRegister
+                          : null,
+                      actionLabel: _errorCategory == ErrorCategory.alreadyRegistered
+                          ? (isAmharic ? 'ወደ መግቢያ ሂድ' : 'Sign In')
+                          : null,
+                      onAction: _errorCategory == ErrorCategory.alreadyRegistered
+                          ? () {
+                              Navigator.of(context).pop(false);
+                              AccountUpgradeDialog.show(
+                                context,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                initialGrade: widget.initialGrade,
+                                onSuccess: widget.onSuccess,
+                              );
+                            }
+                          : null,
+                      onDismiss: () => setState(() {
+                        _errorMessage = null;
+                        _errorCategory = null;
+                      }),
                     ),
                     const SizedBox(height: 14),
                   ],

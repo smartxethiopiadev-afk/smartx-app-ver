@@ -724,21 +724,29 @@ class SubscriptionService {
     String? name,
     String? phone,
     String? password,
+    String languageCode = 'en',
   }) async {
+    final bool isAm = languageCode == 'am';
     final cleanPhone = sanitizeEthiopianPhone(phoneNumber ?? phone ?? '');
     final cleanPassword = (password ?? '').trim();
 
     if (cleanPhone.isEmpty || cleanPhone.length < 9) {
-      return const StudentUpgradeResult(
+      return StudentUpgradeResult(
         isSuccess: false,
-        message: 'Please enter a valid Ethiopian phone number.',
+        authStatus: CredentialAuthStatus.validationError,
+        message: isAm
+            ? 'እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ።'
+            : 'Please enter a valid Ethiopian phone number.',
       );
     }
 
     if (cleanPassword.isEmpty) {
-      return const StudentUpgradeResult(
+      return StudentUpgradeResult(
         isSuccess: false,
-        message: 'Please enter your password.',
+        authStatus: CredentialAuthStatus.validationError,
+        message: isAm
+            ? 'እባክዎ የይለፍ ቃልዎን (Password) ያስገቡ።'
+            : 'Please enter your password.',
       );
     }
 
@@ -746,12 +754,14 @@ class SubscriptionService {
       phoneNumber: cleanPhone,
       password: cleanPassword,
       fullName: fullName ?? name,
+      languageCode: languageCode,
     );
 
     if (authRes.status == CredentialAuthStatus.alreadyActiveOnOtherDevice) {
       return const StudentUpgradeResult(
         isSuccess: false,
         isDeviceMismatch: true,
+        authStatus: CredentialAuthStatus.alreadyActiveOnOtherDevice,
         message: CredentialAuthService.deviceBlockedMessage,
       );
     }
@@ -759,14 +769,20 @@ class SubscriptionService {
     if (!authRes.isSuccess) {
       return StudentUpgradeResult(
         isSuccess: false,
-        message: authRes.message ?? 'Login verification failed.',
+        authStatus: authRes.status,
+        message: authRes.message ??
+            (isAm ? 'መግባት አልተቻለም። እባክዎ እንደገና ይሞክሩ።' : 'Login verification failed.'),
       );
     }
 
     if (authRes.unlockedPackages.isEmpty) {
       return StudentUpgradeResult(
         isSuccess: true,
-        message: authRes.packageUpdateMessage ?? 'Signed in! All learning packages are up to date.',
+        authStatus: CredentialAuthStatus.success,
+        message: authRes.packageUpdateMessage ??
+            (isAm
+                ? 'በተሳካ ሁኔታ ገብተዋል!'
+                : 'Signed in! All learning packages are up to date.'),
         studentName: authRes.studentName,
         phoneNumber: authRes.phoneNumber,
         unlockedPackages: const [],
@@ -779,7 +795,10 @@ class SubscriptionService {
 
     return StudentUpgradeResult(
       isSuccess: true,
-      message: 'Welcome back, ${authRes.studentName ?? 'Student'}! Your subscription is active on this device.',
+      authStatus: CredentialAuthStatus.success,
+      message: isAm
+          ? 'እንኳን ደህና መጡ ${authRes.studentName ?? 'ተማሪ'}! መለያዎ በዚህ ስልክ ላይ ንቁ ነው።'
+          : 'Welcome back, ${authRes.studentName ?? 'Student'}! Your subscription is active on this device.',
       studentName: authRes.studentName,
       phoneNumber: authRes.phoneNumber,
       grade: studentGrade,
@@ -812,6 +831,7 @@ class StudentUpgradeResult {
   final String? sessionToken;
   final String? boundDeviceId;
   final String? rawError;
+  final CredentialAuthStatus? authStatus;
 
   const StudentUpgradeResult({
     required this.isSuccess,
@@ -825,5 +845,6 @@ class StudentUpgradeResult {
     this.sessionToken,
     this.boundDeviceId,
     this.rawError,
+    this.authStatus,
   });
 }

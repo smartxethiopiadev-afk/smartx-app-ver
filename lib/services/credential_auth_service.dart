@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
@@ -5,14 +6,18 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'device_session_service.dart';
+import 'offline_manager.dart';
 import 'session_guard.dart';
 import 'subscription_service.dart';
 
 enum CredentialAuthStatus {
   success,
   invalidCredentials,
+  accountNotFound,
   inactiveAccount,
+  validationError,
   networkError,
+  serverError,
   sessionSuperseded,
   alreadyActiveOnOtherDevice,
   alreadyRegistered,
@@ -63,6 +68,196 @@ class CredentialAuthService {
   static const String deviceBlockedMessage =
       'Account active on another device. Please log out from your previous device first';
 
+  static String _loc(String languageCode, String am, String en) =>
+      languageCode == 'am' ? am : en;
+
+  /// Detects genuine transport / DNS / socket / browser connectivity errors
+  /// cleanly across mobile & web without conflating them with DB/server errors.
+  static bool _isNetworkException(Object error) {
+    if (error is TimeoutException) return true;
+    if (error is PostgrestException) return false;
+    final typeName = error.runtimeType.toString().toLowerCase();
+    final msg = error.toString().toLowerCase();
+    return typeName.contains('socketexception') ||
+        typeName.contains('handshakeexception') ||
+        typeName.contains('tlsexception') ||
+        typeName.contains('clientexception') ||
+        msg.contains('socketexception') ||
+        msg.contains('handshakeexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('network is unreachable') ||
+        msg.contains('connection refused') ||
+        msg.contains('connection reset') ||
+        msg.contains('connection closed') ||
+        msg.contains('software caused connection abort') ||
+        msg.contains('broken pipe') ||
+        msg.contains('xmlhttprequest') ||
+        msg.contains('failed to fetch') ||
+        msg.contains('err_internet_disconnected') ||
+        msg.contains('no address associated with hostname');
+  }
+
+  /// Strips technical/SQL/internal strings before returning a server message to UI.
+  static String _safeServerMessage(
+    String rawMsg, {
+    required String fallbackAm,
+    required String fallbackEn,
+    required String languageCode,
+  }) {
+    final trimmed = rawMsg.trim();
+    if (trimmed.isEmpty) return _loc(languageCode, fallbackAm, fallbackEn);
+    final lower = trimmed.toLowerCase();
+    const unsafePatterns = [
+      'postgres',
+      'sql',
+      'column ',
+      'relation ',
+      'table ',
+      'constraint',
+      'syntax error',
+      'pgrst',
+      'pg_',
+      'schema',
+      'stack',
+      'exception',
+      'rpc',
+      'select ',
+      'insert ',
+      'update ',
+      'delete ',
+      'permission denied',
+      'jwt',
+      'token',
+      'hash',
+    ];
+    for (final p in unsafePatterns) {
+      if (lower.contains(p)) {
+        return _loc(languageCode, fallbackAm, fallbackEn);
+      }
+    }
+    return trimmed;
+  }
+
+  /// Maps caught exceptions into accurate, non-leaking user-facing results.
+  static CredentialAuthResult _mapCaughtAuthError(
+    Object error, {
+    required bool isRegister,
+    required String languageCode,
+  }) {
+    debugPrint('[Auth] ${isRegister ? 'register' : 'login'} exception: $error');
+
+    if (error is TimeoutException) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.networkError,
+        message: _loc(
+          languageCode,
+          'የሰርቨር መልስ ጊዜ አልቋል። እባክዎ ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።',
+          'Request timed out waiting for the server. Please check your connection and try again.',
+        ),
+      );
+    }
+
+    if (error is PostgrestException) {
+      final code = (error.code ?? '').trim();
+      final lower = error.message.toLowerCase();
+
+      if (code == '23505' ||
+          lower.contains('duplicate') ||
+          lower.contains('already exists')) {
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.alreadyRegistered,
+          message: _loc(
+            languageCode,
+            'ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል። እባክዎ በመግቢያ (Login) ይግቡ።',
+            'This phone number is already registered. Please log in instead.',
+          ),
+        );
+      }
+
+      if (code == 'PGRST202' ||
+          code == '42883' ||
+          lower.contains('could not find the function')) {
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.serverError,
+          message: _loc(
+            languageCode,
+            'የመለያ አገልግሎት በሰርቨር ላይ አልተገኘም። እባክዎ መተግበሪያውን ያድሱ ወይም ድጋፍ ሰጪን ያነጋግሩ።',
+            'Account service is temporarily unavailable on the server. Please update the app or contact support.',
+          ),
+        );
+      }
+
+      if (code == '23514' || code == '22P02' || code == '23502') {
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.validationError,
+          message: _loc(
+            languageCode,
+            'ያስገቡት መረጃ ትክክል አይደለም። እባክዎ ስም፣ ስልክ ቁጥር እና የይለፍ ቃል አረጋግጠው ይሞክሩ።',
+            'Invalid account details submitted. Please check your entries and try again.',
+          ),
+        );
+      }
+
+      if (code == '42501' ||
+          code == 'PGRST301' ||
+          lower.contains('permission denied') ||
+          lower.contains('jwt')) {
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.serverError,
+          message: _loc(
+            languageCode,
+            'የአገልግሎት ፈቃድ ስህተት አጋጥሟል። እባክዎ መተግበሪያውን ያድሱ ወይም ድጋፍ ሰጪን ያነጋግሩ።',
+            'Service authorization error occurred. Please update the app or contact support.',
+          ),
+        );
+      }
+
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.serverError,
+        message: _loc(
+          languageCode,
+          isRegister
+              ? 'መዝገባውን በሰርቨር ላይ ማጠናቀቅ አልተቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።'
+              : 'መግቢያውን በሰርቨር ላይ ማረጋገጥ አልተቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።',
+          isRegister
+              ? 'Server error occurred while creating your account. Please try again shortly.'
+              : 'Server error occurred while verifying your account. Please try again shortly.',
+        ),
+      );
+    }
+
+    if (_isNetworkException(error)) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.networkError,
+        message: _loc(
+          languageCode,
+          'ከሰርቨር ጋር መገናኘት አልተቻለም። እባክዎ Wi-Fi ወይም ሞባይል ዳታ መብራቱን ያረጋግጡ።',
+          'Could not reach the server. Please check your Wi-Fi or mobile data connection and try again.',
+        ),
+      );
+    }
+
+    if (error is FormatException || error is TypeError) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.serverError,
+        message: _loc(
+          languageCode,
+          'ከሰርቨሩ ያልተጠበቀ መልስ መጥቷል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።',
+          'Received an unexpected response from the server. Please try again shortly.',
+        ),
+      );
+    }
+
+    return CredentialAuthResult(
+      status: CredentialAuthStatus.serverError,
+      message: _loc(
+        languageCode,
+        'የአገልግሎት ችግር አጋጥሟል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።',
+        'A service error prevented completing your request. Please try again shortly.',
+      ),
+    );
+  }
+
   /// Generates a random cryptographic salt for local offline cache hashing
   static String generateSalt() {
     final rand = Random.secure();
@@ -78,13 +273,17 @@ class CredentialAuthService {
   }
 
   /// Rate Limiting & Brute Force Prevention
-  static Future<String?> checkRateLimit() async {
+  static Future<String?> checkRateLimit({String languageCode = 'en'}) async {
     final prefs = await SharedPreferences.getInstance();
     final expiry = prefs.getInt(_keyLockoutExpiry) ?? 0;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now < expiry) {
       final secondsLeft = ((expiry - now) / 1000).ceil();
-      return 'Too many failed attempts. Try again in $secondsLeft seconds.';
+      return _loc(
+        languageCode,
+        'በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። እባክዎ ከ$secondsLeft ሰከንድ በኋላ እንደገና ይሞክሩ።',
+        'Too many failed attempts. Try again in $secondsLeft seconds.',
+      );
     }
     return null;
   }
@@ -126,6 +325,54 @@ class CredentialAuthService {
     return false;
   }
 
+  /// Helper to verify offline cached credentials on THIS exact device when genuinely offline.
+  static Future<CredentialAuthResult?> _tryOfflineCachedLogin({
+    required SharedPreferences prefs,
+    required String cleanPhone,
+    required String cleanPassword,
+    required String candidateSessionToken,
+    required String languageCode,
+    String? fullName,
+  }) async {
+    final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+    final cachedHash = prefs.getString(_keyPasswordHash);
+    final cachedSalt = prefs.getString(_keyPasswordSalt);
+    final normalizedCached = SubscriptionService.sanitizeEthiopianPhone(cachedPhone);
+
+    if (normalizedCached.isNotEmpty &&
+        normalizedCached == cleanPhone &&
+        cachedHash != null &&
+        cachedSalt != null) {
+      if (hashPassword(cleanPassword, cachedSalt) == cachedHash) {
+        await resetFailedAttempts();
+        await SessionService.setSessionToken(candidateSessionToken);
+        await prefs.setBool(_keyIsAuth, true);
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.success,
+          message: _loc(
+            languageCode,
+            'ከመስመር ውጭ (Offline) በተረጋገጠ መለያዎ ገብተዋል።',
+            'Logged in offline with verified device cache.',
+          ),
+          studentName: prefs.getString(_keyFullName) ?? (fullName ?? 'Student'),
+          phoneNumber: cleanPhone,
+          sessionToken: candidateSessionToken,
+        );
+      } else {
+        await recordFailedAttempt();
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.invalidCredentials,
+          message: _loc(
+            languageCode,
+            'ያስገቡት የይለፍ ቃል ስህተት ነው። እባክዎ አረጋግጠው እንደገና ይሞክሩ።',
+            'Incorrect password. Please check your password and try again.',
+          ),
+        );
+      }
+    }
+    return null;
+  }
+
   /// Authenticates a student via server-side `login_student_strict` RPC.
   /// Enforces strict single-device session locking: if Device A is active,
   /// Device B is blocked until Device A explicitly logs out.
@@ -134,8 +381,9 @@ class CredentialAuthService {
     required String password,
     String? fullName,
     int? grade,
+    String languageCode = 'en',
   }) async {
-    final rateLimitMsg = await checkRateLimit();
+    final rateLimitMsg = await checkRateLimit(languageCode: languageCode);
     if (rateLimitMsg != null) {
       return CredentialAuthResult(
         status: CredentialAuthStatus.rateLimited,
@@ -146,23 +394,53 @@ class CredentialAuthService {
     final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phoneNumber);
     final cleanPassword = password.trim();
 
-    if (cleanPhone.isEmpty) {
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.invalidCredentials,
-        message: 'Please enter your phone number.',
+    if (cleanPhone.isEmpty || cleanPhone.length < 9) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.validationError,
+        message: _loc(
+          languageCode,
+          'እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ።',
+          'Please enter a valid Ethiopian phone number.',
+        ),
       );
     }
 
     if (cleanPassword.isEmpty) {
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.invalidCredentials,
-        message: 'Please enter your password.',
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.validationError,
+        message: _loc(
+          languageCode,
+          'እባክዎ የይለፍ ቃልዎን (Password) ያስገቡ።',
+          'Please enter your password.',
+        ),
       );
     }
 
     final prefs = await SharedPreferences.getInstance();
     final String deviceId = await DeviceService.getPersistentDeviceId();
     final String candidateSessionToken = SessionService.generateUuidV4();
+
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      final offlineRes = await _tryOfflineCachedLogin(
+        prefs: prefs,
+        cleanPhone: cleanPhone,
+        cleanPassword: cleanPassword,
+        candidateSessionToken: candidateSessionToken,
+        languageCode: languageCode,
+        fullName: fullName,
+      );
+      if (offlineRes != null) return offlineRes;
+
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.networkError,
+        message: _loc(
+          languageCode,
+          'የበይነመረብ ግንኙነት የለም። ለመግባት እባክዎ Wi-Fi ወይም ሞባይል ዳታ ያብሩ።',
+          'No internet connection. Please turn on Wi-Fi or mobile data to sign in.',
+        ),
+      );
+    }
 
     try {
       final supabase = Supabase.instance.client;
@@ -177,9 +455,13 @@ class CredentialAuthService {
       ).timeout(const Duration(seconds: 10));
 
       if (rpcRes is! Map) {
-        return const CredentialAuthResult(
-          status: CredentialAuthStatus.networkError,
-          message: 'Unexpected server response. Please try again.',
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.serverError,
+          message: _loc(
+            languageCode,
+            'ከሰርቨሩ ያልተጠበቀ መልስ መጥቷል። እባክዎ እንደገና ይሞክሩ።',
+            'Unexpected server response. Please try again shortly.',
+          ),
         );
       }
 
@@ -198,26 +480,55 @@ class CredentialAuthService {
               message: deviceBlockedMessage,
             );
           case 'ACCOUNT_NOT_FOUND':
-            return const CredentialAuthResult(
-              status: CredentialAuthStatus.invalidCredentials,
-              message: 'Account not found. Please register first.',
+            await recordFailedAttempt();
+            return CredentialAuthResult(
+              status: CredentialAuthStatus.accountNotFound,
+              message: _loc(
+                languageCode,
+                'በዚህ ስልክ ቁጥር የተመዘገበ መለያ አልተገኘም። እባክዎ መጀመሪያ ይመዝገቡ።',
+                'No account found with this phone number. Please register first.',
+              ),
             );
           case 'INACTIVE_ACCOUNT':
-            return const CredentialAuthResult(
+            return CredentialAuthResult(
               status: CredentialAuthStatus.inactiveAccount,
-              message: 'This account is currently suspended. Please contact support.',
+              message: _loc(
+                languageCode,
+                'ይህ መለያ በጊዜያዊነት ታግዷል። እባክዎ የድጋፍ ማዕከሉን ያነጋግሩ።',
+                'This account is currently suspended. Please contact support.',
+              ),
             );
           case 'INVALID_PASSWORD':
           case 'INVALID_CREDENTIALS':
             await recordFailedAttempt();
-            return const CredentialAuthResult(
+            return CredentialAuthResult(
               status: CredentialAuthStatus.invalidCredentials,
-              message: 'Incorrect phone number or password. Please try again.',
+              message: _loc(
+                languageCode,
+                'ስልክ ቁጥር ወይም የይለፍ ቃል ስህተት ነው። እባክዎ አረጋግጠው እንደገና ይሞክሩ።',
+                'Incorrect phone number or password. Please try again.',
+              ),
+            );
+          case 'RATE_LIMITED':
+          case 'TOO_MANY_ATTEMPTS':
+            return CredentialAuthResult(
+              status: CredentialAuthStatus.rateLimited,
+              message: _safeServerMessage(
+                serverMsg,
+                fallbackAm: 'በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። እባክዎ ትንሽ ቆይተው ይሞክሩ።',
+                fallbackEn: 'Too many failed attempts. Please wait a moment and try again.',
+                languageCode: languageCode,
+              ),
             );
           default:
             return CredentialAuthResult(
-              status: CredentialAuthStatus.invalidCredentials,
-              message: serverMsg.isNotEmpty ? serverMsg : 'Login failed. Please try again.',
+              status: CredentialAuthStatus.serverError,
+              message: _safeServerMessage(
+                serverMsg,
+                fallbackAm: 'መግቢያውን ማረጋገጥ አልተቻለም። እባክዎ መረጃዎን አረጋግጠው ይሞክሩ።',
+                fallbackEn: 'Login failed due to a service error. Please verify your details and try again.',
+                languageCode: languageCode,
+              ),
             );
         }
       }
@@ -282,34 +593,24 @@ class CredentialAuthService {
         packageUpdateMessage: packageMsg,
       );
     } catch (e) {
-      debugPrint('[Auth] login error: $e');
-
-      // Only allow offline re-entry if THIS exact device already holds verified cached auth for this phone
-      final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
-      final cachedHash = prefs.getString(_keyPasswordHash);
-      final cachedSalt = prefs.getString(_keyPasswordSalt);
-      final normalizedCached = SubscriptionService.sanitizeEthiopianPhone(cachedPhone);
-
-      if (normalizedCached.isNotEmpty &&
-          normalizedCached == cleanPhone &&
-          cachedHash != null &&
-          cachedSalt != null &&
-          hashPassword(cleanPassword, cachedSalt) == cachedHash) {
-        await resetFailedAttempts();
-        await SessionService.setSessionToken(candidateSessionToken);
-        await prefs.setBool(_keyIsAuth, true);
-        return CredentialAuthResult(
-          status: CredentialAuthStatus.success,
-          message: 'Logged in offline with verified device cache.',
-          studentName: prefs.getString(_keyFullName) ?? (fullName ?? 'Student'),
-          phoneNumber: cleanPhone,
-          sessionToken: candidateSessionToken,
+      // Only allow offline re-entry if this failure is actually a network/transport problem,
+      // NEVER bypass a server/database rejection using local cache.
+      if (_isNetworkException(e)) {
+        final offlineRes = await _tryOfflineCachedLogin(
+          prefs: prefs,
+          cleanPhone: cleanPhone,
+          cleanPassword: cleanPassword,
+          candidateSessionToken: candidateSessionToken,
+          languageCode: languageCode,
+          fullName: fullName,
         );
+        if (offlineRes != null) return offlineRes;
       }
 
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.networkError,
-        message: 'Network error. Please check your internet connection and try again.',
+      return _mapCaughtAuthError(
+        e,
+        isRegister: false,
+        languageCode: languageCode,
       );
     }
   }
@@ -337,22 +638,62 @@ class CredentialAuthService {
     required String password,
     required int grade,
     String? stream,
+    String languageCode = 'en',
   }) async {
+    final rateLimitMsg = await checkRateLimit(languageCode: languageCode);
+    if (rateLimitMsg != null) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.rateLimited,
+        message: rateLimitMsg,
+      );
+    }
+
     final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phoneNumber);
     final cleanName = fullName.trim();
     final cleanPassword = password.trim();
 
-    if (cleanPhone.isEmpty || cleanPhone.length < 9 || cleanName.isEmpty) {
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.invalidCredentials,
-        message: 'Please enter your full name and a valid Ethiopian phone number.',
+    if (cleanName.length < 2) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.validationError,
+        message: _loc(
+          languageCode,
+          'እባክዎ ሙሉ ስምዎን በትክክል ያስገቡ (ቢያንስ 2 ፊደላት)።',
+          'Please enter your full name (at least 2 characters).',
+        ),
+      );
+    }
+
+    if (cleanPhone.isEmpty || cleanPhone.length < 9) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.validationError,
+        message: _loc(
+          languageCode,
+          'እባክዎ ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (09... ወይም 07...)።',
+          'Please enter a valid Ethiopian phone number (09... or 07...).',
+        ),
       );
     }
 
     if (cleanPassword.length < 4) {
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.invalidCredentials,
-        message: 'Password must be at least 4 characters.',
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.validationError,
+        message: _loc(
+          languageCode,
+          'የይለፍ ቃል ቢያንስ 4 ፊደላት ወይም ቁጥሮች መሆን አለበት።',
+          'Password must be at least 4 characters.',
+        ),
+      );
+    }
+
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.networkError,
+        message: _loc(
+          languageCode,
+          'የበይነመረብ ግንኙነት የለም። አዲስ መለያ ለመመዝገብ እባክዎ Wi-Fi ወይም ሞባይል ዳታ ያብሩ።',
+          'No internet connection. Please turn on Wi-Fi or mobile data to create an account.',
+        ),
       );
     }
 
@@ -376,25 +717,49 @@ class CredentialAuthService {
       ).timeout(const Duration(seconds: 10));
 
       if (rpcRes is! Map) {
-        return const CredentialAuthResult(
-          status: CredentialAuthStatus.networkError,
-          message: 'Unable to verify registration with server. Please try again.',
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.serverError,
+          message: _loc(
+            languageCode,
+            'ከሰርቨሩ ያልተጠበቀ መልስ መጥቷል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።',
+            'Unable to verify registration due to an unexpected server response. Please try again.',
+          ),
         );
       }
 
       final map = Map<String, dynamic>.from(rpcRes);
       if (map['success'] != true) {
         final String errorCode = map['error_code']?.toString() ?? '';
+        final String serverMsg = map['message']?.toString() ?? '';
         if (errorCode == 'ALREADY_REGISTERED') {
-          return const CredentialAuthResult(
+          return CredentialAuthResult(
             status: CredentialAuthStatus.alreadyRegistered,
-            message:
-                'This phone number is already registered. Please log in instead — a registered number cannot create a second account.',
+            message: _loc(
+              languageCode,
+              'ይህ ስልክ ቁጥር አስቀድሞ ተመዝግቧል። በተመሳሳይ ቁጥር ሁለተኛ መለያ መፍጠር አይቻልም፤ እባክዎ በመግቢያ (Login) ይግቡ።',
+              'This phone number is already registered. Please log in instead — a registered number cannot create a second account.',
+            ),
+          );
+        }
+        if (errorCode == 'INVALID_INPUT') {
+          return CredentialAuthResult(
+            status: CredentialAuthStatus.validationError,
+            message: _safeServerMessage(
+              serverMsg,
+              fallbackAm: 'ያስገቡት መረጃ ትክክል አይደለም። እባክዎ አረጋግጠው እንደገና ይሞክሩ።',
+              fallbackEn: 'Please verify your registration details and try again.',
+              languageCode: languageCode,
+            ),
           );
         }
         return CredentialAuthResult(
-          status: CredentialAuthStatus.invalidCredentials,
-          message: map['message']?.toString() ?? 'Registration failed. Please check your details.',
+          status: CredentialAuthStatus.serverError,
+          message: _safeServerMessage(
+            serverMsg,
+            fallbackAm: 'ምዝገባውን በሰርቨር ላይ ማጠናቀቅ አልተቻለም። እባክዎ ትንሽ ቆይተው ይሞክሩ።',
+            fallbackEn: 'Registration could not be completed on the server. Please try again shortly.',
+            languageCode: languageCode,
+          ),
         );
       }
 
@@ -430,11 +795,10 @@ class CredentialAuthService {
         unlockedPackages: const [],
       );
     } catch (e) {
-      debugPrint('[Auth] registerStudent error: $e');
-      return const CredentialAuthResult(
-        status: CredentialAuthStatus.networkError,
-        message:
-            'Internet connection is required to verify phone uniqueness and create your account.',
+      return _mapCaughtAuthError(
+        e,
+        isRegister: true,
+        languageCode: languageCode,
       );
     }
   }

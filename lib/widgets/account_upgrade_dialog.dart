@@ -56,6 +56,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
+  ErrorCategory? _errorCategory;
 
   static const String supportPhoneDisplay = '+251 992 480 372';
   static const String supportPhoneDial = '+251992480372';
@@ -179,12 +180,40 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
     );
   }
 
+  static ErrorCategory _categoryForStatus(CredentialAuthStatus? status) {
+    switch (status) {
+      case CredentialAuthStatus.networkError:
+        return ErrorCategory.network;
+      case CredentialAuthStatus.serverError:
+        return ErrorCategory.serverError;
+      case CredentialAuthStatus.invalidCredentials:
+        return ErrorCategory.invalidCredentials;
+      case CredentialAuthStatus.accountNotFound:
+        return ErrorCategory.accountNotFound;
+      case CredentialAuthStatus.inactiveAccount:
+        return ErrorCategory.inactiveAccount;
+      case CredentialAuthStatus.rateLimited:
+        return ErrorCategory.rateLimited;
+      case CredentialAuthStatus.validationError:
+        return ErrorCategory.validation;
+      case CredentialAuthStatus.alreadyRegistered:
+        return ErrorCategory.alreadyRegistered;
+      case CredentialAuthStatus.alreadyActiveOnOtherDevice:
+      case CredentialAuthStatus.sessionSuperseded:
+        return ErrorCategory.deviceMismatch;
+      case CredentialAuthStatus.success:
+      case null:
+        return ErrorCategory.general;
+    }
+  }
+
   Future<void> _handleVerifyAndLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _errorCategory = null;
     });
 
     final phone = _phoneController.text.trim();
@@ -194,6 +223,7 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
       final result = await SubscriptionService.verifyAndUpgradeStudent(
         phoneNumber: phone,
         password: password,
+        languageCode: widget.languageCode,
       );
 
       if (!mounted) return;
@@ -230,20 +260,28 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
       } else if (result.isDeviceMismatch) {
         setState(() {
           _isLoading = false;
-          _errorMessage = CredentialAuthService.deviceBlockedMessage;
+          _errorCategory = ErrorCategory.deviceMismatch;
+          _errorMessage = widget.languageCode == 'am'
+              ? 'ይህ መለያ በሌላ ስልክ ላይ ክፍት ነው። እባክዎ መጀመሪያ ከቀድሞው ስልክዎ ላይ ከመለያው ይውጡ (Log out)።'
+              : CredentialAuthService.deviceBlockedMessage;
         });
         await _showDeviceBlockedAlert();
       } else {
         setState(() {
           _isLoading = false;
+          _errorCategory = _categoryForStatus(result.authStatus);
           _errorMessage = result.message;
         });
       }
     } catch (e) {
+      debugPrint('[AccountUpgradeDialog] unexpected login error: $e');
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Verification error: $e';
+          _errorCategory = ErrorCategory.serverError;
+          _errorMessage = widget.languageCode == 'am'
+              ? 'መግቢያውን በማረጋገጥ ላይ ያልተጠበቀ የአገልግሎት ችግር አጋጥሟል። እባክዎ እንደገና ይሞክሩ።'
+              : 'An unexpected service error occurred while signing in. Please try again.';
         });
       }
     }
@@ -346,7 +384,30 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                       errorMessage: _errorMessage!,
                       isDarkMode: isDark,
                       languageCode: widget.languageCode,
-                      onDismiss: () => setState(() => _errorMessage = null),
+                      category: _errorCategory,
+                      onRetry: (_errorCategory == ErrorCategory.network ||
+                              _errorCategory == ErrorCategory.serverError)
+                          ? _handleVerifyAndLogin
+                          : null,
+                      actionLabel: _errorCategory == ErrorCategory.accountNotFound
+                          ? (isAm ? 'አሁን ይመዝገቡ' : 'Register Now')
+                          : null,
+                      onAction: _errorCategory == ErrorCategory.accountNotFound
+                          ? () {
+                              Navigator.of(context).pop(false);
+                              RegisterStudentDialog.show(
+                                context,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                initialGrade: widget.initialGrade,
+                                onSuccess: widget.onSuccess,
+                              );
+                            }
+                          : null,
+                      onDismiss: () => setState(() {
+                        _errorMessage = null;
+                        _errorCategory = null;
+                      }),
                     ),
                     const SizedBox(height: 14),
                   ],

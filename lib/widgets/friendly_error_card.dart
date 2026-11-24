@@ -3,6 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 enum ErrorCategory {
   network,
+  serverError,
+  invalidCredentials,
+  alreadyRegistered,
+  rateLimited,
+  inactiveAccount,
+  validation,
   invalidCode,
   deviceMismatch,
   accountNotFound,
@@ -15,6 +21,7 @@ class FriendlyErrorCard extends StatelessWidget {
   final String errorMessage;
   final bool isDarkMode;
   final String languageCode;
+  final ErrorCategory? category;
   final VoidCallback? onRetry;
   final VoidCallback? onAction;
   final String? actionLabel;
@@ -25,6 +32,7 @@ class FriendlyErrorCard extends StatelessWidget {
     required this.errorMessage,
     required this.isDarkMode,
     required this.languageCode,
+    this.category,
     this.onRetry,
     this.onAction,
     this.actionLabel,
@@ -33,30 +41,75 @@ class FriendlyErrorCard extends StatelessWidget {
 
   static ErrorCategory categorizeError(String error) {
     final lower = error.toLowerCase();
-    if (lower.contains('network') ||
-        lower.contains('internet') ||
-        lower.contains('connection') ||
-        lower.contains('offline') ||
-        lower.contains('timeout') ||
+
+    if (lower.contains('too many failed') ||
+        lower.contains('rate limit') ||
+        lower.contains('try again in ') ||
+        lower.contains('በተደጋጋሚ')) {
+      return ErrorCategory.rateLimited;
+    }
+    if (lower.contains('already registered') ||
+        lower.contains('second account') ||
+        lower.contains('ተመዝግቧል')) {
+      return ErrorCategory.alreadyRegistered;
+    }
+    if (lower.contains('suspended') ||
+        lower.contains('inactive account') ||
+        lower.contains('ታግዷል')) {
+      return ErrorCategory.inactiveAccount;
+    }
+    if (lower.contains('another device') ||
+        lower.contains('previous device') ||
+        lower.contains('device mismatch') ||
+        lower.contains('በሌላ ስልክ')) {
+      return ErrorCategory.deviceMismatch;
+    }
+    if (lower.contains('account not found') ||
+        lower.contains('no account found') ||
+        lower.contains('unregistered') ||
+        lower.contains('አልተገኘም')) {
+      return ErrorCategory.accountNotFound;
+    }
+    if (lower.contains('incorrect phone') ||
+        lower.contains('incorrect password') ||
+        lower.contains('wrong password') ||
+        lower.contains('የይለፍ ቃል ስህተት')) {
+      return ErrorCategory.invalidCredentials;
+    }
+    if (lower.contains('must be at least') ||
+        lower.contains('valid ethiopian phone') ||
+        lower.contains('do not match') ||
+        lower.contains('please enter your') ||
+        lower.contains('ትክክለኛ') ||
+        lower.contains('አይመሳሰሉም') ||
+        lower.contains('ቢያንስ')) {
+      return ErrorCategory.validation;
+    }
+    if (lower.contains('server error') ||
+        lower.contains('service error') ||
+        lower.contains('temporarily unavailable') ||
+        lower.contains('authorization error') ||
+        lower.contains('unexpected server response') ||
+        lower.contains('unexpected response') ||
+        lower.contains('በሰርቨር') ||
+        lower.contains('የሰርቨር') ||
+        lower.contains('የአገልግሎት ችግር')) {
+      return ErrorCategory.serverError;
+    }
+    if (lower.contains('no internet') ||
+        lower.contains('internet connection') ||
+        lower.contains('wi-fi') ||
+        lower.contains('timed out') ||
+        lower.contains('could not reach') ||
+        lower.contains('network error') ||
         lower.contains('socket') ||
         lower.contains('በይነመረብ')) {
       return ErrorCategory.network;
     }
-    if (lower.contains('code') ||
+    if (lower.contains('activation code') ||
         lower.contains('invalid code') ||
-        lower.contains('ኮድ') ||
-        lower.contains('ያልተገኘ')) {
+        lower.contains('የማግበሪያ ኮድ')) {
       return ErrorCategory.invalidCode;
-    }
-    if (lower.contains('device') ||
-        lower.contains('መለያ') ||
-        lower.contains('ስልክ') && lower.contains('ሌላ')) {
-      return ErrorCategory.deviceMismatch;
-    }
-    if (lower.contains('not found') ||
-        lower.contains('አልተገኘም') ||
-        lower.contains('unregistered')) {
-      return ErrorCategory.accountNotFound;
     }
     if (lower.contains('expired') ||
         lower.contains('አብቅቷል') ||
@@ -71,20 +124,51 @@ class FriendlyErrorCard extends StatelessWidget {
     BuildContext context, {
     required String message,
     required String languageCode,
+    ErrorCategory? category,
     VoidCallback? onRetry,
   }) {
     final isAm = languageCode == 'am';
-    final category = categorizeError(message);
+    final resolvedCategory = category ?? categorizeError(message);
 
     IconData icon;
     Color iconColor;
     String friendlyTitle;
 
-    switch (category) {
+    switch (resolvedCategory) {
       case ErrorCategory.network:
         icon = Icons.wifi_off_rounded;
         iconColor = const Color(0xFFF59E0B);
         friendlyTitle = isAm ? 'የኔትወርክ ግንኙነት' : 'Connection Issue';
+        break;
+      case ErrorCategory.serverError:
+        icon = Icons.cloud_off_rounded;
+        iconColor = const Color(0xFFF97316);
+        friendlyTitle = isAm ? 'የሰርቨር አገልግሎት ችግር' : 'Server Service Issue';
+        break;
+      case ErrorCategory.invalidCredentials:
+        icon = Icons.password_rounded;
+        iconColor = const Color(0xFFF43F5E);
+        friendlyTitle = isAm ? 'የመግቢያ መረጃ ስህተት' : 'Invalid Credentials';
+        break;
+      case ErrorCategory.alreadyRegistered:
+        icon = Icons.how_to_reg_rounded;
+        iconColor = const Color(0xFF0284C7);
+        friendlyTitle = isAm ? 'ቁጥሩ አስቀድሞ ተመዝግቧል' : 'Already Registered';
+        break;
+      case ErrorCategory.rateLimited:
+        icon = Icons.timer_off_rounded;
+        iconColor = const Color(0xFFF59E0B);
+        friendlyTitle = isAm ? 'በተደጋጋሚ ሙከራ ታግዷል' : 'Too Many Attempts';
+        break;
+      case ErrorCategory.inactiveAccount:
+        icon = Icons.block_rounded;
+        iconColor = const Color(0xFFEF4444);
+        friendlyTitle = isAm ? 'የተዘጋ መለያ' : 'Account Suspended';
+        break;
+      case ErrorCategory.validation:
+        icon = Icons.edit_note_rounded;
+        iconColor = const Color(0xFFF59E0B);
+        friendlyTitle = isAm ? 'የተሳሳተ ግቤት' : 'Check Your Details';
         break;
       case ErrorCategory.invalidCode:
         icon = Icons.vpn_key_off_rounded;
@@ -99,7 +183,7 @@ class FriendlyErrorCard extends StatelessWidget {
       case ErrorCategory.accountNotFound:
         icon = Icons.person_search_rounded;
         iconColor = const Color(0xFF0284C7);
-        friendlyTitle = isAm ? 'መረጃ ማረጋገጫ' : 'Account Check';
+        friendlyTitle = isAm ? 'መለያ አልተገኘም' : 'Account Not Found';
         break;
       case ErrorCategory.expired:
         icon = Icons.history_toggle_off_rounded;
@@ -173,14 +257,14 @@ class FriendlyErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isAm = languageCode == 'am';
-    final category = categorizeError(errorMessage);
+    final resolvedCategory = category ?? categorizeError(errorMessage);
 
     IconData icon;
     Color accentColor;
     String friendlyTitle;
     String actionableTip;
 
-    switch (category) {
+    switch (resolvedCategory) {
       case ErrorCategory.network:
         icon = Icons.wifi_off_rounded;
         accentColor = const Color(0xFFF59E0B);
@@ -188,6 +272,54 @@ class FriendlyErrorCard extends StatelessWidget {
         actionableTip = isAm
             ? 'እባክዎ የሞባይል ዳታ ወይም ዋይፋይ መብራቱን ያረጋግጡና እንደገና ይሞክሩ።'
             : 'Please check your Wi-Fi or mobile data connection and try again.';
+        break;
+      case ErrorCategory.serverError:
+        icon = Icons.cloud_off_rounded;
+        accentColor = const Color(0xFFF97316);
+        friendlyTitle = isAm ? 'የሰርቨር አገልግሎት ችግር' : 'Server Service Issue';
+        actionableTip = isAm
+            ? 'ይህ የእርስዎ ኢንተርኔት ችግር አይደለም፤ እባክዎ ትንሽ ቆይተው ይሞክሩ ወይም ድጋፍ ሰጪን ያነጋግሩ።'
+            : 'This is a temporary service issue on the server. Please try again shortly or contact support.';
+        break;
+      case ErrorCategory.invalidCredentials:
+        icon = Icons.password_rounded;
+        accentColor = const Color(0xFFF43F5E);
+        friendlyTitle = isAm ? 'ስልክ ወይም የይለፍ ቃል ስህተት' : 'Incorrect Login Details';
+        actionableTip = isAm
+            ? 'ስልክ ቁጥርዎን እና የይለፍ ቃልዎን በትክክል ማስገባትዎን አረጋግጠው እንደገና ይሞክሩ።'
+            : 'Double-check your phone number and password (no extra spaces) and try again.';
+        break;
+      case ErrorCategory.alreadyRegistered:
+        icon = Icons.how_to_reg_rounded;
+        accentColor = const Color(0xFF0284C7);
+        friendlyTitle = isAm ? 'ቁጥሩ አስቀድሞ ተመዝግቧል' : 'Phone Already Registered';
+        actionableTip = isAm
+            ? 'በዚህ ስልክ ቁጥር አስቀድመው መለያ ከፍተዋል። ከታች "ወደ መግቢያ ሂድ" የሚለውን ይጫኑ።'
+            : 'An account with this number already exists. Use Sign In instead.';
+        break;
+      case ErrorCategory.rateLimited:
+        icon = Icons.timer_off_rounded;
+        accentColor = const Color(0xFFF59E0B);
+        friendlyTitle = isAm ? 'በጊዜያዊነት ታግዷል' : 'Too Many Failed Attempts';
+        actionableTip = isAm
+            ? 'ለመለያዎ ደህንነት ሲባል ለጥቂት ሰከንዶች ቆይቶ እንደገና መሞከር ያስፈልጋል።'
+            : 'For account security, please wait until the cooldown finishes before trying again.';
+        break;
+      case ErrorCategory.inactiveAccount:
+        icon = Icons.block_rounded;
+        accentColor = const Color(0xFFEF4444);
+        friendlyTitle = isAm ? 'መለያው በጊዜያዊነት ታግዷል' : 'Account Suspended';
+        actionableTip = isAm
+            ? 'መለያዎን ለማስከፈት እባክዎ የድጋፍ ስልክ ቁጥራችንን ያነጋግሩ።'
+            : 'Please contact support using the phone number below to reactivate your account.';
+        break;
+      case ErrorCategory.validation:
+        icon = Icons.edit_note_rounded;
+        accentColor = const Color(0xFFF59E0B);
+        friendlyTitle = isAm ? 'የተሳሳተ መረጃ' : 'Please Check Your Input';
+        actionableTip = isAm
+            ? 'የተጠየቁትን ሳጥኖች በትክክል መሙላትዎን አረጋግጠው እንደገና ይሞክሩ።'
+            : 'Verify the highlighted requirement above and submit again.';
         break;
       case ErrorCategory.invalidCode:
         icon = Icons.vpn_key_off_rounded;
@@ -200,18 +332,18 @@ class FriendlyErrorCard extends StatelessWidget {
       case ErrorCategory.deviceMismatch:
         icon = Icons.phonelink_lock_rounded;
         accentColor = const Color(0xFF8B5CF6);
-        friendlyTitle = isAm ? 'የመሳሪያ ጥበቃ ማረጋገጫ' : 'Device Security Check';
+        friendlyTitle = isAm ? 'የመሳሪያ ጥበቃ ማረጋገጫ' : 'Active on Another Device';
         actionableTip = isAm
-            ? 'ይህ መለያ አስቀድሞ ከተመዘገበበት ዋና ስልክ ጋር ብቻ ይሰራል ወይም አድሚኑን ያነጋግሩ።'
-            : 'This account is linked to your registered device for security.';
+            ? 'በሌላ ስልክ ላይ ከመለያዎ ሳይወጡ (Log out) በዚህ ስልክ መግባት አይችሉም።'
+            : 'Please log out from your previous device first before signing in here.';
         break;
       case ErrorCategory.accountNotFound:
         icon = Icons.person_search_rounded;
         accentColor = const Color(0xFF0284C7);
-        friendlyTitle = isAm ? 'የተማሪ መረጃ አልተገኘም' : 'Account Not Found';
+        friendlyTitle = isAm ? 'መለያ አልተገኘም' : 'Account Not Found';
         actionableTip = isAm
-            ? 'የተማሪውን ሙሉ ስም እና ስልክ ቁጥር በትክክል ማስገባትዎን ያረጋግጡ።'
-            : 'Please confirm your phone number and student full name are correct.';
+            ? 'ስልክ ቁጥሩ ትክክል መሆኑን ያረጋግጡ ወይም አዲስ ተማሪ ከሆኑ ይመዝገቡ።'
+            : 'Check the phone number or register as a new student first.';
         break;
       case ErrorCategory.expired:
         icon = Icons.history_toggle_off_rounded;
