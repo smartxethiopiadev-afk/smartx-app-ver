@@ -243,6 +243,52 @@ class PricePlanService {
 
     try {
       final resp = await _supabase
+          .from('price_plans')
+          .select('*')
+          .eq('is_active', true)
+          .order('updated_at', ascending: false)
+          .limit(20);
+
+      if (resp.isNotEmpty) {
+        Map<String, dynamic>? matched;
+        if (grade != null) {
+          for (final r in resp) {
+            if ((r['grade'] as num?)?.toInt() == grade) {
+              matched = Map<String, dynamic>.from(r);
+              break;
+            }
+          }
+        }
+        matched ??= resp
+            .map((r) => Map<String, dynamic>.from(r))
+            .firstWhere(
+              (r) => r['grade'] == null,
+              orElse: () => Map<String, dynamic>.from(resp.first),
+            );
+
+        final String pricePlanCol =
+            matched['price_plan_html']?.toString().trim() ?? '';
+        final String htmlCol =
+            matched['html_content']?.toString().trim() ?? '';
+        final String html = htmlCol.isNotEmpty ? htmlCol : pricePlanCol;
+        if (html.trim().isNotEmpty) {
+          await _cachePricePlan(html, grade: grade);
+          return PricePlanResult(
+            htmlContent: html,
+            title: matched['title']?.toString(),
+            grade: (matched['grade'] as num?)?.toInt() ?? grade,
+            telegramUrl: matched['telegram_url']?.toString() ?? '',
+            bankInfo: matched['bank_info']?.toString() ?? '',
+            isFromCache: false,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[PricePlanService] query price_plans notice: $e');
+    }
+
+    try {
+      final resp = await _supabase
           .from('app_tutorials')
           .select('*')
           .not('price_plan_html', 'is', null)
@@ -264,71 +310,7 @@ class PricePlanService {
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query app_tutorials table notice: $e');
-    }
-
-    try {
-      final resp = await _supabase
-          .from('app_tutorials')
-          .select('*')
-          .limit(1)
-          .maybeSingle();
-
-      if (resp != null) {
-        final String html = resp['price_plan_html']?.toString() ?? '';
-        if (html.trim().isNotEmpty) {
-          await _cachePricePlan(html, grade: grade);
-          return PricePlanResult(
-            htmlContent: html,
-            title: resp['title']?.toString(),
-            grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? '',
-            bankInfo: resp['bank_account_info']?.toString() ?? '',
-            isFromCache: false,
-          );
-        }
-      }
-    } catch (e) {
       debugPrint('[PricePlanService] query app_tutorials fallback notice: $e');
-    }
-
-    try {
-      final resp = await _supabase
-          .from('price_plans')
-          .select('*')
-          .eq('is_active', true)
-          .order('grade', ascending: false, nullsFirst: false)
-          .limit(10);
-
-      if (resp.isNotEmpty) {
-        Map<String, dynamic>? matched;
-        if (grade != null) {
-          for (final r in resp) {
-            if ((r['grade'] as num?)?.toInt() == grade) {
-              matched = Map<String, dynamic>.from(r);
-              break;
-            }
-          }
-        }
-        matched ??= Map<String, dynamic>.from(resp.first);
-        final String html = (matched['price_plan_html']?.toString().trim().isNotEmpty == true
-                ? matched['price_plan_html']?.toString()
-                : matched['html_content']?.toString()) ??
-            '';
-        if (html.trim().isNotEmpty) {
-          await _cachePricePlan(html, grade: grade);
-          return PricePlanResult(
-            htmlContent: html,
-            title: matched['title']?.toString(),
-            grade: (matched['grade'] as num?)?.toInt() ?? grade,
-            telegramUrl: matched['telegram_url']?.toString() ?? '',
-            bankInfo: matched['bank_info']?.toString() ?? '',
-            isFromCache: false,
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('[PricePlanService] query price_plans fallback notice: $e');
     }
 
     final cached = await getCachedPricePlan(grade: grade);

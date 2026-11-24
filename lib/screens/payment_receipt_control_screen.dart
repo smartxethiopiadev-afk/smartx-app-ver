@@ -286,7 +286,7 @@ class _PaymentReceiptControlScreenState
     final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final Color borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-    final bool hasExam12 = SubscriptionService.hasExamMode12AccessSync();
+    final bool hasExam12 = SubscriptionService.hasAnyExamMode12AccessSync();
     final List<PaymentSubmissionModel> visibleList = _submissions.where((s) {
       if (_statusFilter == 'all') return true;
       return s.status.toLowerCase() == _statusFilter;
@@ -406,7 +406,7 @@ class _PaymentReceiptControlScreenState
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: () => _openReceiptUpload(
-                                    defaultPackage: 'exam_mode_12',
+                                    defaultPackage: 'pkg_exam_12',
                                     grade: 12,
                                   ),
                                   icon: const Icon(Icons.upload_file_rounded, size: 18),

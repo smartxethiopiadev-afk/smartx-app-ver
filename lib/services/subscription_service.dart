@@ -66,6 +66,83 @@ class SubscriptionService {
     return 'pkg_grade_$grade';
   }
 
+  /// Canonical single package ID resolver used across auth, receipts, UI, and Supabase.
+  /// Canonical IDs:
+  /// - `pkg_all_grades`
+  /// - `pkg_grade_9`, `pkg_grade_10`, `pkg_grade_11`, `pkg_grade_12`
+  /// - `pkg_exam_12`, `pkg_exam_12_natural`, `pkg_exam_12_social`
+  /// - `pkg_g{grade}_{subject}`
+  static String normalizePackageId(String raw, {int? fallbackGrade}) {
+    final trimmed = raw.trim().toLowerCase();
+    if (trimmed.isEmpty) {
+      if (fallbackGrade != null && [9, 10, 11, 12].contains(fallbackGrade)) {
+        return 'pkg_grade_$fallbackGrade';
+      }
+      return '';
+    }
+
+    // 1. All-grades VIP pass
+    if (trimmed == 'pkg_all_grades' ||
+        trimmed == 'all_grades' ||
+        trimmed == 'all_inclusive' ||
+        trimmed == 'pkg_all_inclusive' ||
+        trimmed == 'all' ||
+        trimmed.contains('vip') ||
+        trimmed.contains('all_grades') ||
+        trimmed.contains('all grades') ||
+        trimmed.contains('9-12')) {
+      return 'pkg_all_grades';
+    }
+
+    // 2. Grade 12 Exam Mode (Combined, Natural-only, Social-only)
+    final bool looksLikeExam = trimmed.contains('exam') ||
+        trimmed.contains('entrance') ||
+        trimmed.contains('matric') ||
+        trimmed == 'pkg_social_12' ||
+        trimmed == 'pkg_natural_12';
+    if (looksLikeExam) {
+      if (trimmed.contains('social')) return 'pkg_exam_12_social';
+      if (trimmed.contains('natural')) return 'pkg_exam_12_natural';
+      return 'pkg_exam_12';
+    }
+
+    // 3. Video / PDF split packages (preserve as-is lowercased)
+    if (trimmed.contains('video') || trimmed.contains('pdf') || trimmed.contains('notes')) {
+      return trimmed;
+    }
+
+    // 4. Subject-specific package (e.g. pkg_g12_mathematics, g9_physics)
+    final subjMatch = RegExp(r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)[_\s-]+([a-z][a-z0-9_]+)$')
+        .firstMatch(trimmed);
+    if (subjMatch != null) {
+      final g = int.parse(subjMatch.group(1)!);
+      final rawSubj = subjMatch.group(2)!;
+      if (rawSubj != 'exam' && rawSubj != 'mode') {
+        final slug = normalizeSubjectSlug(rawSubj);
+        return 'pkg_g${g}_$slug';
+      }
+    }
+
+    // 5. Full Grade package (pkg_grade_9 .. pkg_grade_12)
+    final gradeMatch = RegExp(r'^(?:pkg_)?(?:grade|g)[_\s-]?(9|10|11|12)$').firstMatch(trimmed);
+    if (gradeMatch != null) {
+      return 'pkg_grade_${gradeMatch.group(1)}';
+    }
+
+    // 6. Generic receipt/grade label fallback
+    if (fallbackGrade != null &&
+        [9, 10, 11, 12].contains(fallbackGrade) &&
+        (trimmed == 'all_subjects' ||
+            trimmed == 'all subjects' ||
+            trimmed == 'receipt submission' ||
+            trimmed.contains('full grade') ||
+            trimmed.contains('grade $fallbackGrade'))) {
+      return 'pkg_grade_$fallbackGrade';
+    }
+
+    return trimmed;
+  }
+
   /// Completely revokes and clears any active premium package session locally
   static Future<void> revokeSession() async {
     _unlockedPackages.clear();
@@ -202,10 +279,14 @@ class SubscriptionService {
     _cachedCheckpoint = now;
 
     // 1. Dynamic Package Array Append: preserve existing unlocked packages
+    final normalizedPackages = packages
+        .map((p) => normalizePackageId(p))
+        .where((p) => p.isNotEmpty)
+        .toSet();
     if (mergeExisting) {
-      _unlockedPackages.addAll(packages);
+      _unlockedPackages.addAll(normalizedPackages);
     } else {
-      _unlockedPackages = packages.toSet();
+      _unlockedPackages = normalizedPackages;
     }
 
     // 2. Expiration Logic: extend or preserve so adding a new package never shortens existing subscription
@@ -249,10 +330,14 @@ class SubscriptionService {
   /// If [mergeExisting] is true, appends new packages without overwriting existing ones.
   static Future<void> setUnlockedPackages(List<String> packages, {bool mergeExisting = false}) async {
     await init();
+    final normalized = packages
+        .map((p) => normalizePackageId(p))
+        .where((p) => p.isNotEmpty)
+        .toSet();
     if (mergeExisting) {
-      _unlockedPackages.addAll(packages);
+      _unlockedPackages.addAll(normalized);
     } else {
-      _unlockedPackages = packages.toSet();
+      _unlockedPackages = normalized;
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
@@ -265,13 +350,14 @@ class SubscriptionService {
     await init();
     final prefs = await SharedPreferences.getInstance();
 
-    // 1. Unlocked Packages Array (Strings)
+    // 1. Unlocked Packages Array (canonicalized Strings)
     final List<dynamic>? rawPkgs = record['unlocked_packages'] as List<dynamic>?;
     List<String> pkgs = [];
     if (rawPkgs != null) {
       pkgs = rawPkgs
-          .map((e) => e.toString().trim())
+          .map((e) => normalizePackageId(e.toString()))
           .where((e) => e.isNotEmpty)
+          .toSet()
           .toList();
     }
     _unlockedPackages = pkgs.toSet();
@@ -280,16 +366,19 @@ class SubscriptionService {
     // 2. Activated At
     final dynamic rawActivatedAt =
         record['subscription_activated_at'] ?? record['activated_at'];
-    if (rawActivatedAt != null) {
+    if (rawActivatedAt != null && rawActivatedAt.toString().trim().isNotEmpty) {
       final actStr = rawActivatedAt.toString();
       _cachedActivatedAt = DateTime.tryParse(actStr);
       await prefs.setString(_activatedAtKey, actStr);
+    } else {
+      _cachedActivatedAt = null;
+      await prefs.remove(_activatedAtKey);
     }
 
     // 3. Expiration At
     final dynamic rawExpiresAt =
         record['subscription_expires_at'] ?? record['expires_at'];
-    if (rawExpiresAt != null) {
+    if (rawExpiresAt != null && rawExpiresAt.toString().trim().isNotEmpty) {
       final expStr = rawExpiresAt.toString();
       _cachedExpiresAt = DateTime.tryParse(expStr);
       await prefs.setString(_expiresAtKey, expStr);
@@ -298,6 +387,9 @@ class SubscriptionService {
       final expDate = _cachedActivatedAt!.add(Duration(days: days));
       _cachedExpiresAt = expDate;
       await prefs.setString(_expiresAtKey, expDate.toIso8601String());
+    } else {
+      _cachedExpiresAt = null;
+      await prefs.remove(_expiresAtKey);
     }
 
     // 4. Cache DB-backed admin flag
@@ -330,7 +422,10 @@ class SubscriptionService {
     final candidateExpires = now.add(duration);
 
     // 1. Dynamic Package Array Append without overwriting existing unlocked packages
-    _unlockedPackages.add(packageId);
+    final canonicalId = normalizePackageId(packageId);
+    if (canonicalId.isNotEmpty) {
+      _unlockedPackages.add(canonicalId);
+    }
 
     // 2. Non-regressive Expiration logic: extend or preserve so adding a new package never prematurely expires active subjects
     if (_cachedExpiresAt == null || candidateExpires.isAfter(_cachedExpiresAt!)) {
@@ -485,31 +580,28 @@ class SubscriptionService {
 
   /// Synchronous check for Grade 12 Entrance Exam (Exam Mode) access.
   /// Unlocks for stream-specific (`pkg_exam_12_social` / `pkg_exam_12_natural`),
-  /// combined (`pkg_exam_12` / `exam_mode_12`), full Grade 12 (`pkg_grade_12`), or All-Grades VIP.
+  /// combined (`pkg_exam_12`), full Grade 12 (`pkg_grade_12`), or All-Grades VIP (`pkg_all_grades`).
   static bool hasExamMode12AccessSync({String? stream}) {
     if (isSubscriptionExpiredSync()) return false;
-    if (_unlockedPackages.contains('pkg_exam_12') ||
-        _unlockedPackages.contains('exam_mode_12') ||
-        _unlockedPackages.contains('pkg_entrance_12') ||
-        _unlockedPackages.contains('entrance_12')) {
-      return true;
-    }
-    if (stream != null && stream.trim().isNotEmpty) {
-      final s = stream.trim().toLowerCase();
-      if (s == 'social' &&
-          (_unlockedPackages.contains('pkg_exam_12_social') ||
-              _unlockedPackages.contains('exam_mode_12_social') ||
-              _unlockedPackages.contains('pkg_social_12'))) {
+    for (final raw in _unlockedPackages) {
+      final pkg = normalizePackageId(raw);
+      if (pkg == 'pkg_exam_12' || pkg == 'pkg_grade_12' || pkg == 'pkg_all_grades') {
         return true;
       }
-      if (s == 'natural' &&
-          (_unlockedPackages.contains('pkg_exam_12_natural') ||
-              _unlockedPackages.contains('exam_mode_12_natural') ||
-              _unlockedPackages.contains('pkg_natural_12'))) {
-        return true;
+      if (stream != null && stream.trim().isNotEmpty) {
+        final s = stream.trim().toLowerCase();
+        if (s == 'social' && pkg == 'pkg_exam_12_social') return true;
+        if (s == 'natural' && pkg == 'pkg_exam_12_natural') return true;
       }
     }
     return isGradeUnlockedSync(12);
+  }
+
+  /// Synchronous check whether the student has ANY Grade 12 Exam Mode access
+  /// (either Natural-only, Social-only, combined `pkg_exam_12`, `pkg_grade_12`, or `pkg_all_grades`).
+  static bool hasAnyExamMode12AccessSync() {
+    return hasExamMode12AccessSync(stream: 'Natural') ||
+        hasExamMode12AccessSync(stream: 'Social');
   }
 
   /// Whether the currently logged-in student holds database admin privileges

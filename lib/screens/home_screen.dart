@@ -206,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
 
     _loadProfileData();
+    SubscriptionService.addListener(_onSubscriptionChanged);
     _fadeController = AnimationController(
         vsync: this,
         duration: const Duration(milliseconds: 1200),
@@ -310,8 +311,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
+  void _onSubscriptionChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
+    SubscriptionService.removeListener(_onSubscriptionChanged);
     _homeSearchController.dispose();
     _fadeController.dispose();
     super.dispose();

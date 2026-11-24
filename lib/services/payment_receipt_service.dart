@@ -133,18 +133,11 @@ class PaymentReceiptService {
 
   /// Resolves canonical package ID stored in `public.students.unlocked_packages`
   static String resolvePackageId(String packageType, int grade) {
-    final lower = packageType.trim().toLowerCase();
     final safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
-    if (lower.contains('vip') || lower.contains('all grades') || lower.contains('9-12')) {
-      return 'pkg_all_grades';
-    }
-    if (lower.contains('exam_mode') ||
-        lower.contains('exam mode') ||
-        lower.contains('entrance') ||
-        lower.contains('matric')) {
-      return 'pkg_exam_${[9, 10, 11, 12].contains(grade) ? grade : 12}';
-    }
-    return 'pkg_grade_$safeGrade';
+    return SubscriptionService.normalizePackageId(
+      packageType,
+      fallbackGrade: safeGrade,
+    );
   }
 
   /// Picks an image from the device gallery or camera

@@ -231,13 +231,77 @@ CREATE TABLE IF NOT EXISTS public.video_favorites (
     PRIMARY KEY (user_phone, video_id)
 );
 
+-- Helper: Canonical Package ID Normalizer (One Package = One Canonical Name)
+CREATE OR REPLACE FUNCTION public.normalize_package_id(
+    p_package_id TEXT,
+    p_grade INTEGER DEFAULT 9
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+    v_pkg TEXT := lower(trim(COALESCE(p_package_id, '')));
+    v_grade INTEGER := CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 9 END;
+    v_match TEXT[];
+BEGIN
+    IF v_pkg = '' THEN
+        RETURN 'pkg_grade_' || v_grade;
+    END IF;
+
+    -- 1. VIP / All Grades (9-12 + Exam Mode)
+    IF v_pkg IN ('pkg_all_grades', 'all_grades', 'all_inclusive', 'pkg_all_inclusive', 'all')
+       OR v_pkg LIKE '%vip%'
+       OR v_pkg LIKE '%all_grades%'
+       OR v_pkg LIKE '%all grades%'
+       OR v_pkg LIKE '%9-12%' THEN
+        RETURN 'pkg_all_grades';
+    END IF;
+
+    -- 2. Grade 12 Exam Mode (Combined, Natural-only, Social-only)
+    IF v_pkg LIKE '%exam%'
+       OR v_pkg LIKE '%entrance%'
+       OR v_pkg LIKE '%matric%'
+       OR v_pkg IN ('pkg_social_12', 'pkg_natural_12') THEN
+        IF v_pkg LIKE '%social%' THEN
+            RETURN 'pkg_exam_12_social';
+        ELSIF v_pkg LIKE '%natural%' THEN
+            RETURN 'pkg_exam_12_natural';
+        ELSE
+            RETURN 'pkg_exam_12';
+        END IF;
+    END IF;
+
+    -- 3. Subject-specific package (e.g. pkg_g12_mathematics)
+    v_match := regexp_match(v_pkg, '^(?:pkg_)?(?:grade_|g)?(9|10|11|12)[_\s-]+([a-z][a-z0-9_]+)$');
+    IF v_match IS NOT NULL AND v_match[2] NOT IN ('exam', 'mode', 'video', 'pdf', 'notes') THEN
+        RETURN 'pkg_g' || v_match[1] || '_' || v_match[2];
+    END IF;
+
+    -- 4. Full Grade package (pkg_grade_9 .. pkg_grade_12)
+    v_match := regexp_match(v_pkg, '^(?:pkg_)?(?:grade|g)[_\s-]?(9|10|11|12)$');
+    IF v_match IS NOT NULL THEN
+        RETURN 'pkg_grade_' || v_match[1];
+    END IF;
+
+    -- 5. Generic receipt label fallback
+    IF v_pkg IN ('all_subjects', 'all subjects', 'receipt submission') OR v_pkg LIKE '%full grade%' THEN
+        RETURN 'pkg_grade_' || v_grade;
+    END IF;
+
+    RETURN v_pkg;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.normalize_package_id(TEXT, INTEGER) TO anon, authenticated;
+
 -- ==============================================================================
 -- 7. SECURE DATABASE PROCEDURE: activate_student_package
 -- ==============================================================================
 -- ይህ ፈንክሽን የጥቅል ማግበርን በ 'students' ሠንጠረዥ ላይ በቀጥታ ያከናውናል፦
 -- 1. የቆይታ ቀናቱን (duration_days ወይም duration_minutes) ይቀበላል (ከ 5 ደቂቃ እስከ 3 ዓመታት)።
 -- 2. ቆጠራውን አክቲቭ ከተደረገበት ሰዓት (now()) ጀምሮ ያሰላል።
--- 3. ፓኬጆችን ወደ unlocked_packages ይጨምራል።
+-- 3. ፓኬጆችን በአንድ ወጥ ስም (Canonical Package ID) ወደ unlocked_packages ይጨምራል።
 -- 4. activation_code ይመዘግባል።
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.activate_student_package(
@@ -253,6 +317,7 @@ SECURITY DEFINER
 AS $$
 DECLARE
     v_clean_phone TEXT;
+    v_canonical_pkg TEXT;
     v_student_rec RECORD;
     v_activated_at TIMESTAMPTZ;
     v_new_expires_at TIMESTAMPTZ;
@@ -271,8 +336,9 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'message', 'ተማሪው በመረጃ ቋቱ ውስጥ አልተገኘም።');
     END IF;
 
+    v_canonical_pkg := public.normalize_package_id(p_package_id, v_student_rec.grade);
+
     -- 1. Expiration Calculation
-    -- Calculate target expiration from this activation
     IF p_duration_minutes IS NOT NULL AND p_duration_minutes > 0 THEN
         v_new_expires_at := v_activated_at + (p_duration_minutes || ' minutes')::INTERVAL;
     ELSE
@@ -286,10 +352,10 @@ BEGIN
         v_expires_at := v_new_expires_at;
     END IF;
 
-    -- 2. Dynamic Package Array Append without duplicates:
+    -- 2. Dynamic Package Array Append without duplicates (always canonical ID):
     v_packages := COALESCE(v_student_rec.unlocked_packages, '{}'::TEXT[]);
-    IF p_package_id IS NOT NULL AND trim(p_package_id) <> '' AND NOT (p_package_id = ANY(v_packages)) THEN
-        v_packages := array_append(v_packages, p_package_id);
+    IF v_canonical_pkg IS NOT NULL AND trim(v_canonical_pkg) <> '' AND NOT (v_canonical_pkg = ANY(v_packages)) THEN
+        v_packages := array_append(v_packages, v_canonical_pkg);
     END IF;
 
     -- 3. Update students table atomically
@@ -308,7 +374,7 @@ BEGIN
     RETURN jsonb_build_object(
         'success', true,
         'message', 'ጥቅሉ በተሳካ ሁኔታ ተከፍቷል!',
-        'package_id', p_package_id,
+        'package_id', v_canonical_pkg,
         'unlocked_packages', v_packages,
         'activated_at', COALESCE(v_student_rec.subscription_activated_at, v_activated_at),
         'expires_at', v_expires_at
@@ -327,14 +393,24 @@ SECURITY DEFINER
 AS $$
 DECLARE
     v_pkg TEXT;
+    v_lower TEXT := lower(trim(COALESCE(p_code, '')));
 BEGIN
-    -- Determine default package by code prefix or fallback
-    IF lower(p_code) LIKE '%all%' OR lower(p_code) LIKE '%vip%' THEN
+    IF v_lower LIKE '%all%' OR v_lower LIKE '%vip%' THEN
         v_pkg := 'pkg_all_grades';
-    ELSIF lower(p_code) LIKE '%g12_math%' THEN
-        v_pkg := 'pkg_g12_mathematics';
-    ELSIF lower(p_code) LIKE '%g9_phys%' THEN
-        v_pkg := 'pkg_g9_physics';
+    ELSIF v_lower LIKE '%exam%' AND v_lower LIKE '%social%' THEN
+        v_pkg := 'pkg_exam_12_social';
+    ELSIF v_lower LIKE '%exam%' AND v_lower LIKE '%natural%' THEN
+        v_pkg := 'pkg_exam_12_natural';
+    ELSIF v_lower LIKE '%exam%' OR v_lower LIKE '%entrance%' THEN
+        v_pkg := 'pkg_exam_12';
+    ELSIF v_lower LIKE '%grade_9%' OR v_lower LIKE '%g9%' THEN
+        v_pkg := 'pkg_grade_9';
+    ELSIF v_lower LIKE '%grade_10%' OR v_lower LIKE '%g10%' THEN
+        v_pkg := 'pkg_grade_10';
+    ELSIF v_lower LIKE '%grade_11%' OR v_lower LIKE '%g11%' THEN
+        v_pkg := 'pkg_grade_11';
+    ELSIF v_lower LIKE '%grade_12%' OR v_lower LIKE '%g12%' THEN
+        v_pkg := 'pkg_grade_12';
     ELSE
         v_pkg := 'pkg_all_grades';
     END IF;
@@ -1084,7 +1160,7 @@ DROP POLICY IF EXISTS "Allow public update for payment_submissions" ON public.pa
 CREATE POLICY "Allow public update for payment_submissions"
 ON public.payment_submissions FOR UPDATE USING (true);
 
--- Helper: Maps a payment submission's package_type & grade to canonical package IDs
+-- Helper: Maps a payment submission's package_type & grade to ONE canonical package ID
 CREATE OR REPLACE FUNCTION public.resolve_package_id_from_submission(
     p_package_type TEXT,
     p_grade INTEGER DEFAULT 9
@@ -1093,17 +1169,8 @@ RETURNS TEXT
 LANGUAGE plpgsql
 IMMUTABLE
 AS $$
-DECLARE
-    v_pkg_lower TEXT := lower(COALESCE(p_package_type, ''));
-    v_grade INTEGER := CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 9 END;
 BEGIN
-    IF v_pkg_lower LIKE '%vip%' OR v_pkg_lower LIKE '%all grades%' OR v_pkg_lower LIKE '%9-12%' THEN
-        RETURN 'pkg_all_grades';
-    ELSIF v_pkg_lower LIKE '%exam_mode%' OR v_pkg_lower LIKE '%exam mode%' OR v_pkg_lower LIKE '%entrance%' OR v_pkg_lower LIKE '%matric%' THEN
-        RETURN 'pkg_exam_' || CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 12 END;
-    ELSE
-        RETURN 'pkg_grade_' || v_grade;
-    END IF;
+    RETURN public.normalize_package_id(p_package_type, p_grade);
 END;
 $$;
 
@@ -1260,8 +1327,10 @@ ON CONFLICT (id) DO NOTHING;
 -- 1. Create the `price_plans` table if it doesn't already exist
 CREATE TABLE IF NOT EXISTS public.price_plans (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    grade INTEGER, -- 9, 10, 11, 12, or NULL for all grades
+    package_id TEXT UNIQUE,                 -- Canonical ID: pkg_grade_9, pkg_grade_10, pkg_grade_11, pkg_grade_12, pkg_exam_12, pkg_exam_12_natural, pkg_exam_12_social, pkg_all_grades
+    grade INTEGER,                          -- 9, 10, 11, 12, or NULL for all grades
     title TEXT NOT NULL,
+    price_etb NUMERIC(10, 2) DEFAULT 0.0,
     html_content TEXT NOT NULL,
     price_plan_html TEXT,
     telegram_url TEXT DEFAULT '',
@@ -1271,192 +1340,306 @@ CREATE TABLE IF NOT EXISTS public.price_plans (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Safe migration for existing `price_plans` deployments
+ALTER TABLE public.price_plans
+    ADD COLUMN IF NOT EXISTS package_id TEXT,
+    ADD COLUMN IF NOT EXISTS price_etb NUMERIC(10, 2) DEFAULT 0.0;
+
+CREATE INDEX IF NOT EXISTS idx_price_plans_active_grade
+    ON public.price_plans (is_active, grade, updated_at DESC);
+
 -- 2. Enable Row-Level Security (RLS) & Grant Read Permissions to Anonymous Students
 ALTER TABLE public.price_plans ENABLE ROW LEVEL SECURITY;
 
-DO $$ 
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies 
-        WHERE tablename = 'price_plans' AND policyname = 'Allow public read access to active price plans'
-    ) THEN
-        CREATE POLICY "Allow public read access to active price plans" 
-        ON public.price_plans 
-        FOR SELECT 
-        USING (is_active = true);
-    END IF;
-END $$;
+DROP POLICY IF EXISTS "Allow public read access to active price plans" ON public.price_plans;
+CREATE POLICY "Allow public read access to active price plans"
+    ON public.price_plans
+    FOR SELECT
+    USING (is_active = true);
 
--- 3. Clear older sample data if needed (Optional)
--- DELETE FROM public.price_plans WHERE title LIKE '%Ethio Concept%';
+-- 4. INSERT / UPDATE Full-Screen Responsive HTML/CSS Pricing Packages
 
--- 4. INSERT / UPDATE Modern, Responsive White-Theme HTML/CSS Pricing Packages
-
--- (A) GENERAL / ALL GRADES MASTER PACKAGE (Grade 9 - 12)
+-- (A) GENERAL / ALL GRADES MASTER PACKAGE (Grade 9 - 12 + Exam Mode)
 INSERT INTO public.price_plans (
+    package_id,
     grade,
     title,
+    price_etb,
     telegram_url,
     bank_info,
     is_active,
     html_content,
     price_plan_html
 ) VALUES (
+    'pkg_all_grades',
     NULL,
-    'Ethio Concept Center - All Grades Premium Packages',
+    'Ethio Concept Center - All Grades & Exam Mode Packages',
+    1200.00,
     '',
     'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
-<div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
-  
-  <!-- Header Banner -->
-  <div style="text-align: center; margin-bottom: 16px;">
-    <span style="display: inline-block; background-color: #ecfdf5; color: #059669; font-size: 11px; font-weight: 800; padding: 4px 14px; border-radius: 20px; border: 1px solid #a7f3d0; letter-spacing: 0.3px;">
-      ETHIO CONCEPT CENTER PREMIUM
-    </span>
-    <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0 4px 0; color: #0f172a; letter-spacing: -0.3px;">
-      የትምህርት ፓኬጆች (Learning Plans)
-    </h2>
-    <p style="font-size: 12px; color: #64748b; margin: 0; line-height: 1.4;">
-      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በመተግበሪያው ውስጥ ደረሰኝ በመላክ ይክፈቱ
-    </p>
-  </div>
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef6ff 100%);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #0f172a;
+    }
+    .page { width: 100%; min-height: 100vh; padding: 18px 16px 32px; }
+    .hero {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 16px;
+      padding: 20px 16px;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-radius: 20px;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.22);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.22);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .hero h2 { font-size: 20px; font-weight: 900; margin: 10px 0 6px; }
+    .hero p { font-size: 12.5px; opacity: 0.95; line-height: 1.45; }
+    .card {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .card.featured {
+      background: #f0fdf4;
+      border: 2px solid #10b981;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 8px; background: #e0f2fe; color: #0284c7; }
+    .tag.green { background: #10b981; color: #ffffff; }
+    .tag.purple { background: #f3e8ff; color: #7c3aed; }
+    .title { font-size: 15.5px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .price { font-size: 18px; font-weight: 900; color: #0284c7; white-space: nowrap; }
+    .price.green { color: #047857; }
+    .list { background: #f8fafc; border-radius: 12px; padding: 10px 12px; font-size: 12px; color: #334155; line-height: 1.65; }
+    .bank {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 16px;
+      margin-top: 14px;
+      font-size: 12.5px;
+      line-height: 1.7;
+    }
+    .bank h4 { font-size: 14px; margin-bottom: 6px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <span class="badge">ETHIO CONCEPT CENTER</span>
+      <h2>የትምህርት እና የፈተና ፓኬጆች</h2>
+      <p>ክፍል 1 ነፃ ነው! ደረሰኝ በመላክ የፈለጉትን ክፍል ወይም Grade 12 Exam Mode ይክፈቱ።</p>
+    </div>
 
-  <!-- Package Card 1: ነጠላ ትምህርት (Single Subject) -->
-  <div style="background-color: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-      <div>
-        <span style="background-color: #e0f2fe; color: #0284c7; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px;">1 SUBJECT</span>
-        <h3 style="font-size: 15px; font-weight: 800; color: #0f172a; margin: 4px 0 0 0;">1 የትምህርት ዓይነት ሙሉ ኮርስ</h3>
+    <div class="card">
+      <div class="row">
+        <div>
+          <span class="tag">GRADE 9 / 10 / 11</span>
+          <div class="title">ሙሉ የአንድ ክፍል ጥቅል (pkg_grade_9..11)</div>
+        </div>
+        <div class="price">500 ETB</div>
       </div>
-      <div style="text-align: right;">
-        <span style="font-size: 18px; font-weight: 900; color: #0284c7;">250 ETB</span>
-        <div style="font-size: 9.5px; color: #94a3b8; font-weight: 600;">ለአንድ ስልክ ቋሚ</div>
+      <div class="list">
+        ✓ ሁሉም ትምህርቶች (Unit 1 – Final Unit)<br/>
+        ✓ Short Notes PDF፣ Quizzes እና Videos
       </div>
     </div>
-    <p style="font-size: 11.5px; color: #64748b; margin: 0 0 8px 0; line-height: 1.4;">
-      የመረጡትን አንድ ትምህርት ሙሉ ቪዲዮዎች፣ ማጠቃለያዎችና ጥያቄዎች።
-    </p>
-    <div style="background-color: #f8fafc; border-radius: 10px; padding: 8px 10px; font-size: 11px; color: #334155; line-height: 1.6;">
-      • ሁሉንም ዩኒቶች (Unit 1 - Final Unit)<br/>
-      • አጫጭር ማጠቃለያ ኖቶችና Worksheet ከነመልሱ<br/>
-      • ቋሚ መዳረሻ (Lifetime Access on 1 Phone)
-    </div>
-  </div>
 
-  <!-- Package Card 2: ሙሉ የክፍሉ ትምህርቶች (All Subjects - Recommended) -->
-  <div style="background-color: #f0fdf4; border: 2px solid #10b981; border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(16,185,129,0.12);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-      <div>
-        <span style="background-color: #10b981; color: #ffffff; font-size: 9.5px; font-weight: 900; padding: 2px 8px; border-radius: 6px;">ተመራጭ ጥቅል (POPULAR)</span>
-        <h3 style="font-size: 16px; font-weight: 900; color: #065f46; margin: 4px 0 0 0;">ሙሉ የክፍሉ ትምህርቶች (All Subjects)</h3>
+    <div class="card">
+      <div class="row">
+        <div>
+          <span class="tag purple">EXAM MODE 12</span>
+          <div class="title">Grade 12 Social / Natural Exam Mode</div>
+        </div>
+        <div class="price">300 ETB</div>
       </div>
-      <div style="text-align: right;">
-        <span style="font-size: 20px; font-weight: 900; color: #047857;">700 ETB</span>
-        <div style="font-size: 9.5px; color: #059669; font-weight: 700;">ሁሉንም ያካትታል</div>
+      <div class="list">
+        ✓ pkg_exam_12_social (Social ብቻ) ወይም pkg_exam_12_natural (Natural ብቻ)<br/>
+        ✓ pkg_exam_12 (ሁለቱንም Natural &amp; Social)
       </div>
     </div>
-    <p style="font-size: 11.5px; color: #475569; margin: 0 0 8px 0; line-height: 1.4;">
-      የክፍሉን ፊዚክስ፣ ኬሚስትሪ፣ ባዮሎጂ፣ ሂሳብ እና እንግሊዝኛ ሙሉ ለሙሉ ያካተተ የተሟላ ጥቅል።
-    </p>
-    <div style="background-color: #ffffff; border-radius: 10px; padding: 8px 10px; font-size: 11px; color: #065f46; font-weight: 600; line-height: 1.6; border: 1px solid #d1fae5;">
-      ✓ የሁሉም ትምህርቶች ቪዲዮዎችና ዩኒቶች<br/>
-      ✓ ማትሪክና ኢንትራንስ ፈተና ዝግጅት (Entrance Prep)<br/>
-      ✓ ኦፍላይን የማውረድ (Download) ፈቃድ
-    </div>
-  </div>
 
-  <!-- Bank Payment Details Box -->
-  <div style="background-color: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
-    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
-      💳 የክፍያ አማራጮች (Bank Accounts):
+    <div class="card featured">
+      <div class="row">
+        <div>
+          <span class="tag green">VIP ALL GRADES</span>
+          <div class="title">ሁሉም ክፍሎች 9–12 + Exam Mode (pkg_all_grades)</div>
+        </div>
+        <div class="price green">1200 ETB</div>
+      </div>
+      <div class="list">
+        ✓ ከ9ኛ – 12ኛ ክፍል ሁሉም ትምህርቶችና ኖቶች<br/>
+        ✓ Grade 12 Natural &amp; Social Exam Mode + Offline Vault
+      </div>
     </div>
-    <div style="font-size: 11.5px; color: #334155; line-height: 1.65;">
+
+    <div class="bank">
+      <h4>💳 የክፍያ አማራጮች (Bank Accounts)</h4>
       • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
-    </div>
-    <div style="margin-top: 6px; font-size: 10.5px; color: #64748b; line-height: 1.4;">
-      * ክፍያ ከፈጸሙ በኋላ የክፍያ ደረሰኙን (Screenshot) በመተግበሪያው Account ገጽ ላይ ይላኩ፤ በደቂቃዎች ውስጥ ይከፈታል።
+      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)<br/>
+      <small style="color:#94a3b8;">* ከከፈሉ በኋላ Account → Receipt Upload ላይ ደረሰኙን ይላኩ።</small>
     </div>
   </div>
-
-</div>
+</body>
+</html>
 $HTML$,
-    $HTML$
-<div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: sans-serif; color: #0f172a;">
-  <div style="text-align: center; margin-bottom: 16px;">
-    <span style="background-color: #ecfdf5; color: #059669; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 12px;">ETHIO CONCEPT CENTER</span>
-    <h2 style="font-size: 19px; font-weight: 900; margin: 6px 0; color: #0f172a;">Grade 9 - 12 Packages</h2>
-  </div>
-  <div style="background-color: #f0fdf4; border: 2px solid #10b981; border-radius: 14px; padding: 12px; margin-bottom: 12px;">
-    <div style="font-weight: 900; font-size: 15px; color: #065f46;">All Subjects Pack — 700 ETB</div>
-    <div style="font-size: 11.5px; color: #047857;">Unit 1 is 100% Free! Unlock remaining units permanently.</div>
-  </div>
-</div>
-$HTML$
-);
+    $HTML$<div>Ethio Concept Center Full-Screen Packages</div>$HTML$
+)
+ON CONFLICT (package_id) DO UPDATE SET
+    grade = EXCLUDED.grade,
+    title = EXCLUDED.title,
+    price_etb = EXCLUDED.price_etb,
+    bank_info = EXCLUDED.bank_info,
+    html_content = EXCLUDED.html_content,
+    price_plan_html = EXCLUDED.price_plan_html,
+    is_active = TRUE,
+    updated_at = NOW();
 
--- (B) GRADE 12 MATRIC ENTRANCE SPECIAL PACKAGE
+-- (B) GRADE 12 ENTRANCE EXAM MODE PACKAGE (pkg_exam_12)
 INSERT INTO public.price_plans (
+    package_id,
     grade,
     title,
+    price_etb,
     telegram_url,
     bank_info,
     is_active,
     html_content,
     price_plan_html
 ) VALUES (
+    'pkg_exam_12',
     12,
-    'Grade 12 Entrance & Matric Special Pack',
+    'Grade 12 Entrance & Exam Mode Pack',
+    450.00,
     '',
     'Telebirr: 09xxxxxxxx (Ethio Concept Center) | CBE: 1000xxxxxxxxx (Ethio Concept Center)',
     TRUE,
     $HTML$
-<div style="background-color: #ffffff; padding: 16px 14px; border-radius: 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
-  <div style="text-align: center; margin-bottom: 16px;">
-    <span style="background-color: #f3e8ff; color: #7c3aed; font-size: 11px; font-weight: 800; padding: 4px 14px; border-radius: 20px; border: 1px solid #ddd6fe;">
-      GRADE 12 ENTRANCE PREP
-    </span>
-    <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0 4px 0; color: #0f172a;">
-      የ 12ኛ ክፍል ኢንትራንስ ዝግጅት ጥቅል
-    </h2>
-    <p style="font-size: 12px; color: #64748b; margin: 0;">
-      የብሔራዊ ፈተና (Entrance Exam) ከፍተኛ ውጤት ማምጫ ልዩ ኮርስ
-    </p>
-  </div>
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #faf5ff 0%, #f8fafc 100%);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #0f172a;
+    }
+    .page { width: 100%; min-height: 100vh; padding: 18px 16px 32px; }
+    .hero {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 16px;
+      padding: 20px 16px;
+      background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+      border-radius: 20px;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(109, 40, 217, 0.25);
+    }
+    .hero h2 { font-size: 20px; font-weight: 900; margin-bottom: 6px; }
+    .hero p { font-size: 12.5px; opacity: 0.94; }
+    .card {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #e9d5ff;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .title { font-size: 15.5px; font-weight: 800; color: #4c1d95; }
+    .price { font-size: 18px; font-weight: 900; color: #7c3aed; }
+    .desc { font-size: 12.5px; color: #475569; line-height: 1.55; }
+    .bank {
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 16px;
+      margin-top: 12px;
+      font-size: 12.5px;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <h2>የ12ኛ ክፍል ኢንትራንስ (Exam Mode)</h2>
+      <p>Natural &amp; Social Stream Full Entrance Exams ከLeaderboard ጋር</p>
+    </div>
 
-  <!-- Plan: Grade 12 Complete Stream Pack -->
-  <div style="background-color: #faf5ff; border: 2px solid #8b5cf6; border-radius: 16px; padding: 14px; margin-bottom: 14px; box-shadow: 0 6px 16px rgba(139,92,246,0.12);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-      <div>
-        <span style="background-color: #8b5cf6; color: #ffffff; font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 6px;">MATRIC MASTER</span>
-        <h3 style="font-size: 16px; font-weight: 900; color: #5b21b6; margin: 4px 0 0 0;">Natural & Social Stream Pack</h3>
+    <div class="card">
+      <div class="row">
+        <span class="title">Grade 12 Social Exam Mode (pkg_exam_12_social)</span>
+        <span class="price">300 ETB</span>
       </div>
-      <div style="text-align: right;">
-        <span style="font-size: 20px; font-weight: 900; color: #6d28d9;">800 ETB</span>
-        <div style="font-size: 9px; color: #7c3aed; font-weight: 700;">ሙሉ አመት</div>
-      </div>
+      <p class="desc">✓ Social Maths, History, Geography, Economics, English, SAT — ከማብራሪያና Offline Download ጋር</p>
     </div>
-    <div style="background-color: #ffffff; border-radius: 10px; padding: 8px 10px; font-size: 11px; color: #5b21b6; font-weight: 600; line-height: 1.6; border: 1px solid #ede9fe;">
-      ✓ የ 10 አመት ያለፉ ኢንትራንስ ጥያቄዎች በቪዲዮ ማብራሪያ<br/>
-      ✓ አጫጭር Formula Sheets & Model Exams<br/>
-      ✓ ኦፍላይን የማውረድ መዳረሻ (Offline Video Vault)
-    </div>
-  </div>
 
-  <!-- Payment Box -->
-  <div style="background-color: #f8fafc; border: 1.2px solid #e2e8f0; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
-    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች:</div>
-    <div style="font-size: 11.5px; color: #334155; line-height: 1.6;">
-      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
+    <div class="card">
+      <div class="row">
+        <span class="title">Grade 12 Natural Exam Mode (pkg_exam_12_natural)</span>
+        <span class="price">300 ETB</span>
+      </div>
+      <p class="desc">✓ Natural Maths, Physics, Chemistry, Biology, English, SAT — ከማብራሪያና Offline Download ጋር</p>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="title">Full Grade 12 + Exam Mode (pkg_grade_12)</span>
+        <span class="price">700 ETB</span>
+      </div>
+      <p class="desc">✓ ሁሉም የ12ኛ ክፍል ቪዲዮዎች፣ Short Notes እና ሁለቱም Exam Modes</p>
+    </div>
+
+    <div class="bank">
+      <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+      <b>CBE:</b> 1000xxxxxxxxx (Ethio Concept Center)
     </div>
   </div>
-</div>
+</body>
+</html>
 $HTML$,
-    $HTML$<div>Grade 12 Entrance Pack</div>$HTML$
-);
+    $HTML$<div>Grade 12 Exam Mode Pack</div>$HTML$
+)
+ON CONFLICT (package_id) DO UPDATE SET
+    grade = EXCLUDED.grade,
+    title = EXCLUDED.title,
+    price_etb = EXCLUDED.price_etb,
+    bank_info = EXCLUDED.bank_info,
+    html_content = EXCLUDED.html_content,
+    price_plan_html = EXCLUDED.price_plan_html,
+    is_active = TRUE,
+    updated_at = NOW();
 
 -- ==============================================================================
 -- 15. TABLE: question_reports (የጥያቄ ስህተት ማሳወቂያ ሰንጠረዥ - Grade 12 Entrance Exam)

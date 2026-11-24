@@ -12,6 +12,7 @@ import 'payment_receipt_dialog.dart';
 /// Clean Paywall Gate Prompt shown at Q11 or after finishing Q10 for free users.
 /// Features the primary CTA: "Upgrade and View My Results".
 class EntranceExamPaywallPrompt extends StatefulWidget {
+  final EntranceStream? stream;
   final String subjectName;
   final int answeredFreeCount;
   final int totalQuestions;
@@ -22,6 +23,7 @@ class EntranceExamPaywallPrompt extends StatefulWidget {
 
   const EntranceExamPaywallPrompt({
     super.key,
+    this.stream,
     required this.subjectName,
     required this.answeredFreeCount,
     required this.totalQuestions,
@@ -33,6 +35,7 @@ class EntranceExamPaywallPrompt extends StatefulWidget {
 
   static Future<bool> show(
     BuildContext context, {
+    EntranceStream? stream,
     required String subjectName,
     required int answeredFreeCount,
     required int totalQuestions,
@@ -46,6 +49,7 @@ class EntranceExamPaywallPrompt extends StatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => EntranceExamPaywallPrompt(
+        stream: stream,
         subjectName: subjectName,
         answeredFreeCount: answeredFreeCount,
         totalQuestions: totalQuestions,
@@ -78,7 +82,9 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
       _statusMessage = null;
     });
     await SubscriptionService.validateAndSyncWithDatabase();
-    final hasAccess = await EntranceExamService.hasGrade12Access();
+    final hasAccess = await EntranceExamService.hasGrade12Access(
+      stream: widget.stream,
+    );
     if (!mounted) return;
     setState(() => _checking = false);
 
@@ -204,12 +210,17 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
     if (!mounted || choice == null) return;
 
     if (choice == 'receipt') {
+      final String canonicalExamPkg = widget.stream == EntranceStream.social
+          ? 'pkg_exam_12_social'
+          : (widget.stream == EntranceStream.natural
+              ? 'pkg_exam_12_natural'
+              : 'pkg_exam_12');
       await PaymentReceiptDialog.show(
         context,
         isDarkMode: widget.isHighContrastDark,
         languageCode: widget.languageCode,
         defaultGrade: 12,
-        defaultPackage: 'exam_mode_12',
+        defaultPackage: canonicalExamPkg,
       );
       if (mounted) await _recheckSubscription();
     } else if (choice == 'plans') {

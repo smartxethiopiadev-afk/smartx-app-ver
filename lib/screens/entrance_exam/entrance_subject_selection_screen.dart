@@ -4,6 +4,7 @@ import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_db.dart';
 import '../../services/entrance_exam_service.dart';
 import '../../services/offline_manager.dart';
+import '../../services/subscription_service.dart';
 import 'entrance_exam_leaderboard_screen.dart';
 import 'entrance_exam_screen.dart';
 
@@ -37,7 +38,24 @@ class _EntranceSubjectSelectionScreenState
   @override
   void initState() {
     super.initState();
+    SubscriptionService.addListener(_onSubscriptionUpdated);
     _loadStatuses();
+  }
+
+  @override
+  void dispose() {
+    SubscriptionService.removeListener(_onSubscriptionUpdated);
+    super.dispose();
+  }
+
+  void _onSubscriptionUpdated() {
+    if (!mounted) return;
+    final updatedAccess = EntranceExamService.hasGrade12AccessSync(
+      stream: widget.stream,
+    );
+    if (updatedAccess != _hasGrade12Pass) {
+      setState(() => _hasGrade12Pass = updatedAccess);
+    }
   }
 
   Future<void> _loadStatuses() async {

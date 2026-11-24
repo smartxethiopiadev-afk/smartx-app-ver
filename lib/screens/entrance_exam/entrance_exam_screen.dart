@@ -143,6 +143,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
 
     final bool unlocked = await EntranceExamPaywallPrompt.show(
       context,
+      stream: widget.stream,
       subjectName: widget.subjectMeta.name,
       answeredFreeCount: answeredFree,
       totalQuestions: _questions.length,
