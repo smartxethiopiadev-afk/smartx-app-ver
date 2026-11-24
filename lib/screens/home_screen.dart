@@ -17,7 +17,6 @@ import '../services/download_service.dart';
 import 'quiz_screen.dart';
 import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
-import 'developer_profile_screen.dart';
 import 'menu_pages.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import 'how_to_start_screen.dart';
@@ -776,18 +775,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
                   _buildDrawerMenuRow(
-                    icon: Icons.support_agent_rounded,
-                    iconBg: const Color(0xFFF3E8FF),
-                    iconColor: const Color(0xFF9333EA),
-                    title: widget.languageCode == 'am' ? 'ድጋፍ እና ስለ እኛ' : 'Support & Team',
-                    subtitle: 'Ethio Concept Center',
+                    icon: Icons.code_rounded,
+                    iconBg: const Color(0xFFE0E7FF),
+                    iconColor: const Color(0xFF4F46E5),
+                    title: widget.languageCode == 'am' ? 'ስለ ገንቢው (Developer)' : 'Developer',
+                    subtitle: '${ContactService.developerName} • ${ContactService.developerTelegram}',
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => DeveloperProfileScreen(
+                          builder: (_) => DeveloperProfilePage(
                             isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
                           ),
@@ -820,7 +819,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     iconBg: const Color(0xFFE0F2FE),
                     iconColor: const Color(0xFF0284C7),
                     title: widget.languageCode == 'am' ? 'የግላዊነት መመሪያ' : 'Privacy Policy',
-                    subtitle: widget.languageCode == 'am' ? 'የተማሪ መረጃ ጥበቃ' : 'Data safety policy',
+                    subtitle: widget.languageCode == 'am' ? 'ሙሉ የመረጃ ጥበቃ መመሪያ' : 'Full privacy & data safety policy',
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
@@ -5004,7 +5003,7 @@ class _InteractiveVideoCardState extends State<_InteractiveVideoCard> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 7.8,
+              aspectRatio: 16 / 7.2,
               child: (!kIsWeb &&
                       activeVid.localThumbnailPath != null &&
                       activeVid.localThumbnailPath!.isNotEmpty &&

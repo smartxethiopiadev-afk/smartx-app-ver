@@ -551,9 +551,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             ),
           ),
 
-          // Horizontal List of Subject Cards for this grade (~5% shorter)
+          // Horizontal List of Subject Cards for this grade (~8% shorter)
           SizedBox(
-            height: 184,
+            height: 170,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -635,9 +635,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           ),
         ),
 
-        // Horizontal List of Tutorial Cards (~5% shorter)
+        // Horizontal List of Tutorial Cards (~8% shorter)
         SizedBox(
-          height: 184,
+          height: 170,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
@@ -722,7 +722,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 7.4,
+              aspectRatio: 16 / 6.8,
               child: Stack(
                 fit: StackFit.expand,
                 children: [

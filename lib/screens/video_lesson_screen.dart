@@ -778,7 +778,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final duration = isInitialized ? ctrl.value.duration : Duration.zero;
 
     return AspectRatio(
-      aspectRatio: 16 / 7.8,
+      aspectRatio: 16 / 7.2,
       child: Container(
         color: Colors.black,
         child: Stack(

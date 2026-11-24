@@ -6,9 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 /// Handles phone dialer (tel:), email client (mailto:), and Telegram
 /// with robust fallback mechanisms and clipboard copy support.
 class ContactService {
-  static const String developerPhone = '09xxxxxxxx';
+  static const String developerName = 'Habtamu Yifiru';
+  static const String developerPhone = '0992480372';
   static const String developerEmail = 'support@ethioconcept.app';
-  static const String developerTelegram = '';
+  static const String developerTelegram = '@HabIT_Dev';
+  static const String developerTelegramUrl = 'https://t.me/HabIT_Dev';
 
   /// Launches native phone app dialer with pre-filled phone number
   static Future<void> callDeveloper(BuildContext context, {bool isAmharic = true}) async {
@@ -115,14 +117,41 @@ class ContactService {
     }
   }
 
-  /// Shows support contact notice when direct channel is requested
-  static Future<void> openTelegram(BuildContext context) async {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Please use Feedback & Report inside the app for support.'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  /// Opens developer Telegram @HabIT_Dev or copies username on fallback
+  static Future<void> openTelegram(BuildContext context, {bool isAmharic = true}) async {
+    final Uri uri = Uri.parse(developerTelegramUrl);
+    bool launched = false;
+    try {
+      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('[ContactService] Telegram launch error: $e');
+      launched = false;
+    }
+
+    if (!launched) {
+      await Clipboard.setData(const ClipboardData(text: developerTelegram));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isAmharic
+                      ? 'የቴሌግራም መለያ ተቀድቷል፡ $developerTelegram'
+                      : 'Telegram username copied: $developerTelegram',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFF0284C7),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
   }
 }
