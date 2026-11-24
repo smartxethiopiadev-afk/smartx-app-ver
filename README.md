@@ -1,16 +1,16 @@
-# Smart X - Ethiopian High School Learning App 🇪🇹
+# Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) 🇪🇹
 
-Smart X is an offline-first Flutter mobile application designed for Ethiopian high school students (Grades 9–12), offering interactive quizzes, chapter-by-chapter summaries, formula cheat sheets, and Telegram community integration aligned with the Ethiopian National Educational curriculum (NEAEA).
+Ethio Concept Center is an offline-first Flutter learning application designed for Ethiopian high school students (Grades 9–12), offering curriculum video lessons, chapter-by-chapter short notes, interactive practice quizzes, Grade 12 entrance exam preparation, and real-time progress tracking.
 
 ## 🚀 Features
 
 - **Grades 9–12 Curriculum**: Comprehensive coverage of Mathematics, Biology, Physics, Chemistry, English, History, Geography, Civics, Economics, and Agriculture.
-- **Interactive Quizzes**: Instant answer validation, detailed Amharic & English explanations, and score breakdowns.
-- **High-Yield Short Notes**: Chapter summary notes, essential formulas, and trap-avoidance exam tips.
-- **Offline Mode**: Study anytime without internet connection.
-- **Bilingual**: Seamless switching between English and Amharic (አማርኛ).
-- **Telegram Community**: Direct link to the Smart X student channel (`@smartx_ethiopia`).
-- **CI/CD Pipeline**: GitHub Actions workflow (`.github/workflows/build.yml`) for automated testing, linting, asset optimization, APK generation with ABI splitting (`arm64-v8a`, `armeabi-v7a`, `x86_64`), and automated GitHub Releases.
+- **Video Lessons & YouTube In-App Player**: Unit-by-unit lessons and study guides played directly inside the app.
+- **High-Yield Short Notes**: Chapter summary PDFs, essential formulas, and exam preparation sheets.
+- **Interactive Practice & Entrance Exam Prep**: Instant answer checking, detailed explanations, and Grade 12 stream-based mock exams.
+- **Offline Hub**: Save notes and practice questions locally to study without internet access.
+- **Bilingual UI**: Seamless switching between English and Amharic (አማርኛ).
+- **CI/CD Pipeline**: GitHub Actions workflow (`.github/workflows/ethio-concept-center.yml`) for 15-gate verification, split-per-ABI APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`), Universal APK, Google Play Store AAB, and automated GitHub Releases.
 
 ## 🛠️ Build and Run
 
@@ -24,15 +24,15 @@ flutter test
 # Run the app
 flutter run
 
-# Build release APK
+# Build release APKs
 flutter build apk --release --split-per-abi
 ```
 
-## 📦 CI/CD Workflow
+## 📦 GitHub Actions & Release Deliverables
 
-The GitHub Actions workflow in `.github/workflows/build.yml` automatically:
-1. Validates Dart code and runs tests.
-2. Optimizes all images with `optipng` and `jpegoptim`.
-3. Injects signing keystores securely from GitHub Secrets.
-4. Generates split-per-ABI production release APKs.
-5. Publishes an automated GitHub Release with download assets.
+The workflow in `.github/workflows/ethio-concept-center.yml` automatically:
+1. Runs 15 static analysis, security, asset, and unit test verification gates.
+2. Generates launcher icons from `assets/images/app_logo_512.png`.
+3. Injects signing credentials securely from GitHub Secrets.
+4. Builds `Ethio-Concept-Center-Phone-arm64-v8a.apk`, `Ethio-Concept-Center-Phone-armeabi-v7a.apk`, `Ethio-Concept-Center-Computer-x86_64.apk`, `Ethio-Concept-Center-Universal.apk`, and `Ethio-Concept-Center-PlayStore-release.aab`.
+5. Publishes an automated GitHub Release (`Ethio Concept Center Official Release`) with SHA-256 checksums.

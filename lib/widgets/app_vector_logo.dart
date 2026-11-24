@@ -53,7 +53,7 @@ class AppVectorLogo extends StatelessWidget {
               isAntiAlias: true,
               errorBuilder: (_, __, ___) => CustomPaint(
                 size: Size(size, size),
-                painter: _EduSmartXPainter(),
+                painter: _EthioConceptLogoPainter(),
               ),
             ),
           ),
@@ -122,7 +122,7 @@ class AppVectorLogo extends StatelessWidget {
   }
 }
 
-class _EduSmartXPainter extends CustomPainter {
+class _EthioConceptLogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final double w = size.width;

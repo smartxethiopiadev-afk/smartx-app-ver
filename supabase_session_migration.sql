@@ -131,7 +131,7 @@ $$;
 --     subscription_activated_at = now(),
 --     subscription_expires_at = now() + INTERVAL '365 days',
 --     updated_at = now()
--- WHERE phone_number = '0912345678';
+-- WHERE phone_number = '09xxxxxxxx';
 
 -- 7. Verification output
 SELECT column_name, data_type, is_nullable

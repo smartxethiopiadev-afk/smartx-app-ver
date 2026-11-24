@@ -310,8 +310,6 @@ class AppStateProvider extends InheritedWidget {
   }
 }
 
-typedef SmartLearnEthiopianApp = EthioConceptCenterApp;
-
 class EthioConceptCenterApp extends StatefulWidget {
   final SharedPreferences? prefs;
   const EthioConceptCenterApp({super.key, this.prefs});
