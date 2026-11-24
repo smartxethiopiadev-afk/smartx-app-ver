@@ -7,75 +7,6 @@ import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import 'register_student_dialog.dart';
 
-/// Standard learning packages with their recommended prices in ETB
-class AvailablePackageOption {
-  final String id;
-  final String titleAm;
-  final String titleEn;
-  final double price;
-  final IconData icon;
-
-  const AvailablePackageOption({
-    required this.id,
-    required this.titleAm,
-    required this.titleEn,
-    required this.price,
-    required this.icon,
-  });
-}
-
-const List<AvailablePackageOption> kStandardPackages = [
-  AvailablePackageOption(
-    id: 'full_year',
-    titleAm: 'ሙሉ የትምህርት ዘመን (ሁሉንም የትምህርት አይነቶች)',
-    titleEn: 'Full Academic Year (All Subjects)',
-    price: 499.0,
-    icon: Icons.workspace_premium_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'single_semester',
-    titleAm: 'የአንድ ሴሚስተር ጥቅል (ሴሚስተር 1 ወይም 2)',
-    titleEn: 'Single Semester Package (Sem 1 or 2)',
-    price: 299.0,
-    icon: Icons.calendar_month_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'vip_all_grades',
-    titleAm: 'ቪአይፒ የሁሉም ክፍሎች (ከ 9-12ኛ ክፍል ሙሉ)',
-    titleEn: 'VIP All Grades (Grade 9 to 12 Full Access)',
-    price: 799.0,
-    icon: Icons.stars_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'exam_mode_12',
-    titleAm: 'የ12ኛ ክፍል ኢንትራንስ ፈተና (Exam Mode)',
-    titleEn: 'Grade 12 Entrance Exam (Exam Mode)',
-    price: 399.0,
-    icon: Icons.school_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'exam_prep_notes',
-    titleAm: 'የፈተና ዝግጅትና ማጠቃለያዎች (Exam Prep & PDF)',
-    titleEn: 'Exam Prep & Short Notes Package',
-    price: 350.0,
-    icon: Icons.quiz_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'video_lectures',
-    titleAm: 'የቪዲዮ ትምህርቶች ብቻ (Video Lectures Only)',
-    titleEn: 'Curriculum Video Lectures Only',
-    price: 350.0,
-    icon: Icons.play_circle_fill_rounded,
-  ),
-  AvailablePackageOption(
-    id: 'single_subject',
-    titleAm: 'ነጠላ የትምህርት ዓይነት (ለምሳሌ ሂሳብ ወይም ፊዚክስ)',
-    titleEn: 'Single Subject Package (e.g. Maths or Physics)',
-    price: 150.0,
-    icon: Icons.menu_book_rounded,
-  ),
-];
-
 /// Interactive Payment Receipt Submission & Verification Status Dialog
 class PaymentReceiptDialog extends StatefulWidget {
   final bool isDarkMode;
@@ -152,11 +83,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   final _phoneController = TextEditingController();
   final _nameController = TextEditingController();
   final _txRefController = TextEditingController();
-  final _amountController = TextEditingController(text: '499');
+  final _amountController = TextEditingController();
 
   String _paymentMethod = 'telebirr'; // 'telebirr', 'cbe'
   late int _selectedGrade;
-  late String _selectedPackage;
 
   Uint8List? _selectedImageBytes;
   String? _selectedFileName;
@@ -182,40 +112,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
           : 0,
     );
     _selectedGrade = widget.defaultGrade > 0 ? widget.defaultGrade : 9;
-    final matchedPkg = _resolveDefaultPackage(widget.defaultPackage);
-    _selectedPackage = widget.languageCode == 'am' ? matchedPkg.titleAm : matchedPkg.titleEn;
-    _amountController.text = matchedPkg.price.toStringAsFixed(0);
     _loadSavedUserData();
     _loadStudentHistory();
-  }
-
-  AvailablePackageOption _resolveDefaultPackage(String? rawPkg) {
-    if (rawPkg == null || rawPkg.trim().isEmpty) {
-      return kStandardPackages.first;
-    }
-    final q = rawPkg.toLowerCase();
-    if (q.contains('exam_mode') || q.contains('exam mode') || q.contains('entrance') || q.contains('matric')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'exam_mode_12', orElse: () => kStandardPackages.first);
-    }
-    if (q.contains('vip') || q.contains('all grades')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'vip_all_grades', orElse: () => kStandardPackages.first);
-    }
-    if (q.contains('semester')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'single_semester', orElse: () => kStandardPackages.first);
-    }
-    if (q.contains('single') || q.contains('premium course')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'single_subject', orElse: () => kStandardPackages.first);
-    }
-    if (q.contains('exam') || q.contains('note')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'exam_prep_notes', orElse: () => kStandardPackages.first);
-    }
-    if (q.contains('video')) {
-      return kStandardPackages.firstWhere((p) => p.id == 'video_lectures', orElse: () => kStandardPackages.first);
-    }
-    return kStandardPackages.firstWhere(
-      (p) => p.titleAm == rawPkg || p.titleEn == rawPkg || p.id == rawPkg,
-      orElse: () => kStandardPackages.first,
-    );
   }
 
   Future<void> _loadSavedUserData() async {
@@ -299,13 +197,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     }
   }
 
-  void _onPackageSelected(AvailablePackageOption pkg) {
-    setState(() {
-      _selectedPackage = widget.languageCode == 'am' ? pkg.titleAm : pkg.titleEn;
-      _amountController.text = pkg.price.toStringAsFixed(0);
-    });
-  }
-
   Future<void> _submitReceipt() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -330,13 +221,17 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     }
     final name = _nameController.text.trim();
     final txRef = _txRefController.text.trim();
-    final amount = double.tryParse(_amountController.text.trim()) ?? 499.0;
+    final rawAmount = _amountController.text.trim();
+    final amount = rawAmount.isEmpty ? 0.0 : (double.tryParse(rawAmount) ?? 0.0);
+    final resolvedPackageType = (widget.defaultPackage != null && widget.defaultPackage!.trim().isNotEmpty)
+        ? widget.defaultPackage!.trim()
+        : 'Receipt Submission';
 
     final result = await PaymentReceiptService.submitPaymentReceipt(
       userPhone: phone,
       studentName: name.isNotEmpty ? name : 'Student ($phone)',
       grade: _selectedGrade,
-      packageType: _selectedPackage,
+      packageType: resolvedPackageType,
       paymentMethod: _paymentMethod,
       transactionRef: txRef.isNotEmpty ? txRef : 'TXN_${DateTime.now().millisecondsSinceEpoch}',
       amountPaid: amount,
@@ -410,8 +305,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             const SizedBox(height: 12),
             Text(
               isAm
-                  ? 'የላኩት የክፍያ ስክሪንሾት (${submission.amountPaid.toStringAsFixed(0)} ETB ለ ${submission.packageType}) በትክክል ወደ Supabase ዳታቤዝ ገብቷል። አድሚኑ ፈትሾ አካውንትዎን በደቂቃዎች ውስጥ ያረጋግጣል (Approved ያደርጋል)።'
-                  : 'Your payment receipt (${submission.amountPaid.toStringAsFixed(0)} ETB for ${submission.packageType}) was written to the database. The admin will review and approve your submission shortly.',
+                  ? (submission.amountPaid > 0
+                      ? 'የላኩት የክፍያ ስክሪንሾት (${submission.amountPaid.toStringAsFixed(0)} ETB) በትክክል ወደ Supabase ዳታቤዝ ገብቷል። አድሚኑ ፈትሾ አካውንትዎን በደቂቃዎች ውስጥ ያረጋግጣል (Approved ያደርጋል)።'
+                      : 'የላኩት የክፍያ ስክሪንሾት በትክክል ወደ Supabase ዳታቤዝ ገብቷል። አድሚኑ ፈትሾ አካውንትዎን በደቂቃዎች ውስጥ ያረጋግጣል (Approved ያደርጋል)።')
+                  : (submission.amountPaid > 0
+                      ? 'Your payment receipt (${submission.amountPaid.toStringAsFixed(0)} ETB) was written to the database. The admin will review and approve your submission shortly.'
+                      : 'Your payment receipt was written to the database. The admin will review and approve your submission shortly.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -585,11 +484,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     Color subColor,
     Color borderColor,
   ) {
-    final currentPkg = kStandardPackages.firstWhere(
-      (p) => (isAm ? p.titleAm : p.titleEn) == _selectedPackage || p.titleAm == _selectedPackage || p.titleEn == _selectedPackage,
-      orElse: () => kStandardPackages.first,
-    );
-
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(18),
@@ -621,7 +515,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 ),
               ),
 
-            // 1. Auto-filled Student Name & Amount Card
+            // 1. Student Name & Birr Amount Card (Package Type removed, Birr starts empty)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -633,7 +527,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isAm ? 'የተማሪ ስም እና ክፍያ (Auto-filled)' : 'Student & Payment Details',
+                    isAm ? 'የተማሪ ስም እና የብር መጠን' : 'Student & Payment Details',
                     style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: subColor),
                   ),
                   const SizedBox(height: 10),
@@ -653,66 +547,30 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         : null,
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<AvailablePackageOption>(
-                              isExpanded: true,
-                              value: currentPkg,
-                              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                              items: kStandardPackages.map((pkg) {
-                                final title = isAm ? pkg.titleAm : pkg.titleEn;
-                                return DropdownMenuItem<AvailablePackageOption>(
-                                  value: pkg,
-                                  child: Text(
-                                    title,
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (pkg) {
-                                if (pkg != null) _onPackageSelected(pkg);
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: textColor),
-                          decoration: InputDecoration(
-                            suffixText: 'ETB',
-                            suffixStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11, color: Color(0xFF10B981)),
-                            labelText: isAm ? 'መጠን *' : 'Amount *',
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return isAm ? 'መጠን ያስገቡ' : 'Required';
-                            final n = double.tryParse(v.trim());
-                            if (n == null || n <= 0) return isAm ? 'ትክክለኛ መጠን' : 'Invalid';
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
+                  TextFormField(
+                    controller: _amountController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: textColor),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.payments_rounded, size: 18, color: Color(0xFF10B981)),
+                      suffixText: 'ETB',
+                      suffixStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: Color(0xFF10B981)),
+                      labelText: isAm ? 'የብር መጠን (Birr Amount)' : 'Birr Amount (ETB)',
+                      hintText: isAm ? 'የከፈሉትን መጠን ያስገቡ (ባዶ መተው ይቻላል)' : 'Enter amount paid (optional)',
+                      hintStyle: TextStyle(fontSize: 12, color: subColor.withValues(alpha: 0.7)),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    ),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return null;
+                      final n = double.tryParse(v.trim());
+                      if (n == null || n <= 0) {
+                        return isAm ? 'ትክክለኛ የብር መጠን ያስገቡ' : 'Enter a valid amount';
+                      }
+                      return null;
+                    },
                   ),
                 ],
               ),
@@ -1077,7 +935,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         Icon(statusIcon, color: statusColor, size: 17),
                         const SizedBox(width: 6),
                         Text(
-                          '${item.amountPaid.toStringAsFixed(0)} ETB • ${item.paymentMethod.toUpperCase()}',
+                          item.amountPaid > 0
+                              ? '${item.amountPaid.toStringAsFixed(0)} ETB • ${item.paymentMethod.toUpperCase()}'
+                              : item.paymentMethod.toUpperCase(),
                           style: GoogleFonts.plusJakartaSans(
                             fontWeight: FontWeight.w900,
                             fontSize: 13.5,
@@ -1201,8 +1061,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       onPressed: () {
                         setState(() {
                           _selectedGrade = item.grade;
-                          _selectedPackage = item.packageType;
-                          _amountController.text = item.amountPaid.toStringAsFixed(0);
+                          _amountController.text =
+                              item.amountPaid > 0 ? item.amountPaid.toStringAsFixed(0) : '';
                         });
                         _tabController.animateTo(0);
                       },

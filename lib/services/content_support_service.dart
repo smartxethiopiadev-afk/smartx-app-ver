@@ -292,6 +292,45 @@ class PricePlanService {
       debugPrint('[PricePlanService] query app_tutorials fallback notice: $e');
     }
 
+    try {
+      final resp = await _supabase
+          .from('price_plans')
+          .select('*')
+          .eq('is_active', true)
+          .order('grade', ascending: false, nullsFirst: false)
+          .limit(10);
+
+      if (resp.isNotEmpty) {
+        Map<String, dynamic>? matched;
+        if (grade != null) {
+          for (final r in resp) {
+            if ((r['grade'] as num?)?.toInt() == grade) {
+              matched = Map<String, dynamic>.from(r);
+              break;
+            }
+          }
+        }
+        matched ??= Map<String, dynamic>.from(resp.first);
+        final String html = (matched['price_plan_html']?.toString().trim().isNotEmpty == true
+                ? matched['price_plan_html']?.toString()
+                : matched['html_content']?.toString()) ??
+            '';
+        if (html.trim().isNotEmpty) {
+          await _cachePricePlan(html, grade: grade);
+          return PricePlanResult(
+            htmlContent: html,
+            title: matched['title']?.toString(),
+            grade: (matched['grade'] as num?)?.toInt() ?? grade,
+            telegramUrl: matched['telegram_url']?.toString() ?? '',
+            bankInfo: matched['bank_info']?.toString() ?? '',
+            isFromCache: false,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[PricePlanService] query price_plans fallback notice: $e');
+    }
+
     final cached = await getCachedPricePlan(grade: grade);
     if (cached != null) {
       return PricePlanResult(htmlContent: cached, isFromCache: true);
@@ -323,52 +362,150 @@ class PricePlanService {
   static String getDefaultWhitePricingHtml({int? grade}) {
     final gradeLabel = grade != null ? 'Grade $grade' : 'Grade 9 - 12';
     return '''
-<div style="background-color: #ffffff; padding: 18px; border-radius: 20px; font-family: sans-serif; color: #0f172a;">
-  <div style="text-align: center; margin-bottom: 16px;">
-    <span style="background-color: #ecfdf5; color: #059669; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 12px; border: 1px solid #a7f3d0;">
-      ETHIO CONCEPT CENTER PREMIUM
-    </span>
-    <h2 style="font-size: 20px; font-weight: 900; margin: 8px 0 4px 0; color: #0f172a;">
-      $gradeLabel Learning Packages
-    </h2>
-    <p style="font-size: 12px; color: #64748b; margin: 0;">
-      ክፍል 1 ነፃ ነው! የቀሪ ክፍሎችን በቴሌግራም ወይም በቀጥታ ባንክ ይክፈቱ
-    </p>
-  </div>
-  <div style="background-color: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-      <h3 style="font-size: 15px; font-weight: 800; color: #0284c7; margin: 0;">1 Subject Full Course</h3>
-      <span style="font-size: 16px; font-weight: 900; color: #0f172a;">250 ETB</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef6ff 100%);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #0f172a;
+    }
+    .page {
+      width: 100%;
+      min-height: 100vh;
+      padding: 20px 16px 32px;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 18px;
+      padding: 18px 14px;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-radius: 20px;
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.22);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+    .hero h2 {
+      font-size: 21px;
+      font-weight: 900;
+      margin: 10px 0 6px;
+    }
+    .hero p {
+      font-size: 12.5px;
+      opacity: 0.94;
+      line-height: 1.45;
+    }
+    .card {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+    .card.featured {
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+      border: 2px solid #10b981;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.14);
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .title { font-size: 15.5px; font-weight: 900; color: #0284c7; }
+    .featured .title { color: #047857; }
+    .price { font-size: 18px; font-weight: 900; color: #0f172a; white-space: nowrap; }
+    .featured .price { color: #065f46; }
+    .popular-tag {
+      display: inline-block;
+      background: #10b981;
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 900;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 5px;
+    }
+    .desc { font-size: 12.5px; color: #475569; margin-bottom: 10px; line-height: 1.45; }
+    .features {
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11.5px;
+      color: #334155;
+      font-weight: 600;
+      line-height: 1.55;
+    }
+    .featured .features { background: #ffffff; color: #065f46; }
+    .bank-box {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 15px 16px;
+    }
+    .bank-title { font-size: 13px; font-weight: 900; color: #0f172a; margin-bottom: 8px; }
+    .bank-item { font-size: 12.5px; color: #334155; line-height: 1.7; }
+    .note { margin-top: 8px; font-size: 11px; color: #64748b; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <span class="badge">ETHIO CONCEPT CENTER PREMIUM</span>
+      <h2>$gradeLabel Learning Packages</h2>
+      <p>ክፍል 1 ነፃ ነው! ሁሉንም ትምህርቶችና ፈተናዎች ለመክፈት ተመራጭ ፓኬጅ ይምረጡ</p>
     </div>
-    <p style="font-size: 12px; color: #64748b; margin: 0 0 8px 0;">ሁሉንም ቪዲዮዎች፣ ማጠቃለያ ማስታወሻዎች እና ፈተናዎች</p>
-    <div style="background-color: #f8fafc; border-radius: 8px; padding: 6px 10px; font-size: 11px; color: #334155;">
-      ✓ Full Video Lessons • ✓ Short Notes • ✓ Lifetime Access
-    </div>
-  </div>
-  <div style="background-color: #f0fdf4; border: 2px solid #10b981; border-radius: 16px; padding: 14px; margin-bottom: 12px; box-shadow: 0 6px 16px rgba(16,185,129,0.12);">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-      <div>
-        <span style="background-color: #10b981; color: #ffffff; font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 6px;">ተመራጭ (POPULAR)</span>
-        <h3 style="font-size: 16px; font-weight: 900; color: #047857; margin: 4px 0 0 0;">$gradeLabel All Subjects Pack</h3>
+
+    <div class="card">
+      <div class="row">
+        <div class="title">1 Subject Full Course</div>
+        <div class="price">250 ETB</div>
       </div>
-      <span style="font-size: 18px; font-weight: 900; color: #065f46;">700 ETB</span>
+      <p class="desc">ሁሉንም ቪዲዮዎች፣ ማጠቃለያ ማስታወሻዎች እና ልምምድ ፈተናዎች</p>
+      <div class="features">✓ Full Video Lessons &nbsp;•&nbsp; ✓ Short Notes &nbsp;•&nbsp; ✓ Offline Ready</div>
     </div>
-    <p style="font-size: 12px; color: #475569; margin: 0 0 8px 0;">የክፍሉን ሁሉንም የትምህርት አይነቶች በሙሉ ያካተተ የተሟላ ጥቅል</p>
-    <div style="background-color: #ffffff; border-radius: 8px; padding: 8px 10px; font-size: 11.5px; color: #065f46; font-weight: 600;">
-      ✓ All Subjects & Units • ✓ Entrance/Matric Prep • ✓ Offline Video Downloads
+
+    <div class="card featured">
+      <span class="popular-tag">ተመራጭ (POPULAR)</span>
+      <div class="row">
+        <div class="title">$gradeLabel All Subjects Pack</div>
+        <div class="price">700 ETB</div>
+      </div>
+      <p class="desc">የክፍሉን ሁሉንም የትምህርት አይነቶች በሙሉ ያካተተ የተሟላ ጥቅል</p>
+      <div class="features">✓ All Subjects & Units &nbsp;•&nbsp; ✓ Entrance Exam Mode &nbsp;•&nbsp; ✓ Offline Downloads</div>
+    </div>
+
+    <div class="bank-box">
+      <div class="bank-title">💳 የክፍያ አማራጮች (Payment Options)</div>
+      <div class="bank-item">
+        • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
+        • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
+      </div>
+      <div class="note">* ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።</div>
     </div>
   </div>
-  <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 12px; margin-bottom: 14px;">
-    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">💳 የክፍያ አማራጮች (Payment Options):</div>
-    <div style="font-size: 11.5px; color: #334155; line-height: 1.6;">
-      • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
-      • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
-    </div>
-    <div style="margin-top: 6px; font-size: 10.5px; color: #64748b;">
-      * ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።
-    </div>
-  </div>
-</div>
+</body>
+</html>
 ''';
   }
 }

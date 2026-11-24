@@ -257,6 +257,12 @@ class _PaymentReceiptControlScreenState
       case 'pkg_exam_12':
       case 'exam_mode_12':
         return isAm ? 'የ12ኛ ክፍል ኢንትራንስ (Exam Mode)' : 'Grade 12 Exam Mode';
+      case 'pkg_exam_12_social':
+      case 'exam_mode_12_social':
+        return isAm ? 'የ12ኛ ክፍል Social ኢንትራንስ (Exam Mode)' : 'Grade 12 Social Exam Mode';
+      case 'pkg_exam_12_natural':
+      case 'exam_mode_12_natural':
+        return isAm ? 'የ12ኛ ክፍል Natural ኢንትራንስ (Exam Mode)' : 'Grade 12 Natural Exam Mode';
       case 'pkg_grade_12':
         return isAm ? 'ሙሉ 12ኛ ክፍል (Full Grade 12)' : 'Full Grade 12 Pack';
       case 'pkg_grade_11':

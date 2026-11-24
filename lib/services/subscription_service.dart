@@ -484,14 +484,30 @@ class SubscriptionService {
   }
 
   /// Synchronous check for Grade 12 Entrance Exam (Exam Mode) access.
-  /// Unlocks for dedicated `pkg_exam_12` / `exam_mode_12`, full Grade 12 (`pkg_grade_12`), or All-Grades VIP.
-  static bool hasExamMode12AccessSync() {
+  /// Unlocks for stream-specific (`pkg_exam_12_social` / `pkg_exam_12_natural`),
+  /// combined (`pkg_exam_12` / `exam_mode_12`), full Grade 12 (`pkg_grade_12`), or All-Grades VIP.
+  static bool hasExamMode12AccessSync({String? stream}) {
     if (isSubscriptionExpiredSync()) return false;
     if (_unlockedPackages.contains('pkg_exam_12') ||
         _unlockedPackages.contains('exam_mode_12') ||
         _unlockedPackages.contains('pkg_entrance_12') ||
         _unlockedPackages.contains('entrance_12')) {
       return true;
+    }
+    if (stream != null && stream.trim().isNotEmpty) {
+      final s = stream.trim().toLowerCase();
+      if (s == 'social' &&
+          (_unlockedPackages.contains('pkg_exam_12_social') ||
+              _unlockedPackages.contains('exam_mode_12_social') ||
+              _unlockedPackages.contains('pkg_social_12'))) {
+        return true;
+      }
+      if (s == 'natural' &&
+          (_unlockedPackages.contains('pkg_exam_12_natural') ||
+              _unlockedPackages.contains('exam_mode_12_natural') ||
+              _unlockedPackages.contains('pkg_natural_12'))) {
+        return true;
+      }
     }
     return isGradeUnlockedSync(12);
   }

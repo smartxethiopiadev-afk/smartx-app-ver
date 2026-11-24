@@ -77,7 +77,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   Future<void> _initializeExam() async {
     setState(() => _isLoading = true);
 
-    final access = await EntranceExamService.hasGrade12Access();
+    final access = await EntranceExamService.hasGrade12Access(stream: widget.stream);
     final loaded = await EntranceExamService.loadSubjectExamQuestions(
       subjectMeta: widget.subjectMeta,
       stream: widget.stream,

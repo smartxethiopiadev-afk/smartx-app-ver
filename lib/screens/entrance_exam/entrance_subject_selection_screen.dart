@@ -41,7 +41,7 @@ class _EntranceSubjectSelectionScreenState
   }
 
   Future<void> _loadStatuses() async {
-    final access = await EntranceExamService.hasGrade12Access();
+    final access = await EntranceExamService.hasGrade12Access(stream: widget.stream);
     final map = await EntranceExamDb.getStreamStatuses(widget.stream);
     if (!mounted) return;
     setState(() {

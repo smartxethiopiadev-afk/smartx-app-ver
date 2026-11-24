@@ -2150,7 +2150,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     );
                   },
                   progress: 1.0,
-                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(),
+                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Natural'),
                 ),
               ),
               _animateItem(
@@ -2180,7 +2180,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     );
                   },
                   progress: 1.0,
-                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(),
+                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Social'),
                 ),
               ),
             ],
