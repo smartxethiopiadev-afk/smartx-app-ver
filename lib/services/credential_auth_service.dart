@@ -4,9 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'device_service.dart';
+import 'device_session_service.dart';
 import 'session_guard.dart';
-import 'session_service.dart';
 import 'subscription_service.dart';
 
 enum CredentialAuthStatus {

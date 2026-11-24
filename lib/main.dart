@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'config/app_config.dart';
+import 'services/content_support_service.dart';
 import 'screens/splash_screen.dart';
 import 'services/offline_manager.dart';
 import 'services/analytics_service.dart';

@@ -10,7 +10,7 @@ import '../models/question_model.dart';
 import '../services/quiz_service.dart';
 import '../services/offline_manager.dart';
 import '../main.dart';
-import '../widgets/quiz_result_dialog.dart';
+import '../widgets/quiz_dialogs.dart';
 import '../widgets/math_text.dart';
 import '../services/analytics_service.dart';
 
@@ -254,15 +254,10 @@ class _QuizScreenState extends State<QuizScreen> {
         return;
       }
 
-      final List<QuestionModel> selectedQuestions = await QuizService.filterAndSelectQuestions(
-        unitId: unitId,
-        allQuestions: typeFiltered,
-      );
-
       // Strict Deduplication to eliminate repeated or duplicated questions
       final seenKeys = <String>{};
       final List<QuestionModel> uniqueQuestions = [];
-      for (final q in selectedQuestions) {
+      for (final q in typeFiltered) {
         if (!seenKeys.contains(q.uniqueKey)) {
           seenKeys.add(q.uniqueKey);
           uniqueQuestions.add(q);
@@ -913,11 +908,6 @@ class _QuizScreenState extends State<QuizScreen> {
     _quizTimer?.cancel();
     if (_questions.isEmpty) return;
 
-    await QuizService.markQuestionsAsAnswered(
-      unitId: _getUnitId(),
-      questions: _questions,
-    );
-
     await QuizService.incrementQuizAttemptCount(_getUnitId());
 
     await _clearProgress();
@@ -1258,7 +1248,6 @@ class _QuizScreenState extends State<QuizScreen> {
 
     return Column(
       children: [
-        _buildQuestionTypeFilterBar(),
         if (_showAnswersAndExplanations)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -2369,11 +2358,6 @@ class _QuizScreenState extends State<QuizScreen> {
       style: baseStyle,
       textAlign: align,
     );
-  }
-
-  /// Removes redundant top filter chips in practice mode as requested
-  Widget _buildQuestionTypeFilterBar() {
-    return const SizedBox.shrink();
   }
 
   Widget _buildMatchingContent(

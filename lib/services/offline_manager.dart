@@ -8,14 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
-import '../models/worksheet_model.dart';
 import '../models/video_model.dart';
-import '../models/offline_package_model.dart';
-export '../models/offline_package_model.dart';
-import 'device_service.dart';
+import 'device_session_service.dart';
 import 'subscription_service.dart';
 import 'credential_auth_service.dart';
-import 'download_analytics_service.dart';
+import 'analytics_service.dart';
 
 class OfflinePdfModel {
   final String unitId;
@@ -78,7 +75,7 @@ class OfflineMetadata {
   final int grade;
   final int unit;
   final int downloadedAt;
-  final String type; // 'quiz', 'note', or 'worksheet'
+  final String type; // 'quiz' or 'note'
 
   OfflineMetadata({
     required this.unitId,
@@ -103,6 +100,91 @@ class OfflineMetadata {
     downloadedAt: json['downloadedAt'] as int? ?? DateTime.now().millisecondsSinceEpoch,
     type: json['type'] as String? ?? 'quiz',
   );
+}
+
+class OfflineQuestionPackage {
+  final String unitId; // Normalized unit ID e.g. "g9_mathematics_u1"
+  final String title;
+  final String subject;
+  final int grade;
+  final int unit;
+  final int totalQuestions;
+  final int mcqCount;
+  final int trueFalseCount;
+  final int blankCount;
+  final int matchingCount;
+  final int examCount;
+  final int downloadedAt;
+  final int payloadSizeBytes;
+
+  OfflineQuestionPackage({
+    required this.unitId,
+    required this.title,
+    required this.subject,
+    required this.grade,
+    required this.unit,
+    required this.totalQuestions,
+    required this.mcqCount,
+    required this.trueFalseCount,
+    required this.blankCount,
+    required this.matchingCount,
+    required this.examCount,
+    required this.downloadedAt,
+    required this.payloadSizeBytes,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'unitId': unitId,
+    'title': title,
+    'subject': subject,
+    'grade': grade,
+    'unit': unit,
+    'totalQuestions': totalQuestions,
+    'mcqCount': mcqCount,
+    'trueFalseCount': trueFalseCount,
+    'blankCount': blankCount,
+    'matchingCount': matchingCount,
+    'examCount': examCount,
+    'downloadedAt': downloadedAt,
+    'payloadSizeBytes': payloadSizeBytes,
+  };
+
+  factory OfflineQuestionPackage.fromJson(Map<String, dynamic> json) => OfflineQuestionPackage(
+    unitId: json['unitId'] as String? ?? '',
+    title: json['title'] as String? ?? 'Unit Practice & Exam Package',
+    subject: json['subject'] as String? ?? 'General',
+    grade: json['grade'] as int? ?? 9,
+    unit: json['unit'] as int? ?? 1,
+    totalQuestions: json['totalQuestions'] as int? ?? 0,
+    mcqCount: json['mcqCount'] as int? ?? 0,
+    trueFalseCount: json['trueFalseCount'] as int? ?? 0,
+    blankCount: json['blankCount'] as int? ?? 0,
+    matchingCount: json['matchingCount'] as int? ?? 0,
+    examCount: json['examCount'] as int? ?? 0,
+    downloadedAt: json['downloadedAt'] as int? ?? DateTime.now().millisecondsSinceEpoch,
+    payloadSizeBytes: json['payloadSizeBytes'] as int? ?? 0,
+  );
+
+  String get formattedSize {
+    if (payloadSizeBytes <= 0) return '24 KB';
+    if (payloadSizeBytes < 1024 * 1024) {
+      return '${(payloadSizeBytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(payloadSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  int get practiceQuestionsCount {
+    final int practice = mcqCount + trueFalseCount + blankCount + matchingCount;
+    if (practice > 0) return practice;
+    final int diff = totalQuestions - examCount;
+    return diff > 0 ? diff : 0;
+  }
+
+  int get examQuestionsCount => examCount;
+
+  bool get hasPracticeQuestions => practiceQuestionsCount > 0;
+
+  bool get hasExamQuestions => examQuestionsCount > 0;
 }
 
 class OfflineManager {
@@ -1094,72 +1176,6 @@ class OfflineManager {
     }
   }
 
-  static Future<void> saveOfflineWorksheets(
-    String unitId,
-    List<WorksheetModel> worksheets, {
-    int? grade,
-    int? unit,
-  }) async {
-    try {
-      final cleanId = cleanKey(unitId);
-      final prefs = await SharedPreferences.getInstance();
-      final List<String> jsonList =
-          worksheets.map((w) => jsonEncode(w.toJson())).toList();
-      await prefs.setStringList('offline_worksheets_$cleanId', jsonList);
-
-      final parsed = _parseMetadata(cleanId, explicitGrade: grade, explicitUnit: unit);
-      final metadata = OfflineMetadata(
-        unitId: cleanId,
-        grade: parsed['grade']!,
-        unit: parsed['unit']!,
-        downloadedAt: DateTime.now().millisecondsSinceEpoch,
-        type: 'worksheet',
-      );
-      await prefs.setString(
-          'offline_metadata_$cleanId', jsonEncode(metadata.toJson()));
-      await addDownload(cleanId);
-    } catch (e) {
-      debugPrint('[OfflineManager] Error saving offline worksheets: $e');
-    }
-  }
-
-  static Future<List<WorksheetModel>> getOfflineWorksheets(String unitId) async {
-    await init();
-    final bool tamperOk = await DeviceService.verifyOfflineTamperIntegrity();
-    if (!tamperOk) return [];
-    if (await isExpired(unitId)) {
-      debugPrint('[OfflineManager] Offline worksheets for $unitId is expired. Access blocked.');
-      return [];
-    }
-    final cleanId = cleanKey(unitId);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final List<String>? jsonList =
-          prefs.getStringList('offline_worksheets_$cleanId');
-      if (jsonList == null || jsonList.isEmpty) return [];
-      return jsonList
-          .map((str) =>
-              WorksheetModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      debugPrint('[OfflineManager] Error loading offline worksheets: $e');
-      return [];
-    }
-  }
-
-  static Future<bool> hasOfflineWorksheets(String unitId) async {
-    await init();
-    final cleanId = cleanKey(unitId);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final List<String>? jsonList =
-          prefs.getStringList('offline_worksheets_$cleanId');
-      return jsonList != null && jsonList.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
   static Future<bool> hasOfflineQuestions(String unitId) async {
     await init();
     final cleanId = cleanKey(unitId);
@@ -1625,22 +1641,6 @@ class OfflineManager {
     } catch (_) {}
   }
 
-  // --- FAVORITE VIDEOS MANAGEMENT ---
-  static final Set<String> _favoriteVideoIds = <String>{};
-  static bool _favoritesLoaded = false;
-
-  static Future<Set<String>> getFavoriteVideoIds() async {
-    if (!_favoritesLoaded) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        final list = prefs.getStringList('favorite_video_ids') ?? [];
-        _favoriteVideoIds.addAll(list);
-        _favoritesLoaded = true;
-      } catch (_) {}
-    }
-    return Set<String>.from(_favoriteVideoIds);
-  }
-
   // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
   static final Map<String, String> _memoryImageCache = {};
 
@@ -1704,54 +1704,6 @@ class OfflineManager {
       }
     } catch (_) {}
     return {};
-  }
-
-  static bool isVideoFavoriteSync(String videoId) {
-    return _favoriteVideoIds.contains(videoId);
-  }
-
-  static Future<bool> isVideoFavorite(String videoId) async {
-    await getFavoriteVideoIds();
-    return _favoriteVideoIds.contains(videoId);
-  }
-
-  static Future<bool> toggleFavoriteVideo(String videoId) async {
-    await getFavoriteVideoIds();
-    final bool willBeFav = !_favoriteVideoIds.contains(videoId);
-    if (willBeFav) {
-      _favoriteVideoIds.add(videoId);
-    } else {
-      _favoriteVideoIds.remove(videoId);
-    }
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList('favorite_video_ids', _favoriteVideoIds.toList());
-    } catch (_) {}
-    _syncFavoriteToSupabase(videoId, willBeFav);
-    _notifyListeners();
-    return willBeFav;
-  }
-
-  static void _syncFavoriteToSupabase(String videoId, bool isFav) async {
-    try {
-      final hasConn = await isNetworkAvailable();
-      if (!hasConn) return;
-      final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number');
-      if (phone == null || phone.isEmpty) return;
-      if (isFav) {
-        await Supabase.instance.client.from('video_favorites').upsert({
-          'user_phone': phone,
-          'video_id': videoId,
-          'created_at': DateTime.now().toUtc().toIso8601String(),
-        });
-      } else {
-        await Supabase.instance.client
-            .from('video_favorites')
-            .delete()
-            .match({'user_phone': phone, 'video_id': videoId});
-      }
-    } catch (_) {}
   }
 
   /// Caches the tutorial and motivation video list from database for instant offline access

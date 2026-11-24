@@ -10,14 +10,14 @@ import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
-import '../services/short_note_service.dart';
+import '../services/content_support_service.dart';
 import '../main.dart';
 import 'quiz_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
-import '../widgets/quiz_selection_dialogs.dart';
+import '../widgets/quiz_dialogs.dart';
 import '../data/curriculum_units.dart';
 
 class UnitSelectionScreen extends StatefulWidget {

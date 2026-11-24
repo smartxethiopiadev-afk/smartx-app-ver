@@ -1,5 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'offline_manager.dart';
 
 /// Top-level convenience function to log screen views manually across the app.
 Future<void> logScreen(String screenName, {String? screenClass}) async {
@@ -17,30 +21,20 @@ Future<void> logEvent({
   await AnalyticsService.logEvent(name: name, parameters: parameters);
 }
 
-/// Comprehensive application event dispatcher and observer.
+/// Application event dispatcher and route observer.
 class AnalyticsService {
   AnalyticsService._();
 
   static NavigatorObserver? _observerInstance;
-  static bool _collectionEnabled = true;
 
-  /// Analytics service status
-  static bool get isAvailable => true;
-
-  /// NavigatorObserver for route tracking in [MaterialApp].
   static NavigatorObserver get observer {
     _observerInstance ??= _AppNavigatorObserver();
     return _observerInstance!;
   }
 
-  /// Internal health check method
-  static Future<bool> checkFirebaseHealth() async {
-    return true;
-  }
-
-  /// Sanitizes an event or screen name
   static String _sanitizeName(String raw) {
-    String clean = raw.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    String clean =
+        raw.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
     while (clean.startsWith('_')) {
       clean = clean.substring(1);
     }
@@ -51,8 +45,9 @@ class AnalyticsService {
     return clean;
   }
 
-  /// Sanitizes parameter map
-  static Map<String, Object>? _sanitizeParameters(Map<String, Object>? rawParams) {
+  static Map<String, Object>? _sanitizeParameters(
+    Map<String, Object>? rawParams,
+  ) {
     if (rawParams == null || rawParams.isEmpty) return null;
 
     final Map<String, Object> sanitized = {};
@@ -72,186 +67,27 @@ class AnalyticsService {
     return sanitized;
   }
 
-  // ===========================================================================
-  // CORE TRACKING METHODS
-  // ===========================================================================
-
-  /// Manually logs a screen view transition.
   static Future<void> logScreenView({
     required String screenName,
     String? screenClass,
   }) async {
-    if (!_collectionEnabled) return;
     final sanitizedScreenName = _sanitizeName(screenName);
     if (kDebugMode) {
-      debugPrint('[AnalyticsService] 📱 Screen View: "$sanitizedScreenName" (Class: $screenClass)');
+      debugPrint(
+          '[AnalyticsService] Screen View: "$sanitizedScreenName" (Class: $screenClass)');
     }
   }
 
-  /// Logs a custom application event with optional payload parameters.
   static Future<void> logEvent({
     required String name,
     Map<String, Object>? parameters,
   }) async {
-    if (!_collectionEnabled) return;
     final sanitizedEventName = _sanitizeName(name);
     final sanitizedParams = _sanitizeParameters(parameters);
     if (kDebugMode) {
-      debugPrint('[AnalyticsService] 📊 Event: "$sanitizedEventName" -> $sanitizedParams');
+      debugPrint(
+          '[AnalyticsService] Event: "$sanitizedEventName" -> $sanitizedParams');
     }
-  }
-
-  /// Sets the user ID for user-scoped sessions.
-  static Future<void> setUserId(String? userId) async {
-    if (kDebugMode) {
-      debugPrint('[AnalyticsService] 👤 User ID: $userId');
-    }
-  }
-
-  /// Sets a user property (e.g. `preferred_grade`, `preferred_lang`).
-  static Future<void> setUserProperty({
-    required String name,
-    required String value,
-  }) async {
-    if (kDebugMode) {
-      debugPrint('[AnalyticsService] 🏷️ User Property: $name = $value');
-    }
-  }
-
-  /// Enables or disables analytics data collection.
-  static Future<void> setAnalyticsCollectionEnabled(bool enabled) async {
-    _collectionEnabled = enabled;
-    if (kDebugMode) {
-      debugPrint('[AnalyticsService] Analytics collection enabled: $enabled');
-    }
-  }
-
-  /// Resets analytics data for the current app instance.
-  static Future<void> resetAnalyticsData() async {
-    if (kDebugMode) {
-      debugPrint('[AnalyticsService] Analytics data reset.');
-    }
-  }
-
-  // ===========================================================================
-  // CONVENIENCE EVENT HELPERS
-  // ===========================================================================
-
-  static Future<void> logGradeSelected(int grade) async {
-    await logEvent(
-      name: 'grade_selected',
-      parameters: {'grade_number': grade},
-    );
-  }
-
-  static Future<void> logSubjectOpened({
-    required String subjectId,
-    required int grade,
-  }) async {
-    await logEvent(
-      name: 'subject_opened',
-      parameters: {
-        'subject_id': subjectId,
-        'grade': grade,
-      },
-    );
-  }
-
-  static Future<void> logUnitSelected({
-    required String subjectId,
-    required int grade,
-    required int unitNumber,
-    required String unitTitle,
-  }) async {
-    await logEvent(
-      name: 'unit_selected',
-      parameters: {
-        'subject_id': subjectId,
-        'grade': grade,
-        'unit_number': unitNumber,
-        'unit_title': unitTitle,
-      },
-    );
-  }
-
-  static Future<void> logQuizStarted({
-    required String subjectId,
-    required int grade,
-    int? unitNumber,
-    int? unit,
-    String? mode,
-    int? totalQuestions,
-  }) async {
-    await logEvent(
-      name: 'quiz_started',
-      parameters: {
-        'subject_id': subjectId,
-        'grade': grade,
-        if (unitNumber != null) 'unit_number': unitNumber,
-        if (unit != null) 'unit': unit,
-        if (mode != null) 'mode': mode,
-        if (totalQuestions != null) 'total_questions': totalQuestions,
-      },
-    );
-  }
-
-  static Future<void> logQuizCompleted({
-    required String subjectId,
-    required int grade,
-    int? unitNumber,
-    int? unit,
-    String? mode,
-    required int score,
-    int? totalQuestions,
-    double? scorePercent,
-    int? durationSeconds,
-  }) async {
-    await logEvent(
-      name: 'quiz_completed',
-      parameters: {
-        'subject_id': subjectId,
-        'grade': grade,
-        if (unitNumber != null) 'unit_number': unitNumber,
-        if (unit != null) 'unit': unit,
-        if (mode != null) 'mode': mode,
-        'score': score,
-        if (totalQuestions != null) 'total_questions': totalQuestions,
-        if (scorePercent != null) 'score_percentage': scorePercent,
-        if (durationSeconds != null) 'duration_seconds': durationSeconds,
-      },
-    );
-  }
-
-  static Future<void> logShortNoteOpened({
-    required String unit,
-    String? subject,
-    int? grade,
-  }) async {
-    await logEvent(
-      name: 'short_note_opened',
-      parameters: {
-        'unit': unit,
-        if (subject != null) 'subject': subject,
-        if (grade != null) 'grade': grade,
-      },
-    );
-  }
-
-  static Future<void> logUnitDownloaded({
-    required String unitId,
-    required int grade,
-    required String subjectId,
-    required int unitNumber,
-  }) async {
-    await logEvent(
-      name: 'unit_downloaded_offline',
-      parameters: {
-        'unit_id': unitId,
-        'grade': grade,
-        'subject_id': subjectId,
-        'unit_number': unitNumber,
-      },
-    );
   }
 
   static Future<void> logOfflineDownload({
@@ -269,21 +105,6 @@ class AnalyticsService {
     );
   }
 
-  static Future<void> logPackageUnlocked({
-    required String packageId,
-    required String packageName,
-    required int priceEtb,
-  }) async {
-    await logEvent(
-      name: 'package_unlocked',
-      parameters: {
-        'package_id': packageId,
-        'package_name': packageName,
-        'price_etb': priceEtb,
-      },
-    );
-  }
-
   static Future<void> logThemeChanged(bool isDark) async {
     await logEvent(
       name: 'theme_changed',
@@ -297,16 +118,8 @@ class AnalyticsService {
       parameters: {'language_code': languageCode},
     );
   }
-
-  static Future<void> logTelegramBannerClicked({required String source}) async {
-    await logEvent(
-      name: 'telegram_banner_clicked',
-      parameters: {'click_source': source},
-    );
-  }
 }
 
-/// Lightweight navigator observer for route logging
 class _AppNavigatorObserver extends NavigatorObserver {
   void _sendScreenView(PageRoute<dynamic> route) {
     final String? screenName = route.settings.name;
@@ -336,6 +149,144 @@ class _AppNavigatorObserver extends NavigatorObserver {
     super.didPop(route, previousRoute);
     if (previousRoute is PageRoute && route is PageRoute) {
       _sendScreenView(previousRoute);
+    }
+  }
+}
+
+/// Represents a single recorded download event for analytics.
+class DownloadEventModel {
+  final String id;
+  final String userPhone;
+  final String studentName;
+  final int grade;
+  final String subject;
+  final int unitNumber;
+  final String contentType;
+  final String itemTitle;
+  final int questionCount;
+  final DateTime downloadedAt;
+  final bool isSynced;
+
+  DownloadEventModel({
+    required this.id,
+    required this.userPhone,
+    required this.studentName,
+    required this.grade,
+    required this.subject,
+    required this.unitNumber,
+    required this.contentType,
+    required this.itemTitle,
+    this.questionCount = 0,
+    required this.downloadedAt,
+    this.isSynced = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'user_phone': userPhone,
+        'student_name': studentName,
+        'grade': grade,
+        'subject': subject,
+        'unit_number': unitNumber,
+        'content_type': contentType,
+        'item_title': itemTitle,
+        'question_count': questionCount,
+        'downloaded_at': downloadedAt.toIso8601String(),
+        'is_synced': isSynced,
+      };
+
+  factory DownloadEventModel.fromJson(Map<String, dynamic> json) =>
+      DownloadEventModel(
+        id: json['id']?.toString() ?? '',
+        userPhone: json['user_phone']?.toString() ?? '',
+        studentName: json['student_name']?.toString() ?? '',
+        grade: json['grade'] is int
+            ? json['grade']
+            : int.tryParse(json['grade']?.toString() ?? '9') ?? 9,
+        subject: json['subject']?.toString() ?? '',
+        unitNumber: json['unit_number'] is int
+            ? json['unit_number']
+            : int.tryParse(json['unit_number']?.toString() ?? '1') ?? 1,
+        contentType: json['content_type']?.toString() ?? 'pdf_note',
+        itemTitle: json['item_title']?.toString() ?? '',
+        questionCount: json['question_count'] is int
+            ? json['question_count']
+            : int.tryParse(json['question_count']?.toString() ?? '0') ?? 0,
+        downloadedAt: json['downloaded_at'] != null
+            ? DateTime.tryParse(json['downloaded_at'].toString()) ??
+                DateTime.now()
+            : DateTime.now(),
+        isSynced: json['is_synced'] == true,
+      );
+}
+
+/// Download Analysis Database System.
+class DownloadAnalyticsService {
+  static const String _localRecordsKey = 'download_analytics_local_records_v1';
+  static SupabaseClient get _supabase => Supabase.instance.client;
+
+  static Future<void> logDownload({
+    required String contentType,
+    required int grade,
+    required String subject,
+    required int unitNumber,
+    required String itemTitle,
+    int questionCount = 0,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final phone = prefs.getString('student_phone') ??
+          prefs.getString('registered_phone') ??
+          'anonymous';
+      final name = prefs.getString('student_full_name') ??
+          prefs.getString('student_name') ??
+          'Student';
+
+      final eventId =
+          'dl_${DateTime.now().millisecondsSinceEpoch}_${contentType}_g${grade}_${subject.toLowerCase()}_u$unitNumber';
+      final event = DownloadEventModel(
+        id: eventId,
+        userPhone: phone,
+        studentName: name,
+        grade: grade,
+        subject: subject,
+        unitNumber: unitNumber,
+        contentType: contentType,
+        itemTitle: itemTitle,
+        questionCount: questionCount,
+        downloadedAt: DateTime.now(),
+        isSynced: false,
+      );
+
+      final List<String> currentList =
+          prefs.getStringList(_localRecordsKey) ?? [];
+      currentList.insert(0, jsonEncode(event.toJson()));
+      if (currentList.length > 250) {
+        currentList.removeRange(250, currentList.length);
+      }
+      await prefs.setStringList(_localRecordsKey, currentList);
+
+      final hasConn = await OfflineManager.isNetworkAvailable();
+      if (hasConn) {
+        try {
+          await _supabase.from('download_analytics').upsert({
+            'id': event.id,
+            'user_phone': phone,
+            'student_name': name,
+            'grade': grade,
+            'subject': subject,
+            'unit_number': unitNumber,
+            'content_type': contentType,
+            'item_title': itemTitle,
+            'question_count': questionCount,
+            'downloaded_at': event.downloadedAt.toIso8601String(),
+          });
+        } catch (e) {
+          debugPrint('[DownloadAnalyticsService] cloud insert notice: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('[DownloadAnalyticsService] logDownload error: $e');
     }
   }
 }

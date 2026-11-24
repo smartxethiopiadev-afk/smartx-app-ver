@@ -5,7 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/video_model.dart';
 import 'offline_manager.dart';
 import 'quiz_service.dart';
-import 'short_note_service.dart';
+import 'content_support_service.dart';
 import 'video_service.dart';
 
 enum DownloadType {

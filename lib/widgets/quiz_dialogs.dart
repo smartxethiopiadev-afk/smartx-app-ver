@@ -1,6 +1,234 @@
 // ignore_for_file: prefer_const_constructors
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../main.dart';
+
+/// Interactive modal sheet for Practice Quiz question format selection.
+class QuizSelectionDialogs {
+  static Future<void> showQuestionTypeModal({
+    required BuildContext context,
+    required int grade,
+    required String subject,
+    required int unitNumber,
+    required void Function(String questionType) onTypeSelected,
+  }) {
+    final bool isDark = AppStateProvider.of(context).isDarkMode;
+    final bool isAm = AppStateProvider.of(context).languageCode == 'am';
+
+    final Color sheetBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color subTextColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    final List<Map<String, dynamic>> questionTypes = [
+      {
+        'id': 'blank_space',
+        'title':
+            isAm ? "ባዶ ቦታ (Blank Space)" : "Blank Space (Fill in Blanks)",
+        'subtitle': isAm
+            ? "ሳይንሳዊ ቃላትንና ትርጓሜዎችን በመፃፍ የማስታወስ ችሎታዎን ይፈትሹ"
+            : "Type accurate terms and definitions to test precise recall",
+        'icon': Icons.space_bar_rounded,
+        'color': const Color(0xFF9333EA),
+      },
+      {
+        'id': 'true_false',
+        'title': isAm
+            ? "እውነት / ሐሰት (True or False)"
+            : "True or False Questions",
+        'subtitle': isAm
+            ? "ፅንሰ-ሀሳቦችን በፍጥነት በማረጋገጥ ግንዛቤዎን ይገምግሙ"
+            : "Quick conceptual validation to reinforce core syllabus principles",
+        'icon': Icons.check_circle_outline_rounded,
+        'color': const Color(0xFF059669),
+      },
+      {
+        'id': 'multiple_choice',
+        'title': isAm
+            ? "ምርጫ ጥያቄዎች (Multiple Choice)"
+            : "Multiple Choice Questions",
+        'subtitle': isAm
+            ? "ከቀረቡት አማራጮች ትክክለኛውን በመምረጥ ከነማብራሪያው ይማሩ"
+            : "Standard 4-choice questions with complete step-by-step rationale",
+        'icon': Icons.format_list_bulleted_rounded,
+        'color': const Color(0xFF2563EB),
+      },
+      {
+        'id': 'all',
+        'title': isAm
+            ? "ሁሉንም በአንድ ላይ (All Questions)"
+            : "All Question Types",
+        'subtitle': isAm
+            ? "ሁሉንም ዓይነት ጥያቄዎች (ባዶ ቦታ፣ እውነት/ሐሰት፣ ምርጫ) በአንድ ላይ"
+            : "Comprehensive mix of Blank Space, True/False, and MCQs",
+        'icon': Icons.all_inclusive_rounded,
+        'color': const Color(0xFF6366F1),
+      },
+    ];
+
+    return showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        return Material(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFCBD5E1),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "Practice Mode • Unit $unitNumber",
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2563EB),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isAm ? "የጥያቄ ዓይነት ይምረጡ" : "Choose Question Format",
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: textColor,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isAm
+                          ? "ለመለማመድ የሚፈልጉትን የጥያቄ ቅርጸት ይምረጡ"
+                          : "Select which question type you want to focus on for this session",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: subTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    ...questionTypes.map((type) {
+                      final Color col = type['color'] as Color;
+                      final IconData ic = type['icon'] as IconData;
+                      final String typeId = type['id'] as String;
+                      final String title = type['title'] as String;
+                      final String subtitle = type['subtitle'] as String;
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            onTypeSelected(typeId);
+                          },
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              color: isDark
+                                  ? const Color(0xFF1E293B)
+                                      .withValues(alpha: 0.5)
+                                  : const Color(0xFFF8FAFC),
+                              border:
+                                  Border.all(color: borderColor, width: 1.5),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: col.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(ic, color: col, size: 22),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        subtitle,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: subTextColor,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  color: subTextColor.withValues(alpha: 0.6),
+                                  size: 14,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 class QuizResultDialog extends StatefulWidget {
   final int score;
@@ -34,7 +262,6 @@ class QuizResultDialog extends StatefulWidget {
     this.onStartRandomQuiz,
   });
 
-  /// Displays the Celebratory Quiz Finished Dialog with a smooth slide-up and fade transition
   static Future<void> show(
     BuildContext context, {
     required int score,
@@ -62,10 +289,8 @@ class QuizResultDialog extends StatefulWidget {
         isDark ?? (isLight != null ? !isLight : false);
     final VoidCallback effectiveOnReview =
         onReviewAnswers ?? onReview ?? () => Navigator.of(context).pop();
-    final VoidCallback effectiveOnDone =
-        onDone ?? effectiveOnReview;
-    final VoidCallback effectiveOnStartRandomQuiz =
-        onStartRandomQuiz ?? () {};
+    final VoidCallback effectiveOnDone = onDone ?? effectiveOnReview;
+    final VoidCallback effectiveOnStartRandomQuiz = onStartRandomQuiz ?? () {};
 
     return showGeneralDialog(
       context: context,
@@ -94,7 +319,8 @@ class QuizResultDialog extends StatefulWidget {
         );
       },
       transitionBuilder: (ctx, anim1, anim2, child) {
-        final curved = CurvedAnimation(parent: anim1, curve: Curves.easeOutBack);
+        final curved =
+            CurvedAnimation(parent: anim1, curve: Curves.easeOutBack);
         return FadeTransition(
           opacity: CurvedAnimation(parent: anim1, curve: Curves.easeOut),
           child: SlideTransition(
@@ -156,10 +382,10 @@ class _QuizResultDialogState extends State<QuizResultDialog>
   }
 
   Color _getBadgeColor() {
-    if (widget.percent >= 85) return const Color(0xFFF59E0B); // Gold
-    if (widget.percent >= 70) return const Color(0xFF10B981); // Emerald
-    if (widget.percent >= 50) return const Color(0xFF0284C7); // Blue
-    return const Color(0xFFEF4444); // Red/Orange
+    if (widget.percent >= 85) return const Color(0xFFF59E0B);
+    if (widget.percent >= 70) return const Color(0xFF10B981);
+    if (widget.percent >= 50) return const Color(0xFF0284C7);
+    return const Color(0xFFEF4444);
   }
 
   @override
@@ -168,10 +394,13 @@ class _QuizResultDialogState extends State<QuizResultDialog>
     final bool isDark = widget.isDark;
 
     final Color cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final Color sectionBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
-    final Color borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color sectionBg =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
+    final Color borderCol =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final Color titleColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color subColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final Color badgeCol = _getBadgeColor();
 
     return Center(
@@ -205,14 +434,15 @@ class _QuizResultDialogState extends State<QuizResultDialog>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Top Close Icon row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: widget.themeColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                          color: widget.themeColor
+                              .withValues(alpha: isDark ? 0.2 : 0.1),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: widget.themeColor.withValues(alpha: 0.3),
@@ -221,7 +451,8 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.school_rounded, size: 13, color: widget.themeColor),
+                            Icon(Icons.school_rounded,
+                                size: 13, color: widget.themeColor),
                             const SizedBox(width: 5),
                             Text(
                               "Grade ${widget.grade} • Unit ${widget.unit}",
@@ -238,7 +469,9 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                         icon: Icon(
                           Icons.close_rounded,
                           size: 20,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                         visualDensity: VisualDensity.compact,
                         onPressed: () {
@@ -253,8 +486,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     ],
                   ),
                   const SizedBox(height: 6),
-
-                  // Animated Celebratory Trophy Badge with Floating Stars / Confetti
                   AnimatedBuilder(
                     animation: _bounceAnimation,
                     builder: (context, child) {
@@ -264,7 +495,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                           alignment: Alignment.center,
                           clipBehavior: Clip.none,
                           children: [
-                            // Ambient Glow behind badge
                             Container(
                               width: 100,
                               height: 100,
@@ -279,8 +509,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                                 ],
                               ),
                             ),
-
-                            // Multi-layered golden gradient trophy circle
                             Container(
                               width: 86,
                               height: 86,
@@ -307,8 +535,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                                 size: 48,
                               ),
                             ),
-
-                            // Confetti Star 1 (Top Left)
                             Positioned(
                               top: -4,
                               left: -6,
@@ -318,7 +544,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                                 size: 22,
                               ),
                             ),
-                            // Confetti Star 2 (Bottom Right)
                             Positioned(
                               bottom: -2,
                               right: -4,
@@ -334,8 +559,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     },
                   ),
                   const SizedBox(height: 18),
-
-                  // Modal Header Title
                   Text(
                     widget.isExam
                         ? (isEn ? "Exam Completed!" : "ፈተናው ተጠናቋል!")
@@ -349,8 +572,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     ),
                   ),
                   const SizedBox(height: 4),
-
-                  // Performance Headline
                   Text(
                     _getPerformanceTitle(isEn),
                     textAlign: TextAlign.center,
@@ -361,10 +582,9 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Metric Indicator Cards Row (Score, Accuracy, Status)
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 16, horizontal: 14),
                     decoration: BoxDecoration(
                       color: sectionBg,
                       borderRadius: BorderRadius.circular(20),
@@ -373,7 +593,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        // Metric 1: Raw Score
                         _buildMetricCol(
                           title: isEn ? "SCORE" : "ውጤት",
                           value: "${widget.score} / ${widget.totalQuestions}",
@@ -381,10 +600,7 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                           icon: Icons.check_circle_outline_rounded,
                           subColor: subColor,
                         ),
-
                         Container(width: 1.2, height: 40, color: borderCol),
-
-                        // Metric 2: Accuracy %
                         _buildMetricCol(
                           title: isEn ? "ACCURACY" : "ትክክለኛነት",
                           value: "${widget.percent}%",
@@ -394,10 +610,7 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                           icon: Icons.pie_chart_outline_rounded,
                           subColor: subColor,
                         ),
-
                         Container(width: 1.2, height: 40, color: borderCol),
-
-                        // Metric 3: Grade / Status
                         _buildMetricCol(
                           title: isEn ? "RESULT" : "ደረጃ",
                           value: widget.percent >= 50
@@ -413,8 +626,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  // Informative summary line
                   Text(
                     isEn
                         ? "You can now review all questions with step-by-step explanations."
@@ -428,8 +639,6 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Primary Action: Review Answers / Done
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -450,7 +659,9 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                       ),
                       label: Text(
                         widget.isExam
-                            ? (isEn ? "Review All Explanations" : "ሁሉንም መልሶች ገምግም")
+                            ? (isEn
+                                ? "Review All Explanations"
+                                : "ሁሉንም መልሶች ገምግም")
                             : (isEn ? "Done" : "ተጠናቋል"),
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w800,

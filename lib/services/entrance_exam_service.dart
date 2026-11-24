@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/entrance_exam_models.dart';
 import '../models/question_model.dart';
-import 'download_analytics_service.dart';
+import 'analytics_service.dart';
 import 'entrance_exam_db.dart';
 import 'offline_manager.dart';
 import 'subscription_service.dart';

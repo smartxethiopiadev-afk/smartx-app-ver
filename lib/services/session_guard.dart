@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'credential_auth_service.dart';
-import 'session_service.dart';
+import 'device_session_service.dart';
 
 /// Single Active Device / Session Guard (Kill-Switch) Service
 /// Enforces the strict rule: A student phone number can only be actively logged in

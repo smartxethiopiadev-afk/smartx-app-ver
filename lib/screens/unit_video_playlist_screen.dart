@@ -5,7 +5,7 @@ import '../services/download_service.dart';
 import '../services/offline_manager.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
-import '../services/video_cache_service.dart';
+import '../services/cache_services.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../data/curriculum_units.dart';
 import 'video_lesson_screen.dart';

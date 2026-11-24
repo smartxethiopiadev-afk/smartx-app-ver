@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/download_service.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
-import '../services/video_cache_service.dart';
+import '../services/cache_services.dart';
 import '../services/offline_manager.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';

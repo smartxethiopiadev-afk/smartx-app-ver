@@ -4,7 +4,7 @@ import '../main.dart';
 import 'unit_selection_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import '../widgets/subject_vector_widgets.dart';
-import '../widgets/interactive_subject_card.dart';
+import '../widgets/home_widgets.dart';
 import '../services/analytics_service.dart';
 
 class SubjectSelectionScreen extends StatefulWidget {

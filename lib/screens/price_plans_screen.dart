@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/offline_manager.dart';
-import '../services/price_plan_service.dart';
+import '../services/content_support_service.dart';
 import 'feedback_report_screen.dart';
 
 /// Standalone Full-Screen Page for Viewing Pricing Plans & Subscriptions

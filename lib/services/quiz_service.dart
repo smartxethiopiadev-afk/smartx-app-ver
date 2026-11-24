@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
@@ -402,32 +401,6 @@ class QuizService {
       return next;
     } catch (_) {
       return 1;
-    }
-  }
-
-  /// Filter and select active questions
-  static Future<List<QuestionModel>> filterAndSelectQuestions({
-    required String unitId,
-    required List<QuestionModel> allQuestions,
-  }) async {
-    return allQuestions;
-  }
-
-  /// Mark questions as answered in SharedPreferences
-  static Future<void> markQuestionsAsAnswered({
-    required String unitId,
-    required List<QuestionModel> questions,
-  }) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final answeredIds = prefs.getStringList('answered_questions_$unitId') ?? [];
-      final newIds = questions.map((q) => q.id).where((id) => !answeredIds.contains(id)).toList();
-      if (newIds.isNotEmpty) {
-        answeredIds.addAll(newIds);
-        await prefs.setStringList('answered_questions_$unitId', answeredIds);
-      }
-    } catch (e) {
-      debugPrint('[QuizService] markQuestionsAsAnswered error: $e');
     }
   }
 }

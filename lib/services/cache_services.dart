@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/video_model.dart';
 
 /// High-performance offline caching and prefetching service for home banners.
 /// Guarantees instant 0ms banner loading on app startup even when offline.
@@ -24,30 +26,20 @@ class BannerCacheService {
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021419_978.jpg',
   ];
 
-  /// In-memory cache for ultra-fast, zero-jank frame rendering
   static final Map<String, Uint8List> _memoryCache = {};
-
-  /// Local file paths cache
   static final Map<String, String> _diskCachePaths = {};
-
-  /// Value notifier to notify UI when a banner finishes caching
   static final ValueNotifier<int> cacheUpdateNotifier = ValueNotifier<int>(0);
-
   static bool _isPrefetching = false;
 
   /// Prefetch all home banners in parallel in the background.
-  /// Called immediately at app launch (SplashScreen & HomeScreen.initState).
   static Future<void> prefetchAllBanners([BuildContext? context]) async {
     if (_isPrefetching) return;
     _isPrefetching = true;
 
     try {
       final futures = defaultBannerUrls.asMap().entries.map((entry) async {
-        final index = entry.key;
-        final url = entry.value;
-        await _cacheSingleBanner(url, index, context);
+        await _cacheSingleBanner(entry.value, entry.key, context);
       });
-
       await Future.wait(futures);
     } catch (e) {
       debugPrint('[BannerCacheService] Prefetch notice: $e');
@@ -56,13 +48,11 @@ class BannerCacheService {
     }
   }
 
-  /// Caches a single banner image locally to disk & memory.
   static Future<Uint8List?> _cacheSingleBanner(
     String url,
     int index, [
     BuildContext? context,
   ]) async {
-    // 1. If already in memory, precache image if context provided
     if (_memoryCache.containsKey(url)) {
       if (context != null && context.mounted) {
         try {
@@ -72,7 +62,6 @@ class BannerCacheService {
       return _memoryCache[url];
     }
 
-    // 2. Check disk cache if not on web
     if (!kIsWeb) {
       try {
         final dir = await getApplicationDocumentsDirectory();
@@ -101,7 +90,6 @@ class BannerCacheService {
       }
     }
 
-    // 3. Download from network with timeout
     try {
       final response = await http
           .get(Uri.parse(url))
@@ -111,7 +99,6 @@ class BannerCacheService {
         final bytes = response.bodyBytes;
         _memoryCache[url] = bytes;
 
-        // Save to disk if mobile
         if (!kIsWeb) {
           try {
             final dir = await getApplicationDocumentsDirectory();
@@ -144,18 +131,132 @@ class BannerCacheService {
     return null;
   }
 
-  /// Get cached bytes synchronously if available
-  static Uint8List? getCachedBytes(String url) {
-    return _memoryCache[url];
+  static Uint8List? getCachedBytes(String url) => _memoryCache[url];
+
+  static String? getCachedFilePath(String url) => _diskCachePaths[url];
+
+  static bool isCached(String url) =>
+      _memoryCache.containsKey(url) || _diskCachePaths.containsKey(url);
+}
+
+/// High-Performance Local Cache Layer for Course, Unit & Tutorial Videos.
+class VideoCacheService {
+  static final VideoCacheService _instance = VideoCacheService._internal();
+  factory VideoCacheService() => _instance;
+  VideoCacheService._internal();
+
+  static const String _kTutorialVideosKey = 'cached_tutorial_videos_v2';
+  static const String _kGradeVideosPrefix = 'cached_videos_g';
+  static const String _kSubjectVideosPrefix = 'cached_subject_videos_';
+
+  final Map<String, List<VideoModel>> _memoryCache = {};
+
+  Future<void> cacheTutorialVideos(List<VideoModel> videos) async {
+    try {
+      _memoryCache[_kTutorialVideosKey] = videos;
+      final prefs = await SharedPreferences.getInstance();
+      final jsonList = videos.map((v) => v.toJson()).toList();
+      await prefs.setString(_kTutorialVideosKey, jsonEncode(jsonList));
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to cache tutorial videos: $e');
+    }
   }
 
-  /// Get cached file path if available
-  static String? getCachedFilePath(String url) {
-    return _diskCachePaths[url];
+  Future<List<VideoModel>> getCachedTutorialVideos() async {
+    if (_memoryCache.containsKey(_kTutorialVideosKey)) {
+      return _memoryCache[_kTutorialVideosKey]!;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kTutorialVideosKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        final list = decoded
+            .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+            .toList();
+        _memoryCache[_kTutorialVideosKey] = list;
+        return list;
+      }
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to load cached tutorials: $e');
+    }
+    return [];
   }
 
-  /// Check if image is available offline
-  static bool isCached(String url) {
-    return _memoryCache.containsKey(url) || _diskCachePaths.containsKey(url);
+  Future<void> cacheSubjectVideos(
+    int grade,
+    String subject,
+    List<VideoModel> videos,
+  ) async {
+    final key =
+        '$_kSubjectVideosPrefix${grade}_${subject.toLowerCase().replaceAll(' ', '_')}';
+    try {
+      _memoryCache[key] = videos;
+      final prefs = await SharedPreferences.getInstance();
+      final jsonList = videos.map((v) => v.toJson()).toList();
+      await prefs.setString(key, jsonEncode(jsonList));
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to cache subject videos: $e');
+    }
+  }
+
+  Future<List<VideoModel>> getCachedSubjectVideos(
+    int grade,
+    String subject,
+  ) async {
+    final key =
+        '$_kSubjectVideosPrefix${grade}_${subject.toLowerCase().replaceAll(' ', '_')}';
+    if (_memoryCache.containsKey(key)) {
+      return _memoryCache[key]!;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(key);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        final list = decoded
+            .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+            .toList();
+        _memoryCache[key] = list;
+        return list;
+      }
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to load cached subject videos: $e');
+    }
+    return [];
+  }
+
+  Future<void> cacheGradeVideos(int grade, List<VideoModel> videos) async {
+    final key = '$_kGradeVideosPrefix$grade';
+    try {
+      _memoryCache[key] = videos;
+      final prefs = await SharedPreferences.getInstance();
+      final jsonList = videos.map((v) => v.toJson()).toList();
+      await prefs.setString(key, jsonEncode(jsonList));
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to cache grade videos: $e');
+    }
+  }
+
+  Future<List<VideoModel>> getCachedGradeVideos(int grade) async {
+    final key = '$_kGradeVideosPrefix$grade';
+    if (_memoryCache.containsKey(key)) {
+      return _memoryCache[key]!;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(key);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        final list = decoded
+            .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
+            .toList();
+        _memoryCache[key] = list;
+        return list;
+      }
+    } catch (e) {
+      debugPrint('VideoCacheService: Failed to load cached grade videos: $e');
+    }
+    return [];
   }
 }

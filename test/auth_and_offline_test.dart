@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ethio_concept_center/models/entrance_exam_models.dart';
 import 'package:ethio_concept_center/models/question_model.dart';
 import 'package:ethio_concept_center/services/credential_auth_service.dart';
-import 'package:ethio_concept_center/services/device_service.dart';
+import 'package:ethio_concept_center/services/device_session_service.dart';
 import 'package:ethio_concept_center/services/entrance_exam_db.dart';
 
 void main() {

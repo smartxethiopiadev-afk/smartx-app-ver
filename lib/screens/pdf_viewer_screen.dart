@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
 import '../main.dart';
 import '../services/offline_manager.dart';
-import '../services/short_note_service.dart';
+import '../services/content_support_service.dart';
 import 'feedback_report_screen.dart';
 
 /// Ultra High-Definition Full-Screen In-App PDF Viewer Screen

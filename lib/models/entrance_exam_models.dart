@@ -197,18 +197,6 @@ class EntranceSubjectMeta {
       economics,
     ];
   }
-
-  static List<EntranceSubjectMeta> get allUniqueSubjects => const [
-        english,
-        mathematics,
-        satAptitude,
-        physics,
-        chemistry,
-        biology,
-        history,
-        geography,
-        economics,
-      ];
 }
 
 class OfflineExamSubjectStatus {

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:carousel_slider/carousel_slider.dart';
-import '../services/banner_cache_service.dart';
+import '../services/cache_services.dart';
 
 /// Ethio Concept Center Home Banner Showcase Carousel.
 /// Showcases the official high-resolution academic flyers & banners

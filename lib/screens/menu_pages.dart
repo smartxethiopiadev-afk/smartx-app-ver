@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../services/contact_service.dart';
-import 'feedback_report_screen.dart';
+import '../services/content_support_service.dart';
 
 /// Dedicated full-screen Developer & Support page for Navigation Drawer.
 class DeveloperProfilePage extends StatelessWidget {
@@ -56,236 +55,156 @@ class DeveloperProfilePage extends StatelessWidget {
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Developer Hero Card
+              // Simple Developer Introduction Card
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF0F172A),
-                      Color(0xFF1E3A8A),
-                      Color(0xFF0284C7),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 78,
-                      height: 78,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.16),
-                        border: Border.all(color: Colors.white, width: 2.5),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.code_rounded,
-                          size: 40,
-                          color: Colors.white,
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: primaryBlue.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.code_rounded,
+                            size: 24,
+                            color: primaryBlue,
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      ContactService.developerName,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        isAm
-                            ? 'ዋና የመተግበሪያ ገንቢ • Software Developer'
-                            : 'Lead App Developer • Software Engineer',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ContactService.developerName,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isAm
+                                    ? 'የEthio Concept Center ገንቢ'
+                                    : 'App Developer • Ethio Concept Center',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Text(
                       isAm
-                          ? 'ይህ Ethio Concept Center የ9ኛ-12ኛ ክፍል መማሪያ መተግበሪያ በHabtamu Yifiru ተዘጋጅቶ የቀረበ ነው። ጥራት ያለው፣ ፈጣን እና ከመስመር ውጭ (Offline) የሚሠራ የዲጂታል ትምህርት ልምድ ለኢትዮጵያ ተማሪዎች ለማቅረብ የተገነባ።'
-                          : 'Designed and engineered by Habtamu Yifiru to deliver a fast, offline-first digital learning experience tailored for Ethiopian Grade 9–12 students.',
-                      textAlign: TextAlign.center,
+                          ? 'ይህ መተግበሪያ ለ9ኛ እስከ 12ኛ ክፍል ተማሪዎች ቀላል፣ ፈጣን እና ያለ ኢንተርኔትም (Offline) በሚመች መልኩ ጥናትን ለማገዝ የተዘጋጀ ነው። ሀሳብ፣ ጥያቄ ወይም ማሻሻያ ካለዎት በቀጥታ መጻፍ ይችላሉ።'
+                          : 'Built to give Ethiopian Grade 9–12 students a fast, clean, and offline-friendly place to study notes, practice quizzes, and prepare for exams. Feel free to reach out with any feedback or suggestions.',
                       style: GoogleFonts.notoSansEthiopic(
-                        fontSize: 12.8,
-                        height: 1.55,
-                        color: Colors.white.withValues(alpha: 0.92),
+                        fontSize: 13.5,
+                        height: 1.65,
+                        color: subColor,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
 
-              // 2. Direct Developer Contact Card
+              // Simple Text-First Contact Information
               Text(
-                isAm ? 'ቀጥታ መገናኛ (CONTACT DEVELOPER)' : 'DIRECT DEVELOPER CONTACT',
+                isAm ? 'መገናኛ መረጃ' : 'CONTACT INFORMATION',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: primaryBlue,
-                  letterSpacing: 0.9,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: subColor,
+                  letterSpacing: 0.8,
                 ),
               ),
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: borderColor),
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _ContactActionTile(
-                      icon: Icons.person_rounded,
-                      color: const Color(0xFF4F46E5),
-                      label: isAm ? 'የገንቢ ስም' : 'Developer Name',
-                      value: ContactService.developerName,
-                      textColor: textColor,
-                      subColor: subColor,
-                      onTap: null,
-                    ),
-                    const SizedBox(height: 10),
-                    _ContactActionTile(
-                      icon: Icons.phone_rounded,
-                      color: const Color(0xFF10B981),
-                      label: isAm ? 'ስልክ ቁጥር (ይደውሉ)' : 'Phone Number (Tap to Call)',
-                      value: ContactService.developerPhone,
-                      textColor: textColor,
-                      subColor: subColor,
-                      onTap: () => ContactService.callDeveloper(
-                        context,
-                        isAmharic: isAm,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _ContactActionTile(
-                      icon: Icons.send_rounded,
-                      color: const Color(0xFF0284C7),
-                      label: isAm ? 'ቴሌግራም (Telegram Username)' : 'Telegram Username',
-                      value: ContactService.developerTelegram,
-                      textColor: textColor,
-                      subColor: subColor,
-                      onTap: () => ContactService.openTelegram(
-                        context,
-                        isAmharic: isAm,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _ContactActionTile(
-                      icon: Icons.email_rounded,
-                      color: const Color(0xFFD97706),
-                      label: isAm ? 'የድጋፍ ኢሜይል' : 'Support Email',
+                    _DeveloperTextRow(
+                      label: isAm ? 'ኢሜይል' : 'Email',
                       value: ContactService.developerEmail,
                       textColor: textColor,
                       subColor: subColor,
+                      accentColor: primaryBlue,
                       onTap: () => ContactService.emailDeveloper(
                         context,
                         isAmharic: isAm,
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => FeedbackReportScreen(
-                                isDarkMode: isDarkMode,
-                                languageCode: languageCode,
-                                initialTabIndex: 1,
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.rate_review_rounded, size: 18),
-                        label: Text(
-                          isAm
-                              ? 'በመተግበሪያው ውስጥ ሪፖርት / አስተያየት ላክ'
-                              : 'Send In-App Feedback & Issue Report',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
+                    Divider(color: borderColor, height: 22),
+                    _DeveloperTextRow(
+                      label: isAm ? 'ቴሌግራም' : 'Telegram',
+                      value: ContactService.developerTelegram,
+                      textColor: textColor,
+                      subColor: subColor,
+                      accentColor: primaryBlue,
+                      onTap: () => ContactService.openTelegram(
+                        context,
+                        isAmharic: isAm,
+                      ),
+                    ),
+                    Divider(color: borderColor, height: 22),
+                    _DeveloperTextRow(
+                      label: isAm ? 'ስልክ' : 'Phone',
+                      value: ContactService.developerPhone,
+                      textColor: textColor,
+                      subColor: subColor,
+                      accentColor: primaryBlue,
+                      onTap: () => ContactService.callDeveloper(
+                        context,
+                        isAmharic: isAm,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-
-              // 3. Engineering & Platform Highlights
-              _InfoSectionCard(
-                icon: Icons.offline_pin_rounded,
-                iconColor: const Color(0xFF10B981),
-                title: isAm ? 'ከመስመር ውጭ ጥናት (Offline Architecture)' : 'Offline-First Architecture',
-                body: isAm
-                    ? 'ማስታወሻዎችን፣ የልምምድ ጥያቄዎችን እና የተፈቀዱ ቪዲዮዎችን በማውረድ ያለ ኢንተርኔት በፈለጉት ሰዓት ማጥናት ይችላሉ።'
-                    : 'Short notes, practice sets, and downloadable study materials are stored cleanly on your device for uninterrupted offline revision.',
-                cardBg: cardBg,
-                borderColor: borderColor,
-                textColor: textColor,
-                subColor: subColor,
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  isAm
+                      ? 'በማንኛውም ሰዓት በኢሜይል (${ContactService.developerEmail}) ወይም በቴሌግራም መልዕክት መላክ ይችላሉ።'
+                      : 'You can reach out anytime at ${ContactService.developerEmail} or via Telegram.',
+                  style: GoogleFonts.notoSansEthiopic(
+                    fontSize: 12.5,
+                    height: 1.55,
+                    color: subColor,
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              _InfoSectionCard(
-                icon: Icons.security_rounded,
-                iconColor: const Color(0xFF4F46E5),
-                title: isAm ? 'የደህንነት እና የመለያ ስርዓት' : 'Account Security & Cloud Sync',
-                body: isAm
-                    ? 'እያንዳንዱ የተማሪ መለያ በተመሰጠረ (Hashed) የይለፍ ቃል እና በአንድ መሣሪያ ክፍለ-ጊዜ ጥበቃ የተደገፈ ነው።'
-                    : 'Each student account uses salted password hashing, real-time package validation, and single-device session protection.',
-                cardBg: cardBg,
-                borderColor: borderColor,
-                textColor: textColor,
-                subColor: subColor,
-              ),
-              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -294,78 +213,50 @@ class DeveloperProfilePage extends StatelessWidget {
   }
 }
 
-class _ContactActionTile extends StatelessWidget {
-  final IconData icon;
-  final Color color;
+class _DeveloperTextRow extends StatelessWidget {
   final String label;
   final String value;
   final Color textColor;
   final Color subColor;
-  final VoidCallback? onTap;
+  final Color accentColor;
+  final VoidCallback onTap;
 
-  const _ContactActionTile({
-    required this.icon,
-    required this.color,
+  const _DeveloperTextRow({
     required this.label,
     required this.value,
     required this.textColor,
     required this.subColor,
-    this.onTap,
+    required this.accentColor,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.white, size: 17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: subColor,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: subColor,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(height: 3),
+          SelectableText(
+            value,
+            onTap: onTap,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: accentColor,
             ),
-            if (onTap != null)
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: color),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

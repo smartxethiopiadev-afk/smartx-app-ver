@@ -142,7 +142,6 @@ class QuestionModel {
   bool get isMultipleChoice => questionType == QuestionType.multipleChoice;
   bool get isTrueFalse => questionType == QuestionType.trueFalse;
   bool get isBlankSpace => questionType == QuestionType.blankSpace;
-  bool get isMatching => questionType == QuestionType.matching;
 
   static String _normalizeAnswerString(String str) {
     return str
