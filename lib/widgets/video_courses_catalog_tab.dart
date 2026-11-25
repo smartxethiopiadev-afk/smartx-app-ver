@@ -55,7 +55,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     }
   }
 
-  /// Fetches all course and tutorial videos primarily from `app_tutorials` table
+  /// Fetches all course and tutorial videos from the `videos` table
   Future<void> _fetchDatabaseData() async {
     // 1. Fast zero-latency load from local persistent cache
     try {
@@ -79,7 +79,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       }
     } catch (_) {}
 
-    // 2. Query `app_tutorials` as primary database source
+    // 2. Query `videos` as primary database source
     try {
       final results = await Future.wait([
         VideoService.fetchTutorialVideosList(),
@@ -165,108 +165,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
-  /// Generates the standard Ethiopian curriculum subject cards for a grade
-  /// when specific individual video rows are not yet populated from database
-  List<VideoModel> _buildStandardGradeSubjects(int grade) {
-    final List<Map<String, String>> templates = grade == 9
-        ? [
-            {'subject': 'Mathematics', 'title': 'Math - Algebra & Functions'},
-            {'subject': 'Physics', 'title': 'Physics - Mechanics & Motion'},
-            {'subject': 'Chemistry', 'title': 'Chemistry - Structure of Atom'},
-            {'subject': 'Biology', 'title': 'Biology - Cell Biology & Systems'},
-            {'subject': 'English', 'title': 'English - Reading & Grammar'},
-            {'subject': 'Civics', 'title': 'Civics - Constitutional Principles'},
-            {'subject': 'Geography', 'title': 'Geography - Physical Earth'},
-            {'subject': 'History', 'title': 'History - Ancient Civilizations'},
-            {'subject': 'ICT', 'title': 'ICT - Computer Hardware & Software'},
-          ]
-        : grade == 10
-            ? [
-                {'subject': 'Mathematics', 'title': 'Math - 11 Programs & Polynomials'},
-                {'subject': 'Physics', 'title': 'Physics - Mechanics & Dynamics'},
-                {'subject': 'Chemistry', 'title': 'Chemistry - Chemical Reactions'},
-                {'subject': 'Biology', 'title': 'Biology - Human Biology & Health'},
-                {'subject': 'English', 'title': 'English - Communication Skills'},
-                {'subject': 'Civics', 'title': 'Civics - Rule of Law & Ethics'},
-                {'subject': 'Geography', 'title': 'Geography - Population & Resources'},
-                {'subject': 'History', 'title': 'History - Modern Global Events'},
-                {'subject': 'ICT', 'title': 'ICT - Networking & Web Skills'},
-              ]
-            : grade == 11
-                ? [
-                    {'subject': 'Mathematics', 'title': 'Math - Vectors & Matrices'},
-                    {'subject': 'Physics', 'title': 'Physics - Kinematics & Energy'},
-                    {'subject': 'Chemistry', 'title': 'Chemistry - Atomic Theory & Bonding'},
-                    {'subject': 'Biology', 'title': 'Biology - Genetics & Evolution'},
-                    {'subject': 'Economics', 'title': 'Economics - Microeconomics'},
-                    {'subject': 'Agriculture', 'title': 'Agriculture - Crop Management'},
-                    {'subject': 'English', 'title': 'English - Advanced Composition'},
-                    {'subject': 'Geography', 'title': 'Geography - Spatial Analysis'},
-                    {'subject': 'History', 'title': 'History - Ethiopian Heritage'},
-                    {'subject': 'ICT', 'title': 'ICT - Algorithms & Logic'},
-                  ]
-                : [
-                    {'subject': 'Mathematics', 'title': 'Math - Calculus & Probability'},
-                    {'subject': 'Physics', 'title': 'Physics - Electromagnetism & Modern'},
-                    {'subject': 'Chemistry', 'title': 'Chemistry - Electrochemistry & Organic'},
-                    {'subject': 'Biology', 'title': 'Biology - Ecology & Biotechnology'},
-                    {'subject': 'Economics', 'title': 'Economics - Macroeconomics'},
-                    {'subject': 'Agriculture', 'title': 'Agriculture - Animal Production'},
-                    {'subject': 'English', 'title': 'English - National Exam Prep'},
-                    {'subject': 'Geography', 'title': 'Geography - Ethiopian Development'},
-                    {'subject': 'History', 'title': 'History - Contemporary Africa'},
-                    {'subject': 'ICT', 'title': 'ICT - Database Management'},
-                  ];
-
-    return templates.map((t) {
-      return VideoModel(
-        id: 'curriculum_${grade}_${t['subject']}',
-        grade: grade,
-        subject: t['subject']!,
-        unitNumber: 1,
-        partNumber: 1,
-        title: t['title']!,
-        videoType: 'curriculum',
-      );
-    }).toList();
-  }
-
-  /// Default "New Courses" fallback items from `app_tutorials`
-  List<VideoModel> _getDefaultNewCourses() {
-    return [
-      VideoModel(
-        id: 'prep_batch_2',
-        grade: 12,
-        subject: 'Entrance Prep',
-        unitNumber: 1,
-        partNumber: 1,
-        title: '10 Month Entrance Prep (Batch 2)',
-        videoType: 'how_to_start',
-        description: 'Comprehensive study programs, mock exams, and concept coaching.',
-      ),
-      VideoModel(
-        id: 'prep_batch_1',
-        grade: 12,
-        subject: 'Entrance Prep',
-        unitNumber: 1,
-        partNumber: 1,
-        title: '2019 Entrance Prep (Batch 1)',
-        videoType: 'how_to_start',
-        description: 'Special entrance exam coaching and practice sessions.',
-      ),
-      VideoModel(
-        id: 'prep_grade_11_focus',
-        grade: 11,
-        subject: 'Remedial & Prep',
-        unitNumber: 1,
-        partNumber: 1,
-        title: 'Grade 11 Intensive Concept Booster',
-        videoType: 'motivation',
-        description: 'Fast-track foundation review for Natural and Social sciences.',
-      ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isAmharic = widget.languageCode == 'am';
@@ -311,7 +209,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     const SizedBox(height: 20),
 
                     // =========================================================
-                    // 3. TUTORIALS & STARTER GUIDES (from `app_tutorials`)
+                    // 3. TUTORIALS & STARTER GUIDES (from `videos`)
                     // =========================================================
                     _buildTutorialsAndGuidesSection(textColor, subColor, isAmharic),
 
@@ -463,8 +361,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }
 
   Widget _buildSingleGradeSection(int grade, Color textColor, Color subColor, bool isAmharic) {
-    final dbList = _gradeVideos[grade] ?? [];
-    final items = dbList.isNotEmpty ? dbList : _buildStandardGradeSubjects(grade);
+    final items = _gradeVideos[grade] ?? [];
 
     Color gradeColor = const Color(0xFF2563EB);
     String gradeDesc = isAmharic
@@ -551,35 +448,69 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             ),
           ),
 
-          // Horizontal List of Subject Cards for this grade (~8% shorter)
-          SizedBox(
-            height: 170,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final video = items[index];
-                return _buildCourseCard(
-                  video: video,
-                  isTutorial: false,
-                  textColor: textColor,
-                  subColor: subColor,
-                  isAmharic: isAmharic,
-                );
-              },
+          // Horizontal List of Subject Cards for this grade or clean DB empty state
+          if (items.isEmpty)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.video_library_outlined, size: 22, color: gradeColor),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _isLoading
+                          ? (isAmharic ? 'ቪዲዮዎችን ከዳታቤዝ በመጫን ላይ...' : 'Loading videos from database...')
+                          : (isAmharic
+                              ? 'ለ $gradeኛ ክፍል ገና ቪዲዮ አልተጫነም።'
+                              : 'No videos published for Grade $grade yet.'),
+                      style: TextStyle(fontSize: 12.5, color: subColor, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.refresh_rounded, size: 19, color: gradeColor),
+                    onPressed: _fetchDatabaseData,
+                    tooltip: isAmharic ? 'አድስ' : 'Refresh',
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              height: 170,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: items.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  final video = items[index];
+                  return _buildCourseCard(
+                    video: video,
+                    isTutorial: false,
+                    textColor: textColor,
+                    subColor: subColor,
+                    isAmharic: isAmharic,
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  /// 3. App Tutorials & Guides Section (from `app_tutorials` table)
+  /// 3. App Tutorials & Guides Section (from `videos` table)
   Widget _buildTutorialsAndGuidesSection(Color textColor, Color subColor, bool isAmharic) {
-    final items = _tutorialVideos.isNotEmpty ? _tutorialVideos : _getDefaultNewCourses();
+    final items = _tutorialVideos;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,27 +566,61 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           ),
         ),
 
-        // Horizontal List of Tutorial Cards (~8% shorter)
-        SizedBox(
-          height: 170,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final video = items[index];
-              return _buildCourseCard(
-                video: video,
-                isTutorial: true,
-                textColor: textColor,
-                subColor: subColor,
-                isAmharic: isAmharic,
-              );
-            },
+        // Horizontal List of Tutorial Cards or clean empty state
+        if (items.isEmpty)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.ondemand_video_rounded, size: 22, color: Color(0xFF10B981)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _isLoading
+                        ? (isAmharic ? 'መመሪያዎችን በመጫን ላይ...' : 'Loading tutorials from database...')
+                        : (isAmharic
+                            ? 'ምንም የመመሪያ ቪዲዮዎች በዳታቤዝ ውስጥ ገና የሉም።'
+                            : 'No tutorial videos published in database yet.'),
+                    style: TextStyle(fontSize: 12.5, color: subColor, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded, size: 19, color: Color(0xFF10B981)),
+                  onPressed: _fetchDatabaseData,
+                  tooltip: isAmharic ? 'አድስ' : 'Refresh',
+                ),
+              ],
+            ),
+          )
+        else
+          SizedBox(
+            height: 170,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final video = items[index];
+                return _buildCourseCard(
+                  video: video,
+                  isTutorial: true,
+                  textColor: textColor,
+                  subColor: subColor,
+                  isAmharic: isAmharic,
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }

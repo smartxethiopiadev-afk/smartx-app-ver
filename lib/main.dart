@@ -358,7 +358,7 @@ class _EthioConceptCenterAppState extends State<EthioConceptCenterApp> {
       onToggleLanguage: toggleLanguage,
       child: MaterialApp(
         navigatorKey: SessionGuard.navigatorKey,
-        title: 'Ethio Concept Center',
+        title: 'Grade 9-12 Learning App',
         debugShowCheckedModeBanner: false,
         builder: (BuildContext context, Widget? child) {
           // ignore: deprecated_member_use

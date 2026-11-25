@@ -168,7 +168,7 @@ class EntranceExamService {
     return keys;
   }
 
-  /// Queries Supabase `exam_questions` for Grade 12 questions strictly matching stream & subject.
+  /// Queries Supabase `questions` for Grade 12 questions strictly matching stream & subject.
   static Future<List<QuestionModel>> _fetchRemoteSubjectQuestions(
     EntranceSubjectMeta subjectMeta, {
     required EntranceStream stream,
@@ -181,11 +181,11 @@ class EntranceExamService {
     for (final stem in subjectMeta.queryStems) {
       if (rawRows.isNotEmpty) break;
       try {
-        // 1) Try exact stream match first so Natural & Social Mathematics/SAT stay isolated
         final streamResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
             .eq('grade', 12)
+            .inFilter('exam_category', ['entrance_12', 'exam'])
             .ilike('subject', '%$stem%')
             .ilike('stream', '%$streamKey%')
             .order('order_index', ascending: true)
@@ -199,9 +199,8 @@ class EntranceExamService {
           break;
         }
 
-        // 2) Fallback: fetch Grade 12 subject rows, then exclude the opposite stream client-side
         final allResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
             .eq('grade', 12)
             .ilike('subject', '%$stem%')
@@ -220,7 +219,7 @@ class EntranceExamService {
         debugPrint('[EntranceExamService] Query fallback for $stem ($streamKey): $e');
         try {
           final response = await _supabase
-              .from('exam_questions')
+              .from('questions')
               .select('*')
               .eq('grade', 12)
               .ilike('subject', '%$stem%')
@@ -411,7 +410,7 @@ class EntranceExamService {
     }
   }
 
-  /// Sends a question error report to the `question_reports` Supabase table.
+  /// Sends a question error report to the unified `feedback_reports` Supabase table.
   /// Requires active online connection.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
@@ -435,23 +434,33 @@ class EntranceExamService {
 
       final reportId =
           'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final excerpt = payload.questionExcerpt.length > 240
+          ? '${payload.questionExcerpt.substring(0, 237)}...'
+          : payload.questionExcerpt;
 
-      await _supabase.from('question_reports').insert({
+      await _supabase.from('feedback_reports').insert({
         'id': reportId,
-        'question_id': payload.questionId,
-        'grade': 12,
-        'stream': payload.stream,
+        'type': 'question_report',
+        'category': payload.reportReason,
+        'grade': 'Grade 12',
+        'grade_int': 12,
         'subject': payload.subject,
+        'unit_number': 1,
+        'title': 'Q${payload.questionNumber}: ${payload.reportReason}',
+        'description': payload.details.trim().isNotEmpty ? payload.details.trim() : excerpt,
+        'author_name': name,
+        'author_phone': phone,
+        'user_phone': phone,
+        'student_name': name,
+        'question_id': payload.questionId,
         'question_number': payload.questionNumber,
-        'question_excerpt': payload.questionExcerpt.length > 240
-            ? '${payload.questionExcerpt.substring(0, 237)}...'
-            : payload.questionExcerpt,
+        'stream': payload.stream,
+        'question_excerpt': excerpt,
         'report_reason': payload.reportReason,
-        'details': payload.details.trim(),
-        'reporter_phone': phone,
-        'reporter_name': name,
         'status': 'pending',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'created_at': nowIso,
+        'updated_at': nowIso,
       }).timeout(const Duration(seconds: 6));
 
       return (

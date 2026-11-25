@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/content_support_service.dart';
+import 'feedback_report_screen.dart';
 
-/// Dedicated full-screen Developer & Support page for Navigation Drawer.
-class DeveloperProfilePage extends StatelessWidget {
+/// Dedicated full-screen Support & Contact page for Navigation Drawer (DB-driven, zero hardcoded PII).
+class DeveloperProfilePage extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
 
@@ -15,9 +16,32 @@ class DeveloperProfilePage extends StatelessWidget {
   });
 
   @override
+  State<DeveloperProfilePage> createState() => _DeveloperProfilePageState();
+}
+
+class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
+  bool _isLoading = true;
+  SupportContactConfig _contact = const SupportContactConfig();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadContact();
+  }
+
+  Future<void> _loadContact() async {
+    final cfg = await ContactService.fetchSupportContact();
+    if (!mounted) return;
+    setState(() {
+      _contact = cfg;
+      _isLoading = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bool isAm = languageCode == 'am';
-    final bool isLight = !isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
+    final bool isLight = !widget.isDarkMode;
 
     final Color bgColor =
         isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
@@ -40,13 +64,19 @@ class DeveloperProfilePage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          isAm ? 'ስለ ገንቢው (Developer)' : 'Developer & Team',
+          isAm ? 'ድጋፍ እና መገናኛ' : 'Support & Contact',
           style: GoogleFonts.plusJakartaSans(
             color: textColor,
             fontSize: 16.5,
             fontWeight: FontWeight.w800,
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: primaryBlue),
+            onPressed: _loadContact,
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(color: borderColor, height: 1),
@@ -59,7 +89,6 @@ class DeveloperProfilePage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Simple Developer Introduction Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -81,7 +110,7 @@ class DeveloperProfilePage extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
-                            Icons.code_rounded,
+                            Icons.support_agent_rounded,
                             size: 24,
                             color: primaryBlue,
                           ),
@@ -92,9 +121,11 @@ class DeveloperProfilePage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                ContactService.developerName,
+                                _contact.name.isNotEmpty
+                                    ? _contact.name
+                                    : (isAm ? 'የተማሪዎች ድጋፍ ቡድን' : 'Student Support Team'),
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 19,
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                   color: textColor,
                                 ),
@@ -102,8 +133,8 @@ class DeveloperProfilePage extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 isAm
-                                    ? 'የEthio Concept Center ገንቢ'
-                                    : 'App Developer • Ethio Concept Center',
+                                    ? 'የ9ኛ–12ኛ ክፍል መማሪያ መድረክ'
+                                    : 'Grade 9–12 Digital Learning Platform',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
@@ -118,8 +149,8 @@ class DeveloperProfilePage extends StatelessWidget {
                     const SizedBox(height: 16),
                     Text(
                       isAm
-                          ? 'ይህ መተግበሪያ ለ9ኛ እስከ 12ኛ ክፍል ተማሪዎች ቀላል፣ ፈጣን እና ያለ ኢንተርኔትም (Offline) በሚመች መልኩ ጥናትን ለማገዝ የተዘጋጀ ነው። ሀሳብ፣ ጥያቄ ወይም ማሻሻያ ካለዎት በቀጥታ መጻፍ ይችላሉ።'
-                          : 'Built to give Ethiopian Grade 9–12 students a fast, clean, and offline-friendly place to study notes, practice quizzes, and prepare for exams. Feel free to reach out with any feedback or suggestions.',
+                          ? 'ይህ መተግበሪያ ለ9ኛ እስከ 12ኛ ክፍል ተማሪዎች ቀላል፣ ፈጣን እና ያለ ኢንተርኔትም (Offline) በሚመች መልኩ ጥናትን ለማገዝ የተዘጋጀ ነው። ሀሳብ፣ ጥያቄ ወይም ማሻሻያ ካለዎት በውስጥ የሪፖርት ገጽ መላክ ይችላሉ።'
+                          : 'Built to give Ethiopian Grade 9–12 students a fast, clean, and offline-friendly place to study notes, practice quizzes, and prepare for exams. Reach out anytime with feedback or suggestions.',
                       style: GoogleFonts.notoSansEthiopic(
                         fontSize: 13.5,
                         height: 1.65,
@@ -131,7 +162,6 @@ class DeveloperProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Simple Text-First Contact Information
               Text(
                 isAm ? 'መገናኛ መረጃ' : 'CONTACT INFORMATION',
                 style: GoogleFonts.plusJakartaSans(
@@ -142,69 +172,140 @@ class DeveloperProfilePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _DeveloperTextRow(
-                      label: isAm ? 'ኢሜይል' : 'Email',
-                      value: ContactService.developerEmail,
-                      textColor: textColor,
-                      subColor: subColor,
-                      accentColor: primaryBlue,
-                      onTap: () => ContactService.emailDeveloper(
-                        context,
-                        isAmharic: isAm,
+
+              if (_isLoading)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: primaryBlue),
+                  ),
+                )
+              else if (_contact.hasAnyContact)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_contact.email.isNotEmpty) ...[
+                        _DeveloperTextRow(
+                          label: isAm ? 'ኢሜይል' : 'Email',
+                          value: _contact.email,
+                          textColor: textColor,
+                          subColor: subColor,
+                          accentColor: primaryBlue,
+                          onTap: () => ContactService.emailSupport(
+                            context,
+                            email: _contact.email,
+                            isAmharic: isAm,
+                          ),
+                        ),
+                        if (_contact.telegramUrl.isNotEmpty ||
+                            _contact.telegramHandle.isNotEmpty ||
+                            _contact.phone.isNotEmpty)
+                          Divider(color: borderColor, height: 22),
+                      ],
+                      if (_contact.telegramUrl.isNotEmpty || _contact.telegramHandle.isNotEmpty) ...[
+                        _DeveloperTextRow(
+                          label: isAm ? 'ቴሌግራም' : 'Telegram',
+                          value: _contact.telegramHandle.isNotEmpty
+                              ? _contact.telegramHandle
+                              : _contact.telegramUrl,
+                          textColor: textColor,
+                          subColor: subColor,
+                          accentColor: primaryBlue,
+                          onTap: () => ContactService.openTelegram(
+                            context,
+                            customUrl: _contact.telegramUrl,
+                            isAmharic: isAm,
+                          ),
+                        ),
+                        if (_contact.phone.isNotEmpty)
+                          Divider(color: borderColor, height: 22),
+                      ],
+                      if (_contact.phone.isNotEmpty)
+                        _DeveloperTextRow(
+                          label: isAm ? 'ስልክ' : 'Phone',
+                          value: _contact.phone,
+                          textColor: textColor,
+                          subColor: subColor,
+                          accentColor: primaryBlue,
+                          onTap: () => ContactService.callSupport(
+                            context,
+                            phone: _contact.phone,
+                            isAmharic: isAm,
+                          ),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isAm
+                            ? 'ለማንኛውም ጥያቄ፣ አስተያየት ወይም የቴክኒክ እገዛ ከታች ያለውን የውስጥ የድጋፍ ገጽ ይጠቀሙ።'
+                            : 'For questions, feedback, or account support, please use the in-app Feedback & Reports page below.',
+                        style: GoogleFonts.notoSansEthiopic(
+                          fontSize: 13,
+                          height: 1.5,
+                          color: subColor,
+                        ),
                       ),
-                    ),
-                    Divider(color: borderColor, height: 22),
-                    _DeveloperTextRow(
-                      label: isAm ? 'ቴሌግራም' : 'Telegram',
-                      value: ContactService.developerTelegram,
-                      textColor: textColor,
-                      subColor: subColor,
-                      accentColor: primaryBlue,
-                      onTap: () => ContactService.openTelegram(
-                        context,
-                        isAmharic: isAm,
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => FeedbackReportScreen(
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                  initialTabIndex: 1,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                          label: Text(
+                            isAm ? 'አስተያየት እና ሪፖርት ክፈት' : 'Open Feedback & Reports',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    Divider(color: borderColor, height: 22),
-                    _DeveloperTextRow(
-                      label: isAm ? 'ስልክ' : 'Phone',
-                      value: ContactService.developerPhone,
-                      textColor: textColor,
-                      subColor: subColor,
-                      accentColor: primaryBlue,
-                      onTap: () => ContactService.callDeveloper(
-                        context,
-                        isAmharic: isAm,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  isAm
-                      ? 'በማንኛውም ሰዓት በኢሜይል (${ContactService.developerEmail}) ወይም በቴሌግራም መልዕክት መላክ ይችላሉ።'
-                      : 'You can reach out anytime at ${ContactService.developerEmail} or via Telegram.',
-                  style: GoogleFonts.notoSansEthiopic(
-                    fontSize: 12.5,
-                    height: 1.55,
-                    color: subColor,
+                    ],
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -350,9 +451,9 @@ class AboutAppPage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Ethio Concept Center',
+                                isAm ? 'የሁለተኛ ደረጃ መማሪያ መተግበሪያ' : 'Grade 9–12 Learning App',
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 18,
+                                  fontSize: 17.5,
                                   fontWeight: FontWeight.w900,
                                   color: Colors.white,
                                 ),
@@ -360,8 +461,8 @@ class AboutAppPage extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 isAm
-                                    ? 'የሁለተኛ ደረጃ ተማሪዎች ዲጂታል መማሪያ • v1.0.16'
-                                    : 'Grade 9-12 Learning Companion • v1.0.16',
+                                    ? 'የኢትዮጵያ ሥርዓተ-ትምህርት መማሪያ • v1.0.16'
+                                    : 'Ethiopian Curriculum Companion • v1.0.16',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.white70,
@@ -428,12 +529,12 @@ class AboutAppPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _InfoSectionCard(
-                icon: Icons.engineering_rounded,
+                icon: Icons.support_agent_rounded,
                 iconColor: const Color(0xFF7C3AED),
-                title: isAm ? '4. የተገነባው በ' : '4. Built & Maintained By',
+                title: isAm ? '4. ድጋፍ እና አስተያየት' : '4. Student Support & Inquiries',
                 body: isAm
-                    ? 'ገንቢ: ${ContactService.developerName}\nስልክ: ${ContactService.developerPhone}\nቴሌግራም: ${ContactService.developerTelegram}\nኢሜይል: ${ContactService.developerEmail}'
-                    : 'Lead Developer: ${ContactService.developerName}\nPhone: ${ContactService.developerPhone}\nTelegram: ${ContactService.developerTelegram}\nEmail: ${ContactService.developerEmail}',
+                    ? 'ለማንኛውም የትምህርት፣ የመለያ ወይም የቴክኒክ እገዛ በመተግበሪያው ውስጥ ያለውን "Feedback & Reports" ገጽ ይጠቀሙ።'
+                    : 'For content corrections, account support, or general questions, use the in-app Feedback & Reports page from the menu.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
@@ -524,7 +625,6 @@ class PrivacyPolicyPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Policy Header Banner
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -546,8 +646,8 @@ class PrivacyPolicyPage extends StatelessWidget {
                         Expanded(
                           child: Text(
                             isAm
-                                ? 'Ethio Concept Center የግላዊነት እና የመረጃ ጥበቃ መመሪያ'
-                                : 'Ethio Concept Center Privacy & Data Policy',
+                                ? 'የግላዊነት እና የመረጃ ጥበቃ መመሪያ'
+                                : 'Privacy & Student Data Policy',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w900,
@@ -561,7 +661,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                     Text(
                       isAm
                           ? 'ይህ የግላዊነት መመሪያ መተግበሪያችን የተማሪዎችን መረጃ እንዴት እንደሚሰበስብ፣ እንደሚጠብቅ እና ለትምህርታዊ አገልግሎት ብቻ እንደሚጠቀምበት በግልጽ ያብራራል።'
-                          : 'Last updated: 2026 • This policy explains clearly what limited student information Ethio Concept Center collects, how it is protected, and how you control your data.',
+                          : 'This policy explains clearly what limited student information this learning app collects, how it is protected, and how you control your data.',
                       style: GoogleFonts.notoSansEthiopic(
                         fontSize: 12.2,
                         color: Colors.white.withValues(alpha: 0.92),
@@ -642,8 +742,8 @@ class PrivacyPolicyPage extends StatelessWidget {
                 iconColor: const Color(0xFFD97706),
                 title: isAm ? '6. የተማሪ መብቶች እና መለያ መዝጋት' : '6. Student Rights, Logout & Data Control',
                 body: isAm
-                    ? 'በማንኛውም ጊዜ ከመለያዎ መውጣት (Log Out) ወይም የስልክዎን የመተግበሪያ ማከማቻ (Clear Storage) ማጽዳት ይችላሉ። ከወጡ በኋላ የነበረው የፕሪሚየም ክፍለ-ጊዜ ወዲያውኑ ይቋረጣል። መረጃዎን ለማስተካከል ወይም ለማጥፋት ገንቢውን ማግኘት ይችላሉ።'
-                    : 'You may sign out at any time from the Account tab or Menu Drawer. Logging out or clearing app storage automatically revokes your active premium package session on that device. You can request account updates or deletion by contacting support.',
+                    ? 'በማንኛውም ጊዜ ከመለያዎ መውጣት (Log Out) ወይም የስልክዎን የመተግበሪያ ማከማቻ (Clear Storage) ማጽዳት ይችላሉ። ከወጡ በኋላ የነበረው የፕሪሚየም ክፍለ-ጊዜ ወዲያውኑ ይቋረጣል። መረጃዎን ለማስተካከል ወይም ለማጥፋት የውስጥ የድጋፍ ገጽን መጠቀም ይችላሉ።'
+                    : 'You may sign out at any time from the Account tab or Menu Drawer. Logging out or clearing app storage automatically revokes your active premium package session on that device. You can request account updates or deletion through Feedback & Reports.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
@@ -655,8 +755,8 @@ class PrivacyPolicyPage extends StatelessWidget {
                 iconColor: const Color(0xFF0284C7),
                 title: isAm ? '7. የመመሪያ ጥያቄዎች እና መገናኛ' : '7. Privacy Contact & Policy Updates',
                 body: isAm
-                    ? 'ስለዚህ የግላዊነት መመሪያ ማንኛውም ጥያቄ ካለዎት በቀጥታ ማግኘት ይችላሉ፦\n• ገንቢ: ${ContactService.developerName}\n• ስልክ: ${ContactService.developerPhone}\n• ቴሌግራም: ${ContactService.developerTelegram}\n• ኢሜይል: ${ContactService.developerEmail}'
-                    : 'If you have any questions about this Privacy Policy or how your data is handled, reach out directly:\n• Developer: ${ContactService.developerName}\n• Phone: ${ContactService.developerPhone}\n• Telegram: ${ContactService.developerTelegram}\n• Email: ${ContactService.developerEmail}',
+                    ? 'ስለዚህ የግላዊነት መመሪያ ማንኛውም ጥያቄ ካለዎት በመተግበሪያው ውስጥ ያለውን "Feedback & Reports" ገጽ በመጠቀም በቀጥታ መጠየቅ ይችላሉ።'
+                    : 'If you have any questions about this Privacy Policy or how your data is handled, reach out directly through the in-app Feedback & Reports page.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
@@ -807,8 +907,8 @@ class TermsPoliciesPage extends StatelessWidget {
                 iconColor: const Color(0xFF0284C7),
                 title: isAm ? '5. ድጋፍ እና የደንበኞች አገልግሎት' : '5. Technical Support & Inquiries',
                 body: isAm
-                    ? 'ለማንኛውም የቴክኒክ ድጋፍ፣ የክፍያ ጥያቄ ወይም የፓኬጅ እገዛ ከታች ባሉት አድራሻዎች ያግኙን፦\n• ስም: ${ContactService.developerName}\n• ስልክ: ${ContactService.developerPhone}\n• ቴሌግራም: ${ContactService.developerTelegram}\n• ኢሜይል: ${ContactService.developerEmail}'
-                    : 'For technical support, account recovery, or package assistance, reach out through:\n• Developer: ${ContactService.developerName}\n• Phone: ${ContactService.developerPhone}\n• Telegram: ${ContactService.developerTelegram}\n• Email: ${ContactService.developerEmail}',
+                    ? 'ለማንኛውም የቴክኒክ ድጋፍ፣ የክፍያ ጥያቄ ወይም የፓኬጅ እገዛ በመተግበሪያው ውስጥ ያለውን "Feedback & Reports" ገጽ ይጠቀሙ።'
+                    : 'For technical support, account recovery, or package assistance, reach out through the in-app Feedback & Reports page.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,

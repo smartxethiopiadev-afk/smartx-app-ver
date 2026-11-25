@@ -152,7 +152,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   child: Text(
                     widget.languageCode == 'am'
                         ? 'እንኳን ደስ አለዎት! ምዝገባዎ በተሳካ ሁኔታ ተጠናቋል'
-                        : 'Registration successful! Welcome to Ethio Concept Center',
+                        : 'Registration successful! Your student account is ready.',
                     style: GoogleFonts.notoSansEthiopic(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,

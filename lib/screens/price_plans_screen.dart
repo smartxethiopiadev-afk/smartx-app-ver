@@ -9,7 +9,7 @@ import '../services/content_support_service.dart';
 import '../services/offline_manager.dart';
 import 'feedback_report_screen.dart';
 
-/// Standalone Full-Screen Page for Viewing Pricing Plans & Packages HTML/CSS edge-to-edge.
+/// Standalone Full-Screen Page for Viewing Database Pricing Plans & Packages HTML/CSS edge-to-edge.
 class PricePlansScreen extends StatefulWidget {
   final int? grade;
   final String? subject;
@@ -22,17 +22,16 @@ class PricePlansScreen extends StatefulWidget {
     this.grade,
     this.subject,
     this.unitNumber,
-    this.isLight = false,
+    this.isLight = true,
     this.languageCode = 'am',
   });
 
-  /// Convenient static navigation helper
   static Future<void> open(
     BuildContext context, {
     int? grade,
     String? subject,
     int? unitNumber,
-    bool isLight = false,
+    bool isLight = true,
     String languageCode = 'am',
   }) {
     return Navigator.of(context).push(
@@ -105,7 +104,8 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
       );
   }
 
-  /// Ensures any database HTML/CSS snippet expands full-screen edge-to-edge cleanly.
+  /// Ensures database HTML/CSS renders cleanly full-bleed on white background
+  /// with proper top padding, zero outer dark framing, and non-wrapping feature items.
   String _wrapFullScreenHtml(String rawHtml) {
     final trimmed = rawHtml.trim();
     if (trimmed.isEmpty) return '';
@@ -118,16 +118,41 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     min-height: 100vh !important;
     margin: 0 !important;
     padding: 0 !important;
+    background-color: #ffffff !important;
+    color: #0f172a;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
+    -webkit-text-size-adjust: 100%;
   }
   *, *::before, *::after {
     box-sizing: border-box;
   }
+  body {
+    padding: 14px 14px 28px 14px !important;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;
+    line-height: 1.55;
+  }
+  .features, .list, ul, ol {
+    line-height: 1.7 !important;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .features li, .list li, .feature-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .card, .plan-card, .container, .wrapper {
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    margin-top: 0 !important;
+    border-radius: 16px;
+  }
 </style>
 ''';
 
-    // If admin saved a full HTML document, ensure viewport + edge-to-edge CSS are present
     if (lower.contains('<html') || lower.contains('<!doctype')) {
       String doc = trimmed;
       if (!lower.contains('name="viewport"') && !lower.contains("name='viewport'")) {
@@ -141,11 +166,12 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           RegExp(r'</head>', caseSensitive: false),
           '$fullBleedResetCss</head>',
         );
+      } else {
+        doc = '$fullBleedResetCss$doc';
       }
       return doc;
     }
 
-    // Wrap HTML snippet in full-viewport responsive HTML5 shell
     return '''
 <!DOCTYPE html>
 <html lang="en">
@@ -153,19 +179,6 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   $fullBleedResetCss
-  <style>
-    body {
-      background-color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;
-      color: #0f172a;
-      line-height: 1.5;
-    }
-    body > div:first-child {
-      width: 100% !important;
-      min-height: 100vh !important;
-      border-radius: 0 !important;
-    }
-  </style>
 </head>
 <body>
 $trimmed
@@ -180,7 +193,7 @@ $trimmed
     _webViewController!.loadHtmlString(_wrapFullScreenHtml(html));
   }
 
-  /// Fetches price plan HTML/CSS from database
+  /// Fetches price plan HTML/CSS strictly from Supabase `videos` table + cache (zero fallback dummy HTML)
   Future<void> _fetchPricingData() async {
     if (!mounted) return;
     setState(() => _isLoading = true);
@@ -211,9 +224,8 @@ $trimmed
       );
 
       if (mounted) {
-        final String resolvedHtml = (plan != null && plan.htmlContent.trim().isNotEmpty)
-            ? plan.htmlContent
-            : PricePlanService.getDefaultWhitePricingHtml(grade: widget.grade);
+        final String resolvedHtml =
+            (plan != null && plan.htmlContent.trim().isNotEmpty) ? plan.htmlContent.trim() : '';
         setState(() {
           _isLoading = false;
           _isOffline = false;
@@ -221,16 +233,22 @@ $trimmed
           _telegramUrl = plan?.telegramUrl ?? '';
           _isFromCache = plan?.isFromCache ?? false;
         });
-        _loadHtmlIntoWebView(resolvedHtml);
+        if (resolvedHtml.isNotEmpty) {
+          _loadHtmlIntoWebView(resolvedHtml);
+        }
       }
     } catch (_) {
       if (mounted) {
-        final fallbackHtml = PricePlanService.getDefaultWhitePricingHtml(grade: widget.grade);
+        final cached = await PricePlanService.getCachedPricePlan(grade: widget.grade);
+        final resolvedHtml = (cached != null && cached.trim().isNotEmpty) ? cached : '';
         setState(() {
           _isLoading = false;
-          _htmlContent = fallbackHtml;
+          _htmlContent = resolvedHtml;
+          _isFromCache = resolvedHtml.isNotEmpty;
         });
-        _loadHtmlIntoWebView(fallbackHtml);
+        if (resolvedHtml.isNotEmpty) {
+          _loadHtmlIntoWebView(resolvedHtml);
+        }
       }
     }
   }
@@ -260,17 +278,25 @@ $trimmed
   @override
   Widget build(BuildContext context) {
     final bool isAm = widget.languageCode == 'am';
-    final Color bgColor = widget.isLight ? Colors.white : const Color(0xFF0B132B);
-    final Color textColor = widget.isLight ? const Color(0xFF0F172A) : Colors.white;
+    final bool hasHtml = _htmlContent.trim().isNotEmpty;
+    // Always use crisp white background when displaying HTML pricing content to eliminate dark navy border frames
+    final bool useWhiteTheme = hasHtml || widget.isLight;
+    final Color bgColor = useWhiteTheme ? Colors.white : const Color(0xFF0F172A);
+    final Color textColor = useWhiteTheme ? const Color(0xFF0F172A) : Colors.white;
+    final Color dividerColor = useWhiteTheme ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: widget.isLight ? Colors.white : const Color(0xFF0F172A),
+        backgroundColor: bgColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: dividerColor, height: 1),
+        ),
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
@@ -338,6 +364,7 @@ $trimmed
         ],
       ),
       body: SafeArea(
+        top: true,
         bottom: false,
         child: _isLoading
             ? const Center(
@@ -356,14 +383,14 @@ $trimmed
                   ],
                 ),
               )
-            : _isOffline && _htmlContent.isEmpty
-                ? _buildOfflineNoDataView(isAm)
+            : !hasHtml
+                ? _buildEmptyOrOfflineView(isAm, textColor)
                 : _buildFullScreenHtmlView(isAm),
       ),
     );
   }
 
-  /// Renders HTML/CSS across the full screen width and height edge-to-edge.
+  /// Renders HTML/CSS edge-to-edge on a clean white surface.
   Widget _buildFullScreenHtmlView(bool isAm) {
     return Column(
       children: [
@@ -402,10 +429,13 @@ $trimmed
                   children: [
                     WebViewWidget(controller: _webViewController!),
                     if (!_isWebViewReady)
-                      const Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Color(0xFF0284C7),
+                      const ColoredBox(
+                        color: Colors.white,
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Color(0xFF0284C7),
+                          ),
                         ),
                       ),
                   ],
@@ -416,6 +446,7 @@ $trimmed
                   color: Colors.white,
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(14),
                     child: SizedBox(
                       width: double.infinity,
                       child: HtmlWidget(
@@ -441,8 +472,9 @@ $trimmed
     );
   }
 
-  /// Full offline view when no internet is active and no cached prices exist
-  Widget _buildOfflineNoDataView(bool isAm) {
+  /// Clean empty-DB / offline view when no pricing plan HTML exists in Supabase yet
+  Widget _buildEmptyOrOfflineView(bool isAm, Color textColor) {
+    final bool offline = _isOffline;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -453,34 +485,42 @@ $trimmed
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                color: (offline ? const Color(0xFFEF4444) : const Color(0xFF0284C7))
+                    .withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.wifi_off_rounded,
-                size: 42,
-                color: Color(0xFFEF4444),
+              child: Icon(
+                offline ? Icons.wifi_off_rounded : Icons.receipt_long_outlined,
+                size: 40,
+                color: offline ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              isAm ? 'ኢንተርኔት የለም' : 'No Internet Connection',
+              offline
+                  ? (isAm ? 'ኢንተርኔት የለም' : 'No Internet Connection')
+                  : (isAm ? 'የዋጋ ዝርዝር ገና አልተለቀቀም' : 'No Pricing Plans Published Yet'),
+              textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 19,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: widget.isLight ? const Color(0xFF0F172A) : Colors.white,
+                color: textColor,
               ),
             ),
             const SizedBox(height: 10),
             Text(
-              isAm
-                  ? 'የዋጋ ዝርዝሩንና የፓኬጅ መረጃዎችን ከዳታቤዝ ለማየት እባክዎን የሞባይል ዳታዎን ወይም ዋይፋይ ያብሩ።'
-                  : 'To view latest price plans and package details from the database, please turn on your mobile data or Wi-Fi connection.',
+              offline
+                  ? (isAm
+                      ? 'የዋጋ ዝርዝሩንና የፓኬጅ መረጃዎችን ከዳታቤዝ ለማየት እባክዎን የሞባይል ዳታዎን ወይም ዋይፋይ ያብሩ።'
+                      : 'To view latest price plans and package details from the database, please turn on your mobile data or Wi-Fi connection.')
+                  : (isAm
+                      ? 'የክፍል ${widget.grade ?? ""} የዋጋ ዝርዝር በዳታቤዝ ላይ ሲዘጋጅ እዚህ በቀጥታ ይታያል።'
+                      : 'Package pricing plans will appear here automatically once published in the database.'),
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
                 color: const Color(0xFF64748B),
-                height: 1.4,
+                height: 1.45,
               ),
             ),
             const SizedBox(height: 24),
@@ -488,7 +528,7 @@ $trimmed
               onPressed: _fetchPricingData,
               icon: const Icon(Icons.refresh_rounded, size: 20),
               label: Text(
-                isAm ? 'ዳታ አብርቻለሁ • ድጋሚ ሞክር' : 'Data is On • Retry',
+                isAm ? 'ድጋሚ ሞክር' : 'Refresh',
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,

@@ -239,8 +239,10 @@ class DownloadService {
       ) ?? '';
     }
 
-    if (validPdfUrl.isEmpty) {
-      validPdfUrl = 'https://ethioconcept.et/curriculum/grade_$grade/${subject.toLowerCase()}_u$unit.pdf';
+    if (validPdfUrl.isEmpty || !validPdfUrl.startsWith('http')) {
+      throw StateError(
+        'No PDF note link found in database for Grade $grade $subject Unit $unit.',
+      );
     }
 
     _updateTask(DownloadTaskState(
@@ -258,7 +260,7 @@ class DownloadService {
       String localPath = '';
       int fileSize = 0;
 
-      if (!kIsWeb && validPdfUrl.isNotEmpty && validPdfUrl.startsWith('http')) {
+      if (!kIsWeb) {
         final uri = Uri.parse(validPdfUrl);
         final client = http.Client();
         final request = http.Request('GET', uri);
@@ -299,7 +301,7 @@ class DownloadService {
           await tmpFile.rename(targetFile.path);
           localPath = targetFile.path;
         } else {
-          fileSize = 1024 * 350;
+          throw StateError('PDF download failed with HTTP ${response.statusCode}');
         }
       }
 
@@ -311,7 +313,7 @@ class DownloadService {
         subject: subject,
         grade: grade,
         unit: unit,
-        fileSize: fileSize > 0 ? fileSize : 1024 * 350,
+        fileSize: fileSize,
         downloadedAt: DateTime.now().millisecondsSinceEpoch,
       );
 

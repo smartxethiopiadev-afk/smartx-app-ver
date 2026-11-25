@@ -6,38 +6,70 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/video_model.dart';
+import 'offline_manager.dart';
 
-/// High-performance offline caching and prefetching service for home banners.
-/// Guarantees instant 0ms banner loading on app startup even when offline.
+/// High-performance offline caching and prefetching service for DB-driven home banners.
 class BannerCacheService {
-  /// The 11 official Ethio Concept Center banners provided by Supabase Storage
-  static const List<String> defaultBannerUrls = [
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021406_916.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021408_614.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021410_173.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021412_109.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021414_081.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021416_169.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021417_505.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021419_978.jpg',
-  ];
-
+  static const String _cachedBannerUrlsKey = 'cached_banner_urls_v2';
   static final Map<String, Uint8List> _memoryCache = {};
   static final Map<String, String> _diskCachePaths = {};
   static final ValueNotifier<int> cacheUpdateNotifier = ValueNotifier<int>(0);
   static bool _isPrefetching = false;
 
-  /// Prefetch all home banners in parallel in the background.
+  /// Fetches banner image URLs strictly from Supabase `videos` table + SharedPreferences cache.
+  /// Returns empty list when database has no active banners.
+  static Future<List<String>> fetchBannerUrls() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final online = await OfflineManager.isNetworkAvailable();
+
+      if (online) {
+        try {
+          final resp = await Supabase.instance.client
+              .from('videos')
+              .select('cover_image_url, thumbnail_url')
+              .eq('is_active', true)
+              .inFilter('video_type', ['announcement', 'curriculum', 'how_to_start'])
+              .order('order_index', ascending: true)
+              .limit(12)
+              .timeout(const Duration(seconds: 5));
+
+          final List<String> urls = [];
+          for (final row in resp) {
+            final cover = (row['cover_image_url'] ?? '').toString().trim();
+            final thumb = (row['thumbnail_url'] ?? '').toString().trim();
+            final chosen = cover.isNotEmpty ? cover : thumb;
+            if (chosen.startsWith('http') && !urls.contains(chosen)) {
+              urls.add(chosen);
+            }
+          }
+
+          await prefs.setStringList(_cachedBannerUrlsKey, urls);
+          return urls;
+        } catch (e) {
+          debugPrint('[BannerCacheService] DB banner query notice: $e');
+        }
+      }
+
+      return prefs.getStringList(_cachedBannerUrlsKey) ?? [];
+    } catch (e) {
+      debugPrint('[BannerCacheService] fetchBannerUrls notice: $e');
+      return [];
+    }
+  }
+
+  /// Prefetch active DB home banners in parallel in the background.
   static Future<void> prefetchAllBanners([BuildContext? context]) async {
     if (_isPrefetching) return;
     _isPrefetching = true;
 
     try {
-      final futures = defaultBannerUrls.asMap().entries.map((entry) async {
+      final urls = await fetchBannerUrls();
+      if (urls.isEmpty) return;
+
+      final futures = urls.asMap().entries.map((entry) async {
         await _cacheSingleBanner(entry.value, entry.key, context);
       });
       await Future.wait(futures);
