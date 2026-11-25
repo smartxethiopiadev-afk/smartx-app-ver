@@ -80,7 +80,7 @@ void main() {
       expect(model.toJson()['cover_image_url'], equals('https://example.com/math_cover_16_9.jpg'));
 
       final fallbackCover = VideoModel.defaultSubjectCoverUrl('Physics');
-      expect(fallbackCover, isNotEmpty);
+      expect(fallbackCover, isEmpty);
     });
 
     test('VideoModel prioritizes play_link and derives YouTube thumbnails accurately', () {

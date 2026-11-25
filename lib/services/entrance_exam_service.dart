@@ -183,8 +183,9 @@ class EntranceExamService {
       try {
         // 1) Try exact stream match first so Natural & Social Mathematics/SAT stay isolated
         final streamResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
+            .eq('question_mode', 'exam')
             .eq('grade', 12)
             .ilike('subject', '%$stem%')
             .ilike('stream', '%$streamKey%')
@@ -199,10 +200,11 @@ class EntranceExamService {
           break;
         }
 
-        // 2) Fallback: fetch Grade 12 subject rows, then exclude the opposite stream client-side
+        // 2) Fallback: fetch Grade 12 exam rows, then exclude the opposite stream client-side
         final allResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
+            .eq('question_mode', 'exam')
             .eq('grade', 12)
             .ilike('subject', '%$stem%')
             .order('order_index', ascending: true)
@@ -220,8 +222,9 @@ class EntranceExamService {
         debugPrint('[EntranceExamService] Query fallback for $stem ($streamKey): $e');
         try {
           final response = await _supabase
-              .from('exam_questions')
+              .from('questions')
               .select('*')
+              .eq('question_mode', 'exam')
               .eq('grade', 12)
               .ilike('subject', '%$stem%')
               .order('question_number', ascending: true)
@@ -389,6 +392,7 @@ class EntranceExamService {
       final nowIso = DateTime.now().toUtc().toIso8601String();
       await _supabase.from('student_learning_progress').upsert({
         'id': rowId,
+        'record_type': 'subject_progress',
         'student_phone': phone,
         'student_name': name,
         'grade': 12,
@@ -411,7 +415,7 @@ class EntranceExamService {
     }
   }
 
-  /// Sends a question error report to the `question_reports` Supabase table.
+  /// Sends a question error report to the consolidated `feedback_reports` table.
   /// Requires active online connection.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
@@ -435,23 +439,33 @@ class EntranceExamService {
 
       final reportId =
           'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final excerpt = payload.questionExcerpt.length > 240
+          ? '${payload.questionExcerpt.substring(0, 237)}...'
+          : payload.questionExcerpt;
 
-      await _supabase.from('question_reports').insert({
+      await _supabase.from('feedback_reports').insert({
         'id': reportId,
-        'question_id': payload.questionId,
-        'grade': 12,
-        'stream': payload.stream,
+        'type': 'question_report',
+        'category': payload.reportReason,
+        'grade': 'Grade 12',
         'subject': payload.subject,
-        'question_number': payload.questionNumber,
-        'question_excerpt': payload.questionExcerpt.length > 240
-            ? '${payload.questionExcerpt.substring(0, 237)}...'
-            : payload.questionExcerpt,
-        'report_reason': payload.reportReason,
-        'details': payload.details.trim(),
-        'reporter_phone': phone,
-        'reporter_name': name,
+        'unit_number': 1,
+        'title': 'Q${payload.questionNumber} (${payload.subject}): ${payload.reportReason}',
+        'description': payload.details.trim().isNotEmpty
+            ? payload.details.trim()
+            : excerpt,
+        'author_name': name,
+        'author_phone': phone,
+        'urgency': 'high',
         'status': 'pending',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'question_id': payload.questionId,
+        'stream': payload.stream,
+        'question_number': payload.questionNumber,
+        'question_excerpt': excerpt,
+        'report_reason': payload.reportReason,
+        'created_at': nowIso,
+        'updated_at': nowIso,
       }).timeout(const Duration(seconds: 6));
 
       return (
@@ -495,6 +509,7 @@ class EntranceExamService {
           .from('student_learning_progress')
           .select(
               'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream, exam_12_updated_at')
+          .eq('record_type', 'subject_progress')
           .eq('grade', 12)
           .gt('exam_12_score', 0);
 

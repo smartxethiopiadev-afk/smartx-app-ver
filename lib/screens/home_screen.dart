@@ -100,8 +100,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late AnimationController _fadeController;
 
   // Dynamic User Profile Fields loaded from SharedPreferences
-  String _userName = "Abebe Bekele";
-  String _userPhoneNumber = "+251 911 234 567";
+  String _userName = "";
+  String _userPhoneNumber = "";
   bool _isLoggedIn = false;
 
   late TextEditingController _homeSearchController;
@@ -249,17 +249,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     setState(() {
       _deviceId = devId;
-      if (isAuth && cachedName.isNotEmpty) {
+      if (isAuth) {
         _isLoggedIn = true;
-        _userName = cachedName;
-        _userPhoneNumber = cachedPhone;
-      } else if (isAuth && savedName.isNotEmpty) {
-        _isLoggedIn = true;
-        _userName = savedName;
-        _userPhoneNumber = savedPhone.isNotEmpty ? savedPhone : '';
+        _userName = cachedName.isNotEmpty
+            ? cachedName
+            : (savedName.isNotEmpty
+                ? savedName
+                : (widget.languageCode == 'am' ? 'ተማሪ' : 'Student'));
+        _userPhoneNumber = cachedPhone.isNotEmpty ? cachedPhone : savedPhone;
       } else {
         _isLoggedIn = false;
-        _userName = widget.languageCode == 'am' ? 'ተማሪ' : 'Student';
+        _userName = widget.languageCode == 'am' ? 'እንግዳ ተማሪ (አልገቡም)' : 'Guest Student';
         _userPhoneNumber = '';
       }
       String? savedUid = prefs.getString('user_id');
@@ -1748,7 +1748,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       // Upgrade / Free Trial badge
                       GestureDetector(
                         onTap: () {
-                          AccountUpgradeDialog.show(context, initialGrade: _selectedGradeForLibraryTab);
+                          AccountUpgradeDialog.show(
+                            context,
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                            initialGrade: _selectedGradeForLibraryTab,
+                            onSuccess: () => _loadProfileData(),
+                          );
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -2595,96 +2601,194 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                               ),
                             ],
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: (_isLoggedIn ? const Color(0xFF10B981) : const Color(0xFF64748B))
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _isLoggedIn
+                                    ? (isAmharic
+                                        ? 'ገብተዋል • ${SubscriptionService.getUnlockedPackagesSync().length} ፓኬጅ ክፍት'
+                                        : 'Signed In • ${SubscriptionService.getUnlockedPackagesSync().length} unlocked')
+                                    : (isAmharic
+                                        ? 'አልገቡም — ይግቡ ወይም ይመዝገቡ'
+                                        : 'Not signed in — Login or Register'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: _isLoggedIn ? const Color(0xFF059669) : subColor,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: SizedBox(
-                          height: 46,
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              final res = await RegisterStudentDialog.show(
-                                context,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                                initialGrade: _selectedGradeForLibraryTab,
-                                onSuccess: () async {
-                                  await _loadProfileData();
-                                  if (mounted) setState(() {});
-                                },
-                              );
-                              if (res == true) {
+                  if (_isLoggedIn)
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: SizedBox(
+                            height: 46,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                await SubscriptionService.validateAndSyncWithDatabase();
                                 await _loadProfileData();
-                                if (mounted) setState(() {});
-                              }
-                            },
-                            icon: const Icon(Icons.app_registration_rounded, size: 18, color: Colors.white),
-                            label: Text(
-                              isAmharic ? 'ይመዝገቡ (Register)' : 'Register',
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                                if (!mounted) return;
+                                final count = SubscriptionService.getUnlockedPackagesSync().length;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      isAmharic
+                                          ? 'የተማሪ ፈቃድ ታድሷል ($count ፓኬጅ ክፍት ነው)'
+                                          : 'Access synced ($count package(s) active)',
+                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                    ),
+                                    backgroundColor: const Color(0xFF0284C7),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.sync_rounded, size: 18, color: Colors.white),
+                              label: Text(
+                                isAmharic ? 'ፈቃድ አድስ (Sync)' : 'Sync Access',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF10B981),
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 5,
-                        child: SizedBox(
-                          height: 46,
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final res = await AccountUpgradeDialog.show(
-                                context,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                                onSuccess: () async {
-                                  await _loadProfileData();
-                                  if (mounted) setState(() {});
-                                },
-                              );
-                              if (res == true) {
-                                await _loadProfileData();
-                                if (mounted) setState(() {});
-                              }
-                            },
-                            icon: const Icon(Icons.login_rounded, size: 18, color: Color(0xFF0284C7)),
-                            label: Text(
-                              isAmharic ? 'ይግቡ (Login)' : 'Login',
-                              style: const TextStyle(
-                                color: Color(0xFF0284C7),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 5,
+                          child: SizedBox(
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: _showLogOutConfirmationDialog,
+                              icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFEF4444)),
+                              label: Text(
+                                isAmharic ? 'ውጣ (Logout)' : 'Log Out',
+                                style: const TextStyle(
+                                  color: Color(0xFFEF4444),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
                               ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Color(0xFF0284C7), width: 1.3),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFFEF4444), width: 1.3),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: SizedBox(
+                            height: 46,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                final res = await AccountUpgradeDialog.show(
+                                  context,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                  initialGrade: _selectedGradeForLibraryTab,
+                                  onSuccess: () async {
+                                    await _loadProfileData();
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                                if (res == true) {
+                                  await _loadProfileData();
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              icon: const Icon(Icons.login_rounded, size: 18, color: Colors.white),
+                              label: Text(
+                                isAmharic ? 'ይግቡ (Login)' : 'Login',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 5,
+                          child: SizedBox(
+                            height: 46,
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final res = await RegisterStudentDialog.show(
+                                  context,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                  initialGrade: _selectedGradeForLibraryTab,
+                                  onSuccess: () async {
+                                    await _loadProfileData();
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                                if (res == true) {
+                                  await _loadProfileData();
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              icon: const Icon(Icons.app_registration_rounded, size: 18, color: Color(0xFF10B981)),
+                              label: Text(
+                                isAmharic ? 'ይመዝገቡ' : 'Register',
+                                style: const TextStyle(
+                                  color: Color(0xFF10B981),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFF10B981), width: 1.3),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -2894,11 +2998,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               onPressed: () async {
                 Navigator.pop(context);
                 await CredentialAuthService.logout();
-                await OfflineManager.clearAll();
                 await SubscriptionService.revokeSession();
 
-                // Reload stats and profile defaults dynamically
-                _loadProfileData(); 
+                // Reload stats and profile defaults dynamically (preserves theme, language & study stats)
+                await _loadProfileData(); 
                 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

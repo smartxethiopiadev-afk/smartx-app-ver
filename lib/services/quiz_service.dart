@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
@@ -132,18 +133,18 @@ class QuizService {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
-      // 1. Try practice_questions table with unit_number, then unit column
+      // Query consolidated `questions` table strictly scoped to `question_mode = 'practice'`
       for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
         if (results.isNotEmpty) break;
         try {
-          var query = _supabase
-              .from('practice_questions')
+          final response = await _supabase
+              .from('questions')
               .select('*')
+              .eq('question_mode', 'practice')
               .eq('grade', grade)
               .ilike('subject', '%$stem%')
-              .eq('unit_number', unit);
-
-          final response = await query
+              .eq('unit_number', unit)
+              .order('order_index', ascending: true)
               .order('question_number', ascending: true)
               .timeout(const Duration(seconds: 6));
 
@@ -153,68 +154,8 @@ class QuizService {
                 .toList();
             break;
           }
-        } catch (_) {
-          // Fallback to unit column
-          try {
-            var query = _supabase
-                .from('practice_questions')
-                .select('*')
-                .eq('grade', grade)
-                .ilike('subject', '%$stem%')
-                .eq('unit', unit);
-
-            final response = await query
-                .order('question_number', ascending: true)
-                .timeout(const Duration(seconds: 6));
-
-            if (response.isNotEmpty) {
-              results = (response as List<dynamic>)
-                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-                  .toList();
-              break;
-            }
-          } catch (_) {}
-        }
-      }
-
-      // 2. Legacy fallback to questions table if practice_questions is empty
-      if (results.isEmpty) {
-        for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
-          if (results.isNotEmpty) break;
-          try {
-            final legacyResp = await _supabase
-                .from('questions')
-                .select('*, question_options(*)')
-                .eq('grade', grade)
-                .ilike('subject', '%$stem%')
-                .eq('unit_number', unit)
-                .timeout(const Duration(seconds: 6));
-
-            if (legacyResp.isNotEmpty) {
-              results = (legacyResp as List<dynamic>)
-                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-                  .toList();
-              break;
-            }
-          } catch (_) {
-            // Fallback to unit column in questions table
-            try {
-              final legacyResp = await _supabase
-                  .from('questions')
-                  .select('*, question_options(*)')
-                  .eq('grade', grade)
-                  .ilike('subject', '%$stem%')
-                  .eq('unit', unit)
-                  .timeout(const Duration(seconds: 6));
-
-              if (legacyResp.isNotEmpty) {
-                results = (legacyResp as List<dynamic>)
-                    .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-                    .toList();
-                break;
-              }
-            } catch (_) {}
-          }
+        } catch (e) {
+          debugPrint('[QuizService] practice questions query notice: $e');
         }
       }
     }
@@ -251,11 +192,10 @@ class QuizService {
     return validated;
   }
 
-  /// Fetches questions for Exam Mode strictly from `exam_questions` table.
-  /// Does NOT pull from practice_questions table or legacy questions table.
+  /// Fetches questions for Exam Mode strictly from `questions` table with `question_mode = 'exam'`.
   /// Strictly multiple choice questions with clean deduplication.
   /// Sequential by default so QuizScreen can control randomization based on attempt count.
-  /// If database has no exam questions, returns empty list (no fake mock data or cross-table fallback).
+  /// If database has no exam questions, returns empty list (no fake mock data).
   static Future<List<QuestionModel>> fetchExamQuestions({
     required int grade,
     required String subject,
@@ -277,13 +217,13 @@ class QuizService {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
-      // 1. Strictly exam_questions table only (with unit_number then unit fallback)
       for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
         if (results.isNotEmpty) break;
         try {
           var query = _supabase
-              .from('exam_questions')
+              .from('questions')
               .select('*')
+              .eq('question_mode', 'exam')
               .eq('grade', grade)
               .ilike('subject', '%$stem%');
 
@@ -296,6 +236,7 @@ class QuizService {
           }
 
           final response = await query
+              .order('order_index', ascending: true)
               .order('question_number', ascending: true)
               .limit(limit)
               .timeout(const Duration(seconds: 6));
@@ -306,35 +247,8 @@ class QuizService {
                 .toList();
             break;
           }
-        } catch (_) {
-          // Fallback to unit column
-          try {
-            var query = _supabase
-                .from('exam_questions')
-                .select('*')
-                .eq('grade', grade)
-                .ilike('subject', '%$stem%');
-
-            if (unit != null && unit > 0) {
-              query = query.eq('unit', unit);
-            }
-
-            if (year != null && year.isNotEmpty && year != 'all') {
-              query = query.eq('year', year);
-            }
-
-            final response = await query
-                .order('question_number', ascending: true)
-                .limit(limit)
-                .timeout(const Duration(seconds: 6));
-
-            if (response.isNotEmpty) {
-              results = (response as List<dynamic>)
-                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
-                  .toList();
-              break;
-            }
-          } catch (_) {}
+        } catch (e) {
+          debugPrint('[QuizService] exam questions query notice: $e');
         }
       }
     }

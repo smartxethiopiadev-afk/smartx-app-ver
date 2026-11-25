@@ -132,6 +132,7 @@ class VideoModel {
         json['desc']?.toString() ??
         json['details']?.toString();
     final String parsedType = json['video_type']?.toString() ??
+        json['material_type']?.toString() ??
         json['type']?.toString() ??
         json['category']?.toString() ??
         (title.toLowerCase().contains('start') || title.toLowerCase().contains('እንዴት')

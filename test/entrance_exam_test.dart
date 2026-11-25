@@ -35,8 +35,8 @@ void main() {
     test('StudentProgressDbRecord parses exam_12_score, exam_12_time_seconds, and report', () {
       final record = StudentProgressDbRecord.fromMap({
         'id': 'test_g12_physics',
-        'student_phone': '09xxxxxxxx',
-        'student_name': 'Abebe',
+        'student_phone': '0911223344',
+        'student_name': 'Test Student',
         'grade': 12,
         'subject': 'Physics',
         'exam_12_score': 88,
@@ -55,7 +55,7 @@ void main() {
     test('Leaderboard entry formats elapsed time accurately', () {
       const entry = EntranceLeaderboardEntry(
         rank: 1,
-        studentPhone: '09xxxxxxxx',
+        studentPhone: '0911223344',
         studentName: 'Selam',
         stream: 'Natural',
         subject: 'Physics',

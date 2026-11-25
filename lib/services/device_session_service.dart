@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'subscription_service.dart';
@@ -126,7 +128,8 @@ class DeviceService {
     String packageId,
   ) async {
     try {
-      final token = await SessionService.getSessionToken();
+      final token = await SessionService.getExistingSessionToken();
+      if (token.isEmpty) return;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_verifiedBindingKey, token);
     } catch (e) {
@@ -180,7 +183,14 @@ class DeviceService {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      final token = await SessionService.getSessionToken();
+      final token = await SessionService.getExistingSessionToken();
+      if (token.isEmpty) {
+        return DeviceBindingResult(
+          status: DeviceBindingStatus.noSubscription,
+          currentDeviceId: deviceId,
+          message: 'Please log in first.',
+        );
+      }
       await prefs.setString(_verifiedBindingKey, token);
 
       return DeviceBindingResult(
@@ -275,13 +285,16 @@ class SessionService {
     }
   }
 
-  static Future<String> getOrCreateSessionToken() async {
+  static Future<String> getExistingSessionToken() async {
     if (_cachedSessionToken != null && _cachedSessionToken!.isNotEmpty) {
       return _cachedSessionToken!;
     }
 
     try {
       final prefs = await SharedPreferences.getInstance();
+      final bool isAuth = prefs.getBool('is_authenticated') ?? false;
+      if (!isAuth) return '';
+
       String? saved = prefs.getString(_keySessionToken);
       if (saved == null || saved.isEmpty) {
         saved = prefs.getString('session_token');
@@ -289,30 +302,61 @@ class SessionService {
 
       if (saved != null && saved.isNotEmpty) {
         _cachedSessionToken = saved;
-        await prefs.setString(_keySessionToken, saved);
         return saved;
       }
-
-      final newToken = generateUuidV4();
-      await setSessionToken(newToken);
-      return newToken;
     } catch (e) {
-      debugPrint('[SessionService] getOrCreateSessionToken error: $e');
-      final fallbackToken = generateUuidV4();
-      _cachedSessionToken = fallbackToken;
-      return fallbackToken;
+      debugPrint('[SessionService] getExistingSessionToken notice: $e');
     }
+    return '';
   }
 
-  static Future<String> getSessionToken() async => getOrCreateSessionToken();
+  static Future<String> getOrCreateSessionToken() async =>
+      getExistingSessionToken();
+
+  static Future<String> getSessionToken() async => getExistingSessionToken();
+
+  static Future<void> deleteLocalSessionFiles() async {
+    if (kIsWeb) return;
+    try {
+      final List<Directory?> dirs = [];
+      try {
+        dirs.add(await getApplicationDocumentsDirectory());
+      } catch (_) {}
+      try {
+        dirs.add(await getApplicationSupportDirectory());
+      } catch (_) {}
+      try {
+        dirs.add(await getTemporaryDirectory());
+      } catch (_) {}
+
+      for (final dir in dirs) {
+        if (dir == null || !await dir.exists()) continue;
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is File) {
+            final name = entity.uri.pathSegments.last.toLowerCase();
+            if (name.contains('session') || name.endsWith('.sess')) {
+              try {
+                await entity.delete();
+              } catch (_) {}
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[SessionService] deleteLocalSessionFiles notice: $e');
+    }
+  }
 
   static Future<void> clearSessionToken() async {
     _cachedSessionToken = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keySessionToken);
+      await prefs.remove('session_token');
       await prefs.remove(_keyLastLoginAt);
+      await prefs.remove('smart_learn_verified_session_token');
     } catch (_) {}
+    await deleteLocalSessionFiles();
   }
 
   static Future<SessionValidationResult> validateActiveSession(

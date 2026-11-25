@@ -44,16 +44,17 @@ class VideoService {
 
   static const Duration _networkTimeout = Duration(seconds: 6);
 
-  /// Fetches the latest onboarding & tutorial video strictly from Supabase database.
-  /// Checks `app_tutorials` or `videos` table.
+  /// Fetches the latest onboarding & tutorial video strictly from consolidated `learning_materials`.
   static Future<VideoModel> fetchAppTutorialVideo() async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
     if (hasConn) {
       try {
         final resp = await _supabase
-            .from('app_tutorials')
+            .from('learning_materials')
             .select('*')
-            .order('id', ascending: false)
+            .inFilter('material_type', ['how_to_start', 'motivation', 'app_tutorial'])
+            .eq('is_active', true)
+            .order('order_index', ascending: true)
             .limit(1)
             .maybeSingle()
             .timeout(_networkTimeout);
@@ -62,13 +63,15 @@ class VideoService {
           return VideoModel.fromJson(resp);
         }
       } catch (e) {
-        debugPrint('[VideoService] app_tutorials table fetch note: $e');
+        debugPrint('[VideoService] learning_materials tutorial fetch note: $e');
       }
 
       try {
         final vResp = await _supabase
-            .from('videos')
+            .from('learning_materials')
             .select('*')
+            .eq('material_type', 'video')
+            .eq('is_active', true)
             .ilike('subject', '%tutorial%')
             .order('order_index', ascending: true)
             .limit(1)
@@ -79,7 +82,7 @@ class VideoService {
           return VideoModel.fromJson(vResp);
         }
       } catch (e) {
-        debugPrint('[VideoService] videos table tutorial query note: $e');
+        debugPrint('[VideoService] learning_materials video tutorial query note: $e');
       }
     }
 
@@ -91,7 +94,7 @@ class VideoService {
       unitNumber: 1,
       partNumber: 1,
       title: 'እንዴት እንደሚጀመር (በቅርቡ ይለቀቃል)',
-      videoUrl: '', // Empty means coming soon!
+      videoUrl: '',
       storagePath: '',
       customThumbnailUrl: '',
       durationText: 'Coming Soon',
@@ -99,49 +102,34 @@ class VideoService {
     );
   }
 
-  /// Fetches price plan info and payment details directly from `app_tutorials` table.
-  /// Looks for the row with `price_plan_html` or the primary tutorial row.
+  /// Fetches price plan info and payment details directly from consolidated `learning_materials`.
   static Future<Map<String, dynamic>> fetchPricePlanInfo() async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
     if (hasConn) {
       try {
         final resp = await _supabase
-            .from('app_tutorials')
+            .from('learning_materials')
             .select('*')
-            .not('price_plan_html', 'is', null)
-            .limit(1)
-            .maybeSingle()
+            .inFilter('material_type', ['price_plan', 'app_tutorial', 'how_to_start'])
+            .eq('is_active', true)
+            .order('updated_at', ascending: false)
+            .limit(10)
             .timeout(_networkTimeout);
 
-        if (resp != null) {
-          return {
-            'html': resp['price_plan_html']?.toString() ?? '',
-            'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? '',
-          };
+        for (final row in resp) {
+          final html = (row['html_content']?.toString().trim().isNotEmpty ?? false)
+              ? row['html_content'].toString().trim()
+              : (row['price_plan_html']?.toString().trim() ?? '');
+          if (html.isNotEmpty) {
+            return {
+              'html': html,
+              'bank_info': row['bank_account_info']?.toString() ?? '',
+              'telegram_url': row['telegram_admin_url']?.toString() ?? '',
+            };
+          }
         }
       } catch (e) {
-        debugPrint('[VideoService] fetchPricePlanInfo specific query: $e');
-      }
-
-      // Try general first tutorial row
-      try {
-        final resp = await _supabase
-            .from('app_tutorials')
-            .select('*')
-            .limit(1)
-            .maybeSingle()
-            .timeout(_networkTimeout);
-
-        if (resp != null) {
-          return {
-            'html': resp['price_plan_html']?.toString() ?? '',
-            'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? '',
-          };
-        }
-      } catch (e) {
-        debugPrint('[VideoService] fetchPricePlanInfo fallback query: $e');
+        debugPrint('[VideoService] fetchPricePlanInfo query note: $e');
       }
     }
 
@@ -152,16 +140,22 @@ class VideoService {
     };
   }
 
-  /// Fetches list of tutorial and motivation videos from database (`app_tutorials`).
-  /// Supports filtering by `videoType` ('how_to_start', 'motivation', or null for all).
+  /// Fetches list of tutorial and motivation videos from consolidated `learning_materials`.
   static Future<List<VideoModel>> fetchTutorialVideosList({String? videoType}) async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
     if (hasConn) {
       try {
-        var query = _supabase.from('app_tutorials').select('*');
+        var query = _supabase
+            .from('learning_materials')
+            .select('*')
+            .eq('is_active', true);
+
         if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
-          query = query.eq('video_type', videoType);
+          query = query.eq('material_type', videoType);
+        } else {
+          query = query.inFilter('material_type', ['how_to_start', 'motivation', 'app_tutorial']);
         }
+
         final resp = await query
             .order('order_index', ascending: true)
             .timeout(_networkTimeout);
@@ -170,39 +164,20 @@ class VideoService {
           final list = (resp as List<dynamic>)
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
-          // Cache to local storage for instant offline viewing
           OfflineManager.cacheTutorialsList(list);
           return list;
         }
       } catch (e) {
-        debugPrint('[VideoService] app_tutorials query note: $e');
-        // If column query failed, try basic select and filter locally
-        try {
-          final resp = await _supabase
-              .from('app_tutorials')
-              .select('*')
-              .order('id', ascending: true)
-              .timeout(_networkTimeout);
-          if (resp.isNotEmpty) {
-            final list = (resp as List<dynamic>)
-                .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
-                .toList();
-            OfflineManager.cacheTutorialsList(list);
-            if (videoType != null && videoType.isNotEmpty && videoType.toLowerCase() != 'all') {
-              return list.where((v) {
-                if (videoType == 'motivation') return v.isMotivation;
-                if (videoType == 'how_to_start') return v.isHowToStart;
-                return v.videoType.toLowerCase() == videoType.toLowerCase();
-              }).toList();
-            }
-            return list;
-          }
-        } catch (_) {}
+        debugPrint('[VideoService] learning_materials tutorials query note: $e');
       }
 
-      // Fallback to videos table where subject or title contains tutorial or motivation
+      // Secondary fallback: video entries tagged as tutorial or motivation
       try {
-        var vQuery = _supabase.from('videos').select('*');
+        var vQuery = _supabase
+            .from('learning_materials')
+            .select('*')
+            .eq('material_type', 'video')
+            .eq('is_active', true);
         if (videoType == 'motivation') {
           vQuery = vQuery.or('subject.ilike.%motivation%,title.ilike.%motivation%');
         } else if (videoType == 'how_to_start') {
@@ -222,7 +197,7 @@ class VideoService {
           return list;
         }
       } catch (e) {
-        debugPrint('[VideoService] videos tutorial query note: $e');
+        debugPrint('[VideoService] learning_materials video-tutorial query note: $e');
       }
     }
 
@@ -280,8 +255,10 @@ class VideoService {
     if (hasConn) {
       try {
         final response = await _supabase
-            .from('videos')
+            .from('learning_materials')
             .select('subject, cover_image_url, thumbnail_url, play_link, video_url, youtube_video_id')
+            .eq('material_type', 'video')
+            .eq('is_active', true)
             .eq('grade', grade)
             .order('order_index', ascending: true)
             .timeout(_networkTimeout);
@@ -340,10 +317,14 @@ class VideoService {
     final offlineVideos = await OfflineManager.getOfflineVideos();
 
     if (hasConn) {
-      // Query `videos` table strictly for academic grade curriculum lessons (Grade 9, 10, 11, 12)
-      // This strictly separates Grade 9 from app tutorials.
+      // Query consolidated `learning_materials` strictly for academic grade videos (Grade 9-12)
       try {
-        var query = _supabase.from('videos').select('*').eq('grade', grade);
+        var query = _supabase
+            .from('learning_materials')
+            .select('*')
+            .eq('material_type', 'video')
+            .eq('is_active', true)
+            .eq('grade', grade);
 
         if (subject != null && subject.trim().isNotEmpty && subject.toLowerCase() != 'all') {
           final normSubject = _normalizeSubject(subject);

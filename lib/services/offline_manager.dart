@@ -240,44 +240,13 @@ class OfflineManager {
   static Future<void> syncPendingRegistration() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final bool hasPending = prefs.getBool('has_pending_registration_sync') ?? false;
-      if (!hasPending) return;
-
-      final bool hasConn = await isNetworkAvailable();
-      if (!hasConn) return;
-
-      final String? payloadStr = prefs.getString('pending_registration_payload');
-      if (payloadStr == null || payloadStr.isEmpty) {
-        await prefs.setBool('has_pending_registration_sync', false);
-        return;
-      }
-
-      final Map<String, dynamic> payload = jsonDecode(payloadStr) as Map<String, dynamic>;
-      final supabase = Supabase.instance.client;
-
-      bool syncSuccess = false;
-      try {
-        await supabase.from('profiles').insert(payload);
-        syncSuccess = true;
-      } catch (e) {
-        try {
-          await supabase.from('student_profiles').insert({
-            'id': payload['id'],
-            'full_name': payload['full_name'],
-            'phone_number': payload['phone_number'],
-            'grade': payload['grade'],
-          });
-          syncSuccess = true;
-        } catch (_) {}
-      }
-
-      if (syncSuccess) {
+      if (prefs.getBool('has_pending_registration_sync') == true ||
+          prefs.containsKey('pending_registration_payload')) {
         await prefs.setBool('has_pending_registration_sync', false);
         await prefs.remove('pending_registration_payload');
-        debugPrint("[OfflineManager] Pending registration synced successfully to Supabase.");
       }
     } catch (e) {
-      debugPrint("[OfflineManager] Pending registration sync error: $e");
+      debugPrint("[OfflineManager] Pending registration cleanup notice: $e");
     }
   }
 
@@ -1413,21 +1382,11 @@ class OfflineManager {
         Map<String, dynamic>? dbRow;
         try {
           dbRow = await supabase
-              .from('videos')
+              .from('learning_materials')
               .select('id, video_url, play_link, youtube_video_id, storage_path')
               .eq('id', video.id)
               .maybeSingle();
         } catch (_) {}
-
-        if (dbRow == null) {
-          try {
-            dbRow = await supabase
-                .from('app_tutorials')
-                .select('id, video_url, play_link, youtube_video_id, storage_path')
-                .eq('id', video.id)
-                .maybeSingle();
-          } catch (_) {}
-        }
 
         if (dbRow == null && streamUrl.isEmpty) {
           throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');

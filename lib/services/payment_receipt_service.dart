@@ -175,7 +175,7 @@ class PaymentReceiptService {
       if (!isAuth) {
         return PaymentSubmitResult(
           success: false,
-          message: 'እባክዎ ደረሰኝ ከመላክዎ በፊት መጀመሪያ ይመዝገቡ። / Please register first before uploading a payment receipt.',
+          message: 'እባክዎ ደረሰኝ ከመላክዎ በፊት መጀመሪያ በመለያዎ ይግቡ (ካልተመዘገቡ ይመዝገቡ)። / Please sign in first before uploading a payment receipt.',
         );
       }
 
@@ -260,13 +260,16 @@ class PaymentReceiptService {
             errStr.contains('schema cache')) {
           try {
             await _supabase.from('feedback_reports').insert({
-              'student_name': effectiveName,
-              'student_phone': cleanPhone,
-              'grade': grade,
+              'id': 'pay_fb_${DateTime.now().millisecondsSinceEpoch}',
+              'type': 'report',
+              'category': 'payment_verification',
+              'grade': 'Grade $grade',
               'subject': 'Payment Receipt ($packageType)',
-              'report_type': 'payment_verification',
-              'feedback_text':
+              'title': 'Payment Receipt - $effectiveName ($cleanPhone)',
+              'description':
                   'Payment Receipt: Method: $paymentMethod, TxRef: $effectiveTxRef, Grade: $grade, Package: $packageType, Amount: $amountPaid ETB, Status: pending, Image: ${uploadedUrl ?? "saved_locally"}',
+              'author_name': effectiveName,
+              'author_phone': cleanPhone,
               'status': 'pending',
               'created_at': DateTime.now().toIso8601String(),
             }).timeout(const Duration(seconds: 8));
@@ -354,23 +357,26 @@ class PaymentReceiptService {
             final fbRes = await _supabase
                 .from('feedback_reports')
                 .select()
-                .eq('student_phone', phone)
-                .eq('report_type', 'payment_verification')
+                .eq('author_phone', phone)
+                .eq('category', 'payment_verification')
                 .order('created_at', ascending: false)
                 .timeout(const Duration(seconds: 5));
 
             for (final row in fbRes) {
               final String subId = 'fb_pay_${row['id']}';
               final String fbStatus = row['status']?.toString() ?? 'pending';
-              final String text = row['feedback_text']?.toString() ?? '';
-              final String? adminReply = row['admin_response']?.toString();
-              final int grade = (row['grade'] as num?)?.toInt() ?? 9;
+              final String text = row['description']?.toString() ?? '';
+              final String? adminReply = row['admin_notes']?.toString();
+              final dynamic rawGrade = row['grade'];
+              final int grade = rawGrade is num
+                  ? rawGrade.toInt()
+                  : int.tryParse(rawGrade?.toString().replaceAll(RegExp(r'\D'), '') ?? '9') ?? 9;
 
               // Parse amount paid from text
-              double amt = 350.0;
+              double amt = 0.0;
               final amtMatch = RegExp(r'Amount:\s*([0-9.]+)').firstMatch(text);
               if (amtMatch != null) {
-                amt = double.tryParse(amtMatch.group(1) ?? '350') ?? 350.0;
+                amt = double.tryParse(amtMatch.group(1) ?? '0') ?? 0.0;
               }
 
               // Parse package type from text
@@ -383,7 +389,7 @@ class PaymentReceiptService {
               cloudList.add(PaymentSubmissionModel(
                 id: subId,
                 userPhone: phone,
-                studentName: row['student_name']?.toString() ?? 'Student',
+                studentName: row['author_name']?.toString() ?? 'Student',
                 grade: grade,
                 packageType: pkg,
                 paymentMethod: 'telebirr',

@@ -211,9 +211,10 @@ $trimmed
       );
 
       if (mounted) {
-        final String resolvedHtml = (plan != null && plan.htmlContent.trim().isNotEmpty)
-            ? plan.htmlContent
-            : PricePlanService.getDefaultWhitePricingHtml(grade: widget.grade);
+        final String resolvedHtml =
+            (plan != null && plan.htmlContent.trim().isNotEmpty)
+                ? plan.htmlContent
+                : '';
         setState(() {
           _isLoading = false;
           _isOffline = false;
@@ -221,16 +222,16 @@ $trimmed
           _telegramUrl = plan?.telegramUrl ?? '';
           _isFromCache = plan?.isFromCache ?? false;
         });
-        _loadHtmlIntoWebView(resolvedHtml);
+        if (resolvedHtml.isNotEmpty) {
+          _loadHtmlIntoWebView(resolvedHtml);
+        }
       }
     } catch (_) {
       if (mounted) {
-        final fallbackHtml = PricePlanService.getDefaultWhitePricingHtml(grade: widget.grade);
         setState(() {
           _isLoading = false;
-          _htmlContent = fallbackHtml;
+          _htmlContent = '';
         });
-        _loadHtmlIntoWebView(fallbackHtml);
       }
     }
   }
@@ -356,8 +357,10 @@ $trimmed
                   ],
                 ),
               )
-            : _isOffline && _htmlContent.isEmpty
-                ? _buildOfflineNoDataView(isAm)
+            : _htmlContent.trim().isEmpty
+                ? (_isOffline
+                    ? _buildOfflineNoDataView(isAm)
+                    : _buildNoPricingConfiguredView(isAm))
                 : _buildFullScreenHtmlView(isAm),
       ),
     );
@@ -503,6 +506,101 @@ $trimmed
                 ),
                 elevation: 0,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Shown online when admin has not published any active pricing plan in the database yet
+  Widget _buildNoPricingConfiguredView(bool isAm) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.payments_outlined,
+                size: 40,
+                color: Color(0xFF0284C7),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              isAm ? 'የዋጋ ዝርዝር ገና አልተለቀቀም' : 'Pricing Plans Not Published Yet',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: widget.isLight ? const Color(0xFF0F172A) : Colors.white,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isAm
+                  ? 'ወቅታዊ የፓኬጅ እና የዋጋ መረጃዎች በአድሚኑ ሲጫኑ እዚህ በቀጥታ ይታያሉ። ለበለጠ መረጃ ድጋፍ ሰጪን ያነጋግሩ።'
+                  : 'Official package pricing will appear here once published by the administrator. Contact support if you need help.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                color: const Color(0xFF64748B),
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _fetchPricingData,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(
+                    isAm ? 'አድስ (Refresh)' : 'Refresh',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: _openSupportAction,
+                  icon: const Icon(Icons.support_agent_rounded, size: 18, color: Color(0xFF10B981)),
+                  label: Text(
+                    isAm ? 'እርዳታ' : 'Support',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: const Color(0xFF10B981),
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF10B981)),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

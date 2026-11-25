@@ -107,8 +107,10 @@ class ShortNoteService {
       final normalized = _normalizeSubject(cleanSubject);
 
       var response = await _supabase
-          .from('short_notes')
+          .from('learning_materials')
           .select('pdf_url')
+          .eq('material_type', 'short_note')
+          .eq('is_active', true)
           .eq('grade', grade)
           .ilike('subject', cleanSubject)
           .eq('unit_number', unitNumber)
@@ -117,8 +119,10 @@ class ShortNoteService {
 
       if (response.isEmpty && normalized != cleanSubject.toLowerCase()) {
         response = await _supabase
-            .from('short_notes')
+            .from('learning_materials')
             .select('pdf_url')
+            .eq('material_type', 'short_note')
+            .eq('is_active', true)
             .eq('grade', grade)
             .ilike('subject', normalized)
             .eq('unit_number', unitNumber)
@@ -128,8 +132,10 @@ class ShortNoteService {
 
       if (response.isEmpty) {
         response = await _supabase
-            .from('short_notes')
+            .from('learning_materials')
             .select('pdf_url')
+            .eq('material_type', 'short_note')
+            .eq('is_active', true)
             .eq('grade', grade)
             .ilike('subject', '%$cleanSubject%')
             .eq('unit_number', unitNumber)
@@ -167,8 +173,10 @@ class ShortNoteService {
     try {
       final cleanSubject = subject.trim();
       var query = _supabase
-          .from('short_notes')
+          .from('learning_materials')
           .select('grade, subject, unit_number, pdf_url')
+          .eq('material_type', 'short_note')
+          .eq('is_active', true)
           .eq('grade', grade)
           .ilike('subject', cleanSubject);
 
@@ -243,8 +251,9 @@ class PricePlanService {
 
     try {
       final resp = await _supabase
-          .from('price_plans')
+          .from('learning_materials')
           .select('*')
+          .eq('material_type', 'price_plan')
           .eq('is_active', true)
           .order('updated_at', ascending: false)
           .limit(20);
@@ -277,51 +286,22 @@ class PricePlanService {
             htmlContent: html,
             title: matched['title']?.toString(),
             grade: (matched['grade'] as num?)?.toInt() ?? grade,
-            telegramUrl: matched['telegram_url']?.toString() ?? '',
-            bankInfo: matched['bank_info']?.toString() ?? '',
+            telegramUrl: matched['telegram_admin_url']?.toString() ?? '',
+            bankInfo: matched['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query price_plans notice: $e');
-    }
-
-    try {
-      final resp = await _supabase
-          .from('app_tutorials')
-          .select('*')
-          .not('price_plan_html', 'is', null)
-          .limit(1)
-          .maybeSingle();
-
-      if (resp != null) {
-        final String html = resp['price_plan_html']?.toString() ?? '';
-        if (html.trim().isNotEmpty) {
-          await _cachePricePlan(html, grade: grade);
-          return PricePlanResult(
-            htmlContent: html,
-            title: resp['title']?.toString(),
-            grade: grade,
-            telegramUrl: resp['telegram_admin_url']?.toString() ?? '',
-            bankInfo: resp['bank_account_info']?.toString() ?? '',
-            isFromCache: false,
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('[PricePlanService] query app_tutorials fallback notice: $e');
+      debugPrint('[PricePlanService] query learning_materials price_plan notice: $e');
     }
 
     final cached = await getCachedPricePlan(grade: grade);
-    if (cached != null) {
+    if (cached != null && cached.trim().isNotEmpty) {
       return PricePlanResult(htmlContent: cached, isFromCache: true);
     }
 
-    return PricePlanResult(
-      htmlContent: getDefaultWhitePricingHtml(grade: grade),
-      isFromCache: false,
-    );
+    return null;
   }
 
   static Future<void> _cachePricePlan(String html, {int? grade}) async {
@@ -341,155 +321,7 @@ class PricePlanService {
     }
   }
 
-  static String getDefaultWhitePricingHtml({int? grade}) {
-    final gradeLabel = grade != null ? 'Grade $grade' : 'Grade 9 - 12';
-    return '''
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      min-height: 100vh;
-      background: linear-gradient(180deg, #f8fafc 0%, #eef6ff 100%);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      color: #0f172a;
-    }
-    .page {
-      width: 100%;
-      min-height: 100vh;
-      padding: 20px 16px 32px;
-    }
-    .hero {
-      text-align: center;
-      margin-bottom: 18px;
-      padding: 18px 14px;
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
-      border-radius: 20px;
-      color: #ffffff;
-      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.22);
-    }
-    .badge {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 4px 12px;
-      border-radius: 999px;
-      letter-spacing: 0.4px;
-    }
-    .hero h2 {
-      font-size: 21px;
-      font-weight: 900;
-      margin: 10px 0 6px;
-    }
-    .hero p {
-      font-size: 12.5px;
-      opacity: 0.94;
-      line-height: 1.45;
-    }
-    .card {
-      width: 100%;
-      background: #ffffff;
-      border: 1.5px solid #e2e8f0;
-      border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-    }
-    .card.featured {
-      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
-      border: 2px solid #10b981;
-      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.14);
-    }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-    .title { font-size: 15.5px; font-weight: 900; color: #0284c7; }
-    .featured .title { color: #047857; }
-    .price { font-size: 18px; font-weight: 900; color: #0f172a; white-space: nowrap; }
-    .featured .price { color: #065f46; }
-    .popular-tag {
-      display: inline-block;
-      background: #10b981;
-      color: #ffffff;
-      font-size: 9.5px;
-      font-weight: 900;
-      padding: 3px 8px;
-      border-radius: 6px;
-      margin-bottom: 5px;
-    }
-    .desc { font-size: 12.5px; color: #475569; margin-bottom: 10px; line-height: 1.45; }
-    .features {
-      background: #f8fafc;
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 11.5px;
-      color: #334155;
-      font-weight: 600;
-      line-height: 1.55;
-    }
-    .featured .features { background: #ffffff; color: #065f46; }
-    .bank-box {
-      width: 100%;
-      background: #ffffff;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 18px;
-      padding: 15px 16px;
-    }
-    .bank-title { font-size: 13px; font-weight: 900; color: #0f172a; margin-bottom: 8px; }
-    .bank-item { font-size: 12.5px; color: #334155; line-height: 1.7; }
-    .note { margin-top: 8px; font-size: 11px; color: #64748b; line-height: 1.4; }
-  </style>
-</head>
-<body>
-  <div class="page">
-    <div class="hero">
-      <span class="badge">ETHIO CONCEPT CENTER PREMIUM</span>
-      <h2>$gradeLabel Learning Packages</h2>
-      <p>ክፍል 1 ነፃ ነው! ሁሉንም ትምህርቶችና ፈተናዎች ለመክፈት ተመራጭ ፓኬጅ ይምረጡ</p>
-    </div>
-
-    <div class="card">
-      <div class="row">
-        <div class="title">1 Subject Full Course</div>
-        <div class="price">250 ETB</div>
-      </div>
-      <p class="desc">ሁሉንም ቪዲዮዎች፣ ማጠቃለያ ማስታወሻዎች እና ልምምድ ፈተናዎች</p>
-      <div class="features">✓ Full Video Lessons &nbsp;•&nbsp; ✓ Short Notes &nbsp;•&nbsp; ✓ Offline Ready</div>
-    </div>
-
-    <div class="card featured">
-      <span class="popular-tag">ተመራጭ (POPULAR)</span>
-      <div class="row">
-        <div class="title">$gradeLabel All Subjects Pack</div>
-        <div class="price">700 ETB</div>
-      </div>
-      <p class="desc">የክፍሉን ሁሉንም የትምህርት አይነቶች በሙሉ ያካተተ የተሟላ ጥቅል</p>
-      <div class="features">✓ All Subjects & Units &nbsp;•&nbsp; ✓ Entrance Exam Mode &nbsp;•&nbsp; ✓ Offline Downloads</div>
-    </div>
-
-    <div class="bank-box">
-      <div class="bank-title">💳 የክፍያ አማራጮች (Payment Options)</div>
-      <div class="bank-item">
-        • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
-        • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
-      </div>
-      <div class="note">* ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።</div>
-    </div>
-  </div>
-</body>
-</html>
-''';
-  }
+  static String getDefaultWhitePricingHtml({int? grade}) => '';
 }
 
 /// Centralized Contact & Native App Launcher Service.
