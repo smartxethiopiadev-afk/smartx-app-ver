@@ -47,18 +47,19 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   Color _getGradeColor() {
     switch (_selectedGrade) {
       case 9:
-        return const Color(0xFF0084FF);
+        return const Color(0xFF0084FF); // Blue
       case 10:
-        return const Color(0xFF10B981);
+        return const Color(0xFF10B981); // Emerald Green
       case 11:
-        return const Color(0xFFEA580C);
+        return const Color(0xFFEA580C); // Amber / Orange
       case 12:
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF8B5CF6); // Purple
       default:
         return const Color(0xFF0084FF);
     }
   }
 
+  // Define subjects matching the Library page layout and color schemes
   List<Map<String, dynamic>> _getSubjects() {
     final List<Map<String, dynamic>> subjects = [
       {
@@ -103,6 +104,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       },
     ];
 
+    // Civics for Grade 9 and 10
     if (_selectedGrade == 9 || _selectedGrade == 10) {
       subjects.add({
         'id': 'Civics',
@@ -114,6 +116,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       });
     }
 
+    // Agriculture for Grade 11 and 12
     if (_selectedGrade == 11 || _selectedGrade == 12) {
       subjects.add({
         'id': 'Agriculture',
@@ -125,6 +128,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       });
     }
 
+    // Common and Social science subjects
     subjects.addAll([
       {
         'id': 'Geography',
@@ -160,6 +164,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       },
     ]);
 
+    // Stream-based Filtering for Grades 11 and 12
     if (_selectedGrade == 11 || _selectedGrade == 12) {
       if (_selectedStream == 'natural') {
         return subjects.where((s) => s['stream'] == 'natural' || s['stream'] == 'common').toList();
@@ -191,139 +196,6 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
-  Widget _buildGradeHeroCard(bool isLight, bool isAmharic, Color gradeColor) {
-    final bool isGrade12 = _selectedGrade == 12;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: isGrade12
-              ? const [Color(0xFF1E1B4B), Color(0xFF5B21B6)]
-              : [gradeColor, gradeColor.withValues(alpha: 0.85)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        image: isGrade12
-            ? const DecorationImage(
-                image: AssetImage('assets/images/grade12_bg.png'),
-                fit: BoxFit.cover,
-                opacity: 0.28,
-              )
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: gradeColor.withValues(alpha: 0.28),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
-            child: Icon(
-              isGrade12 ? Icons.workspace_premium_rounded : Icons.menu_book_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isAmharic ? 'የክፍል $_selectedGrade የትምህርት ማህደር' : 'Grade $_selectedGrade Curriculum',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _libraryMode == 'notes'
-                      ? (isAmharic ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች' : 'Curriculum short notes & summaries')
-                      : (isAmharic ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ' : 'Select a subject for practice quizzes & exams'),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFFE0F2FE),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Dropdown selector inside the hero header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: _selectedGrade,
-                dropdownColor: isLight ? Colors.white : const Color(0xFF1E293B),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 18),
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-                selectedItemBuilder: (ctx) => [9, 10, 11, 12].map((g) {
-                  return Center(
-                    child: Text(
-                      isAmharic ? 'ክ-$g' : 'G-$g',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                  );
-                }).toList(),
-                items: [9, 10, 11, 12].map((g) {
-                  return DropdownMenuItem<int>(
-                    value: g,
-                    child: Text(
-                      isAmharic ? 'ክፍል $g' : 'Grade $g',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val == null) return;
-                  setState(() {
-                    _selectedGrade = val;
-                    if (val < 11) {
-                      _selectedStream = 'all';
-                    }
-                  });
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildUnifiedSegmentedGradeSelector(bool isLight, String languageCode) {
     final List<int> grades = [9, 10, 11, 12];
     final Color activeColor = _getGradeColor();
@@ -332,7 +204,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       height: 44,
       decoration: BoxDecoration(
         color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14.0),
+        borderRadius: BorderRadius.circular(22.0),
         border: Border.all(
           color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
           width: 1.0,
@@ -343,14 +215,14 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         child: Row(
           children: grades.map((gradeNum) {
             final bool isSelected = _selectedGrade == gradeNum;
-            final String title = languageCode == 'en' ? 'Grade $gradeNum' : 'ክፍል $gradeNum';
+            final String title = languageCode == 'en' ? 'G-$gradeNum' : 'ክ-$gradeNum';
 
             return Expanded(
               child: GestureDetector(
                 onTap: () {
                   setState(() {
                     _selectedGrade = gradeNum;
-                    if (gradeNum < 11) {
+                    if (gradeNum != 12) {
                       _selectedStream = 'all';
                     }
                   });
@@ -359,13 +231,13 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                   duration: const Duration(milliseconds: 200),
                   decoration: BoxDecoration(
                     color: isSelected ? activeColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10.0),
+                    borderRadius: BorderRadius.circular(20.0),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
                               color: activeColor.withValues(alpha: 0.25),
-                              blurRadius: 8.0,
-                              offset: const Offset(0, 2),
+                              blurRadius: 10.0,
+                              offset: const Offset(0, 3),
                             ),
                           ]
                         : null,
@@ -374,7 +246,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                     child: Text(
                       title,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13.0,
                         fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
                         color: isSelected
                             ? Colors.white
@@ -391,6 +263,8 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
+
+
   Widget _buildModeSelector(bool isLight, bool isAmharic, Color subColor) {
     return Container(
       padding: const EdgeInsets.all(4),
@@ -406,7 +280,11 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _libraryMode = 'qa'),
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'qa';
+                });
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -453,7 +331,11 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
           ),
           Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _libraryMode = 'notes'),
+              onTap: () {
+                setState(() {
+                  _libraryMode = 'notes';
+                });
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -503,14 +385,13 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
-  /// Prominent Natural Science / Social Science stream selector for Grades 11 & 12
   Widget _buildStreamSelector(bool isLight, bool isAmharic, Color subColor) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
           width: 1.0,
@@ -518,17 +399,20 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       ),
       child: Row(
         children: [
+          // 1. All (ሁሉም)
           Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'all'),
+              onTap: () {
+                setState(() => _selectedStream = 'all');
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: _selectedStream == 'all'
                       ? (isLight ? Colors.white : const Color(0xFF0284C7))
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: _selectedStream == 'all'
                       ? [
                           BoxShadow(
@@ -546,7 +430,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                       fontSize: 11.5,
                       fontWeight: _selectedStream == 'all' ? FontWeight.w900 : FontWeight.w600,
                       color: _selectedStream == 'all'
-                          ? (isLight ? const Color(0xFF8B5CF6) : Colors.white)
+                          ? (_selectedGrade == 11 ? const Color(0xFFEA580C) : const Color(0xFF8B5CF6))
                           : subColor,
                     ),
                   ),
@@ -554,17 +438,20 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
               ),
             ),
           ),
+          // 2. Natural Science (የተፈጥሮ ሳይንስ)
           Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'natural'),
+              onTap: () {
+                setState(() => _selectedStream = 'natural');
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: _selectedStream == 'natural'
                       ? (isLight ? Colors.white : const Color(0xFF10B981))
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: _selectedStream == 'natural'
                       ? [
                           BoxShadow(
@@ -582,7 +469,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                       fontSize: 11.5,
                       fontWeight: _selectedStream == 'natural' ? FontWeight.w900 : FontWeight.w600,
                       color: _selectedStream == 'natural'
-                          ? (isLight ? const Color(0xFF10B981) : Colors.white)
+                          ? const Color(0xFF10B981)
                           : subColor,
                     ),
                   ),
@@ -590,17 +477,20 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
               ),
             ),
           ),
+          // 3. Social Science (የማህበራዊ ሳይንስ)
           Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'social'),
+              onTap: () {
+                setState(() => _selectedStream = 'social');
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 decoration: BoxDecoration(
                   color: _selectedStream == 'social'
                       ? (isLight ? Colors.white : const Color(0xFFEA580C))
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: _selectedStream == 'social'
                       ? [
                           BoxShadow(
@@ -618,7 +508,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                       fontSize: 11.5,
                       fontWeight: _selectedStream == 'social' ? FontWeight.w900 : FontWeight.w600,
                       color: _selectedStream == 'social'
-                          ? (isLight ? const Color(0xFFEA580C) : Colors.white)
+                          ? const Color(0xFFEA580C)
                           : subColor,
                     ),
                   ),
@@ -694,17 +584,77 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildGradeHeroCard(isLight, isAmharic, gradeColor),
-                const SizedBox(height: 14.0),
+                // Academic Header Banner (matching Library page style)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0, bottom: 12.0),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [gradeColor, gradeColor.withValues(alpha: 0.85)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: gradeColor.withValues(alpha: 0.28),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(Icons.menu_book_rounded, color: Colors.white, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isAmharic ? 'የክፍል $_selectedGrade የትምህርት ማህደር' : 'Grade $_selectedGrade Curriculum',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: headerTextColor,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _libraryMode == 'notes'
+                                  ? (isAmharic ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች' : 'Curriculum short notes & revision summaries')
+                                  : (isAmharic ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ' : 'Select subject for unit practice quizzes & exams'),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: subColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Unified Grade Selector
                 _buildUnifiedSegmentedGradeSelector(isLight, currentLang),
-                const SizedBox(height: 12.0),
+                const SizedBox(height: 14.0),
+
+                // Mode Selector: Q&A Quizzes vs Short Notes
                 _buildModeSelector(isLight, isAmharic, subColor),
-                const SizedBox(height: 12.0),
+                const SizedBox(height: 14.0),
 
-                // Natural Science / Social Science stream selector for Grades 11 and 12
-                if (_selectedGrade >= 11) _buildStreamSelector(isLight, isAmharic, subColor),
-                const SizedBox(height: 4.0),
+                // Stream Selector (Natural Science vs Social Science) for Grade 12 only
+                if (_selectedGrade == 12) ...[
+                  _buildStreamSelector(isLight, isAmharic, subColor),
+                ],
+                const SizedBox(height: 6.0),
 
+                // Subject Cards Grid (100% matched with Library page: 2 columns, childAspectRatio: 0.92)
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -712,7 +662,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 16.0,
                     mainAxisSpacing: 16.0,
-                    childAspectRatio: 0.92,
+                    childAspectRatio: 0.92, // Exact match with Library tab
                   ),
                   itemCount: subjects.length,
                   itemBuilder: (context, index) {

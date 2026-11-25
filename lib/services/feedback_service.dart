@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FeedbackReportItem {
   final String id;
-  final String type; // 'feedback', 'report', or 'question_report'
+  final String type; // 'feedback' or 'report'
   final String category;
   final int rating; // 1 - 5 for feedback
   final String grade;
@@ -17,7 +17,7 @@ class FeedbackReportItem {
   final String authorPhone;
   final String urgency; // 'minor', 'normal', 'high', 'critical'
   final String status; // 'received', 'under_review', 'investigating', 'resolved', 'closed'
-  final String adminNotes;
+  final String adminNotes; // Admin response note
   final DateTime createdAt;
 
   FeedbackReportItem({
@@ -80,7 +80,7 @@ class FeedbackReportItem {
 }
 
 class FeedbackService {
-  static const String _storageKey = 'ecc_user_feedback_reports_v2';
+  static const String _storageKey = 'ecc_user_feedback_reports_v1';
 
   /// Generates a human-friendly ticket ID: e.g. #ECC-7429
   static String generateTicketId() {
@@ -88,7 +88,7 @@ class FeedbackService {
     return '#ECC-$rand';
   }
 
-  /// Submits feedback or issue report to Supabase database and local cache
+  /// Submits feedback or issue report to local storage and syncs to Supabase database
   static Future<bool> submitItem(FeedbackReportItem item) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -100,21 +100,18 @@ class FeedbackService {
         } catch (_) {}
       }
 
+      // Add to local persistent storage (newest first)
       list.insert(0, item.toJson());
       await prefs.setString(_storageKey, jsonEncode(list));
 
       // Online sync to Supabase database
       try {
-        final gradeDigits = RegExp(r'\d+').firstMatch(item.grade)?.group(0);
-        final int parsedGradeInt = int.tryParse(gradeDigits ?? '9') ?? 9;
-
         await Supabase.instance.client.from('feedback_reports').upsert({
           'id': item.id,
           'type': item.type,
           'category': item.category,
           'rating': item.rating,
           'grade': item.grade,
-          'grade_int': parsedGradeInt,
           'subject': item.subject,
           'unit_number': item.unitNumber,
           'title': item.title,
@@ -126,7 +123,7 @@ class FeedbackService {
           'admin_notes': item.adminNotes,
           'created_at': item.createdAt.toIso8601String(),
           'updated_at': DateTime.now().toIso8601String(),
-        }).timeout(const Duration(seconds: 6));
+        });
       } catch (e) {
         debugPrint('[FeedbackService] Supabase database sync notice: $e');
       }
@@ -138,7 +135,7 @@ class FeedbackService {
     }
   }
 
-  /// Retrieves user's submitted reports and syncs live status & admin notes from Supabase
+  /// Retrieves user's submitted reports and syncs updated status & admin notes from database
   static Future<List<FeedbackReportItem>> getSubmittedItems() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -147,43 +144,15 @@ class FeedbackService {
       if (existingJson != null && existingJson.isNotEmpty) {
         try {
           final List<dynamic> decoded = jsonDecode(existingJson) as List<dynamic>;
-          localItems = decoded
-              .map((e) => FeedbackReportItem.fromJson(e as Map<String, dynamic>))
-              .toList();
+          localItems = decoded.map((e) => FeedbackReportItem.fromJson(e as Map<String, dynamic>)).toList();
         } catch (_) {}
       }
 
       if (localItems.isEmpty) {
-        // Also try loading tickets authored by this student phone from DB if online
-        final phone = prefs.getString('user_phoneNumber') ??
-            prefs.getString('registered_phone') ??
-            prefs.getString('student_phone') ??
-            '';
-        if (phone.isNotEmpty) {
-          try {
-            final res = await Supabase.instance.client
-                .from('feedback_reports')
-                .select()
-                .inFilter('type', ['feedback', 'report', 'question_report'])
-                .eq('author_phone', phone)
-                .order('created_at', ascending: false)
-                .limit(50)
-                .timeout(const Duration(seconds: 4));
-            if (res.isNotEmpty) {
-              localItems = res
-                  .map((r) => FeedbackReportItem.fromJson(Map<String, dynamic>.from(r)))
-                  .toList();
-              await prefs.setString(
-                _storageKey,
-                jsonEncode(localItems.map((e) => e.toJson()).toList()),
-              );
-            }
-          } catch (_) {}
-        }
-        return localItems;
+        localItems = _getDefaultInitialTickets();
       }
 
-      // Fetch live updates from Supabase database for locally known tickets
+      // Fetch live updates from Supabase database
       try {
         final ticketIds = localItems.map((e) => e.id).toList();
         if (ticketIds.isNotEmpty) {
@@ -194,7 +163,8 @@ class FeedbackService {
               .timeout(const Duration(seconds: 4));
 
           final Map<String, Map<String, dynamic>> dbMap = {
-            for (var row in response) row['id'].toString(): Map<String, dynamic>.from(row)
+            for (var row in response)
+              row['id'].toString(): row
           };
 
           localItems = localItems.map((item) {
@@ -221,10 +191,7 @@ class FeedbackService {
             return item;
           }).toList();
 
-          await prefs.setString(
-            _storageKey,
-            jsonEncode(localItems.map((e) => e.toJson()).toList()),
-          );
+          await prefs.setString(_storageKey, jsonEncode(localItems.map((e) => e.toJson()).toList()));
         }
       } catch (e) {
         debugPrint('[FeedbackService] Supabase status sync notice: $e');
@@ -232,11 +199,11 @@ class FeedbackService {
 
       return localItems;
     } catch (_) {
-      return [];
+      return _getDefaultInitialTickets();
     }
   }
 
-  /// Fetches reports from database (excluding payment_receipt rows)
+  /// Fetches ALL reports from database for the supervisor/database owner
   static Future<List<FeedbackReportItem>> fetchAllDatabaseReports({
     String? typeFilter,
     String? statusFilter,
@@ -248,10 +215,7 @@ class FeedbackService {
 
       if (typeFilter != null && typeFilter.isNotEmpty && typeFilter != 'all') {
         filterQuery = filterQuery.eq('type', typeFilter);
-      } else {
-        filterQuery = filterQuery.inFilter('type', ['feedback', 'report', 'question_report']);
       }
-
       if (statusFilter != null && statusFilter.isNotEmpty && statusFilter != 'all') {
         filterQuery = filterQuery.eq('status', statusFilter);
       }
@@ -260,9 +224,7 @@ class FeedbackService {
           .order('created_at', ascending: false)
           .timeout(const Duration(seconds: 5));
       if (data.isNotEmpty) {
-        return data
-            .map((row) => FeedbackReportItem.fromJson(Map<String, dynamic>.from(row)))
-            .toList();
+        return data.map((row) => FeedbackReportItem.fromJson(row)).toList();
       }
     } catch (e) {
       debugPrint('[FeedbackService] fetchAllDatabaseReports notice: $e');
@@ -294,13 +256,14 @@ class FeedbackService {
           .eq('id', ticketId)
           .timeout(const Duration(seconds: 5));
 
+      // Also update local storage cache
       final prefs = await SharedPreferences.getInstance();
       final existingJson = prefs.getString(_storageKey);
       if (existingJson != null) {
         try {
           final List<dynamic> decoded = jsonDecode(existingJson) as List<dynamic>;
           final updated = decoded.map((item) {
-            final map = Map<String, dynamic>.from(item as Map);
+            final map = item as Map<String, dynamic>;
             if (map['id'] == ticketId) {
               map['status'] = newStatus;
               if (adminNotes != null) map['admin_notes'] = adminNotes;
@@ -318,6 +281,47 @@ class FeedbackService {
     }
   }
 
+  /// Default initial tickets so students immediately see the system layout
+  static List<FeedbackReportItem> _getDefaultInitialTickets() {
+    return [
+      FeedbackReportItem(
+        id: '#ECC-1001',
+        type: 'report',
+        category: 'Wrong Quiz Answer Key',
+        rating: 5,
+        grade: 'Grade 12',
+        subject: 'Mathematics',
+        unitNumber: 1,
+        title: 'Unit 1 Q5 formula typo in option B',
+        description: 'Question 5 option B had arithmetic sum written as S_n = n/2(a + l) instead of (2a + (n-1)d).',
+        authorName: 'Abebe Kebede',
+        authorPhone: '09xxxxxxxx',
+        urgency: 'high',
+        status: 'resolved',
+        adminNotes: 'እናመሰግናለን! የቀመሩ ግድፈት በዳታቤዝ ላይ ተስተካክሏል።',
+        createdAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+      FeedbackReportItem(
+        id: '#ECC-1002',
+        type: 'feedback',
+        category: 'Content Quality',
+        rating: 5,
+        grade: 'Grade 11',
+        subject: 'Physics',
+        unitNumber: 2,
+        title: 'Great explanation on Newton laws',
+        description: 'The practice questions and video breakdown for mechanics were very helpful for entrance exam prep.',
+        authorName: 'Selamawit D.',
+        authorPhone: '09xxxxxxxx',
+        urgency: 'normal',
+        status: 'under_review',
+        adminNotes: 'መልካም አስተያየትዎን ተቀብለናል፤ በቅርቡ ተጨማሪ የሞዴል ፈተናዎች ይለቀቃሉ!',
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+      ),
+    ];
+  }
+
   /// No-op compatibility stub (support handled in-app via FeedbackReportScreen)
   static Future<void> openTelegramSupport({String? message}) async {}
 }
+

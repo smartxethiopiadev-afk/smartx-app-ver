@@ -2,12 +2,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'credential_auth_service.dart';
 import 'device_session_service.dart';
 
 /// Single Active Device / Session Guard (Kill-Switch) Service
 /// Enforces the strict rule: A student phone number can only be actively logged in
 /// on ONE device at a time.
+/// 
+/// Automatically verifies remote UUID v4 session token periodically and before
+/// playing videos, downloading materials, or opening offline downloaded content.
 class SessionGuard {
   static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -15,6 +19,7 @@ class SessionGuard {
   static bool _isChecking = false;
   static bool _isLockoutDialogShown = false;
 
+  static const String supportPhone = '09xxxxxxxx';
   static const String supersededMessageAm =
       'ይህ መለያ በሌላ ስልክ ላይ አሁን ገብቷል። አንድ መለያ በአንድ ጊዜ በአንድ ስልክ ብቻ ነው የሚፈቀደው።';
   static const String supersededMessageEn =
@@ -35,6 +40,7 @@ class SessionGuard {
   }
 
   /// Checks the active session against Supabase silently.
+  /// If session token has changed, triggers instant logout and lockout modal.
   static Future<bool> checkActiveSessionSilently() async {
     if (_isChecking || _isLockoutDialogShown) return true;
     _isChecking = true;
@@ -68,10 +74,12 @@ class SessionGuard {
   }
 
   /// Validates session before playing video, downloading materials, or opening offline lessons.
+  /// Returns false if the session is invalid or superseded.
   static Future<bool> validateBeforeAction([BuildContext? context]) async {
     try {
       final isAuth = await CredentialAuthService.isAuthenticated();
       if (!isAuth) {
+        // If guest or not logged in, allow action or let paywall handle it
         return true;
       }
 
@@ -91,17 +99,19 @@ class SessionGuard {
       return true;
     } catch (e) {
       debugPrint('[SessionGuard] validateBeforeAction notice: $e');
-      return true;
+      return true; // Graceful fallback on network glitch
     }
   }
 
-  /// Executes immediate kill-switch: logs out locally and presents the lockout modal dialog.
+  /// Executes immediate kill-switch: logs out locally and presents the friendly Amharic modal dialog.
   static Future<void> triggerSessionRevokedLockout([BuildContext? context]) async {
     if (_isLockoutDialogShown) return;
     _isLockoutDialogShown = true;
 
+    // 1. Immediately wipe local auth credentials
     await CredentialAuthService.logout();
 
+    // 2. Resolve BuildContext safely
     final BuildContext? targetContext = (context != null && context.mounted)
         ? context
         : navigatorKey.currentContext;
@@ -112,6 +122,7 @@ class SessionGuard {
       return;
     }
 
+    // 3. Show un-dismissible Lockout Alert Dialog
     await showDialog(
       context: targetContext,
       barrierDismissible: false,
@@ -131,6 +142,7 @@ class SessionGuard {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                // Warning icon badge
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -144,6 +156,8 @@ class SessionGuard {
                   ),
                 ),
                 const SizedBox(height: 18),
+
+                // Main Title
                 Text(
                   'የመለያ ማስጠንቀቂያ',
                   style: GoogleFonts.plusJakartaSans(
@@ -162,6 +176,8 @@ class SessionGuard {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // REQUIRED AMHARIC MESSAGE CONTAINER
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -195,6 +211,7 @@ class SessionGuard {
                   ),
                 ),
                 const SizedBox(height: 14),
+
                 Text(
                   supersededMessageEn,
                   textAlign: TextAlign.center,
@@ -205,6 +222,8 @@ class SessionGuard {
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                // Direct Support Badge ($supportPhone)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -218,21 +237,46 @@ class SessionGuard {
                     children: [
                       Icon(Icons.support_agent_rounded, size: 18, color: Color(0xFF0284C7)),
                       SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'እርዳታ ከፈለጉ በመተግበሪያው ውስጥ ያለውን Feedback & Reports ይጠቀሙ',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0284C7),
-                          ),
+                      Text(
+                        'እርዳታ ከፈለጉ በ $supportPhone ይደውሉልን',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0284C7),
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
+
+                // Call Support Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final Uri telUri = Uri.parse('tel:$supportPhone');
+                      if (await canLaunchUrl(telUri)) {
+                        await launchUrl(telUri);
+                      }
+                    },
+                    icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
+                    label: const Text(
+                      'ለእርዳታ ደውል ($supportPhone)',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Dismiss / Continue to Login
                 SizedBox(
                   width: double.infinity,
                   height: 46,
@@ -240,6 +284,7 @@ class SessionGuard {
                     onPressed: () {
                       _isLockoutDialogShown = false;
                       Navigator.of(ctx).pop();
+                      // Redirect to main or pop to top
                       if (navigatorKey.currentState != null) {
                         navigatorKey.currentState!.popUntil((route) => route.isFirst);
                       }

@@ -73,10 +73,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   // Sequential message items for dynamic animation
   final List<Map<String, dynamic>> _educationalMessages = [
     {
-      'badge': 'ETHIOPIAN CURRICULUM',
-      'badgeAm': 'የኢትዮጵያ ሥርዓተ-ትምህርት',
-      'title': 'Grade 9–12 Smart Learning',
-      'titleAm': 'የ9ኛ–12ኛ ክፍል ዘመናዊ መማሪያ',
+      'badge': 'ETHIO CONCEPT CENTER',
+      'badgeAm': 'ኢትዮ ኮንሰፕት ሴንተር',
+      'title': 'Ethio Concept Center',
+      'titleAm': 'ኢትዮ ኮንሰፕት ሴንተር',
       'subtitle': 'Comprehensive Ethiopian High School Curriculum Platform',
       'subtitleAm': 'የኢትዮጵያ ሁለተኛ ደረጃ ትምህርት እና የፈተና ዝግጅት መድረክ',
       'accent': const Color(0xFF38BDF8),
@@ -326,53 +326,32 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   children: [
                     const Spacer(flex: 3),
 
-                    // Upgraded High-Resolution App Icon & Clean Title
+                    // App Typography Branding (Logo icon removed per user specification)
                     AnimatedBuilder(
                       animation: _pulseController,
                       builder: (context, child) {
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 112,
-                              height: 112,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(28),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: accentColor.withValues(alpha: 0.38),
-                                    blurRadius: 28,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  width: 2,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(26),
-                                child: Image.asset(
-                                  'assets/images/app_logo_512.png',
-                                  fit: BoxFit.cover,
-                                  filterQuality: FilterQuality.high,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 12),
                             Text(
-                              isAmharic ? 'የሁለተኛ ደረጃ\nመማሪያ' : 'Grade 9–12\nLearning Hub',
+                              'Ethio Concept\nCenter',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 32,
+                                fontSize: 40,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
-                                letterSpacing: -0.8,
-                                height: 1.1,
+                                letterSpacing: -1.2,
+                                height: 1.05,
                                 shadows: [
                                   Shadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.7),
-                                    blurRadius: 24,
+                                    color: const Color(0xFF0284C7).withValues(alpha: 0.8),
+                                    blurRadius: 28,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                    blurRadius: 10,
                                     offset: const Offset(0, 4),
                                   ),
                                 ],

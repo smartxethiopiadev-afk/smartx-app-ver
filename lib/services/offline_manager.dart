@@ -257,14 +257,19 @@ class OfflineManager {
 
       bool syncSuccess = false;
       try {
-        await supabase.from('students').upsert({
-          'id': payload['id'],
-          'full_name': payload['full_name'],
-          'phone_number': payload['phone_number'],
-          'grade': payload['grade'],
-        });
+        await supabase.from('profiles').insert(payload);
         syncSuccess = true;
-      } catch (_) {}
+      } catch (e) {
+        try {
+          await supabase.from('student_profiles').insert({
+            'id': payload['id'],
+            'full_name': payload['full_name'],
+            'phone_number': payload['phone_number'],
+            'grade': payload['grade'],
+          });
+          syncSuccess = true;
+        } catch (_) {}
+      }
 
       if (syncSuccess) {
         await prefs.setBool('has_pending_registration_sync', false);
@@ -1414,6 +1419,16 @@ class OfflineManager {
               .maybeSingle();
         } catch (_) {}
 
+        if (dbRow == null) {
+          try {
+            dbRow = await supabase
+                .from('app_tutorials')
+                .select('id, video_url, play_link, youtube_video_id, storage_path')
+                .eq('id', video.id)
+                .maybeSingle();
+          } catch (_) {}
+        }
+
         if (dbRow == null && streamUrl.isEmpty) {
           throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
         }
@@ -1713,6 +1728,11 @@ class OfflineManager {
             .toList();
       }
 
+      // If empty, supply curated Ethiopian curriculum starter tutorials
+      if (list.isEmpty) {
+        list = _getDefaultStarterTutorials();
+      }
+
       // Sync with downloaded offline videos so localFilePath and localThumbnailPath are preserved
       final offlineVideos = await getOfflineVideos();
       final offlineMap = {for (final v in offlineVideos) v.id: v};
@@ -1739,8 +1759,14 @@ class OfflineManager {
       }
       return list;
     } catch (_) {
-      return [];
+      return _getDefaultStarterTutorials();
     }
+  }
+
+  /// Returns empty list if no offline tutorials have been downloaded yet.
+  /// All tutorials are dynamically fetched from the database (`app_tutorials` table).
+  static List<VideoModel> _getDefaultStarterTutorials() {
+    return [];
   }
 
 

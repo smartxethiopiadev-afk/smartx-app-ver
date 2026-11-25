@@ -8,7 +8,6 @@ class EntranceExamLeaderboardScreen extends StatefulWidget {
   final String? streamFilter;
   final bool isDarkMode;
   final String languageCode;
-  final bool embedded;
 
   const EntranceExamLeaderboardScreen({
     super.key,
@@ -16,7 +15,6 @@ class EntranceExamLeaderboardScreen extends StatefulWidget {
     this.streamFilter,
     required this.isDarkMode,
     required this.languageCode,
-    this.embedded = false,
   });
 
   @override
@@ -85,93 +83,74 @@ class _EntranceExamLeaderboardScreenState
 
     return Scaffold(
       backgroundColor: bg,
-      appBar: widget.embedded
-          ? null
-          : AppBar(
-              backgroundColor: cardBg,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              automaticallyImplyLeading: true,
-              leading: IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, color: textColor, size: 20),
-                onPressed: () => Navigator.of(context).pop(),
+      appBar: AppBar(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: textColor, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isAm ? 'የ12ኛ ክፍል ኢንትራንስ Leaderboard' : 'Entrance 12 Leaderboard',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: textColor,
               ),
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAm ? 'የ12ኛ ክፍል ኢንትራንስ Leaderboard' : 'Entrance 12 Leaderboard',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                  Text(
-                    _totalParticipants > 0
-                        ? '$_totalParticipants ${isAm ? "ተወዳዳሪዎች" : "Ranked Students"} · Top Score & Time'
-                        : 'Ranked by highest score % · fastest time',
-                    style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
-                  onPressed: _loadLeaderboard,
-                ),
-              ],
             ),
+            Text(
+              _totalParticipants > 0
+                  ? '$_totalParticipants ${isAm ? "ተወዳዳሪዎች" : "Ranked Students"} · Top Score & Time'
+                  : 'Ranked by highest score % · fastest time',
+              style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
+            onPressed: _loadLeaderboard,
+          ),
+        ],
+      ),
       body: SafeArea(
-        top: !widget.embedded,
         child: Column(
           children: [
             Container(
               color: cardBg,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Stream filter + refresh button when embedded
+                  // Stream filter
                   Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: ['All', 'Natural', 'Social'].map((s) {
-                              final active = _selectedStream == s;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(s),
-                                  selected: active,
-                                  onSelected: (_) {
-                                    setState(() => _selectedStream = s);
-                                    _loadLeaderboard();
-                                  },
-                                  selectedColor: const Color(0xFF0284C7),
-                                  labelStyle: TextStyle(
-                                    color: active ? Colors.white : textColor,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                  backgroundColor: bg,
-                                  side: BorderSide(color: border),
-                                  showCheckmark: false,
-                                ),
-                              );
-                            }).toList(),
+                    children: ['All', 'Natural', 'Social'].map((s) {
+                      final active = _selectedStream == s;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(s),
+                          selected: active,
+                          onSelected: (_) {
+                            setState(() => _selectedStream = s);
+                            _loadLeaderboard();
+                          },
+                          selectedColor: const Color(0xFF0284C7),
+                          labelStyle: TextStyle(
+                            color: active ? Colors.white : textColor,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
                           ),
+                          backgroundColor: bg,
+                          side: BorderSide(color: border),
+                          showCheckmark: false,
                         ),
-                      ),
-                      if (widget.embedded)
-                        IconButton(
-                          icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7), size: 22),
-                          tooltip: isAm ? 'አድስ' : 'Refresh',
-                          onPressed: _loadLeaderboard,
-                        ),
-                    ],
+                      );
+                    }).toList(),
                   ),
                   const SizedBox(height: 8),
                   // Subject filter horizontal scroll

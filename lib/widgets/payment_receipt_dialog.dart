@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/content_support_service.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import 'register_student_dialog.dart';
@@ -96,8 +95,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
 
   List<PaymentSubmissionModel> _mySubmissions = [];
   bool _isLoadingHistory = false;
-  BankAccountConfig _bankConfig = const BankAccountConfig();
-  bool _isLoadingBankConfig = true;
+
+  static const String telebirrPhone = '09xxxxxxxx';
+  static const String telebirrName = 'Ethio Concept Center';
+  static const String cbeAccount = '1000xxxxxxxxx';
+  static const String cbeName = 'Ethio Concept Center';
 
   @override
   void initState() {
@@ -112,17 +114,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     _selectedGrade = widget.defaultGrade > 0 ? widget.defaultGrade : 9;
     _loadSavedUserData();
     _loadStudentHistory();
-    _loadBankConfig();
-  }
-
-  Future<void> _loadBankConfig() async {
-    final config = await PricePlanService.fetchBankAccountInfo();
-    if (mounted) {
-      setState(() {
-        _bankConfig = config;
-        _isLoadingBankConfig = false;
-      });
-    }
   }
 
   Future<void> _loadSavedUserData() async {
@@ -672,7 +663,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
 
             const SizedBox(height: 10),
 
-            // Selected Bank Account Copy Box (100% DB-driven)
+            // Selected Bank Account Copy Box
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
@@ -680,87 +671,43 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: borderColor),
               ),
-              child: _isLoadingBankConfig
-                  ? Row(
-                      children: [
-                        const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _paymentMethod == 'telebirr' ? 'Telebirr: $telebirrPhone' : 'CBE: $cbeAccount',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13,
+                          color: _paymentMethod == 'telebirr' ? const Color(0xFF0284C7) : const Color(0xFF8B5CF6),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isAm ? 'የባንክ አካውንት መረጃ በመጫን ላይ...' : 'Loading bank account details...',
-                          style: TextStyle(fontSize: 11.5, color: subColor),
-                        ),
-                      ],
-                    )
-                  : !_bankConfig.hasBankDetails
-                      ? Text(
-                          isAm
-                              ? 'የባንክ አካውንት መረጃ ገና በዳታቤዝ አልተዘጋጀም። ለመክፈል ከ Price Plans ወይም ከ Support ገጽ ይመልከቱ።'
-                              : 'Bank account details are not yet configured in the database. Check Price Plans or contact support.',
-                          style: TextStyle(fontSize: 11.5, color: subColor, height: 1.35),
-                        )
-                      : Builder(
-                          builder: (context) {
-                            final String primaryAccount = _paymentMethod == 'telebirr'
-                                ? (_bankConfig.telebirrAccount.isNotEmpty
-                                    ? _bankConfig.telebirrAccount
-                                    : _bankConfig.rawBankInfo)
-                                : (_bankConfig.cbeAccount.isNotEmpty
-                                    ? _bankConfig.cbeAccount
-                                    : _bankConfig.rawBankInfo);
-                            final String labelPrefix = _paymentMethod == 'telebirr'
-                                ? (_bankConfig.telebirrAccount.isNotEmpty ? 'Telebirr: ' : '')
-                                : (_bankConfig.cbeAccount.isNotEmpty ? 'CBE: ' : '');
-                            return Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '$labelPrefix$primaryAccount',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 12.5,
-                                          color: _paymentMethod == 'telebirr'
-                                              ? const Color(0xFF0284C7)
-                                              : const Color(0xFF8B5CF6),
-                                        ),
-                                      ),
-                                      if (_bankConfig.accountHolder.isNotEmpty)
-                                        Text(
-                                          _bankConfig.accountHolder,
-                                          style: TextStyle(fontSize: 11, color: subColor),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  icon: const Icon(Icons.copy_rounded, size: 13),
-                                  label: Text(
-                                    isAm ? 'ቅዳ' : 'Copy',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
-                                  ),
-                                  onPressed: () {
-                                    _copyToClipboard(
-                                      primaryAccount,
-                                      _paymentMethod == 'telebirr' ? 'Telebirr' : 'CBE Account',
-                                    );
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        ),
+                      ),
+                      Text(
+                        _paymentMethod == 'telebirr' ? telebirrName : cbeName,
+                        style: TextStyle(fontSize: 11, color: subColor),
+                      ),
+                    ],
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 13),
+                    label: Text(isAm ? 'ቅዳ' : 'Copy', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    onPressed: () {
+                      if (_paymentMethod == 'telebirr') {
+                        _copyToClipboard(telebirrPhone, 'Telebirr');
+                      } else {
+                        _copyToClipboard(cbeAccount, 'CBE Account');
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
 
             const SizedBox(height: 16),

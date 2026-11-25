@@ -641,7 +641,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   void _shareLesson(VideoModel video) {
     Share.share(
-      '${video.title}\nGrade ${widget.grade} ${widget.subject}',
+      '${video.title}\nGrade ${widget.grade} ${widget.subject} — Ethio Concept Center App',
     );
   }
 
