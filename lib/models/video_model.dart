@@ -132,7 +132,6 @@ class VideoModel {
         json['desc']?.toString() ??
         json['details']?.toString();
     final String parsedType = json['video_type']?.toString() ??
-        json['material_type']?.toString() ??
         json['type']?.toString() ??
         json['category']?.toString() ??
         (title.toLowerCase().contains('start') || title.toLowerCase().contains('እንዴት')
@@ -471,26 +470,8 @@ class VideoModel {
   /// Alias for defaultSubjectCoverUrl used across subject & unit cover screens
   static String defaultCoverForSubject(String subjectName) => defaultSubjectCoverUrl(subjectName);
 
-  /// Returns standard 16:9 Subject Cover URL for curriculum subjects
+  /// Returns standard 16:9 Subject Cover URL only when provided by DB (no hardcoded stock URLs)
   static String defaultSubjectCoverUrl(String subjectName) {
-    final s = subjectName.trim().toLowerCase();
-    if (s.contains('math')) {
-      return 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('phys')) {
-      return 'https://images.unsplash.com/photo-1636466497217-26a8cbeaf0aa?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('chem')) {
-      return 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('bio')) {
-      return 'https://images.unsplash.com/photo-1530497610245-94d3c16cda28?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('hist')) {
-      return 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('geo')) {
-      return 'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('econ')) {
-      return 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=85';
-    } else if (s.contains('eng')) {
-      return 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=1200&auto=format&fit=crop&q=85';
-    }
-    return 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&auto=format&fit=crop&q=85';
+    return '';
   }
 }

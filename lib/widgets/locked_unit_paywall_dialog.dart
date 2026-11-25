@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../screens/how_to_start_screen.dart';
+import '../screens/home_screen.dart';
 import '../models/video_model.dart';
 import '../services/offline_manager.dart';
 import '../screens/price_plans_screen.dart';
-import 'account_upgrade_dialog.dart';
 
 /// Clean, Modern Locked Unit & Video Paywall Pop-Up Dialog
 /// Exactly matches the "New design pop up" reference from the user
@@ -68,17 +68,21 @@ class LockedUnitPaywallDialog extends StatefulWidget {
 }
 
 class _LockedUnitPaywallDialogState extends State<LockedUnitPaywallDialog> {
-  // Action: Open Student Login / Access Sync Dialog directly without resetting navigation stack
+  // Action: Direct to Account Page Login / Verify Upgrade
   void _openLogin() {
-    final navigator = Navigator.of(context);
-    navigator.pop();
-    if (!navigator.mounted) return;
-    AccountUpgradeDialog.show(
-      navigator.context,
-      isDarkMode: widget.isDarkMode,
-      languageCode: widget.languageCode,
-      initialGrade: widget.grade,
-      onSuccess: widget.onUnlocked,
+    Navigator.of(context).pop();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (ctx) => HomeScreen(
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+          onToggleTheme: () {},
+          onToggleLanguage: () {},
+          initialIndex: 4, // Directly takes student to the Account page
+          autoOpenUpgradeDialog: true, // Prompt verify & upgrade directly
+        ),
+      ),
+      (route) => false,
     );
   }
 

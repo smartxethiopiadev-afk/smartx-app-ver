@@ -563,12 +563,8 @@ class CredentialAuthService {
       await prefs.setBool('has_registered', true);
       await prefs.setString(_keyFullName, effectiveName);
       await prefs.setString('user_name', effectiveName);
-      await prefs.setString('student_full_name', effectiveName);
-      await prefs.setString('student_name', effectiveName);
       await prefs.setString(_keyPhone, resolvedPhone);
       await prefs.setString('phone_number', resolvedPhone);
-      await prefs.setString('student_phone', resolvedPhone);
-      await prefs.setString('registered_phone', resolvedPhone);
       await prefs.setInt('selected_grade', dbGrade);
       await prefs.setInt('user_grade', dbGrade);
       if (dbStream != null && dbStream.isNotEmpty) {
@@ -702,6 +698,8 @@ class CredentialAuthService {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    final String deviceId = await DeviceService.getPersistentDeviceId();
+    final String sessionToken = SessionService.generateUuidV4();
 
     try {
       final supabase = Supabase.instance.client;
@@ -713,8 +711,8 @@ class CredentialAuthService {
           'p_grade': grade,
           'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
           'p_password': cleanPassword,
-          'p_session_token': null,
-          'p_device_id': null,
+          'p_session_token': sessionToken,
+          'p_device_id': deviceId,
         },
       ).timeout(const Duration(seconds: 10));
 
@@ -765,28 +763,35 @@ class CredentialAuthService {
         );
       }
 
-      // Registration must NOT create, persist, or hold any session or active lock.
-      // Clear any stray local session/auth state so the student must explicitly sign in via Login.
-      await SessionService.clearSessionToken();
-      await prefs.setBool(_keyIsAuth, false);
-      await prefs.remove(_keySessionToken);
-      await prefs.remove('session_token');
-      await prefs.remove(_keyPasswordHash);
-      await prefs.remove(_keyPasswordSalt);
-      await prefs.remove('smart_learn_verified_session_token');
-      await prefs.remove('has_registered');
+      await SessionService.setSessionToken(sessionToken);
+
+      final localSalt = generateSalt();
+      final localHash = hashPassword(cleanPassword, localSalt);
+      await prefs.setString(_keyPasswordSalt, localSalt);
+      await prefs.setString(_keyPasswordHash, localHash);
+
+      await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool('has_registered', true);
+      await prefs.setString(_keyFullName, cleanName);
+      await prefs.setString('user_name', cleanName);
+      await prefs.setString(_keyPhone, cleanPhone);
+      await prefs.setString('phone_number', cleanPhone);
+      await prefs.setInt('selected_grade', grade);
+      await prefs.setInt('user_grade', grade);
+      if (stream != null) {
+        await prefs.setString('user_stream', stream);
+      }
+      await prefs.setString(_keySessionToken, sessionToken);
+
       await SubscriptionService.setUnlockedPackages(const []);
+      SessionGuard.startPeriodicMonitoring();
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
-        message: _loc(
-          languageCode,
-          'ምዝገባዎ በተሳካ ሁኔታ ተጠናቋል! አሁን በስልክ ቁጥርዎ እና በይለፍ ቃልዎ (Login) ይግቡ።',
-          'Registration successful! Please log in with your phone number and password.',
-        ),
+        message: 'Registration successful!',
         studentName: cleanName,
         phoneNumber: cleanPhone,
-        sessionToken: null,
+        sessionToken: sessionToken,
         unlockedPackages: const [],
       );
     } catch (e) {
@@ -826,12 +831,8 @@ class CredentialAuthService {
   static Future<void> logout() async {
     SessionGuard.stopMonitoring();
     final prefs = await SharedPreferences.getInstance();
-    final phone = prefs.getString(_keyPhone) ??
-        prefs.getString('phone_number') ??
-        prefs.getString('student_phone') ??
-        '';
-    final token = prefs.getString(_keySessionToken) ??
-        await SessionService.getExistingSessionToken();
+    final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+    final token = prefs.getString(_keySessionToken) ?? '';
     final deviceId = await DeviceService.getPersistentDeviceId();
 
     if (phone.isNotEmpty) {
@@ -853,23 +854,10 @@ class CredentialAuthService {
     await prefs.remove('registered_phone');
     await prefs.remove('user_id');
     await prefs.remove('has_registered');
-    await prefs.remove('selected_grade');
-    await prefs.remove('user_grade');
-    await prefs.remove('user_stream');
     await prefs.remove(_keyPasswordHash);
     await prefs.remove(_keyPasswordSalt);
-    await prefs.remove(_keySessionToken);
-    await prefs.remove('session_token');
-    await prefs.remove('smart_learn_last_login_at');
     await prefs.remove('payment_receipts_history_v2');
     await prefs.remove('smart_learn_verified_session_token');
-    await prefs.remove(_keyFailedAttempts);
-    await prefs.remove(_keyLockoutExpiry);
-    await prefs.remove('has_pending_registration_sync');
-    await prefs.remove('pending_registration_payload');
-    await prefs.remove('smartx_is_admin_flag');
-
-    await DeviceService.clearLocalBinding();
     await SessionService.clearSessionToken();
     await SubscriptionService.revokeSession();
   }
@@ -885,7 +873,7 @@ class CredentialAuthService {
       };
     }
     final prefs = await SharedPreferences.getInstance();
-    final token = await SessionService.getExistingSessionToken();
+    final token = await SessionService.getSessionToken();
     return {
       'fullName': prefs.getString(_keyFullName) ?? prefs.getString('user_name') ?? '',
       'phoneNumber': prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '',

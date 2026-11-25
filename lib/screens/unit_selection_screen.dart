@@ -629,10 +629,8 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
         // 2. Direct database query fallback
         if (pdfUrl.isEmpty) {
           final res = await Supabase.instance.client
-              .from('learning_materials')
+              .from('short_notes')
               .select()
-              .eq('material_type', 'short_note')
-              .eq('is_active', true)
               .eq('grade', widget.grade)
               .eq('unit_number', activeUnitNum)
               .ilike('subject', '%$cleanSubject%')
@@ -640,7 +638,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
           if (res != null) {
             pdfUrl = res['pdf_url']?.toString() ?? '';
-            summary = res['summary']?.toString() ?? res['description']?.toString() ?? '';
+            summary = res['summary']?.toString() ?? res['content']?.toString() ?? '';
           }
         }
       } catch (e) {

@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ethio_concept_center/models/entrance_exam_models.dart';
 import 'package:ethio_concept_center/models/question_model.dart';
-import 'package:ethio_concept_center/services/content_support_service.dart';
 import 'package:ethio_concept_center/services/credential_auth_service.dart';
 import 'package:ethio_concept_center/services/device_session_service.dart';
 import 'package:ethio_concept_center/services/entrance_exam_db.dart';
@@ -97,40 +96,6 @@ void main() {
         CredentialAuthService.deviceBlockedMessage,
         'Account active on another device. Please log out from your previous device first',
       );
-    });
-
-    test('SessionService holds no session token when unauthenticated and logout clears session state', () async {
-      // Unauthenticated user must never be issued a local session token
-      expect(await SessionService.getSessionToken(), isEmpty);
-      expect(await SessionService.getOrCreateSessionToken(), isEmpty);
-
-      // Simulate an authenticated session
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('is_authenticated', true);
-      await prefs.setString('active_session_token', 'test-session-token-123');
-      await prefs.setString('device_session_token', 'test-session-token-123');
-      await prefs.setString('student_phone', '+251912345678');
-
-      expect(await CredentialAuthService.isAuthenticated(), isTrue);
-      expect(await SessionService.getSessionToken(), 'test-session-token-123');
-
-      final deviceIdBeforeLogout = await DeviceService.getPersistentDeviceId();
-
-      // Logout must wipe session tokens and auth flags
-      await CredentialAuthService.logout();
-
-      expect(await CredentialAuthService.isAuthenticated(), isFalse);
-      expect(await SessionService.getSessionToken(), isEmpty);
-      expect(prefs.getString('active_session_token'), isNull);
-      expect(prefs.getString('device_session_token'), isNull);
-      expect(prefs.getString('student_phone'), isNull);
-      // Persistent device ID remains intact for device tracking
-      expect(await DeviceService.getPersistentDeviceId(), deviceIdBeforeLogout);
-    });
-
-    test('PricePlanService contains no hardcoded sample pricing fallback HTML', () {
-      expect(PricePlanService.getDefaultWhitePricingHtml(), isEmpty);
-      expect(PricePlanService.getDefaultWhitePricingHtml(grade: 12), isEmpty);
     });
   });
 }

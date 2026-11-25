@@ -19,18 +19,14 @@ class RegisterStudentDialog extends StatefulWidget {
     this.onSuccess,
   });
 
-  static const String _openLoginSentinel = '__OPEN_LOGIN__';
-
   static Future<bool?> show(
     BuildContext context, {
     bool isDarkMode = false,
     String languageCode = 'am',
     int? initialGrade,
     VoidCallback? onSuccess,
-    bool redirectToLoginOnSuccess = true,
   }) async {
-    final navigator = Navigator.of(context);
-    final String? resultPhone = await showDialog<String?>(
+    return await showDialog<bool>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) => RegisterStudentDialog(
@@ -40,34 +36,6 @@ class RegisterStudentDialog extends StatefulWidget {
         onSuccess: onSuccess,
       ),
     );
-
-    if (resultPhone == null || resultPhone.isEmpty) {
-      return false;
-    }
-
-    if (resultPhone == _openLoginSentinel) {
-      if (!navigator.mounted) return false;
-      return await AccountUpgradeDialog.show(
-        navigator.context,
-        isDarkMode: isDarkMode,
-        languageCode: languageCode,
-        initialGrade: initialGrade,
-        onSuccess: onSuccess,
-      );
-    }
-
-    if (redirectToLoginOnSuccess && navigator.mounted) {
-      return await AccountUpgradeDialog.show(
-        navigator.context,
-        isDarkMode: isDarkMode,
-        languageCode: languageCode,
-        initialGrade: initialGrade,
-        initialPhone: resultPhone,
-        onSuccess: onSuccess,
-      );
-    }
-
-    return false;
   }
 
   @override
@@ -183,8 +151,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                 Expanded(
                   child: Text(
                     widget.languageCode == 'am'
-                        ? 'ምዝገባዎ በተሳካ ሁኔታ ተጠናቋል! አሁን በስልክ ቁጥርዎ እና በይለፍ ቃልዎ ይግቡ (Login)።'
-                        : 'Account created! Please sign in with your phone and password.',
+                        ? 'እንኳን ደስ አለዎት! ምዝገባዎ በተሳካ ሁኔታ ተጠናቋል'
+                        : 'Registration successful! Your student account is ready.',
                     style: GoogleFonts.notoSansEthiopic(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -200,7 +168,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
           ),
         );
 
-        Navigator.of(context).pop(result.phoneNumber ?? phone);
+        widget.onSuccess?.call();
+        Navigator.of(context).pop(true);
       } else {
         setState(() {
           _isLoading = false;
@@ -302,7 +271,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => Navigator.of(context).pop(null),
+                        onPressed: () => Navigator.of(context).pop(false),
                         icon: Icon(Icons.close_rounded, color: subColor),
                       ),
                     ],
@@ -325,7 +294,14 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                           : null,
                       onAction: _errorCategory == ErrorCategory.alreadyRegistered
                           ? () {
-                              Navigator.of(context).pop(RegisterStudentDialog._openLoginSentinel);
+                              Navigator.of(context).pop(false);
+                              AccountUpgradeDialog.show(
+                                context,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                initialGrade: widget.initialGrade,
+                                onSuccess: widget.onSuccess,
+                              );
                             }
                           : null,
                       onDismiss: () => setState(() {
@@ -677,27 +653,6 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                                 ),
                               ],
                             ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: _isLoading
-                          ? null
-                          : () => Navigator.of(context).pop(RegisterStudentDialog._openLoginSentinel),
-                      icon: const Icon(Icons.login_rounded, size: 16, color: Color(0xFF0284C7)),
-                      label: Text(
-                        isAmharic
-                            ? 'ቀደም ብለው ተመዝግበዋል? እዚህ ይግቡ (Login)'
-                            : 'Already have an account? Sign In',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0284C7),
-                        ),
-                      ),
                     ),
                   ),
                 ],

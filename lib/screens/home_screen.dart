@@ -13,6 +13,7 @@ import '../widgets/student_progress_summary_card.dart';
 import '../services/offline_manager.dart';
 import 'menu_pages.dart';
 import 'ai_chat_coming_soon_screen.dart';
+import 'fullscreen_video_player_screen.dart';
 import 'how_to_start_screen.dart';
 import 'price_plans_screen.dart';
 import '../models/video_model.dart';
@@ -24,6 +25,7 @@ import '../widgets/subject_vector_widgets.dart';
 import '../services/subscription_service.dart';
 import '../services/device_session_service.dart';
 import '../services/credential_auth_service.dart';
+import '../services/student_progress_service.dart';
 import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
@@ -100,24 +102,32 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late AnimationController _fadeController;
 
   // Dynamic User Profile Fields loaded from SharedPreferences
-  String _userName = "";
-  String _userPhoneNumber = "";
+  String _userName = '';
+  String _userPhoneNumber = '';
   bool _isLoggedIn = false;
 
   late TextEditingController _homeSearchController;
   String _homeSearchQuery = '';
 
-  int _selectedGradeForLibraryTab = 9;
+  int _selectedGradeForLibraryTab = 12;
+  String _selectedHomeStream = 'Natural';
+  bool _isHomeLiked = false;
+  int _homeLikesCount = 0;
+  bool _isTogglingLike = false;
+
   List<VideoModel> _howToStartVideos = [];
+  List<VideoModel> _featuredHomeVideos = [];
+  VideoModel? _activeHomeVideo;
   bool _isLoadingHomeVideos = false;
+  bool _isLoadingFeaturedVideos = false;
   String _libraryMode = 'qa'; // 'qa' or 'notes'
   String _deviceId = '';
 
   // Dictionary for dynamic translation matching 'EN/አማርኛ'
   final Map<String, Map<String, String>> _localizedValues = {
     'en': {
-      'title': 'Ethio Concept Center',
-      'tutorial_desc': 'Watch tutorial: Getting started with Ethio Concept Center',
+      'title': 'Grade 9–12 Learning',
+      'tutorial_desc': 'Watch tutorial: Getting started with the learning app',
       'explore_title': 'Explore Your Learning Path',
       'explore_sub': 'Select your grade to access courses and resources.',
       'g9_title': 'Grade 9',
@@ -134,15 +144,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'nav_notes': 'Notes',
       'nav_offline': 'Offline',
       'nav_courses': 'Offline',
-      'nav_leaderboard': 'Leaderboard',
+      'nav_leaderboard': 'Ranks',
       'nav_library': 'Library',
       'nav_account': 'Account',
       'nav_profile': 'Profile',
       'nav_settings': 'Settings',
       'nav_new': 'New',
       'start_course_btn': 'Start Course',
-      'featured_title': 'Today\'s Featured Lessons',
-      'featured_sub': 'Select a lesson below to watch instantly in the player.',
+      'featured_title': 'Featured Video Player',
+      'featured_sub': 'Watch lessons in full screen directly from the database.',
       'pdf_preview_title': 'PDF Study Material Preview',
       'pdf_preview_sub': 'Interactive quick summary cheat cards. Switch pages below.',
       'pdf_prev_btn': 'Prev',
@@ -151,8 +161,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'pdf_page_label': 'Page',
     },
     'am': {
-      'title': 'ኢትዮ ኮንሰፕት ሴንተር',
-      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: በኢትዮ ኮንሰፕት ሴንተር መተግበሪያ እንዴት እንደሚጀመር።',
+      'title': 'የ9–12ኛ ክፍል ትምህርት',
+      'tutorial_desc': 'የማጠናከሪያ ቪዲዮ: መተግበሪያውን እንዴት መጠቀም እንደሚጀመር።',
       'explore_title': 'የመማር መንገድዎን ያስሱ',
       'explore_sub': 'ኮርሶችን እና ሀብቶችን ለማግኘት ክፍልዎን ይምረጡ።',
       'g9_title': 'ክፍል 9',
@@ -169,15 +179,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       'nav_notes': 'ማስታወሻዎች',
       'nav_offline': 'ከመስመር ውጭ',
       'nav_courses': 'ከመስመር ውጭ',
-      'nav_leaderboard': 'መሪዎች ሰሌዳ',
+      'nav_leaderboard': 'ደረጃ',
       'nav_library': 'ቤተ-መጽሐፍት',
       'nav_account': 'መለያ',
       'nav_profile': 'መገለጫ',
       'nav_settings': 'ማስተካከያዎች',
       'nav_new': 'አዲስ',
       'start_course_btn': 'ኮርስ ጀምር',
-      'featured_title': 'የዛሬው ልዩ ትምህርቶች',
-      'featured_sub': 'በቀጥታ ለመመልከት ከታች ካሉት ቪዲዮዎች አንዱን ይምረጡ።',
+      'featured_title': 'የቪዲዮ ማጫወቻ (Full Screen)',
+      'featured_sub': 'ከዳታቤዝ የተጫኑ ትምህርታዊ ቪዲዮዎችን በሙሉ ስክሪን ይመልከቱ።',
       'pdf_preview_title': 'የፒዲኤፍ ማጠቃለያ ማሳያ',
       'pdf_preview_sub': 'በይነተገናኝ አጫጭር የጥናት ካርዶች። ገጾችን ከታች ይቀይሩ።',
       'pdf_prev_btn': 'ቀዳሚ',
@@ -249,17 +259,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
     setState(() {
       _deviceId = devId;
-      if (isAuth) {
+      if (isAuth && cachedName.isNotEmpty) {
         _isLoggedIn = true;
-        _userName = cachedName.isNotEmpty
-            ? cachedName
-            : (savedName.isNotEmpty
-                ? savedName
-                : (widget.languageCode == 'am' ? 'ተማሪ' : 'Student'));
-        _userPhoneNumber = cachedPhone.isNotEmpty ? cachedPhone : savedPhone;
+        _userName = cachedName;
+        _userPhoneNumber = cachedPhone;
+      } else if (isAuth && savedName.isNotEmpty) {
+        _isLoggedIn = true;
+        _userName = savedName;
+        _userPhoneNumber = savedPhone.isNotEmpty ? savedPhone : '';
       } else {
         _isLoggedIn = false;
-        _userName = widget.languageCode == 'am' ? 'እንግዳ ተማሪ (አልገቡም)' : 'Guest Student';
+        _userName = widget.languageCode == 'am' ? 'ተማሪ' : 'Student';
         _userPhoneNumber = '';
       }
       String? savedUid = prefs.getString('user_id');
@@ -285,6 +295,70 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       debugPrint('Current user: $savedUid, deviceId: $_deviceId, loggedIn: $_isLoggedIn, defaultGrade: $_selectedGradeForLibraryTab');
     });
     _loadHomeVideos();
+    _loadFeaturedHomeVideos();
+    _loadHomeLikeState();
+  }
+
+  Future<void> _loadHomeLikeState() async {
+    final res = await StudentProgressService.getHomeLikeState();
+    if (!mounted) return;
+    setState(() {
+      _isHomeLiked = res['liked'] == true;
+      _homeLikesCount = (res['likesCount'] as num?)?.toInt() ?? 0;
+    });
+  }
+
+  Future<void> _handleToggleHomeLike() async {
+    if (_isTogglingLike) return;
+    setState(() => _isTogglingLike = true);
+    final res = await StudentProgressService.toggleHomeLike(
+      grade: _selectedGradeForLibraryTab,
+    );
+    if (!mounted) return;
+    final bool liked = res['liked'] == true;
+    final int count = (res['likesCount'] as num?)?.toInt() ?? 0;
+    setState(() {
+      _isHomeLiked = liked;
+      _homeLikesCount = count;
+      _isTogglingLike = false;
+    });
+    final bool isAm = widget.languageCode == 'am';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          liked
+              ? (isAm
+                  ? 'የጥናት ሂደትዎ ላይ ላይክ (Like) ተመዝግቧል!'
+                  : 'Liked! Saved to student learning progress.')
+              : (isAm ? 'ላይክ (Like) ተነስቷል።' : 'Like removed.'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _loadFeaturedHomeVideos() async {
+    if (_isLoadingFeaturedVideos) return;
+    if (mounted) {
+      setState(() => _isLoadingFeaturedVideos = true);
+    }
+    try {
+      final list = await VideoService.fetchFeaturedHomeVideos(
+        grade: _selectedGradeForLibraryTab,
+      );
+      if (!mounted) return;
+      setState(() {
+        _featuredHomeVideos = list;
+        _activeHomeVideo = list.isNotEmpty ? list.first : null;
+        _isLoadingFeaturedVideos = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingFeaturedVideos = false);
+      }
+    }
   }
 
   Future<void> _loadHomeVideos() async {
@@ -330,8 +404,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     bool isLight = !widget.isDarkMode;
     final bool isVideosActive = _currentIndex == 1;
     final bool isLibraryActive = _currentIndex == 2;
-    final bool isOfflineActive = _currentIndex == 3;
-    final bool isAccountActive = _currentIndex == 4;
+    final bool isLeaderboardActive = _currentIndex == 3;
+    final bool isOfflineActive = _currentIndex == 4;
+    final bool isAccountActive = _currentIndex == 5;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -395,11 +470,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               ? (widget.languageCode == 'en' ? 'Video Lessons' : 'የቪዲዮ ትምህርቶች')
               : (isLibraryActive
                   ? (widget.languageCode == 'en' ? 'Academic Library' : 'የትምህርት ላይብረሪ')
-                  : (isOfflineActive
-                      ? (widget.languageCode == 'en' ? 'Offline Downloads' : 'ከመስመር ውጭ (Downloads)')
-                      : (isAccountActive
-                          ? (widget.languageCode == 'en' ? 'Student Account' : 'የተማሪ መለያ')
-                          : _local('title')))),
+                  : (isLeaderboardActive
+                      ? (widget.languageCode == 'en' ? 'Leaderboard' : 'የተማሪዎች ደረጃ')
+                      : (isOfflineActive
+                          ? (widget.languageCode == 'en' ? 'Offline Downloads' : 'ከመስመር ውጭ (Downloads)')
+                          : (isAccountActive
+                              ? (widget.languageCode == 'en' ? 'Student Account' : 'የተማሪ መለያ')
+                              : _local('title'))))),
           style: TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w900,
@@ -489,19 +566,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.school_rounded,
-                            size: 24,
-                            color: Colors.white,
-                          ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset(
+                          'assets/images/app_logo_512.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
                         ),
                       ),
                       Container(
@@ -537,7 +608,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Ethio Concept Center',
+                    _isLoggedIn && _userName.trim().isNotEmpty
+                        ? _userName
+                        : (widget.languageCode == 'am' ? 'የተማሪ መለያ' : 'Student Portal'),
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 17.5,
                       fontWeight: FontWeight.w900,
@@ -551,7 +624,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   Text(
                     _userPhoneNumber.trim().isNotEmpty
                         ? _userPhoneNumber
-                        : (_userName.trim().isNotEmpty ? _userName : '09xxxxxxxx'),
+                        : (widget.languageCode == 'am' ? 'Grade 9–12 የጥናት ማዕከል' : 'Grade 9–12 Study Center'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w500,
@@ -682,11 +755,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       iconBg: const Color(0xFF4F46E5).withValues(alpha: 0.14),
                       iconColor: const Color(0xFF4F46E5),
                       title: widget.languageCode == 'am'
-                          ? 'ስለ ገንቢው (Developer)'
-                          : 'Developer',
+                          ? 'ድጋፍ እና መረጃ (Support)'
+                          : 'Developer & Support',
                       subtitle: widget.languageCode == 'am'
-                          ? 'በHabtamu Yifiru • ሀሳብ ወይም ጥያቄ ካለዎት ያግኙን'
-                          : 'By Habtamu Yifiru • Questions or ideas? Reach out',
+                          ? 'ጥያቄ ወይም ሀሳብ ካለዎት ያግኙን'
+                          : 'Questions or ideas? Reach out',
                       isLight: isLight,
                       trailing: Icon(
                         Icons.arrow_forward_ios_rounded,
@@ -740,6 +813,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     },
                   ),
                   _buildDrawerMenuRow(
+                    icon: Icons.emoji_events_rounded,
+                    iconBg: const Color(0xFFFEF3C7),
+                    iconColor: const Color(0xFFD97706),
+                    title: widget.languageCode == 'am' ? 'የተማሪዎች ደረጃ (Leaderboard)' : 'Leaderboard Ranks',
+                    subtitle: widget.languageCode == 'am' ? 'የ12ኛ ክፍል መግቢያ ውጤቶች' : 'Grade 12 live rankings',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => _currentIndex = 3);
+                    },
+                  ),
+                  _buildDrawerMenuRow(
                     icon: Icons.bolt_rounded,
                     iconBg: const Color(0xFFDCFCE7),
                     iconColor: const Color(0xFF16A34A),
@@ -748,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     isLight: isLight,
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _currentIndex = 3);
+                      setState(() => _currentIndex = 4);
                     },
                   ),
                   _buildDrawerMenuRow(
@@ -977,13 +1062,20 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   ),
                   _buildBottomNavItem(
                     index: 3,
+                    iconActive: Icons.emoji_events_rounded,
+                    iconInactive: Icons.emoji_events_outlined,
+                    label: _local('nav_leaderboard'),
+                    isLight: isLight,
+                  ),
+                  _buildBottomNavItem(
+                    index: 4,
                     iconActive: Icons.offline_bolt_rounded,
                     iconInactive: Icons.offline_bolt_outlined,
                     label: _local('nav_offline'),
                     isLight: isLight,
                   ),
                   _buildBottomNavItem(
-                    index: 4,
+                    index: 5,
                     iconActive: Icons.person_rounded,
                     iconInactive: Icons.person_outline_rounded,
                     label: _local('nav_account'),
@@ -1081,10 +1173,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       case 1:
         return _buildModernVideosScreenTab(isLight); // Videos
       case 2:
-        return _buildLibraryScreenTab(isLight); // Library (Short notes & Quizzes in Quiz style)
+        return _buildLibraryScreenTab(isLight); // Library (Short notes & Quizzes)
       case 3:
-        return _buildOfflineScreen(isLight); // Offline (Downloads & Offline Hub)
+        return EntranceExamLeaderboardScreen(
+          embedded: true,
+          isDarkMode: widget.isDarkMode,
+          languageCode: widget.languageCode,
+        ); // Leaderboard Tab
       case 4:
+        return _buildOfflineScreen(isLight); // Offline (Downloads & Offline Hub)
+      case 5:
         return _buildAccountScreenTab(isLight); // Account
       default:
         return _buildHomeScreenContent(isLight);
@@ -1748,13 +1846,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       // Upgrade / Free Trial badge
                       GestureDetector(
                         onTap: () {
-                          AccountUpgradeDialog.show(
-                            context,
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                            initialGrade: _selectedGradeForLibraryTab,
-                            onSuccess: () => _loadProfileData(),
-                          );
+                          AccountUpgradeDialog.show(context, initialGrade: _selectedGradeForLibraryTab);
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1850,364 +1942,950 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               children: [
                 // Search results if student is querying
                 if (_homeSearchQuery.isNotEmpty) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.4),
-                  width: 1.5,
+                  Builder(
+                    builder: (context) {
+                      final subjects = VideoService.getSubjectsForGrade(_selectedGradeForLibraryTab)
+                          .where((s) => s.toLowerCase().contains(_homeSearchQuery))
+                          .toList();
+                      final videos = _featuredHomeVideos
+                          .where((v) =>
+                              v.title.toLowerCase().contains(_homeSearchQuery) ||
+                              v.subject.toLowerCase().contains(_homeSearchQuery))
+                          .toList();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isLight ? Colors.white : const Color(0xFF1E293B),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFF0284C7).withValues(alpha: 0.4),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.manage_search_rounded, color: Color(0xFF0284C7), size: 20),
+                                const SizedBox(width: 8),
+                                Text(
+                                  isAm ? 'የፍለጋ ውጤቶች' : 'Search Results',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (subjects.isEmpty && videos.isEmpty)
+                              Text(
+                                isAm ? 'ተዛማጅ ውጤት አልተገኘም።' : 'No matching subjects or videos found.',
+                                style: TextStyle(fontSize: 12.5, color: subColor),
+                              ),
+                            ...subjects.map(
+                              (subj) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0284C7).withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.school_rounded, color: Color(0xFF0284C7), size: 18),
+                                ),
+                                title: Text(
+                                  subj,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Grade $_selectedGradeForLibraryTab • Notes & Quizzes',
+                                  style: TextStyle(fontSize: 11, color: subColor),
+                                ),
+                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                                onTap: () => _navigateToGradeScreen(_selectedGradeForLibraryTab),
+                              ),
+                            ),
+                            ...videos.map(
+                              (v) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.play_arrow_rounded, color: Color(0xFF10B981), size: 18),
+                                ),
+                                title: Text(
+                                  v.title,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: textColor,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Grade ${v.grade} • ${v.subject}',
+                                  style: TextStyle(fontSize: 11, color: subColor),
+                                ),
+                                trailing: const Icon(Icons.fullscreen_rounded, size: 18),
+                                onTap: () => _openHomeVideoFullscreen(v),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+
+                // 1. App Feature Display (DB-driven ImageSliderCarousel)
+                _animateItem(
+                  index: 1,
+                  child: ImageSliderCarousel(
+                    isDarkMode: !isLight,
+                    languageCode: widget.languageCode,
+                    selectedGrade: _selectedGradeForLibraryTab,
+                  ),
+                ),
+
+                const SizedBox(height: 12.0),
+
+                // 2. Grade 12 / Grade Dropdown + Background Image + Natural/Social Toggle + Student Like Card
+                _animateItem(
+                  index: 2,
+                  child: _buildGradeStreamAndLikeCard(isLight, isAm),
+                ),
+
+                const SizedBox(height: 12.0),
+
+                // 3. Dedicated "How to Start" Action Banner
+                _animateItem(
+                  index: 3,
+                  child: HowToStartBanner(
+                    video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
+                    isDarkMode: !isLight,
+                    languageCode: widget.languageCode,
+                    onGradeSelected: (grade) => _navigateToGradeScreen(grade),
+                    onContinuePressed: () => HowToStartScreen.open(
+                      context,
+                      video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
+                      isDarkMode: widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                      initialCategory: 'how_to_start',
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14.0),
+
+                // 4. Full-Screen Video Player Section (DB-driven featured videos)
+                _animateItem(
+                  index: 4,
+                  child: _buildHomeFullscreenVideoSection(isLight, isAm, textColor, subColor),
+                ),
+
+                const SizedBox(height: 16.0),
+
+                // 5. Section Title: Grade selection
+                _animateItem(
+                  index: 5,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: Text(
+                      widget.languageCode == 'en' ? 'Select Your Grade' : 'ክፍልዎን ይምረጡ',
+                      style: TextStyle(
+                        fontSize: 16.0,
+                        fontWeight: FontWeight.w900,
+                        color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 14.0,
+                  mainAxisSpacing: 14.0,
+                  childAspectRatio: 1.02,
+                  children: [
+                    // Grade 9
+                    _animateItem(
+                      index: 5,
+                      child: _InteractiveGradeCard(
+                        title: _local('g9_title'),
+                        subtitle: _local('g9_sub'),
+                        icon: Icons.school_rounded,
+                        primaryColor: const Color(0xFF2563EB),
+                        secondaryColor: const Color(0xFF1D4ED8),
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? "GRADE 9" : "ክፍል 9",
+                        buttonText: _local('start_course_btn'),
+                        onTap: () => _navigateToGradeScreen(9),
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.isGradeUnlockedSync(9),
+                      ),
+                    ),
+                    // Grade 10
+                    _animateItem(
+                      index: 6,
+                      child: _InteractiveGradeCard(
+                        title: _local('g10_title'),
+                        subtitle: _local('g10_sub'),
+                        icon: Icons.auto_stories_rounded,
+                        primaryColor: const Color(0xFF059669),
+                        secondaryColor: const Color(0xFF047857),
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? "GRADE 10" : "ክፍል 10",
+                        buttonText: _local('start_course_btn'),
+                        onTap: () => _navigateToGradeScreen(10),
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.isGradeUnlockedSync(10),
+                      ),
+                    ),
+                    // Grade 11
+                    _animateItem(
+                      index: 7,
+                      child: _InteractiveGradeCard(
+                        title: _local('g11_title'),
+                        subtitle: _local('g11_sub'),
+                        icon: Icons.science_rounded,
+                        primaryColor: const Color(0xFFD97706),
+                        secondaryColor: const Color(0xFFB45309),
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? "GRADE 11" : "ክፍል 11",
+                        buttonText: _local('start_course_btn'),
+                        onTap: () => _navigateToGradeScreen(11),
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.isGradeUnlockedSync(11),
+                      ),
+                    ),
+                    // Grade 12
+                    _animateItem(
+                      index: 8,
+                      child: _InteractiveGradeCard(
+                        title: _local('g12_title'),
+                        subtitle: _local('g12_sub'),
+                        icon: Icons.military_tech_rounded,
+                        primaryColor: const Color(0xFF7C3AED),
+                        secondaryColor: const Color(0xFF6D28D9),
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? "GRADE 12" : "ክፍል 12",
+                        buttonText: _local('start_course_btn'),
+                        onTap: () => _navigateToGradeScreen(12),
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.isGradeUnlockedSync(12),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22.0),
+
+                // 6. Section Title: Entrance Exam 12 (Natural & Social Streams)
+                _animateItem(
+                  index: 9,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.languageCode == 'en'
+                                  ? 'Entrance Exam 12 (Exam Mode)'
+                                  : 'የ12ኛ ክፍል መግቢያ ፈተና (Exam Mode)',
+                              style: TextStyle(
+                                fontSize: 16.0,
+                                fontWeight: FontWeight.w900,
+                                color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 2.0),
+                            Text(
+                              widget.languageCode == 'en'
+                                  ? 'Natural & Social streams separated cleanly'
+                                  : 'Natural እና Social በግልጽ የተለዩ ፈተናዎች',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          setState(() => _currentIndex = 3);
+                        },
+                        borderRadius: BorderRadius.circular(14.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11.0, vertical: 7.0),
+                          decoration: BoxDecoration(
+                            color: isLight ? const Color(0xFFFFFBEB) : const Color(0xFF78350F).withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(14.0),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                              width: 1.1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.emoji_events_rounded, color: Color(0xFFF59E0B), size: 15.0),
+                              const SizedBox(width: 5.0),
+                              Text(
+                                widget.languageCode == 'en' ? 'Leaderboard' : 'ደረጃዎች',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12.0),
+
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 14.0,
+                  mainAxisSpacing: 14.0,
+                  childAspectRatio: 1.0,
+                  children: [
+                    _animateItem(
+                      index: 10,
+                      child: _InteractiveGradeCard(
+                        title: widget.languageCode == 'am'
+                            ? EntranceStream.natural.amharicName
+                            : EntranceStream.natural.displayName,
+                        subtitle: widget.languageCode == 'en'
+                            ? 'Nat. Maths, Physics, Chem, Bio...'
+                            : 'Natural ሒሳብ፣ ፊዚክስ፣ ኬሚስትሪ...',
+                        icon: Icons.biotech_rounded,
+                        primaryColor: EntranceStream.natural.accentColor,
+                        secondaryColor: EntranceStream.natural.secondaryColor,
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? 'NATURAL STREAM' : 'ተፈጥሮ ሳይንስ',
+                        buttonText: widget.languageCode == 'en' ? 'Open Natural' : 'Natural ክፈት',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => EntranceSubjectSelectionScreen(
+                                stream: EntranceStream.natural,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Natural'),
+                      ),
+                    ),
+                    _animateItem(
+                      index: 11,
+                      child: _InteractiveGradeCard(
+                        title: widget.languageCode == 'am'
+                            ? EntranceStream.social.amharicName
+                            : EntranceStream.social.displayName,
+                        subtitle: widget.languageCode == 'en'
+                            ? 'Soc. Maths, History, Geo, Econ...'
+                            : 'Social ሒሳብ፣ ታሪክ፣ ጂኦግራፊ...',
+                        icon: Icons.public_rounded,
+                        primaryColor: EntranceStream.social.accentColor,
+                        secondaryColor: EntranceStream.social.secondaryColor,
+                        isLight: isLight,
+                        statusText: widget.languageCode == 'en' ? 'SOCIAL STREAM' : 'ማህበራዊ ሳይንስ',
+                        buttonText: widget.languageCode == 'en' ? 'Open Social' : 'Social ክፈት',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => EntranceSubjectSelectionScreen(
+                                stream: EntranceStream.social,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                        progress: 0.0,
+                        isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Social'),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 84.0),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openHomeVideoFullscreen(VideoModel video) {
+    final String streamUrl = video.streamUrl.trim();
+    if (video.isYoutubeVideo || streamUrl.isEmpty) {
+      HowToStartScreen.open(
+        context,
+        video: video,
+        isDarkMode: widget.isDarkMode,
+        languageCode: widget.languageCode,
+        initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
+      );
+      return;
+    }
+
+    FullscreenVideoPlayerScreen.open(
+      context,
+      videoUrl: streamUrl,
+      title: video.title.isNotEmpty ? video.title : video.subject,
+      subtitle: video.grade > 0 ? 'Grade ${video.grade} • ${video.subject}' : video.subject,
+      isDarkMode: widget.isDarkMode,
+      languageCode: widget.languageCode,
+    );
+  }
+
+  Widget _buildGradeStreamAndLikeCard(bool isLight, bool isAm) {
+    final bool isNatural = _selectedHomeStream == 'Natural';
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.14 : 0.4),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/grade12_bg.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0D2353)),
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF091638).withValues(alpha: 0.90),
+                      const Color(0xFF1E3A8A).withValues(alpha: 0.80),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.manage_search_rounded, color: Color(0xFF0284C7), size: 20),
+                      // Grade Dropdown Selector
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: _selectedGradeForLibraryTab,
+                              isExpanded: true,
+                              dropdownColor: const Color(0xFF0F172A),
+                              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                              items: [9, 10, 11, 12].map((g) {
+                                return DropdownMenuItem<int>(
+                                  value: g,
+                                  child: Text(isAm ? '$gኛ ክፍል (Grade $g)' : 'Grade $g Class'),
+                                );
+                              }).toList(),
+                              onChanged: (val) async {
+                                if (val == null) return;
+                                setState(() => _selectedGradeForLibraryTab = val);
+                                final prefs = await SharedPreferences.getInstance();
+                                await prefs.setInt('selected_grade_preference', val);
+                                _loadFeaturedHomeVideos();
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Text(
-                        isAm ? 'የፍለጋ ውጤቶች' : 'Search Results',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
+                      // Go to Grade Button
+                      ElevatedButton.icon(
+                        onPressed: () => _navigateToGradeScreen(_selectedGradeForLibraryTab),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                        label: Text(
+                          isAm ? 'ክፈት' : 'Grade $_selectedGradeForLibraryTab',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF38BDF8),
+                          foregroundColor: const Color(0xFF091638),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Student Progressive Like Button
+                      InkWell(
+                        onTap: _handleToggleHomeLike,
+                        borderRadius: BorderRadius.circular(12),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _isHomeLiked
+                                ? const Color(0xFFEF4444)
+                                : Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isHomeLiked
+                                  ? const Color(0xFFFCA5A5)
+                                  : Colors.white.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _isHomeLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              if (_homeLikesCount > 0) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$_homeLikesCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  // Matching quick shortcuts
-                  ...[
-                    {'title': 'Mathematics (ሂሳብ)', 'grade': 9, 'type': 'Maths'},
-                    {'title': 'Physics (ፊዚክስ)', 'grade': 10, 'type': 'Physics'},
-                    {'title': 'Chemistry (ኬሚስትሪ)', 'grade': 11, 'type': 'Chemistry'},
-                    {'title': 'Biology (ስነ-ህይወት)', 'grade': 12, 'type': 'Biology'},
-                    {'title': 'National Exam & Matric Bank (ማትሪክ)', 'grade': 12, 'type': 'Matric'},
-                  ]
-                      .where((item) =>
-                          item['title'].toString().toLowerCase().contains(_homeSearchQuery) ||
-                          item['type'].toString().toLowerCase().contains(_homeSearchQuery))
-                      .map((item) => ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
+                  const SizedBox(height: 12),
+                  // Natural vs Social Science Toggle Buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() => _selectedHomeStream = 'Natural');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => EntranceSubjectSelectionScreen(
+                                  stream: EntranceStream.natural,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                ),
                               ),
-                              child: const Icon(Icons.school_rounded, color: Color(0xFF0284C7), size: 18),
-                            ),
-                            title: Text(
-                              item['title'] as String,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: textColor,
+                            );
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: isNatural
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isNatural
+                                    ? const Color(0xFF34D399)
+                                    : Colors.white.withValues(alpha: 0.24),
                               ),
                             ),
-                            subtitle: Text(
-                              'Grade ${item['grade']} • Short notes & Quizzes',
-                              style: TextStyle(fontSize: 11, color: subColor),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.biotech_rounded, color: Colors.white, size: 16),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    isAm ? 'Natural Science' : 'Natural Science',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
-                            onTap: () {
-                              _navigateToGradeScreen(item['grade'] as int);
-                            },
-                          )),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() => _selectedHomeStream = 'Social');
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => EntranceSubjectSelectionScreen(
+                                  stream: EntranceStream.social,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                ),
+                              ),
+                            );
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: !isNatural
+                                  ? const Color(0xFFF59E0B)
+                                  : Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: !isNatural
+                                    ? const Color(0xFFFBBF24)
+                                    : Colors.white.withValues(alpha: 0.24),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.public_rounded, color: Colors.white, size: 16),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    isAm ? 'Social Science' : 'Social Science',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
 
-          // 1. App Feature Display (ImageSliderCarousel)
-          _animateItem(
-            index: 1,
-            child: ImageSliderCarousel(
-              isDarkMode: !isLight,
-              languageCode: widget.languageCode,
-            ),
-          ),
-
-          const SizedBox(height: 10.0),
-
-          // 2. Dedicated "How to Start" (እንዴት ልጀምር?) Action Banner (Placed below Carousel & above Grade buttons with White style)
-          _animateItem(
-            index: 2,
-            child: HowToStartBanner(
-              video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
-              isDarkMode: !isLight,
-              languageCode: widget.languageCode,
-              onGradeSelected: (grade) => _navigateToGradeScreen(grade),
-              onContinuePressed: () => HowToStartScreen.open(
-                context,
-                video: _howToStartVideos.isNotEmpty ? _howToStartVideos.first : null,
-                isDarkMode: widget.isDarkMode,
-                languageCode: widget.languageCode,
-                initialCategory: 'how_to_start',
+  Widget _buildHomeFullscreenVideoSection(
+    bool isLight,
+    bool isAm,
+    Color textColor,
+    Color subColor,
+  ) {
+    final active = _activeHomeVideo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _local('featured_title'),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                      color: textColor,
+                    ),
+                  ),
+                  Text(
+                    _local('featured_sub'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: subColor,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-
-          const SizedBox(height: 14.0),
-
-          // 3. Section Title: Grade selection
-          _animateItem(
-            index: 3,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Text(
-                widget.languageCode == 'en' ? 'Select Your Grade' : 'ክፍልዎን ይምረጡ',
-                style: TextStyle(
-                  fontSize: 16.0,
-                  fontWeight: FontWeight.w900,
-                  color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, size: 20, color: Color(0xFF0284C7)),
+              onPressed: _loadFeaturedHomeVideos,
+              tooltip: isAm ? 'አድስ' : 'Refresh',
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_isLoadingFeaturedVideos && active == null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: isLight ? Colors.white : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
               ),
             ),
-          ),
-
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 14.0,
-            mainAxisSpacing: 14.0,
-            childAspectRatio: 1.02,
-            children: [
-              // Grade 9
-              _animateItem(
-                index: 3,
-                child: _InteractiveGradeCard(
-                  title: _local('g9_title'),
-                  subtitle: _local('g9_sub'),
-                  icon: Icons.school_rounded,
-                  primaryColor: const Color(0xFF2563EB),
-                  secondaryColor: const Color(0xFF1D4ED8),
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? "GRADE 9" : "ክፍል 9",
-                  buttonText: _local('start_course_btn'),
-                  onTap: () => _navigateToGradeScreen(9),
-                  progress: 0.65,
-                  isUnlocked: SubscriptionService.isGradeUnlockedSync(9),
-                ),
+            child: const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+          )
+        else if (active == null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isLight ? Colors.white : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
               ),
-              // Grade 10
-              _animateItem(
-                index: 4,
-                child: _InteractiveGradeCard(
-                  title: _local('g10_title'),
-                  subtitle: _local('g10_sub'),
-                  icon: Icons.auto_stories_rounded,
-                  primaryColor: const Color(0xFF059669),
-                  secondaryColor: const Color(0xFF047857),
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? "GRADE 10" : "ክፍል 10",
-                  buttonText: _local('start_course_btn'),
-                  onTap: () => _navigateToGradeScreen(10),
-                  progress: 0.40,
-                  isUnlocked: SubscriptionService.isGradeUnlockedSync(10),
-                ),
-              ),
-              // Grade 11
-              _animateItem(
-                index: 5,
-                child: _InteractiveGradeCard(
-                  title: _local('g11_title'),
-                  subtitle: _local('g11_sub'),
-                  icon: Icons.science_rounded,
-                  primaryColor: const Color(0xFFD97706),
-                  secondaryColor: const Color(0xFFB45309),
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? "GRADE 11" : "ክፍል 11",
-                  buttonText: _local('start_course_btn'),
-                  onTap: () => _navigateToGradeScreen(11),
-                  progress: 0.85,
-                  isUnlocked: SubscriptionService.isGradeUnlockedSync(11),
-                ),
-              ),
-              // Grade 12
-              _animateItem(
-                index: 6,
-                child: _InteractiveGradeCard(
-                  title: _local('g12_title'),
-                  subtitle: _local('g12_sub'),
-                  icon: Icons.military_tech_rounded,
-                  primaryColor: const Color(0xFF7C3AED),
-                  secondaryColor: const Color(0xFF6D28D9),
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? "GRADE 12" : "ክፍል 12",
-                  buttonText: _local('start_course_btn'),
-                  onTap: () => _navigateToGradeScreen(12),
-                  progress: 0.20,
-                  isUnlocked: SubscriptionService.isGradeUnlockedSync(12),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 22.0),
-
-          // 4. Section Title: Entrance Exam 12 (Natural & Social Streams)
-          _animateItem(
-            index: 7,
+            ),
             child: Row(
               children: [
+                const Icon(Icons.smart_display_outlined, color: Color(0xFF0284C7), size: 26),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.languageCode == 'en'
-                            ? 'Entrance Exam 12 (Exam Mode)'
-                            : 'የ12ኛ ክፍል መግቢያ ፈተና (Exam Mode)',
-                        style: TextStyle(
-                          fontSize: 16.0,
-                          fontWeight: FontWeight.w900,
-                          color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 2.0),
-                      Text(
-                        widget.languageCode == 'en'
-                            ? 'Natural & Social streams separated cleanly'
-                            : 'Natural እና Social በግልጽ የተለዩ ፈተናዎች',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EntranceExamLeaderboardScreen(
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
-                        ),
-                      ),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(14.0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11.0, vertical: 7.0),
-                    decoration: BoxDecoration(
-                      color: isLight ? const Color(0xFFFFFBEB) : const Color(0xFF78350F).withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(14.0),
-                      border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
-                        width: 1.1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.emoji_events_rounded, color: Color(0xFFF59E0B), size: 15.0),
-                        const SizedBox(width: 5.0),
-                        Text(
-                          widget.languageCode == 'en' ? 'Ranks' : 'ደረጃ',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFFD97706),
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Text(
+                    isAm
+                        ? 'በዳታቤዝ ውስጥ ለ $_selectedGradeForLibraryTabኛ ክፍል ገና ተለይቶ የቀረበ ቪዲዮ የለም።'
+                        : 'No featured videos published in database for Grade $_selectedGradeForLibraryTab yet.',
+                    style: TextStyle(fontSize: 12.5, color: subColor, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
             ),
-          ),
-
-          const SizedBox(height: 12.0),
-
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 14.0,
-            mainAxisSpacing: 14.0,
-            childAspectRatio: 1.0,
-            children: [
-              _animateItem(
-                index: 8,
-                child: _InteractiveGradeCard(
-                  title: widget.languageCode == 'am'
-                      ? EntranceStream.natural.amharicName
-                      : EntranceStream.natural.displayName,
-                  subtitle: widget.languageCode == 'en'
-                      ? 'Nat. Maths, Physics, Chem, Bio...'
-                      : 'Natural ሒሳብ፣ ፊዚክስ፣ ኬሚስትሪ...',
-                  icon: Icons.biotech_rounded,
-                  primaryColor: EntranceStream.natural.accentColor,
-                  secondaryColor: EntranceStream.natural.secondaryColor,
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? 'NATURAL STREAM' : 'ተፈጥሮ ሳይንስ',
-                  buttonText: widget.languageCode == 'en' ? 'Open Natural' : 'Natural ክፈት',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EntranceSubjectSelectionScreen(
-                          stream: EntranceStream.natural,
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
+          )
+        else ...[
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (active.effectiveCoverUrl.startsWith('http'))
+                    Image.network(
+                      active.effectiveCoverUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Image.asset(
+                        'assets/images/grade12_bg.png',
+                        fit: BoxFit.cover,
+                      ),
+                    )
+                  else
+                    Image.asset('assets/images/grade12_bg.png', fit: BoxFit.cover),
+                  Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.black.withValues(alpha: 0.35),
+                          Colors.black.withValues(alpha: 0.84),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: InkWell(
+                      onTap: () => _openHomeVideoFullscreen(active),
+                      borderRadius: BorderRadius.circular(36),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.92),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 36,
                         ),
                       ),
-                    );
-                  },
-                  progress: 1.0,
-                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Natural'),
-                ),
-              ),
-              _animateItem(
-                index: 9,
-                child: _InteractiveGradeCard(
-                  title: widget.languageCode == 'am'
-                      ? EntranceStream.social.amharicName
-                      : EntranceStream.social.displayName,
-                  subtitle: widget.languageCode == 'en'
-                      ? 'Soc. Maths, History, Geo, Econ...'
-                      : 'Social ሒሳብ፣ ታሪክ፣ ጂኦግራፊ...',
-                  icon: Icons.public_rounded,
-                  primaryColor: EntranceStream.social.accentColor,
-                  secondaryColor: EntranceStream.social.secondaryColor,
-                  isLight: isLight,
-                  statusText: widget.languageCode == 'en' ? 'SOCIAL STREAM' : 'ማህበራዊ ሳይንስ',
-                  buttonText: widget.languageCode == 'en' ? 'Open Social' : 'Social ክፈት',
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => EntranceSubjectSelectionScreen(
-                          stream: EntranceStream.social,
-                          isDarkMode: widget.isDarkMode,
-                          languageCode: widget.languageCode,
+                    ),
+                  ),
+                  Positioned(
+                    top: 10,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        active.grade > 0
+                            ? 'Grade ${active.grade} • ${active.subject}'
+                            : active.subject,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    );
-                  },
-                  progress: 1.0,
-                  isUnlocked: SubscriptionService.hasExamMode12AccessSync(stream: 'Social'),
-                ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 10,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openHomeVideoFullscreen(active),
+                      icon: const Icon(Icons.fullscreen_rounded, size: 16),
+                      label: Text(
+                        isAm ? 'ሙሉ ስክሪን' : 'Full Screen',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 10,
+                    child: Text(
+                      active.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-
-          const SizedBox(height: 84.0),
+          if (_featuredHomeVideos.length > 1) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _featuredHomeVideos.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (ctx, idx) {
+                  final v = _featuredHomeVideos[idx];
+                  final selected = active.id == v.id;
+                  return InkWell(
+                    onTap: () => setState(() => _activeHomeVideo = v),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0xFF2563EB)
+                            : (isLight ? Colors.white : const Color(0xFF1E293B)),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected
+                              ? const Color(0xFF2563EB)
+                              : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                        ),
+                      ),
+                      child: Text(
+                        v.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: selected ? Colors.white : textColor,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
-      ),
-    ),
-  ],
-),
-);
-}
+      ],
+    );
+  }
 
   void _openSubjectsForGrade(int grade, {required bool isShortNotes}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -2601,194 +3279,96 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: (_isLoggedIn ? const Color(0xFF10B981) : const Color(0xFF64748B))
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                _isLoggedIn
-                                    ? (isAmharic
-                                        ? 'ገብተዋል • ${SubscriptionService.getUnlockedPackagesSync().length} ፓኬጅ ክፍት'
-                                        : 'Signed In • ${SubscriptionService.getUnlockedPackagesSync().length} unlocked')
-                                    : (isAmharic
-                                        ? 'አልገቡም — ይግቡ ወይም ይመዝገቡ'
-                                        : 'Not signed in — Login or Register'),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: _isLoggedIn ? const Color(0xFF059669) : subColor,
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (_isLoggedIn)
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 6,
-                          child: SizedBox(
-                            height: 46,
-                            child: ElevatedButton.icon(
-                              onPressed: () async {
-                                await SubscriptionService.validateAndSyncWithDatabase();
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: SizedBox(
+                          height: 46,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final res = await RegisterStudentDialog.show(
+                                context,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                initialGrade: _selectedGradeForLibraryTab,
+                                onSuccess: () async {
+                                  await _loadProfileData();
+                                  if (mounted) setState(() {});
+                                },
+                              );
+                              if (res == true) {
                                 await _loadProfileData();
-                                if (!mounted) return;
-                                final count = SubscriptionService.getUnlockedPackagesSync().length;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      isAmharic
-                                          ? 'የተማሪ ፈቃድ ታድሷል ($count ፓኬጅ ክፍት ነው)'
-                                          : 'Access synced ($count package(s) active)',
-                                      style: const TextStyle(fontWeight: FontWeight.w700),
-                                    ),
-                                    backgroundColor: const Color(0xFF0284C7),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.sync_rounded, size: 18, color: Colors.white),
-                              label: Text(
-                                isAmharic ? 'ፈቃድ አድስ (Sync)' : 'Sync Access',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                                if (mounted) setState(() {});
+                              }
+                            },
+                            icon: const Icon(Icons.app_registration_rounded, size: 18, color: Colors.white),
+                            label: Text(
+                              isAmharic ? 'ይመዝገቡ (Register)' : 'Register',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 5,
-                          child: SizedBox(
-                            height: 46,
-                            child: OutlinedButton.icon(
-                              onPressed: _showLogOutConfirmationDialog,
-                              icon: const Icon(Icons.logout_rounded, size: 18, color: Color(0xFFEF4444)),
-                              label: Text(
-                                isAmharic ? 'ውጣ (Logout)' : 'Log Out',
-                                style: const TextStyle(
-                                  color: Color(0xFFEF4444),
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFFEF4444), width: 1.3),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 6,
-                          child: SizedBox(
-                            height: 46,
-                            child: ElevatedButton.icon(
-                              onPressed: () async {
-                                final res = await AccountUpgradeDialog.show(
-                                  context,
-                                  isDarkMode: widget.isDarkMode,
-                                  languageCode: widget.languageCode,
-                                  initialGrade: _selectedGradeForLibraryTab,
-                                  onSuccess: () async {
-                                    await _loadProfileData();
-                                    if (mounted) setState(() {});
-                                  },
-                                );
-                                if (res == true) {
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 5,
+                        child: SizedBox(
+                          height: 46,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final res = await AccountUpgradeDialog.show(
+                                context,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                onSuccess: () async {
                                   await _loadProfileData();
                                   if (mounted) setState(() {});
-                                }
-                              },
-                              icon: const Icon(Icons.login_rounded, size: 18, color: Colors.white),
-                              label: Text(
-                                isAmharic ? 'ይግቡ (Login)' : 'Login',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                                },
+                              );
+                              if (res == true) {
+                                await _loadProfileData();
+                                if (mounted) setState(() {});
+                              }
+                            },
+                            icon: const Icon(Icons.login_rounded, size: 18, color: Color(0xFF0284C7)),
+                            label: Text(
+                              isAmharic ? 'ይግቡ (Login)' : 'Login',
+                              style: const TextStyle(
+                                color: Color(0xFF0284C7),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
                               ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0284C7),
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF0284C7), width: 1.3),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 5,
-                          child: SizedBox(
-                            height: 46,
-                            child: OutlinedButton.icon(
-                              onPressed: () async {
-                                final res = await RegisterStudentDialog.show(
-                                  context,
-                                  isDarkMode: widget.isDarkMode,
-                                  languageCode: widget.languageCode,
-                                  initialGrade: _selectedGradeForLibraryTab,
-                                  onSuccess: () async {
-                                    await _loadProfileData();
-                                    if (mounted) setState(() {});
-                                  },
-                                );
-                                if (res == true) {
-                                  await _loadProfileData();
-                                  if (mounted) setState(() {});
-                                }
-                              },
-                              icon: const Icon(Icons.app_registration_rounded, size: 18, color: Color(0xFF10B981)),
-                              label: Text(
-                                isAmharic ? 'ይመዝገቡ' : 'Register',
-                                style: const TextStyle(
-                                  color: Color(0xFF10B981),
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFF10B981), width: 1.3),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -2860,9 +3440,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               logScreen('LibraryScreen');
               break;
             case 3:
-              logScreen('OfflineScreen');
+              logScreen('LeaderboardScreen');
               break;
             case 4:
+              logScreen('OfflineScreen');
+              break;
+            case 5:
               logScreen('AccountScreen');
               break;
           }
@@ -2979,9 +3562,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             style: const TextStyle(fontWeight: FontWeight.w900),
           ),
           content: Text(
-            widget.languageCode == 'en' 
-                ? 'Are you sure you want to log out of your Ethio Concept Center student profile? Your local study stats will remain saved.'
-                : 'ከኢትዮ ኮንሴፕት ሴንተር መለያዎ መውጣት እርግጠኛ ነዎት? የዚህ መሣሪያ የጥናት ሂደትዎ አይጠፋም።',
+            widget.languageCode == 'en'
+                ? 'Are you sure you want to log out of your student profile? Your local study stats will remain saved.'
+                : 'ከመለያዎ መውጣት እርግጠኛ ነዎት? የዚህ መሣሪያ የጥናት ሂደትዎ አይጠፋም።',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           actions: [
@@ -2998,10 +3581,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               onPressed: () async {
                 Navigator.pop(context);
                 await CredentialAuthService.logout();
+                await OfflineManager.clearAll();
                 await SubscriptionService.revokeSession();
 
-                // Reload stats and profile defaults dynamically (preserves theme, language & study stats)
-                await _loadProfileData(); 
+                // Reload stats and profile defaults dynamically
+                _loadProfileData(); 
                 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
@@ -12,11 +11,9 @@ enum QuizMode {
 class QuizService {
   static final SupabaseClient _supabase = Supabase.instance.client;
 
-  // In-memory static caches for ultra-fast (0ms) question retrieval
   static final Map<String, List<QuestionModel>> _practiceQuestionCache = {};
   static final Map<String, List<QuestionModel>> _examQuestionCache = {};
 
-  /// Pre-fetch questions in background to warm memory cache
   static Future<void> preFetchQuestions({
     required int grade,
     required String subject,
@@ -28,7 +25,6 @@ class QuizService {
     } catch (_) {}
   }
 
-  /// Standardizes subject name for querying
   static String _normalizeSubject(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
     if (s.contains('math')) return 'Mathematics';
@@ -47,7 +43,6 @@ class QuizService {
     return rawSubject;
   }
 
-  /// Returns root search stems for subject querying
   static List<String> _getSubjectSearchTerms(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
     if (s.contains('math')) return ['math', 'mathematics'];
@@ -69,8 +64,6 @@ class QuizService {
     return [s];
   }
 
-  /// Strict grade and unit validation and duplicate removal logic
-  /// to ensure no cross-grade leakage and no repeated questions.
   static List<QuestionModel> deduplicateAndValidate({
     required List<QuestionModel> questions,
     required int expectedGrade,
@@ -81,16 +74,13 @@ class QuizService {
     final List<QuestionModel> filtered = [];
 
     for (final q in questions) {
-      // 1. Strict Grade Validation to prevent cross-grade leaking
       if (q.grade != null && q.grade != expectedGrade) {
         continue;
       }
-      // 2. Strict Unit Validation
       if (expectedUnit != null && q.unitNumber != null && q.unitNumber != expectedUnit) {
         continue;
       }
 
-      // 3. Deduplication by ID & Normalized Question Text
       final String idKey = q.id.trim();
       final String textKey = q.questionText.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
@@ -109,10 +99,7 @@ class QuizService {
     return filtered;
   }
 
-  /// Fetches questions for Practice Mode directly from `practice_questions` table.
-  /// Supports: 'multiple_choice', 'true_false', 'blank_space', 'matching'.
-  /// Enforces sequential order and removes duplicates.
-  /// If database has no questions, returns empty list (no fake mock data).
+  /// Fetches questions for Practice Mode strictly from the unified `questions` table.
   static Future<List<QuestionModel>> fetchPracticeQuestions({
     required int grade,
     required String subject,
@@ -133,18 +120,16 @@ class QuizService {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
-      // Query consolidated `questions` table strictly scoped to `question_mode = 'practice'`
       for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
         if (results.isNotEmpty) break;
         try {
           final response = await _supabase
               .from('questions')
               .select('*')
-              .eq('question_mode', 'practice')
               .eq('grade', grade)
               .ilike('subject', '%$stem%')
               .eq('unit_number', unit)
-              .order('order_index', ascending: true)
+              .eq('exam_category', 'practice')
               .order('question_number', ascending: true)
               .timeout(const Duration(seconds: 6));
 
@@ -154,13 +139,30 @@ class QuizService {
                 .toList();
             break;
           }
-        } catch (e) {
-          debugPrint('[QuizService] practice questions query notice: $e');
+        } catch (_) {}
+
+        if (results.isEmpty) {
+          try {
+            final response = await _supabase
+                .from('questions')
+                .select('*')
+                .eq('grade', grade)
+                .ilike('subject', '%$stem%')
+                .eq('unit_number', unit)
+                .order('question_number', ascending: true)
+                .timeout(const Duration(seconds: 6));
+
+            if (response.isNotEmpty) {
+              results = (response as List<dynamic>)
+                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                  .toList();
+              break;
+            }
+          } catch (_) {}
         }
       }
     }
 
-    // Filter by questionType if specified
     if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
       results = results.where((q) {
         if (questionType == 'multiple_choice') return q.isMultipleChoice;
@@ -171,14 +173,12 @@ class QuizService {
       }).toList();
     }
 
-    // Strict validation & deduplication
     final validated = deduplicateAndValidate(
       questions: results,
       expectedGrade: grade,
       expectedUnit: unit,
     );
 
-    // Practice Mode: Sequential ordering by orderIndex or questionNumber
     validated.sort((a, b) {
       if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
       if (a.questionNumber != b.questionNumber) return a.questionNumber.compareTo(b.questionNumber);
@@ -192,10 +192,7 @@ class QuizService {
     return validated;
   }
 
-  /// Fetches questions for Exam Mode strictly from `questions` table with `question_mode = 'exam'`.
-  /// Strictly multiple choice questions with clean deduplication.
-  /// Sequential by default so QuizScreen can control randomization based on attempt count.
-  /// If database has no exam questions, returns empty list (no fake mock data).
+  /// Fetches questions for Exam Mode strictly from the unified `questions` table.
   static Future<List<QuestionModel>> fetchExamQuestions({
     required int grade,
     required String subject,
@@ -223,9 +220,9 @@ class QuizService {
           var query = _supabase
               .from('questions')
               .select('*')
-              .eq('question_mode', 'exam')
               .eq('grade', grade)
-              .ilike('subject', '%$stem%');
+              .ilike('subject', '%$stem%')
+              .inFilter('exam_category', ['exam', 'entrance_12']);
 
           if (unit != null && unit > 0) {
             query = query.eq('unit_number', unit);
@@ -236,7 +233,6 @@ class QuizService {
           }
 
           final response = await query
-              .order('order_index', ascending: true)
               .order('question_number', ascending: true)
               .limit(limit)
               .timeout(const Duration(seconds: 6));
@@ -247,20 +243,44 @@ class QuizService {
                 .toList();
             break;
           }
-        } catch (e) {
-          debugPrint('[QuizService] exam questions query notice: $e');
+        } catch (_) {
+          try {
+            var query = _supabase
+                .from('questions')
+                .select('*')
+                .eq('grade', grade)
+                .ilike('subject', '%$stem%');
+
+            if (unit != null && unit > 0) {
+              query = query.eq('unit_number', unit);
+            }
+
+            if (year != null && year.isNotEmpty && year != 'all') {
+              query = query.eq('year', year);
+            }
+
+            final response = await query
+                .order('question_number', ascending: true)
+                .limit(limit)
+                .timeout(const Duration(seconds: 6));
+
+            if (response.isNotEmpty) {
+              results = (response as List<dynamic>)
+                  .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                  .toList();
+              break;
+            }
+          } catch (_) {}
         }
       }
     }
 
-    // Strict validation & deduplication (guarantees no repeated questions)
     final validated = deduplicateAndValidate(
       questions: results,
       expectedGrade: grade,
       expectedUnit: unit,
     );
 
-    // Sort sequentially by default
     validated.sort((a, b) {
       if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
       if (a.questionNumber != b.questionNumber) return a.questionNumber.compareTo(b.questionNumber);
@@ -275,7 +295,6 @@ class QuizService {
     return finalResult;
   }
 
-  /// General router for QuizScreen
   static Future<List<QuestionModel>> fetchQuestions({
     required int grade,
     required String subject,
@@ -295,7 +314,6 @@ class QuizService {
     }
   }
 
-  /// Gets the number of completed attempts for a unit quiz
   static Future<int> getQuizAttemptCount(String unitId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -305,7 +323,6 @@ class QuizService {
     }
   }
 
-  /// Increments the completed attempts counter for a unit quiz
   static Future<int> incrementQuizAttemptCount(String unitId) async {
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -480,8 +480,7 @@ class SubscriptionService {
           _notifyListeners();
           return;
         }
-        if (validation.status == SessionValidationStatus.supersededByNewLogin ||
-            validation.status == SessionValidationStatus.notAuthenticated) {
+        if (validation.status == SessionValidationStatus.supersededByNewLogin) {
           await revokeSession();
           return;
         }

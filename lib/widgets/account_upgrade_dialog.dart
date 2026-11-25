@@ -12,7 +12,6 @@ class AccountUpgradeDialog extends StatefulWidget {
   final String languageCode;
   final int? initialGrade;
   final int initialTabIndex; // Kept for interface backward compatibility
-  final String? initialPhone;
   final VoidCallback? onSuccess;
 
   const AccountUpgradeDialog({
@@ -21,7 +20,6 @@ class AccountUpgradeDialog extends StatefulWidget {
     required this.languageCode,
     this.initialGrade,
     this.initialTabIndex = 0,
-    this.initialPhone,
     this.onSuccess,
   });
 
@@ -31,7 +29,6 @@ class AccountUpgradeDialog extends StatefulWidget {
     String languageCode = 'am',
     int? initialGrade,
     int initialTabIndex = 0,
-    String? initialPhone,
     VoidCallback? onSuccess,
   }) async {
     return await showDialog<bool>(
@@ -42,7 +39,6 @@ class AccountUpgradeDialog extends StatefulWidget {
         languageCode: languageCode,
         initialGrade: initialGrade,
         initialTabIndex: initialTabIndex,
-        initialPhone: initialPhone,
         onSuccess: onSuccess,
       ),
     );
@@ -72,12 +68,6 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
   }
 
   Future<void> _loadSavedPhone() async {
-    if (widget.initialPhone != null && widget.initialPhone!.trim().isNotEmpty) {
-      _phoneController.text = widget.initialPhone!.trim();
-      return;
-    }
-    final isAuth = await CredentialAuthService.isAuthenticated();
-    if (!isAuth) return;
     final creds = await CredentialAuthService.getCachedCredentials();
     if (mounted && creds['phoneNumber'] != null && creds['phoneNumber']!.isNotEmpty) {
       _phoneController.text = creds['phoneNumber']!;
@@ -404,10 +394,9 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                           : null,
                       onAction: _errorCategory == ErrorCategory.accountNotFound
                           ? () {
-                              final navigator = Navigator.of(context);
-                              navigator.pop(false);
+                              Navigator.of(context).pop(false);
                               RegisterStudentDialog.show(
-                                navigator.context,
+                                context,
                                 isDarkMode: widget.isDarkMode,
                                 languageCode: widget.languageCode,
                                 initialGrade: widget.initialGrade,
@@ -554,10 +543,9 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                   Center(
                     child: TextButton.icon(
                       onPressed: () {
-                        final navigator = Navigator.of(context);
-                        navigator.pop(false);
+                        Navigator.of(context).pop();
                         RegisterStudentDialog.show(
-                          navigator.context,
+                          context,
                           isDarkMode: widget.isDarkMode,
                           languageCode: widget.languageCode,
                           initialGrade: widget.initialGrade,
