@@ -180,7 +180,7 @@ class _QuizScreenState extends State<QuizScreen> {
       );
 
       if (widget.mode == QuizMode.exam) {
-        // EXAM MODE: Strictly from offline exam storage or questions table (mode = 'exam')
+        // EXAM MODE: Strictly from exam questions storage or exam_questions table only!
         if (offlineModeQuestions.isNotEmpty) {
           fetched = offlineModeQuestions;
         } else if (!widget.isOffline) {
@@ -193,7 +193,7 @@ class _QuizScreenState extends State<QuizScreen> {
           fetched = [];
         }
       } else {
-        // PRACTICE MODE: From offline practice storage or questions table (mode = 'practice')
+        // PRACTICE MODE: From practice storage or practice_questions table (Strictly practice, never exam)
         if (offlineModeQuestions.isNotEmpty) {
           fetched = offlineModeQuestions;
         } else {

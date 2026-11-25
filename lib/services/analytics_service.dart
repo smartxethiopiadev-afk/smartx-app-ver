@@ -220,7 +220,7 @@ class DownloadEventModel {
       );
 }
 
-/// Download tracking consolidated onto unified `public.student_learning_progress`.
+/// Download Analysis Database System.
 class DownloadAnalyticsService {
   static const String _localRecordsKey = 'download_analytics_local_records_v1';
   static SupabaseClient get _supabase => Supabase.instance.client;
@@ -235,33 +235,26 @@ class DownloadAnalyticsService {
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('user_phoneNumber') ??
-          prefs.getString('student_phone') ??
+      final phone = prefs.getString('student_phone') ??
           prefs.getString('registered_phone') ??
-          prefs.getString('device_unique_id') ??
           'anonymous';
-      final name = prefs.getString('user_fullName') ??
-          prefs.getString('student_full_name') ??
+      final name = prefs.getString('student_full_name') ??
           prefs.getString('student_name') ??
           'Student';
 
-      final int safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
-      final String safeSubject = subject.trim().isNotEmpty ? subject.trim() : 'General';
-      final now = DateTime.now();
-
       final eventId =
-          'dl_${now.millisecondsSinceEpoch}_${contentType}_g${safeGrade}_${safeSubject.toLowerCase()}_u$unitNumber';
+          'dl_${DateTime.now().millisecondsSinceEpoch}_${contentType}_g${grade}_${subject.toLowerCase()}_u$unitNumber';
       final event = DownloadEventModel(
         id: eventId,
         userPhone: phone,
         studentName: name,
-        grade: safeGrade,
-        subject: safeSubject,
+        grade: grade,
+        subject: subject,
         unitNumber: unitNumber,
         contentType: contentType,
         itemTitle: itemTitle,
         questionCount: questionCount,
-        downloadedAt: now,
+        downloadedAt: DateTime.now(),
         isSynced: false,
       );
 
@@ -276,51 +269,20 @@ class DownloadAnalyticsService {
       final hasConn = await OfflineManager.isNetworkAvailable();
       if (hasConn) {
         try {
-          final String rowId = '${phone}_g${safeGrade}_${safeSubject.toLowerCase()}';
-          final existing = await _supabase
-              .from('student_learning_progress')
-              .select('download_count, downloaded_items')
-              .eq('id', rowId)
-              .limit(1)
-              .timeout(const Duration(seconds: 4));
-
-          int prevCount = 0;
-          List<dynamic> prevItems = [];
-          if (existing.isNotEmpty) {
-            prevCount = (existing.first['download_count'] as num?)?.toInt() ?? 0;
-            final rawItems = existing.first['downloaded_items'];
-            if (rawItems is List) {
-              prevItems = List<dynamic>.from(rawItems);
-            }
-          }
-
-          prevItems.insert(0, {
+          await _supabase.from('download_analytics').upsert({
             'id': event.id,
-            'content_type': contentType,
+            'user_phone': phone,
+            'student_name': name,
+            'grade': grade,
+            'subject': subject,
             'unit_number': unitNumber,
+            'content_type': contentType,
             'item_title': itemTitle,
             'question_count': questionCount,
-            'downloaded_at': now.toUtc().toIso8601String(),
+            'downloaded_at': event.downloadedAt.toIso8601String(),
           });
-          if (prevItems.length > 50) {
-            prevItems = prevItems.sublist(0, 50);
-          }
-
-          final nowIso = now.toUtc().toIso8601String();
-          await _supabase.from('student_learning_progress').upsert({
-            'id': rowId,
-            'student_phone': phone,
-            'student_name': name,
-            'grade': safeGrade,
-            'subject': safeSubject,
-            'download_count': prevCount + 1,
-            'downloaded_items': prevItems,
-            'report': 'Last downloaded ($contentType): $itemTitle (Unit $unitNumber)',
-            'last_activity_at': nowIso,
-            'updated_at': nowIso,
-          }).timeout(const Duration(seconds: 5));
         } catch (e) {
-          debugPrint('[DownloadAnalyticsService] cloud upsert notice: $e');
+          debugPrint('[DownloadAnalyticsService] cloud insert notice: $e');
         }
       }
     } catch (e) {

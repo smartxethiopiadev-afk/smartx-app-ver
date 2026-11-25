@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import '../services/cache_services.dart';
 
-/// Home Banner Showcase Carousel.
-/// Loads academic flyers & banners dynamically from Supabase via BannerCacheService,
-/// with high-speed offline caching, smooth auto-sliding, and pinch-to-zoom preview.
+/// Ethio Concept Center Home Banner Showcase Carousel.
+/// Showcases the official high-resolution academic flyers & banners
+/// with zero sample text overlays, high-speed offline caching,
+/// smooth auto-sliding, and full-screen pinch-to-zoom interactive preview.
 class ImageSliderCarousel extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -27,35 +28,27 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
   int _currentSlideIndex = 0;
   final CarouselSliderController _carouselController = CarouselSliderController();
 
-  List<String> _bannerUrls = [];
-  bool _isLoading = true;
+  /// 4 Official Ethio Concept Center Promotional & Academic Banners
+  final List<String> _bannerUrls = BannerCacheService.defaultBannerUrls;
 
   @override
   void initState() {
     super.initState();
-    _loadBanners();
-  }
-
-  Future<void> _loadBanners() async {
-    final urls = await BannerCacheService.fetchBannerUrls();
-    if (!mounted) return;
-    setState(() {
-      _bannerUrls = urls;
-      _isLoading = false;
+    // Pre-cache banners immediately if not already cached
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        BannerCacheService.prefetchAllBanners(context);
+      }
     });
-    if (urls.isNotEmpty && mounted) {
-      BannerCacheService.prefetchAllBanners(context);
-    }
   }
 
   /// Interactive full-screen preview on banner tap
   void _openBannerFullScreen(BuildContext context, int initialIndex) {
-    if (_bannerUrls.isEmpty) return;
     showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.90),
       builder: (ctx) {
-        int activeIndex = initialIndex.clamp(0, _bannerUrls.length - 1);
+        int activeIndex = initialIndex;
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             final String activeUrl = _bannerUrls[activeIndex];
@@ -71,6 +64,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // Interactive Zoomable Image Card
                       Flexible(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
@@ -79,9 +73,15 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                             minScale: 1.0,
                             maxScale: 3.5,
                             child: bytes != null
-                                ? Image.memory(bytes, fit: BoxFit.contain)
+                                ? Image.memory(
+                                    bytes,
+                                    fit: BoxFit.contain,
+                                  )
                                 : (!kIsWeb && filePath != null && File(filePath).existsSync())
-                                    ? Image.file(File(filePath), fit: BoxFit.contain)
+                                    ? Image.file(
+                                        File(filePath),
+                                        fit: BoxFit.contain,
+                                      )
                                     : Image.network(
                                         activeUrl,
                                         fit: BoxFit.contain,
@@ -102,6 +102,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                         ),
                       ),
                       const SizedBox(height: 16),
+                      // Carousel Indicator in Modal
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -130,6 +131,8 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                       ),
                     ],
                   ),
+
+                  // Close button
                   Positioned(
                     top: 0,
                     right: 0,
@@ -161,6 +164,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     Widget imageContent;
 
     if (bytes != null) {
+      // 1. Instant RAM Cache
       imageContent = Image.memory(
         bytes,
         fit: BoxFit.contain,
@@ -168,6 +172,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
         height: double.infinity,
       );
     } else if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
+      // 2. Sandboxed Disk Cache (100% offline)
       imageContent = Image.file(
         File(filePath),
         fit: BoxFit.contain,
@@ -175,6 +180,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
         height: double.infinity,
       );
     } else {
+      // 3. Network Image with graceful Shimmer & auto-cache trigger
       imageContent = Image.network(
         url,
         fit: BoxFit.contain,
@@ -244,6 +250,8 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               fit: StackFit.expand,
               children: [
                 Center(child: imageContent),
+
+                // Elegant slide counter badge on top-right (e.g. 1 / 13)
                 Positioned(
                   top: 10,
                   right: 10,
@@ -257,17 +265,24 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                         width: 0.8,
                       ),
                     ),
-                    child: Text(
-                      '${index + 1} / ${_bannerUrls.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${index + 1} / ${_bannerUrls.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
+
+                // Offline status badge if currently loaded from cache
                 if (BannerCacheService.isCached(url))
                   Positioned(
                     bottom: 8,
@@ -304,128 +319,9 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     );
   }
 
-  Widget _buildEmptyOrAssetShowcase(bool isLight) {
-    final bool isAm = widget.languageCode == 'am';
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.12 : 0.45),
-            blurRadius: 12.0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16.0),
-        child: AspectRatio(
-          aspectRatio: 16 / 8.5,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'assets/images/grade12_bg.png',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF0D2353), Color(0xFF1D4ED8)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      const Color(0xFF091638).withValues(alpha: 0.88),
-                      const Color(0xFF0D2353).withValues(alpha: 0.60),
-                    ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.asset(
-                        'assets/images/app_logo_512.png',
-                        width: 58,
-                        height: 58,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isAm ? 'የ9–12ኛ ክፍል የጥናት ማዕከል' : 'Grade 9–12 Learning Hub',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            isAm
-                                ? 'ቪዲዮ ትምህርቶች፣ አጫጭር ማስታወሻዎች እና የ12ኛ ክፍል መግቢያ ፈተናዎች'
-                                : 'Video lessons, short notes & Grade 12 Entrance Exam prep',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.88),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (_isLoading) ...[
-                            const SizedBox(height: 8),
-                            const LinearProgressIndicator(
-                              minHeight: 2,
-                              color: Color(0xFF38BDF8),
-                              backgroundColor: Colors.white24,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isLight = !widget.isDarkMode;
-
-    if (_bannerUrls.isEmpty) {
-      return _buildEmptyOrAssetShowcase(isLight);
-    }
 
     return ValueListenableBuilder<int>(
       valueListenable: BannerCacheService.cacheUpdateNotifier,
@@ -436,8 +332,8 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
               carouselController: _carouselController,
               itemCount: _bannerUrls.length,
               options: CarouselOptions(
-                aspectRatio: 16 / 9,
-                autoPlay: _bannerUrls.length > 1,
+                aspectRatio: 16 / 9, // Exact 16:9 banner ratio with nothing cropped
+                autoPlay: true,
                 autoPlayInterval: const Duration(seconds: 5),
                 autoPlayAnimationDuration: const Duration(milliseconds: 700),
                 autoPlayCurve: Curves.easeInOutCubic,
@@ -453,47 +349,46 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                 return _buildBannerCard(_bannerUrls[index], index);
               },
             ),
-            if (_bannerUrls.length > 1) ...[
-              const SizedBox(height: 8.0),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: _bannerUrls.asMap().entries.map((entry) {
-                    final bool isSelected = _currentSlideIndex == entry.key;
-                    return GestureDetector(
-                      onTap: () => _carouselController.animateToPage(entry.key),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOutCubic,
-                        width: isSelected ? 18.0 : 5.0,
-                        height: 4.5,
-                        margin: const EdgeInsets.symmetric(horizontal: 2.0),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4.0),
-                          color: isSelected
-                              ? (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
-                              : (isLight
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569)),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
-                                        .withValues(alpha: 0.45),
-                                    blurRadius: 5,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ]
-                              : null,
-                        ),
+            const SizedBox(height: 8.0),
+            // Modern Pill Indicator Dots with horizontal scroll support for all 13 banners
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: _bannerUrls.asMap().entries.map((entry) {
+                  final bool isSelected = _currentSlideIndex == entry.key;
+                  return GestureDetector(
+                    onTap: () => _carouselController.animateToPage(entry.key),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                      width: isSelected ? 18.0 : 5.0,
+                      height: 4.5,
+                      margin: const EdgeInsets.symmetric(horizontal: 2.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4.0),
+                        color: isSelected
+                            ? (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                            : (isLight
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569)),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                      .withValues(alpha: 0.45),
+                                  blurRadius: 5,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ]
+                            : null,
                       ),
-                    );
-                  }).toList(),
-                ),
+                    ),
+                  );
+                }).toList(),
               ),
-            ],
+            ),
           ],
         );
       },

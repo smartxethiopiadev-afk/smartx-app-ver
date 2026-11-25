@@ -767,7 +767,7 @@ class EntranceQuestionGridDrawer extends StatelessWidget {
   }
 }
 
-/// Inline Report Error bottom sheet that submits directly to Supabase `feedback_reports`
+/// Inline Report Error bottom sheet that submits directly to Supabase `question_reports`
 /// without leaving the active exam session. Requires online connectivity.
 class ReportErrorBottomSheet extends StatefulWidget {
   final QuestionModel question;
