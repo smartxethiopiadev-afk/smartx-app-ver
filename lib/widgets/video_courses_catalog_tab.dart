@@ -484,7 +484,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             )
           else
             SizedBox(
-              height: 170,
+              height: 204,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
@@ -602,7 +602,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           )
         else
           SizedBox(
-            height: 170,
+            height: 204,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -651,7 +651,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         !video.isYoutubeVideo;
 
     return Container(
-      width: 182,
+      width: 192,
       decoration: BoxDecoration(
         color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(16),
@@ -687,7 +687,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               }
             },
             child: AspectRatio(
-              aspectRatio: 16 / 6.8,
+              aspectRatio: 16 / 9,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -721,25 +721,25 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           // 2. Title (Snug to thumbnail, clean bold font)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
             child: Text(
               courseTitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.2,
+                fontSize: 12.8,
                 fontWeight: FontWeight.w800,
                 color: textColor,
-                height: 1.2,
+                height: 1.25,
               ),
             ),
           ),
 
           const Spacer(),
 
-          // 3. Action Row: "offline download" button when cover is present, or Watch button
+          // 3. Action Row: Clean "Continue ->" with optional compact download icon pill
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
             child: Row(
               children: [
                 // Download button if thumbnail is present and direct downloadable stream available

@@ -398,8 +398,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       : (isAccountActive
                           ? (widget.languageCode == 'en' ? 'Student Account' : 'የተማሪ መለያ')
                           : _local('title')))),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 21,
+            fontSize: 19.0,
             fontWeight: FontWeight.w900,
             color: (_currentIndex == 0)
                 ? Colors.white
@@ -425,12 +427,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             onTap: widget.onToggleLanguage,
             child: Container(
               margin: const EdgeInsets.only(right: 16, left: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: (_currentIndex == 0)
                     ? Colors.white.withValues(alpha: 0.18)
                     : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF374151)),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(20),
                 border: (_currentIndex == 0)
                     ? Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.0)
                     : null,
@@ -1968,7 +1970,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 14.0,
             mainAxisSpacing: 14.0,
-            childAspectRatio: 1.02,
+            childAspectRatio: 0.94,
             children: [
               // Grade 9
               _animateItem(
@@ -2127,7 +2129,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 14.0,
             mainAxisSpacing: 14.0,
-            childAspectRatio: 1.0,
+            childAspectRatio: 0.94,
             children: [
               _animateItem(
                 index: 8,
@@ -3126,10 +3128,10 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 9.0, vertical: 4.0),
                     decoration: BoxDecoration(
                       color: widget.primaryColor.withValues(alpha: widget.isLight ? 0.12 : 0.25),
-                      borderRadius: BorderRadius.circular(8.0),
+                      borderRadius: BorderRadius.circular(12.0),
                     ),
                     child: Text(
                       widget.statusText,
@@ -3180,7 +3182,7 @@ class _InteractiveGradeCardState extends State<_InteractiveGradeCard> {
                 padding: const EdgeInsets.symmetric(vertical: 8.5),
                 decoration: BoxDecoration(
                   color: widget.isLight ? Colors.white : const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(20.0),
+                  borderRadius: BorderRadius.circular(22.0),
                   border: Border.all(
                     color: widget.primaryColor,
                     width: 1.6,

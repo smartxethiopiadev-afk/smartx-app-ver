@@ -326,59 +326,32 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   children: [
                     const Spacer(flex: 3),
 
-                    // Upgraded High-Resolution App Icon & Clean Title
+                    // Pure Glowing Typography Title & Tri-color Flag Accent
                     AnimatedBuilder(
                       animation: _pulseController,
                       builder: (context, child) {
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Container(
-                              width: 112,
-                              height: 112,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(28),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: accentColor.withValues(alpha: 0.38),
-                                    blurRadius: 28,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  width: 2,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(26),
-                                child: Image.asset(
-                                  'assets/images/app_logo_512.png',
-                                  fit: BoxFit.cover,
-                                  filterQuality: FilterQuality.high,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
                             Text(
-                              isAmharic ? 'የሁለተኛ ደረጃ\nመማሪያ' : 'Grade 9–12\nLearning Hub',
+                              isAmharic ? 'ኢትዮ ኮንሰፕት\nሴንተር' : 'Ethio Concept\nCenter',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 32,
+                                fontSize: 36,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
                                 letterSpacing: -0.8,
-                                height: 1.1,
+                                height: 1.08,
                                 shadows: [
                                   Shadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.7),
-                                    blurRadius: 24,
+                                    color: const Color(0xFF0284C7).withValues(alpha: 0.78),
+                                    blurRadius: 28,
                                     offset: const Offset(0, 4),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 16),
                             // Beautiful Tri-color accent line (Ethiopian Flag colors)
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,

@@ -192,135 +192,68 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   }
 
   Widget _buildGradeHeroCard(bool isLight, bool isAmharic, Color gradeColor) {
-    final bool isGrade12 = _selectedGrade == 12;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: isGrade12
-              ? const [Color(0xFF1E1B4B), Color(0xFF5B21B6)]
-              : [gradeColor, gradeColor.withValues(alpha: 0.85)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        image: isGrade12
-            ? const DecorationImage(
-                image: AssetImage('assets/images/grade12_bg.png'),
-                fit: BoxFit.cover,
-                opacity: 0.28,
-              )
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: gradeColor.withValues(alpha: 0.28),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+    final Color titleColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+
+    return Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: gradeColor,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: gradeColor.withValues(alpha: 0.28),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(11),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
+          child: const Center(
             child: Icon(
-              isGrade12 ? Icons.workspace_premium_rounded : Icons.menu_book_rounded,
+              Icons.menu_book_rounded,
               color: Colors.white,
               size: 24,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isAmharic ? 'የክፍል $_selectedGrade የትምህርት ማህደር' : 'Grade $_selectedGrade Curriculum',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _libraryMode == 'notes'
-                      ? (isAmharic ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች' : 'Curriculum short notes & summaries')
-                      : (isAmharic ? 'የፈተና ጥያቄዎችን ለመለማመድ ትምህርት ይምረጡ' : 'Select a subject for practice quizzes & exams'),
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFFE0F2FE),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Dropdown selector inside the hero header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: _selectedGrade,
-                dropdownColor: isLight ? Colors.white : const Color(0xFF1E293B),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 18),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isAmharic ? 'ክፍል $_selectedGrade ትምህርቶች' : 'Grade $_selectedGrade Curriculum',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: titleColor,
+                  letterSpacing: -0.3,
                 ),
-                selectedItemBuilder: (ctx) => [9, 10, 11, 12].map((g) {
-                  return Center(
-                    child: Text(
-                      isAmharic ? 'ክ-$g' : 'G-$g',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                  );
-                }).toList(),
-                items: [9, 10, 11, 12].map((g) {
-                  return DropdownMenuItem<int>(
-                    value: g,
-                    child: Text(
-                      isAmharic ? 'ክፍል $g' : 'Grade $g',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                      ),
-                    ),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val == null) return;
-                  setState(() {
-                    _selectedGrade = val;
-                    if (val < 11) {
-                      _selectedStream = 'all';
-                    }
-                  });
-                },
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                _libraryMode == 'notes'
+                    ? (isAmharic
+                        ? 'የስርዓተ-ትምህርት አጫጭር ማስታወሻዎች'
+                        : 'Curriculum short notes & revision summaries')
+                    : (isAmharic
+                        ? 'ለምዕራፍ ልምምድ እና ለፈተና ትምህርት ይምረጡ'
+                        : 'Select subject for unit practice quizzes & exams'),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: subColor,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -329,10 +262,10 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     final Color activeColor = _getGradeColor();
 
     return Container(
-      height: 44,
+      height: 48,
       decoration: BoxDecoration(
         color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14.0),
+        borderRadius: BorderRadius.circular(24.0),
         border: Border.all(
           color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
           width: 1.0,
@@ -343,7 +276,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         child: Row(
           children: grades.map((gradeNum) {
             final bool isSelected = _selectedGrade == gradeNum;
-            final String title = languageCode == 'en' ? 'Grade $gradeNum' : 'ክፍል $gradeNum';
+            final String title = languageCode == 'en' ? 'G-$gradeNum' : 'ክ-$gradeNum';
 
             return Expanded(
               child: GestureDetector(
@@ -359,13 +292,13 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                   duration: const Duration(milliseconds: 200),
                   decoration: BoxDecoration(
                     color: isSelected ? activeColor : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10.0),
+                    borderRadius: BorderRadius.circular(20.0),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
                               color: activeColor.withValues(alpha: 0.25),
-                              blurRadius: 8.0,
-                              offset: const Offset(0, 2),
+                              blurRadius: 12.0,
+                              offset: const Offset(0, 3),
                             ),
                           ]
                         : null,
@@ -374,7 +307,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                     child: Text(
                       title,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 13.0,
                         fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
                         color: isSelected
                             ? Colors.white
@@ -649,6 +582,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       backgroundColor: bgColor,
       appBar: AppBar(
         elevation: 0.0,
+        scrolledUnderElevation: 0.0,
         backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: headerTextColor, size: 20),
@@ -657,7 +591,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         title: Text(
           isAmharic ? 'ክፍል $_selectedGrade: የትምህርት ምድቦች' : 'Grade $_selectedGrade: Subjects',
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
+            fontSize: 17.5,
             fontWeight: FontWeight.w900,
             color: headerTextColor,
             letterSpacing: -0.2,
@@ -666,9 +600,9 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round_outlined,
+              isDark ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
               color: headerTextColor,
-              size: 20,
+              size: 22,
             ),
             onPressed: appState.onToggleTheme,
           ),

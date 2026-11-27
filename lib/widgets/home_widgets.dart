@@ -232,38 +232,14 @@ class InteractiveSubjectCard extends StatefulWidget {
   State<InteractiveSubjectCard> createState() => _InteractiveSubjectCardState();
 }
 
-class _InteractiveSubjectCardState extends State<InteractiveSubjectCard>
-    with SingleTickerProviderStateMixin {
+class _InteractiveSubjectCardState extends State<InteractiveSubjectCard> {
   double _tiltX = 0.0;
   double _tiltY = 0.0;
   double _scale = 1.0;
-  late AnimationController _levitateController;
-
-  @override
-  void initState() {
-    super.initState();
-    _levitateController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _levitateController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _levitateController,
-      builder: (context, child) {
-        final double pulse = _levitateController.value;
-        final double floatOffsetY = (pulse - 0.5) * 5.0;
-        final double autoTilt = (pulse - 0.5) * 0.015;
-
-        return Listener(
+    return Listener(
           onPointerDown: (event) {
             final RenderBox? box = context.findRenderObject() as RenderBox?;
             if (box == null) return;
@@ -301,10 +277,9 @@ class _InteractiveSubjectCardState extends State<InteractiveSubjectCard>
               curve: Curves.easeOutCubic,
               transform: Matrix4.identity()
                 ..setEntry(3, 2, 0.0012)
-                ..translate(0.0, floatOffsetY)
                 ..scale(_scale)
                 ..rotateX(_tiltX)
-                ..rotateY(_tiltY + autoTilt),
+                ..rotateY(_tiltY),
               transformAlignment: Alignment.center,
               decoration: BoxDecoration(
                 color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
@@ -445,7 +420,5 @@ class _InteractiveSubjectCardState extends State<InteractiveSubjectCard>
             ),
           ),
         );
-      },
-    );
   }
 }
