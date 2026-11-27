@@ -498,19 +498,97 @@ class PricePlanService {
   }
 }
 
-/// Centralized Contact & Native App Launcher Service.
-class ContactService {
-  static const String developerName = 'Habtamu Yifiru';
-  static const String developerPhone = '0992480372';
-  static const String developerEmail = 'habtamu.yifiru.official@gmail.com';
-  static const String developerTelegram = '@HabIT_Dev';
-  static const String developerTelegramUrl = 'https://t.me/HabIT_Dev';
+class SupportContactConfig {
+  final String name;
+  final String email;
+  final String telegramUrl;
+  final String telegramHandle;
+  final String phone;
 
-  static Future<void> callDeveloper(
+  const SupportContactConfig({
+    this.name = '',
+    this.email = '',
+    this.telegramUrl = '',
+    this.telegramHandle = '',
+    this.phone = '',
+  });
+
+  bool get hasAnyContact =>
+      email.trim().isNotEmpty ||
+      telegramUrl.trim().isNotEmpty ||
+      telegramHandle.trim().isNotEmpty ||
+      phone.trim().isNotEmpty;
+}
+
+/// Centralized Contact & Native App Launcher Service (DB-driven).
+class ContactService {
+  static Future<SupportContactConfig> fetchSupportContact() async {
+    try {
+      final online = await OfflineManager.isNetworkAvailable();
+      if (!online) return const SupportContactConfig();
+
+      final rows = await Supabase.instance.client
+          .from('learning_contents')
+          .select('title, telegram_admin_url, bank_account_info, link_url, summary')
+          .inFilter('content_type', ['how_to_start', 'price_plan', 'announcement'])
+          .eq('is_active', true)
+          .order('order_index', ascending: true)
+          .limit(5)
+          .timeout(const Duration(seconds: 5));
+
+      String telegramUrl = '';
+      String telegramHandle = '';
+      String email = '';
+      String phone = '';
+      String name = 'Student Support Team';
+
+      for (final r in rows) {
+        final tg = (r['telegram_admin_url'] ?? '').toString().trim();
+        if (telegramUrl.isEmpty && tg.isNotEmpty) {
+          telegramUrl = tg.startsWith('http')
+              ? tg
+              : 'https://t.me/${tg.replaceFirst('@', '')}';
+          telegramHandle = tg.startsWith('http')
+              ? '@${Uri.tryParse(tg)?.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => '') ?? ''}'
+              : (tg.startsWith('@') ? tg : '@$tg');
+          if (telegramHandle == '@') telegramHandle = '';
+        }
+
+        final combined =
+            '${r['bank_account_info'] ?? ''}\n${r['summary'] ?? ''}';
+        if (email.isEmpty) {
+          final emailMatch =
+              RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
+                  .firstMatch(combined);
+          if (emailMatch != null) email = emailMatch.group(0) ?? '';
+        }
+        if (phone.isEmpty) {
+          final phoneMatch =
+              RegExp(r'(?:\+251|0)[79]\d{8}').firstMatch(combined);
+          if (phoneMatch != null) phone = phoneMatch.group(0) ?? '';
+        }
+      }
+
+      return SupportContactConfig(
+        name: name,
+        email: email,
+        telegramUrl: telegramUrl,
+        telegramHandle: telegramHandle,
+        phone: phone,
+      );
+    } catch (e) {
+      debugPrint('[ContactService] fetchSupportContact notice: $e');
+      return const SupportContactConfig();
+    }
+  }
+
+  static Future<void> callSupport(
     BuildContext context, {
+    required String phone,
     bool isAmharic = true,
   }) async {
-    final cleanPhone = developerPhone.replaceAll(RegExp(r'[^\d+]'), '');
+    final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    if (cleanPhone.isEmpty) return;
     final Uri uri = Uri(scheme: 'tel', path: cleanPhone);
 
     bool launched = false;
@@ -531,14 +609,14 @@ class ContactService {
     }
 
     if (!launched) {
-      await Clipboard.setData(const ClipboardData(text: developerPhone));
+      await Clipboard.setData(ClipboardData(text: phone));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isAmharic
-                ? 'የስልክ ቁጥሩ ተቀድቷል፡ $developerPhone'
-                : 'Phone number copied: $developerPhone',
+                ? 'የስልክ ቁጥሩ ተቀድቷል፡ $phone'
+                : 'Phone number copied: $phone',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           backgroundColor: const Color(0xFF10B981),
@@ -549,14 +627,17 @@ class ContactService {
     }
   }
 
-  static Future<void> emailDeveloper(
+  static Future<void> emailSupport(
     BuildContext context, {
+    required String email,
     String subject = 'Ethio Concept Center Inquiry',
     bool isAmharic = true,
   }) async {
+    final cleanEmail = email.trim();
+    if (cleanEmail.isEmpty) return;
     final Uri uri = Uri(
       scheme: 'mailto',
-      path: developerEmail,
+      path: cleanEmail,
       queryParameters: {'subject': subject},
     );
 
@@ -578,14 +659,14 @@ class ContactService {
     }
 
     if (!launched) {
-      await Clipboard.setData(const ClipboardData(text: developerEmail));
+      await Clipboard.setData(ClipboardData(text: cleanEmail));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isAmharic
-                ? 'የኢሜይል አድራሻው ተቀድቷል፡ $developerEmail'
-                : 'Email copied: $developerEmail',
+                ? 'የኢሜይል አድራሻው ተቀድቷል፡ $cleanEmail'
+                : 'Email copied: $cleanEmail',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           backgroundColor: const Color(0xFF0284C7),
@@ -598,9 +679,15 @@ class ContactService {
 
   static Future<void> openTelegram(
     BuildContext context, {
+    String customUrl = '',
     bool isAmharic = true,
   }) async {
-    final Uri uri = Uri.parse(developerTelegramUrl);
+    final target = customUrl.trim();
+    if (target.isEmpty) return;
+    final normalizedUrl = target.startsWith('http')
+        ? target
+        : 'https://t.me/${target.replaceFirst('@', '')}';
+    final Uri uri = Uri.parse(normalizedUrl);
     bool launched = false;
     try {
       launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -610,14 +697,14 @@ class ContactService {
     }
 
     if (!launched) {
-      await Clipboard.setData(const ClipboardData(text: developerTelegram));
+      await Clipboard.setData(ClipboardData(text: target));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             isAmharic
-                ? 'የቴሌግራም መለያ ተቀድቷል፡ $developerTelegram'
-                : 'Telegram username copied: $developerTelegram',
+                ? 'የቴሌግራም መለያ ተቀድቷል፡ $target'
+                : 'Telegram link copied: $target',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           backgroundColor: const Color(0xFF0284C7),
