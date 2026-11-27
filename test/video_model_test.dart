@@ -80,7 +80,19 @@ void main() {
       expect(model.toJson()['cover_image_url'], equals('https://example.com/math_cover_16_9.jpg'));
 
       final fallbackCover = VideoModel.defaultSubjectCoverUrl('Physics');
-      expect(fallbackCover, isEmpty);
+      expect(fallbackCover, isNotEmpty);
+      expect(fallbackCover, startsWith('https://'));
+
+      final modelWithoutCover = VideoModel.fromJson({
+        'id': 'vid_phys_no_cover',
+        'grade': 12,
+        'subject': 'Physics',
+        'unit_number': 1,
+        'part_number': 1,
+        'title': 'Kinematics Part 1',
+        'video_url': 'https://example.com/phys_u1_p1.mp4',
+      });
+      expect(modelWithoutCover.effectiveCoverUrl, equals(fallbackCover));
     });
 
     test('VideoModel prioritizes play_link and derives YouTube thumbnails accurately', () {
