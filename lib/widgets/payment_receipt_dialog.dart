@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
-import 'register_student_dialog.dart';
+import 'account_upgrade_dialog.dart';
 
 /// Interactive Payment Receipt Submission & Verification Status Dialog
 class PaymentReceiptDialog extends StatefulWidget {
@@ -40,20 +40,20 @@ class PaymentReceiptDialog extends StatefulWidget {
         SnackBar(
           content: Text(
             isAm
-                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ ይመዝገቡ።'
-                : 'Please register before uploading a payment receipt.',
+                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ በመለያዎ ይግቡ (Login)።'
+                : 'Please sign in (Login) before uploading a payment receipt.',
           ),
           backgroundColor: const Color(0xFF0284C7),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      final regOk = await RegisterStudentDialog.show(
+      final loginOk = await AccountUpgradeDialog.show(
         context,
         isDarkMode: isDarkMode,
         languageCode: languageCode,
         initialGrade: defaultGrade,
       );
-      if (regOk != true || !context.mounted) {
+      if (loginOk != true || !context.mounted) {
         return false;
       }
     }

@@ -130,5 +130,35 @@ void main() {
       final saved = prefs.getStringList('smartx_unlocked_packages');
       expect(saved, containsAll(['pkg_g9_physics', 'pkg_g12_mathematics']));
     });
+
+    test('6. applyStudentSubscriptionRecord syncs newly granted packages and resets on free', () async {
+      await SubscriptionService.applyStudentSubscriptionRecord({
+        'subscription_status': 'active',
+        'unlocked_packages': ['pkg_grade_11', 'pkg_g12_physics'],
+        'subscription_expires_at': DateTime.now().toUtc().add(const Duration(days: 90)).toIso8601String(),
+      });
+
+      expect(SubscriptionService.isGradeUnlockedSync(11), isTrue);
+      expect(SubscriptionService.isGradeUnlockedSync(12, subject: 'Physics'), isTrue);
+      expect(SubscriptionService.isGradeUnlockedSync(12, subject: 'Biology'), isFalse);
+
+      // Admin grants an additional package and student re-syncs via login
+      await SubscriptionService.applyStudentSubscriptionRecord({
+        'subscription_status': 'active',
+        'unlocked_packages': ['pkg_grade_11', 'pkg_g12_physics', 'pkg_g12_biology'],
+        'subscription_expires_at': DateTime.now().toUtc().add(const Duration(days: 90)).toIso8601String(),
+      });
+
+      expect(SubscriptionService.isGradeUnlockedSync(12, subject: 'Biology'), isTrue);
+      expect(SubscriptionService.getUnlockedPackagesSync().length, equals(3));
+
+      // Reverting status to free clears unlocked packages cleanly
+      await SubscriptionService.applyStudentSubscriptionRecord({
+        'subscription_status': 'free',
+        'unlocked_packages': <String>[],
+      });
+      expect(SubscriptionService.getUnlockedPackagesSync(), isEmpty);
+      expect(SubscriptionService.isGradeUnlockedSync(11), isFalse);
+    });
   });
 }

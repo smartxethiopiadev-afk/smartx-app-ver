@@ -102,9 +102,9 @@ class DeviceService {
         platformSeed = defaultTargetPlatform.name;
       }
 
-      final entropy = SessionService.generateUuidV4();
-      final digest =
-          sha256.convert(utf8.encode('$platformSeed::$entropy')).toString();
+      final digest = sha256
+          .convert(utf8.encode('ecc_persistent_dev::$platformSeed'))
+          .toString();
       final generatedId = 'dev_${digest.substring(0, 32)}';
 
       await prefs.setString(_persistentDeviceIdKey, generatedId);
@@ -112,8 +112,10 @@ class DeviceService {
       return generatedId;
     } catch (e) {
       debugPrint('[DeviceService] getPersistentDeviceId error: $e');
-      final fallback =
-          'dev_${SessionService.generateUuidV4().replaceAll('-', '')}';
+      final fallbackDigest = sha256
+          .convert(utf8.encode('ecc_persistent_dev::${defaultTargetPlatform.name}'))
+          .toString();
+      final fallback = 'dev_${fallbackDigest.substring(0, 32)}';
       _cachedDeviceId = fallback;
       return fallback;
     }
@@ -223,7 +225,12 @@ class SessionService {
     final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(phoneNumber);
     if (cleanPhone.isEmpty) return false;
 
-    final effectiveToken = sessionToken ?? (_cachedSessionToken ?? '');
+    final prefs = await SharedPreferences.getInstance();
+    final effectiveToken = sessionToken ??
+        _cachedSessionToken ??
+        prefs.getString(_keySessionToken) ??
+        prefs.getString('session_token') ??
+        '';
     final effectiveDeviceId =
         deviceId ?? await DeviceService.getPersistentDeviceId();
 
@@ -275,13 +282,19 @@ class SessionService {
     }
   }
 
-  static Future<String> getOrCreateSessionToken() async {
+  /// Reads an existing active session token ONLY when authenticated.
+  /// Never mints a phantom session token during registration or while logged out.
+  static Future<String> getExistingSessionToken() async {
     if (_cachedSessionToken != null && _cachedSessionToken!.isNotEmpty) {
       return _cachedSessionToken!;
     }
 
     try {
       final prefs = await SharedPreferences.getInstance();
+      final bool isAuth = prefs.getBool('is_authenticated') ?? false;
+      if (!isAuth) {
+        return '';
+      }
       String? saved = prefs.getString(_keySessionToken);
       if (saved == null || saved.isEmpty) {
         saved = prefs.getString('session_token');
@@ -289,28 +302,31 @@ class SessionService {
 
       if (saved != null && saved.isNotEmpty) {
         _cachedSessionToken = saved;
-        await prefs.setString(_keySessionToken, saved);
         return saved;
       }
-
-      final newToken = generateUuidV4();
-      await setSessionToken(newToken);
-      return newToken;
     } catch (e) {
-      debugPrint('[SessionService] getOrCreateSessionToken error: $e');
-      final fallbackToken = generateUuidV4();
-      _cachedSessionToken = fallbackToken;
-      return fallbackToken;
+      debugPrint('[SessionService] getExistingSessionToken notice: $e');
     }
+    return '';
   }
 
-  static Future<String> getSessionToken() async => getOrCreateSessionToken();
+  static Future<String> getOrCreateSessionToken() async {
+    final existing = await getExistingSessionToken();
+    if (existing.isNotEmpty) return existing;
+
+    final newToken = generateUuidV4();
+    await setSessionToken(newToken);
+    return newToken;
+  }
+
+  static Future<String> getSessionToken() async => getExistingSessionToken();
 
   static Future<void> clearSessionToken() async {
     _cachedSessionToken = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keySessionToken);
+      await prefs.remove('session_token');
       await prefs.remove(_keyLastLoginAt);
     } catch (_) {}
   }

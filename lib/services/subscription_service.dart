@@ -397,13 +397,19 @@ class SubscriptionService {
     _isAdmin = dbAdmin;
     await prefs.setBool(_isAdminKey, dbAdmin);
 
-    // 5. Update status and verify expiration
+    // 5. Refresh checkpoint and update status cleanly
+    final now = DateTime.now().toUtc();
+    _cachedCheckpoint = now;
+    await prefs.setString(_checkpointKey, now.toIso8601String());
+
     if (isSubscriptionExpiredSync()) {
       _unlockedPackages.clear();
       await prefs.setStringList(_unlockedKey, []);
       await prefs.setString(_statusKey, 'expired');
     } else if (pkgs.isNotEmpty) {
       await prefs.setString(_statusKey, 'active');
+    } else {
+      await prefs.setString(_statusKey, 'free');
     }
 
     _notifyListeners();
@@ -905,8 +911,8 @@ class SubscriptionService {
       isSuccess: true,
       authStatus: CredentialAuthStatus.success,
       message: isAm
-          ? 'እንኳን ደህና መጡ ${authRes.studentName ?? 'ተማሪ'}! መለያዎ በዚህ ስልክ ላይ ንቁ ነው።'
-          : 'Welcome back, ${authRes.studentName ?? 'Student'}! Your subscription is active on this device.',
+          ? 'እንኳን ደህና መጡ ${authRes.studentName ?? 'ተማሪ'}! ${authRes.unlockedPackages.length} የተከፈቱ ፓኬጆች ተመሳስለዋል።'
+          : 'Welcome back, ${authRes.studentName ?? 'Student'}! ${authRes.unlockedPackages.length} unlocked package(s) synced to this device.',
       studentName: authRes.studentName,
       phoneNumber: authRes.phoneNumber,
       grade: studentGrade,

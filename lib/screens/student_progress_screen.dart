@@ -1330,7 +1330,7 @@ class _StudentProgressDashboardState extends State<StudentProgressDashboard> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'ETHIO CONCEPT CENTER',
+                    isAm ? 'የተማሪ ትምህርት ሪፖርት' : 'STUDENT PROGRESS REPORT',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,

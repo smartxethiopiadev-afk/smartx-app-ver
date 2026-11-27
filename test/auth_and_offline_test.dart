@@ -5,6 +5,7 @@ import 'package:ethio_concept_center/models/question_model.dart';
 import 'package:ethio_concept_center/services/credential_auth_service.dart';
 import 'package:ethio_concept_center/services/device_session_service.dart';
 import 'package:ethio_concept_center/services/entrance_exam_db.dart';
+import 'package:ethio_concept_center/services/offline_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,13 +83,32 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    test('persistent device ID stays consistent across clearLocalBinding (logout)', () async {
+    test('persistent device ID stays consistent across clearLocalBinding (logout) and OfflineManager.clearAll', () async {
       final firstId = await DeviceService.getPersistentDeviceId();
       expect(firstId, startsWith('dev_'));
 
       await DeviceService.clearLocalBinding();
       final afterLogoutId = await DeviceService.getPersistentDeviceId();
       expect(afterLogoutId, firstId);
+
+      await OfflineManager.clearAll();
+      final afterClearAllId = await DeviceService.getPersistentDeviceId();
+      expect(afterClearAllId, firstId);
+    });
+
+    test('SessionService does not create phantom tokens when unauthenticated and clears on logout', () async {
+      expect(await SessionService.getExistingSessionToken(), isEmpty);
+      expect(await SessionService.getSessionToken(), isEmpty);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_authenticated', true);
+      await prefs.setString('smart_learn_session_token', 'tok_abc123');
+      expect(await SessionService.getExistingSessionToken(), 'tok_abc123');
+
+      await SessionService.clearSessionToken();
+      await prefs.setBool('is_authenticated', false);
+      expect(await SessionService.getExistingSessionToken(), isEmpty);
+      expect(await SessionService.getSessionToken(), isEmpty);
     });
 
     test('device lock message matches exact prompt wording', () {

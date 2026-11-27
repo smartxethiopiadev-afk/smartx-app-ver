@@ -142,7 +142,11 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
       if (result.isSuccess) {
         setState(() => _isLoading = false);
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        final messenger = ScaffoldMessenger.of(context);
+        final navigator = Navigator.of(context);
+        final registeredPhone = result.phoneNumber ?? phone;
+
+        messenger.showSnackBar(
           SnackBar(
             content: Row(
               children: [
@@ -151,8 +155,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                 Expanded(
                   child: Text(
                     widget.languageCode == 'am'
-                        ? 'እንኳን ደስ አለዎት! ምዝገባዎ በተሳካ ሁኔታ ተጠናቋል'
-                        : 'Registration successful! Welcome to Ethio Concept Center',
+                        ? 'ምዝገባዎ ተሳክቷል! ለመግባት እና ፓኬጅ ለማስከፈት አሁን Login ይጠቀሙ።'
+                        : 'Registration successful! Now sign in via Login to activate your session & packages.',
                     style: GoogleFonts.notoSansEthiopic(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -168,8 +172,17 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
           ),
         );
 
-        widget.onSuccess?.call();
-        Navigator.of(context).pop(true);
+        navigator.pop(true);
+        if (navigator.mounted) {
+          await AccountUpgradeDialog.show(
+            navigator.context,
+            isDarkMode: widget.isDarkMode,
+            languageCode: widget.languageCode,
+            initialGrade: widget.initialGrade,
+            initialPhone: registeredPhone,
+            onSuccess: widget.onSuccess,
+          );
+        }
       } else {
         setState(() {
           _isLoading = false;
@@ -653,6 +666,35 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                                 ),
                               ],
                             ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop(false);
+                        AccountUpgradeDialog.show(
+                          context,
+                          isDarkMode: widget.isDarkMode,
+                          languageCode: widget.languageCode,
+                          initialGrade: widget.initialGrade,
+                          initialPhone: _phoneController.text.trim().isNotEmpty
+                              ? _phoneController.text.trim()
+                              : null,
+                          onSuccess: widget.onSuccess,
+                        );
+                      },
+                      icon: const Icon(Icons.login_rounded, size: 16, color: Color(0xFF0284C7)),
+                      label: Text(
+                        isAmharic
+                            ? 'አስቀድመው ተመዝግበዋል? እዚህ ይግቡ (Login)'
+                            : 'Already registered? Sign in (Login)',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0284C7),
+                        ),
+                      ),
                     ),
                   ),
                 ],

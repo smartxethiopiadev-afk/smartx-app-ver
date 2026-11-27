@@ -256,19 +256,32 @@ class OfflineManager {
       final supabase = Supabase.instance.client;
 
       bool syncSuccess = false;
-      try {
-        await supabase.from('profiles').insert(payload);
-        syncSuccess = true;
-      } catch (e) {
+      final String phone = (payload['phone_number'] ?? '').toString().trim();
+      final String name = (payload['full_name'] ?? '').toString().trim();
+      final String password = (payload['password'] ?? '').toString().trim();
+      final int grade = (payload['grade'] as num?)?.toInt() ?? 9;
+      final String? stream = payload['stream']?.toString();
+
+      if (phone.isNotEmpty && name.isNotEmpty && password.length >= 4) {
         try {
-          await supabase.from('student_profiles').insert({
-            'id': payload['id'],
-            'full_name': payload['full_name'],
-            'phone_number': payload['phone_number'],
-            'grade': payload['grade'],
+          final res = await supabase.rpc('register_student_strict', params: {
+            'p_phone_number': phone,
+            'p_full_name': name,
+            'p_grade': grade,
+            'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
+            'p_password': password,
+            'p_session_token': null,
+            'p_device_id': null,
           });
-          syncSuccess = true;
-        } catch (_) {}
+          if (res is Map && (res['success'] == true || res['error_code'] == 'ALREADY_REGISTERED')) {
+            syncSuccess = true;
+          }
+        } catch (e) {
+          debugPrint('[OfflineManager] Pending registration RPC notice: $e');
+        }
+      } else {
+        // Legacy incomplete offline payload without password — discard cleanly
+        syncSuccess = true;
       }
 
       if (syncSuccess) {
@@ -1413,21 +1426,11 @@ class OfflineManager {
         Map<String, dynamic>? dbRow;
         try {
           dbRow = await supabase
-              .from('videos')
+              .from('learning_contents')
               .select('id, video_url, play_link, youtube_video_id, storage_path')
               .eq('id', video.id)
               .maybeSingle();
         } catch (_) {}
-
-        if (dbRow == null) {
-          try {
-            dbRow = await supabase
-                .from('app_tutorials')
-                .select('id, video_url, play_link, youtube_video_id, storage_path')
-                .eq('id', video.id)
-                .maybeSingle();
-          } catch (_) {}
-        }
 
         if (dbRow == null && streamUrl.isEmpty) {
           throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
@@ -1790,9 +1793,11 @@ class OfflineManager {
   }
 
   static Future<void> clearAll() async {
+    final persistentDeviceId = await DeviceService.getPersistentDeviceId();
     await CredentialAuthService.logout();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    await prefs.setString('smart_learn_persistent_device_id', persistentDeviceId);
     await SubscriptionService.revokeSession();
     _downloadedUnitIds.clear();
     _isLoaded = false;

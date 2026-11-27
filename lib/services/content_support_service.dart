@@ -107,8 +107,9 @@ class ShortNoteService {
       final normalized = _normalizeSubject(cleanSubject);
 
       var response = await _supabase
-          .from('short_notes')
+          .from('learning_contents')
           .select('pdf_url')
+          .eq('content_type', 'short_note')
           .eq('grade', grade)
           .ilike('subject', cleanSubject)
           .eq('unit_number', unitNumber)
@@ -117,8 +118,9 @@ class ShortNoteService {
 
       if (response.isEmpty && normalized != cleanSubject.toLowerCase()) {
         response = await _supabase
-            .from('short_notes')
+            .from('learning_contents')
             .select('pdf_url')
+            .eq('content_type', 'short_note')
             .eq('grade', grade)
             .ilike('subject', normalized)
             .eq('unit_number', unitNumber)
@@ -128,8 +130,9 @@ class ShortNoteService {
 
       if (response.isEmpty) {
         response = await _supabase
-            .from('short_notes')
+            .from('learning_contents')
             .select('pdf_url')
+            .eq('content_type', 'short_note')
             .eq('grade', grade)
             .ilike('subject', '%$cleanSubject%')
             .eq('unit_number', unitNumber)
@@ -167,8 +170,9 @@ class ShortNoteService {
     try {
       final cleanSubject = subject.trim();
       var query = _supabase
-          .from('short_notes')
+          .from('learning_contents')
           .select('grade, subject, unit_number, pdf_url')
+          .eq('content_type', 'short_note')
           .eq('grade', grade)
           .ilike('subject', cleanSubject);
 
@@ -243,8 +247,9 @@ class PricePlanService {
 
     try {
       final resp = await _supabase
-          .from('price_plans')
+          .from('learning_contents')
           .select('*')
+          .eq('content_type', 'price_plan')
           .eq('is_active', true)
           .order('updated_at', ascending: false)
           .limit(20);
@@ -277,20 +282,21 @@ class PricePlanService {
             htmlContent: html,
             title: matched['title']?.toString(),
             grade: (matched['grade'] as num?)?.toInt() ?? grade,
-            telegramUrl: matched['telegram_url']?.toString() ?? '',
-            bankInfo: matched['bank_info']?.toString() ?? '',
+            telegramUrl: matched['telegram_admin_url']?.toString() ?? '',
+            bankInfo: matched['bank_account_info']?.toString() ?? '',
             isFromCache: false,
           );
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query price_plans notice: $e');
+      debugPrint('[PricePlanService] query learning_contents price_plan notice: $e');
     }
 
     try {
       final resp = await _supabase
-          .from('app_tutorials')
+          .from('learning_contents')
           .select('*')
+          .inFilter('content_type', ['how_to_start', 'app_tutorial'])
           .not('price_plan_html', 'is', null)
           .limit(1)
           .maybeSingle();
@@ -310,7 +316,7 @@ class PricePlanService {
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query app_tutorials fallback notice: $e');
+      debugPrint('[PricePlanService] query learning_contents tutorial fallback notice: $e');
     }
 
     final cached = await getCachedPricePlan(grade: grade);
@@ -461,7 +467,7 @@ class PricePlanService {
     <div class="card">
       <div class="row">
         <div class="title">1 Subject Full Course</div>
-        <div class="price">250 ETB</div>
+        <div class="price">Contact Admin</div>
       </div>
       <p class="desc">ሁሉንም ቪዲዮዎች፣ ማጠቃለያ ማስታወሻዎች እና ልምምድ ፈተናዎች</p>
       <div class="features">✓ Full Video Lessons &nbsp;•&nbsp; ✓ Short Notes &nbsp;•&nbsp; ✓ Offline Ready</div>
@@ -471,19 +477,19 @@ class PricePlanService {
       <span class="popular-tag">ተመራጭ (POPULAR)</span>
       <div class="row">
         <div class="title">$gradeLabel All Subjects Pack</div>
-        <div class="price">700 ETB</div>
+        <div class="price">Ask Admin</div>
       </div>
       <p class="desc">የክፍሉን ሁሉንም የትምህርት አይነቶች በሙሉ ያካተተ የተሟላ ጥቅል</p>
       <div class="features">✓ All Subjects & Units &nbsp;•&nbsp; ✓ Entrance Exam Mode &nbsp;•&nbsp; ✓ Offline Downloads</div>
     </div>
 
     <div class="bank-box">
-      <div class="bank-title">💳 የክፍያ አማራጮች (Payment Options)</div>
+      <div class="bank-title">💳 የክፍያ እና ማግበሪያ መመሪያ (Payment Guide)</div>
       <div class="bank-item">
-        • <b>Telebirr:</b> 09xxxxxxxx (Ethio Concept Center)<br/>
-        • <b>CBE (ንግድ ባንክ):</b> 1000xxxxxxxxx (Ethio Concept Center)
+        • የወቅቱን የክፍያ ተመን እና የባንክ አካውንት መረጃ ለማግኘት አድሚኑን ያነጋግሩ።<br/>
+        • ከከፈሉ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።
       </div>
-      <div class="note">* ክፍያ ከፈጸሙ በኋላ በAccount ገጽ ላይ በPayment Receipt (+) ደረሰኝዎን ይላኩ።</div>
+      <div class="note">* አድሚኑ ክፍያዎን ሲያጸድቅ በLogin በመግባት ፓኬጅዎን ማስከፈት ይችላሉ።</div>
     </div>
   </div>
 </body>

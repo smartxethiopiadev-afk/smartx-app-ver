@@ -49,7 +49,7 @@ class SubjectProgressModel {
   }
 }
 
-/// Represents a row in the Supabase public.student_learning_progress table
+/// Represents a row in the Supabase public.student_progress table
 class StudentProgressDbRecord {
   final String id;
   final String studentPhone;
@@ -340,6 +340,7 @@ class StudentProgressService {
       final List<Map<String, dynamic>> batchRows = activeItems.map((item) {
         return {
           'id': '${phone}_g${grade}_${item.subject.toLowerCase()}',
+          'record_type': 'progress',
           'student_phone': phone,
           'student_name': name,
           'grade': grade,
@@ -361,7 +362,7 @@ class StudentProgressService {
       }).toList();
 
       await Supabase.instance.client
-          .from('student_learning_progress')
+          .from('student_progress')
           .upsert(batchRows)
           .timeout(const Duration(seconds: 6));
 
@@ -376,8 +377,9 @@ class StudentProgressService {
   static Future<Map<String, dynamic>> fetchDatabaseProgressOverview(int grade) async {
     try {
       final response = await Supabase.instance.client
-          .from('student_learning_progress')
+          .from('student_progress')
           .select('student_phone, composite_mastery, notes_downloaded, practice_questions_solved')
+          .eq('record_type', 'progress')
           .eq('grade', grade)
           .limit(100)
           .timeout(const Duration(seconds: 4));
@@ -425,9 +427,10 @@ class StudentProgressService {
 
     try {
       var query = Supabase.instance.client
-          .from('student_learning_progress')
+          .from('student_progress')
           .select(
-              'id, student_phone, student_name, grade, subject, total_units, notes_downloaded, practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score, exam_12_score, exam_12_time_seconds, videos_watched, videos_downloaded, study_streak_days, composite_mastery, mastery_level, report, last_activity_at');
+              'id, student_phone, student_name, grade, subject, total_units, notes_downloaded, practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score, exam_12_score, exam_12_time_seconds, videos_watched, videos_downloaded, study_streak_days, composite_mastery, mastery_level, report, last_activity_at')
+          .eq('record_type', 'progress');
 
       if (gradeFilter != null && gradeFilter > 0) {
         query = query.eq('grade', gradeFilter);

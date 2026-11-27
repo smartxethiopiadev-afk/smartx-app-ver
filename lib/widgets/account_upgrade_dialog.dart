@@ -11,6 +11,7 @@ class AccountUpgradeDialog extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
   final int? initialGrade;
+  final String? initialPhone;
   final int initialTabIndex; // Kept for interface backward compatibility
   final VoidCallback? onSuccess;
 
@@ -19,6 +20,7 @@ class AccountUpgradeDialog extends StatefulWidget {
     required this.isDarkMode,
     required this.languageCode,
     this.initialGrade,
+    this.initialPhone,
     this.initialTabIndex = 0,
     this.onSuccess,
   });
@@ -28,6 +30,7 @@ class AccountUpgradeDialog extends StatefulWidget {
     bool isDarkMode = false,
     String languageCode = 'am',
     int? initialGrade,
+    String? initialPhone,
     int initialTabIndex = 0,
     VoidCallback? onSuccess,
   }) async {
@@ -38,6 +41,7 @@ class AccountUpgradeDialog extends StatefulWidget {
         isDarkMode: isDarkMode,
         languageCode: languageCode,
         initialGrade: initialGrade,
+        initialPhone: initialPhone,
         initialTabIndex: initialTabIndex,
         onSuccess: onSuccess,
       ),
@@ -68,9 +72,13 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
   }
 
   Future<void> _loadSavedPhone() async {
-    final creds = await CredentialAuthService.getCachedCredentials();
-    if (mounted && creds['phoneNumber'] != null && creds['phoneNumber']!.isNotEmpty) {
-      _phoneController.text = creds['phoneNumber']!;
+    if (widget.initialPhone != null && widget.initialPhone!.trim().isNotEmpty) {
+      _phoneController.text = widget.initialPhone!.trim();
+      return;
+    }
+    final phoneHint = await CredentialAuthService.getSavedPhoneHint();
+    if (mounted && phoneHint.isNotEmpty) {
+      _phoneController.text = phoneHint;
     }
   }
 
@@ -359,8 +367,8 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
                             const SizedBox(height: 2),
                             Text(
                               isAm
-                                  ? 'በስልክ ቁጥርና በይለፍ ቃል (Password) ይግቡ'
-                                  : 'Sign in with Phone & Password',
+                                  ? 'በስልክ ቁጥርና በይለፍ ቃል (Password) ገብተው ፓኬጅዎን ይክፈቱ'
+                                  : 'Sign in with Phone & Password to sync & unlock packages',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,

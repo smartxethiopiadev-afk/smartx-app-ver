@@ -25,7 +25,7 @@ class EntranceExamService {
   }
 
   /// Fetches full-subject Grade 12 Entrance Exam questions strictly scoped by stream.
-  /// When online, fetches from Supabase `exam_questions`; when offline (or if online empty & cached), loads from SharedPreferences.
+  /// When online, fetches from Supabase `questions`; when offline (or if online empty & cached), loads from SharedPreferences.
   static Future<({List<QuestionModel> questions, bool fromOfflineCache})>
       loadSubjectExamQuestions({
     required EntranceSubjectMeta subjectMeta,
@@ -168,7 +168,7 @@ class EntranceExamService {
     return keys;
   }
 
-  /// Queries Supabase `exam_questions` for Grade 12 questions strictly matching stream & subject.
+  /// Queries Supabase `questions` for Grade 12 questions strictly matching stream & subject.
   static Future<List<QuestionModel>> _fetchRemoteSubjectQuestions(
     EntranceSubjectMeta subjectMeta, {
     required EntranceStream stream,
@@ -183,8 +183,9 @@ class EntranceExamService {
       try {
         // 1) Try exact stream match first so Natural & Social Mathematics/SAT stay isolated
         final streamResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
+            .inFilter('question_category', ['entrance_12', 'exam'])
             .eq('grade', 12)
             .ilike('subject', '%$stem%')
             .ilike('stream', '%$streamKey%')
@@ -201,8 +202,9 @@ class EntranceExamService {
 
         // 2) Fallback: fetch Grade 12 subject rows, then exclude the opposite stream client-side
         final allResponse = await _supabase
-            .from('exam_questions')
+            .from('questions')
             .select('*')
+            .inFilter('question_category', ['entrance_12', 'exam'])
             .eq('grade', 12)
             .ilike('subject', '%$stem%')
             .order('order_index', ascending: true)
@@ -220,8 +222,9 @@ class EntranceExamService {
         debugPrint('[EntranceExamService] Query fallback for $stem ($streamKey): $e');
         try {
           final response = await _supabase
-              .from('exam_questions')
+              .from('questions')
               .select('*')
+              .inFilter('question_category', ['entrance_12', 'exam'])
               .eq('grade', 12)
               .ilike('subject', '%$stem%')
               .order('question_number', ascending: true)
@@ -266,7 +269,7 @@ class EntranceExamService {
     return cleaned;
   }
 
-  /// Submits Grade 12 Entrance Exam score to Supabase (`student_learning_progress.exam_12_score`).
+  /// Submits Grade 12 Entrance Exam score to Supabase (`student_progress.exam_12_score`).
   /// Requires an active internet connection; if offline, stores locally as pending sync.
   static Future<EntranceExamSubmission> submitExamScore({
     required EntranceSubjectMeta subjectMeta,
@@ -365,10 +368,11 @@ class EntranceExamService {
 
       try {
         final existing = await _supabase
-            .from('student_learning_progress')
+            .from('student_progress')
             .select(
                 'exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_attempts')
             .eq('id', rowId)
+            .eq('record_type', 'progress')
             .maybeSingle()
             .timeout(const Duration(seconds: 5));
 
@@ -387,8 +391,9 @@ class EntranceExamService {
       } catch (_) {}
 
       final nowIso = DateTime.now().toUtc().toIso8601String();
-      await _supabase.from('student_learning_progress').upsert({
+      await _supabase.from('student_progress').upsert({
         'id': rowId,
+        'record_type': 'progress',
         'student_phone': phone,
         'student_name': name,
         'grade': 12,
@@ -411,7 +416,7 @@ class EntranceExamService {
     }
   }
 
-  /// Sends a question error report to the `question_reports` Supabase table.
+  /// Sends a question error report to the consolidated `feedback_reports` Supabase table.
   /// Requires active online connection.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
@@ -435,23 +440,28 @@ class EntranceExamService {
 
       final reportId =
           'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
+      final nowIso = DateTime.now().toUtc().toIso8601String();
 
-      await _supabase.from('question_reports').insert({
+      await _supabase.from('feedback_reports').insert({
         'id': reportId,
-        'question_id': payload.questionId,
-        'grade': 12,
-        'stream': payload.stream,
+        'type': 'question_report',
+        'category': 'Question Error Report',
+        'grade': 'Grade 12',
         'subject': payload.subject,
+        'title': 'Q${payload.questionNumber} - ${payload.reportReason}',
+        'description': payload.details.trim(),
+        'author_phone': phone,
+        'author_name': name,
+        'question_id': payload.questionId,
+        'stream': payload.stream,
         'question_number': payload.questionNumber,
         'question_excerpt': payload.questionExcerpt.length > 240
             ? '${payload.questionExcerpt.substring(0, 237)}...'
             : payload.questionExcerpt,
         'report_reason': payload.reportReason,
-        'details': payload.details.trim(),
-        'reporter_phone': phone,
-        'reporter_name': name,
         'status': 'pending',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'created_at': nowIso,
+        'updated_at': nowIso,
       }).timeout(const Duration(seconds: 6));
 
       return (
@@ -492,9 +502,10 @@ class EntranceExamService {
           .trim();
 
       var query = _supabase
-          .from('student_learning_progress')
+          .from('student_progress')
           .select(
               'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream, exam_12_updated_at')
+          .eq('record_type', 'progress')
           .eq('grade', 12)
           .gt('exam_12_score', 0);
 

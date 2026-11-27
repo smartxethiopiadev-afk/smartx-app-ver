@@ -418,6 +418,8 @@ class CredentialAuthService {
 
     final prefs = await SharedPreferences.getInstance();
     final String deviceId = await DeviceService.getPersistentDeviceId();
+    final String currentSessionToken =
+        await SessionService.getExistingSessionToken();
     final String candidateSessionToken = SessionService.generateUuidV4();
 
     final bool hasNet = await OfflineManager.isNetworkAvailable();
@@ -451,6 +453,8 @@ class CredentialAuthService {
           'p_password': cleanPassword,
           'p_new_session_token': candidateSessionToken,
           'p_device_id': deviceId,
+          if (currentSessionToken.isNotEmpty)
+            'p_current_session_token': currentSessionToken,
         },
       ).timeout(const Duration(seconds: 10));
 
@@ -565,6 +569,7 @@ class CredentialAuthService {
       await prefs.setString('user_name', effectiveName);
       await prefs.setString(_keyPhone, resolvedPhone);
       await prefs.setString('phone_number', resolvedPhone);
+      await prefs.setString('registered_phone', resolvedPhone);
       await prefs.setInt('selected_grade', dbGrade);
       await prefs.setInt('user_grade', dbGrade);
       if (dbStream != null && dbStream.isNotEmpty) {
@@ -574,13 +579,20 @@ class CredentialAuthService {
 
       SessionGuard.startPeriodicMonitoring();
 
-      bool hasPackageUpdate = false;
-      String packageMsg = 'All learning packages are up to date.';
       final String? lastPkgUpdate = map['last_package_update']?.toString();
-      if (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty) {
-        hasPackageUpdate = true;
-        packageMsg = 'Your unlocked learning packages have been synced.';
-      }
+      final bool hasPackageUpdate =
+          pkgs.isNotEmpty || (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty);
+      final String packageMsg = pkgs.isNotEmpty
+          ? _loc(
+              languageCode,
+              'በተሳካ ሁኔታ ገብተዋል! ${pkgs.length} የተከፈቱ ፓኬጆች ተመሳስለዋል።',
+              'Signed in! ${pkgs.length} unlocked package(s) synced to this device.',
+            )
+          : _loc(
+              languageCode,
+              'በተሳካ ሁኔታ ገብተዋል! ሁሉም የጥቅል መረጃዎች ታድሰዋል።',
+              'Signed in! All learning packages are up to date.',
+            );
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
@@ -698,11 +710,12 @@ class CredentialAuthService {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final String deviceId = await DeviceService.getPersistentDeviceId();
-    final String sessionToken = SessionService.generateUuidV4();
 
     try {
       final supabase = Supabase.instance.client;
+      // Registration intentionally creates the student account WITHOUT creating
+      // or locking any session token or device_id. The student activates their
+      // session and packages when they sign in via Login.
       final rpcRes = await supabase.rpc(
         'register_student_strict',
         params: {
@@ -711,8 +724,8 @@ class CredentialAuthService {
           'p_grade': grade,
           'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
           'p_password': cleanPassword,
-          'p_session_token': sessionToken,
-          'p_device_id': deviceId,
+          'p_session_token': null,
+          'p_device_id': null,
         },
       ).timeout(const Duration(seconds: 10));
 
@@ -763,35 +776,28 @@ class CredentialAuthService {
         );
       }
 
-      await SessionService.setSessionToken(sessionToken);
-
-      final localSalt = generateSalt();
-      final localHash = hashPassword(cleanPassword, localSalt);
-      await prefs.setString(_keyPasswordSalt, localSalt);
-      await prefs.setString(_keyPasswordHash, localHash);
-
-      await prefs.setBool(_keyIsAuth, true);
+      // Ensure NO session file/token is stored after registration.
+      await prefs.setBool(_keyIsAuth, false);
       await prefs.setBool('has_registered', true);
-      await prefs.setString(_keyFullName, cleanName);
-      await prefs.setString('user_name', cleanName);
-      await prefs.setString(_keyPhone, cleanPhone);
-      await prefs.setString('phone_number', cleanPhone);
+      await prefs.setString('registered_phone', cleanPhone);
       await prefs.setInt('selected_grade', grade);
       await prefs.setInt('user_grade', grade);
       if (stream != null) {
         await prefs.setString('user_stream', stream);
       }
-      await prefs.setString(_keySessionToken, sessionToken);
-
+      await prefs.remove(_keySessionToken);
+      await prefs.remove('session_token');
+      await prefs.remove(_keyPasswordSalt);
+      await prefs.remove(_keyPasswordHash);
+      await SessionService.clearSessionToken();
       await SubscriptionService.setUnlockedPackages(const []);
-      SessionGuard.startPeriodicMonitoring();
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
-        message: 'Registration successful!',
+        message: 'Registration successful! Please sign in via Login.',
         studentName: cleanName,
         phoneNumber: cleanPhone,
-        sessionToken: sessionToken,
+        sessionToken: null,
         unlockedPackages: const [],
       );
     } catch (e) {
@@ -826,13 +832,18 @@ class CredentialAuthService {
     return isAuth && token != null && token.isNotEmpty;
   }
 
-  /// Explicitly logs out Device A, releasing the remote `active_session_token` & `device_id` lock
-  /// on Supabase so the user can log in on another device.
+  /// Explicitly logs out Device A, deleting all local & remote session tokens and device locks
+  /// on Supabase while preserving the deterministic persistent device ID.
   static Future<void> logout() async {
     SessionGuard.stopMonitoring();
     final prefs = await SharedPreferences.getInstance();
-    final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
-    final token = prefs.getString(_keySessionToken) ?? '';
+    final phone = prefs.getString(_keyPhone) ??
+        prefs.getString('phone_number') ??
+        prefs.getString('registered_phone') ??
+        '';
+    final token = prefs.getString(_keySessionToken) ??
+        prefs.getString('session_token') ??
+        '';
     final deviceId = await DeviceService.getPersistentDeviceId();
 
     if (phone.isNotEmpty) {
@@ -858,8 +869,20 @@ class CredentialAuthService {
     await prefs.remove(_keyPasswordSalt);
     await prefs.remove('payment_receipts_history_v2');
     await prefs.remove('smart_learn_verified_session_token');
+    await prefs.remove(_keySessionToken);
+    await prefs.remove('session_token');
+    await DeviceService.clearLocalBinding();
     await SessionService.clearSessionToken();
     await SubscriptionService.revokeSession();
+  }
+
+  /// Returns non-session saved phone hint (e.g. just-registered phone) for pre-filling Login.
+  static Future<String> getSavedPhoneHint() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyPhone) ??
+        prefs.getString('registered_phone') ??
+        prefs.getString('phone_number') ??
+        '';
   }
 
   /// Returns cached credentials for rapid UI access (only when authenticated).

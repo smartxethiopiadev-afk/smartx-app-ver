@@ -3,8 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import '../screens/payment_receipt_control_screen.dart';
+import 'account_upgrade_dialog.dart';
 import 'payment_receipt_dialog.dart';
-import 'register_student_dialog.dart';
 
 /// Compact Payment Receipt & Status Card for Account Screen
 class AccountPaymentStatusCard extends StatefulWidget {
@@ -89,14 +89,14 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
         SnackBar(
           content: Text(
             isAm
-                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ ይመዝገቡ።'
-                : 'Please register first before uploading a payment receipt.',
+                ? 'ደረሰኝ ከመላክዎ በፊት እባክዎ መጀመሪያ በመለያዎ ይግቡ (Login)።'
+                : 'Please sign in (Login) first before uploading a payment receipt.',
           ),
           backgroundColor: const Color(0xFF0284C7),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      final registered = await RegisterStudentDialog.show(
+      final signedIn = await AccountUpgradeDialog.show(
         context,
         isDarkMode: widget.isDarkMode,
         languageCode: widget.languageCode,
@@ -105,7 +105,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
           widget.onStatusChanged?.call();
         },
       );
-      if (registered == true && mounted) {
+      if (signedIn == true && mounted) {
         widget.onStatusChanged?.call();
         await _fetchSubmissions();
         if (!mounted) return;

@@ -269,9 +269,11 @@ class DownloadAnalyticsService {
       final hasConn = await OfflineManager.isNetworkAvailable();
       if (hasConn) {
         try {
-          await _supabase.from('download_analytics').upsert({
+          final nowIso = event.downloadedAt.toUtc().toIso8601String();
+          await _supabase.from('student_progress').upsert({
             'id': event.id,
-            'user_phone': phone,
+            'record_type': 'download',
+            'student_phone': phone,
             'student_name': name,
             'grade': grade,
             'subject': subject,
@@ -279,7 +281,9 @@ class DownloadAnalyticsService {
             'content_type': contentType,
             'item_title': itemTitle,
             'question_count': questionCount,
-            'downloaded_at': event.downloadedAt.toIso8601String(),
+            'downloaded_at': nowIso,
+            'last_activity_at': nowIso,
+            'updated_at': nowIso,
           });
         } catch (e) {
           debugPrint('[DownloadAnalyticsService] cloud insert notice: $e');
