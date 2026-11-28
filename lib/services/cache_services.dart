@@ -12,14 +12,30 @@ import 'offline_manager.dart';
 
 /// High-performance offline caching and prefetching service for DB-driven home banners.
 class BannerCacheService {
-  static const String _cachedBannerUrlsKey = 'cached_banner_urls_v2';
+  static const String _cachedBannerUrlsKey = 'cached_banner_urls_v3';
   static final Map<String, Uint8List> _memoryCache = {};
   static final Map<String, String> _diskCachePaths = {};
   static final ValueNotifier<int> cacheUpdateNotifier = ValueNotifier<int>(0);
   static bool _isPrefetching = false;
 
-  /// Fetches banner image URLs strictly from Supabase `videos` table + SharedPreferences cache.
-  /// Returns empty list when database has no active banners.
+  /// Official Home Page Showcase Banner URLs (synced with public.learning_contents).
+  static const List<String> defaultHomeBannerUrls = [
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021406_916.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021408_614.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021410_173.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021412_109.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021414_081.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021416_169.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021417_505.jpg',
+  ];
+
+  /// Fetches banner image URLs from Supabase `learning_contents` table + SharedPreferences cache,
+  /// falling back to [defaultHomeBannerUrls] when offline or DB has no banner URLs yet.
   static Future<List<String>> fetchBannerUrls() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -28,13 +44,13 @@ class BannerCacheService {
       if (online) {
         try {
           final resp = await Supabase.instance.client
-              .from('videos')
-              .select('cover_image_url, thumbnail_url')
+              .from('learning_contents')
+              .select('cover_image_url, thumbnail_url, category')
               .eq('is_active', true)
-              .inFilter('video_type', ['announcement', 'curriculum', 'how_to_start'])
+              .eq('content_type', 'announcement')
               .order('order_index', ascending: true)
-              .limit(12)
-              .timeout(const Duration(seconds: 5));
+              .limit(20)
+              .timeout(const Duration(seconds: 6));
 
           final List<String> urls = [];
           for (final row in resp) {
@@ -46,17 +62,23 @@ class BannerCacheService {
             }
           }
 
-          await prefs.setStringList(_cachedBannerUrlsKey, urls);
-          return urls;
+          if (urls.isNotEmpty) {
+            await prefs.setStringList(_cachedBannerUrlsKey, urls);
+            return urls;
+          }
         } catch (e) {
           debugPrint('[BannerCacheService] DB banner query notice: $e');
         }
       }
 
-      return prefs.getStringList(_cachedBannerUrlsKey) ?? [];
+      final cached = prefs.getStringList(_cachedBannerUrlsKey);
+      if (cached != null && cached.isNotEmpty) {
+        return cached;
+      }
+      return List<String>.from(defaultHomeBannerUrls);
     } catch (e) {
       debugPrint('[BannerCacheService] fetchBannerUrls notice: $e');
-      return [];
+      return List<String>.from(defaultHomeBannerUrls);
     }
   }
 

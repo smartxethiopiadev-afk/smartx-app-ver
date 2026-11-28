@@ -533,7 +533,7 @@ class ContactService {
           .inFilter('content_type', ['how_to_start', 'price_plan', 'announcement'])
           .eq('is_active', true)
           .order('order_index', ascending: true)
-          .limit(5)
+          .limit(25)
           .timeout(const Duration(seconds: 5));
 
       String telegramUrl = '';

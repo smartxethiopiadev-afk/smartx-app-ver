@@ -34,7 +34,6 @@ class SubjectSelectionScreen extends StatefulWidget {
 class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
   late int _selectedGrade;
   late String _libraryMode; // 'qa' or 'notes'
-  String _selectedStream = 'all'; // 'all', 'natural', 'social' for Grades 11 and 12
 
   @override
   void initState() {
@@ -160,14 +159,6 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
       },
     ]);
 
-    if (_selectedGrade == 11 || _selectedGrade == 12) {
-      if (_selectedStream == 'natural') {
-        return subjects.where((s) => s['stream'] == 'natural' || s['stream'] == 'common').toList();
-      } else if (_selectedStream == 'social') {
-        return subjects.where((s) => s['stream'] == 'social' || s['stream'] == 'common').toList();
-      }
-    }
-
     return subjects;
   }
 
@@ -283,9 +274,6 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 onTap: () {
                   setState(() {
                     _selectedGrade = gradeNum;
-                    if (gradeNum < 11) {
-                      _selectedStream = 'all';
-                    }
                   });
                 },
                 child: AnimatedContainer(
@@ -436,134 +424,6 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
     );
   }
 
-  /// Prominent Natural Science / Social Science stream selector for Grades 11 & 12
-  Widget _buildStreamSelector(bool isLight, bool isAmharic, Color subColor) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-          width: 1.0,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'all'),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: _selectedStream == 'all'
-                      ? (isLight ? Colors.white : const Color(0xFF0284C7))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _selectedStream == 'all'
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    isAmharic ? 'ሁሉም (All)' : 'All Subjects',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: _selectedStream == 'all' ? FontWeight.w900 : FontWeight.w600,
-                      color: _selectedStream == 'all'
-                          ? (isLight ? const Color(0xFF8B5CF6) : Colors.white)
-                          : subColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'natural'),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: _selectedStream == 'natural'
-                      ? (isLight ? Colors.white : const Color(0xFF10B981))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _selectedStream == 'natural'
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    isAmharic ? 'የተፈጥሮ ሳይንስ' : 'Natural Science',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: _selectedStream == 'natural' ? FontWeight.w900 : FontWeight.w600,
-                      color: _selectedStream == 'natural'
-                          ? (isLight ? const Color(0xFF10B981) : Colors.white)
-                          : subColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedStream = 'social'),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: _selectedStream == 'social'
-                      ? (isLight ? Colors.white : const Color(0xFFEA580C))
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: _selectedStream == 'social'
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    isAmharic ? 'የማህበራዊ ሳይንስ' : 'Social Science',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: _selectedStream == 'social' ? FontWeight.w900 : FontWeight.w600,
-                      color: _selectedStream == 'social'
-                          ? (isLight ? const Color(0xFFEA580C) : Colors.white)
-                          : subColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final appState = AppStateProvider.of(context);
@@ -633,11 +493,7 @@ class _SubjectSelectionScreenState extends State<SubjectSelectionScreen> {
                 _buildUnifiedSegmentedGradeSelector(isLight, currentLang),
                 const SizedBox(height: 12.0),
                 _buildModeSelector(isLight, isAmharic, subColor),
-                const SizedBox(height: 12.0),
-
-                // Natural Science / Social Science stream selector for Grades 11 and 12
-                if (_selectedGrade >= 11) _buildStreamSelector(isLight, isAmharic, subColor),
-                const SizedBox(height: 4.0),
+                const SizedBox(height: 14.0),
 
                 GridView.builder(
                   shrinkWrap: true,

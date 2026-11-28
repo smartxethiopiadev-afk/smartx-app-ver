@@ -1202,15 +1202,121 @@ INSERT INTO public.learning_contents (
     NULL, NULL, '', 2, false, true
 ),
 (
-    'ann_welcome_2026', 'announcement', NULL, NULL, 'General', 1, 1,
-    'Grade 12 Entrance Exam Mode & Offline Ready!',
-    'Practice Natural & Social stream National Entrance exams offline and compete on the live Leaderboard inside Ethio Concept Center.',
-    NULL, NULL, NULL, NULL, NULL, 1, 'Notice', 'exam', 'Explore Exams',
+    'home_banner_01', 'announcement', NULL, NULL, 'General', 1, 1,
+    'Ethio Concept Center Highlight 1',
+    'Home page promotional banner 1.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
     NULL, NULL, '', 1, true, true
+),
+(
+    'home_banner_02', 'announcement', NULL, NULL, 'General', 1, 2,
+    'Ethio Concept Center Highlight 2',
+    'Home page promotional banner 2.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 2, true, true
+),
+(
+    'home_banner_03', 'announcement', NULL, NULL, 'General', 1, 3,
+    'Ethio Concept Center Highlight 3',
+    'Home page promotional banner 3.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 3, true, true
+),
+(
+    'home_banner_04', 'announcement', NULL, NULL, 'General', 1, 4,
+    'Ethio Concept Center Highlight 4',
+    'Home page promotional banner 4.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 4, true, true
+),
+(
+    'home_banner_05', 'announcement', NULL, NULL, 'General', 1, 5,
+    'Ethio Concept Center Highlight 5',
+    'Home page promotional banner 5.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 5, true, true
+),
+(
+    'home_banner_06', 'announcement', NULL, NULL, 'General', 1, 6,
+    'Ethio Concept Center Highlight 6',
+    'Home page promotional banner 6.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021406_916.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021406_916.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 6, true, true
+),
+(
+    'home_banner_07', 'announcement', NULL, NULL, 'General', 1, 7,
+    'Ethio Concept Center Highlight 7',
+    'Home page promotional banner 7.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021408_614.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021408_614.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 7, true, true
+),
+(
+    'home_banner_08', 'announcement', NULL, NULL, 'General', 1, 8,
+    'Ethio Concept Center Highlight 8',
+    'Home page promotional banner 8.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021410_173.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021410_173.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 8, true, true
+),
+(
+    'home_banner_09', 'announcement', NULL, NULL, 'General', 1, 9,
+    'Ethio Concept Center Highlight 9',
+    'Home page promotional banner 9.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021412_109.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021412_109.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 9, true, true
+),
+(
+    'home_banner_10', 'announcement', NULL, NULL, 'General', 1, 10,
+    'Ethio Concept Center Highlight 10',
+    'Home page promotional banner 10.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021414_081.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021414_081.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 10, true, true
+),
+(
+    'home_banner_11', 'announcement', NULL, NULL, 'General', 1, 11,
+    'Ethio Concept Center Highlight 11',
+    'Home page promotional banner 11.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021416_169.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021416_169.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 11, true, true
+),
+(
+    'home_banner_12', 'announcement', NULL, NULL, 'General', 1, 12,
+    'Ethio Concept Center Highlight 12',
+    'Home page promotional banner 12.',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021417_505.jpg',
+    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021417_505.jpg',
+    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
+    NULL, NULL, '', 12, true, true
 )
 ON CONFLICT (id) DO UPDATE SET
+    content_type = EXCLUDED.content_type,
     title = EXCLUDED.title,
     summary = EXCLUDED.summary,
+    cover_image_url = EXCLUDED.cover_image_url,
+    thumbnail_url = EXCLUDED.thumbnail_url,
+    category = EXCLUDED.category,
+    order_index = EXCLUDED.order_index,
     price_plan_html = EXCLUDED.price_plan_html,
     is_free = EXCLUDED.is_free,
     is_active = EXCLUDED.is_active;
