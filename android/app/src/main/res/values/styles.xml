@@ -7,18 +7,18 @@
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame -->
         <item name="android:windowBackground">@drawable/launch_background</item>
-        <item name="android:colorBackground">#010920</item>
+        <item name="android:colorBackground">#080E1E</item>
         
-        <!-- Android 12+ Splash Screen API Properties (High-Res Crisp Logo, Uncropped) -->
-        <item name="android:windowSplashScreenBackground">#010920</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <!-- Android 12+ Splash Screen API Properties to make it match in size and color -->
+        <item name="android:windowSplashScreenBackground">#080E1E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
 
     <!-- Theme applied to the Android Window as soon as the Flutter experience
          begins. This theme inherits the LaunchTheme but overrides the window
          background to prevent caching of the splash screen. -->
     <style name="NormalTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">#010920</item>
-        <item name="android:colorBackground">#010920</item>
+        <item name="android:windowBackground">#080E1E</item>
+        <item name="android:colorBackground">#080E1E</item>
     </style>
 </resources>

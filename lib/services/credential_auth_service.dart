@@ -716,62 +716,18 @@ class CredentialAuthService {
       // Registration intentionally creates the student account WITHOUT creating
       // or locking any session token or device_id. The student activates their
       // session and packages when they sign in via Login.
-      dynamic rpcRes;
-      bool usedFallbackToken = false;
-      String? fallbackToken;
-      String? fallbackDeviceId;
-
-      try {
-        rpcRes = await supabase.rpc(
-          'register_student_strict',
-          params: {
-            'p_phone_number': cleanPhone,
-            'p_full_name': cleanName,
-            'p_grade': grade,
-            'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
-            'p_password': cleanPassword,
-            'p_session_token': null,
-            'p_device_id': null,
-          },
-        ).timeout(const Duration(seconds: 10));
-      } on PostgrestException catch (pgErr) {
-        final msgLower = pgErr.message.toLowerCase();
-        if (pgErr.code == '23502' ||
-            msgLower.contains('session') ||
-            msgLower.contains('device') ||
-            msgLower.contains('identifier')) {
-          usedFallbackToken = true;
-        } else {
-          rethrow;
-        }
-      }
-
-      // Compatibility fallback if the live Supabase RPC still enforces a non-null
-      // session/device identifier during registration ("Device session identifier is required.")
-      final bool serverDemandsIdentifier = !usedFallbackToken &&
-          rpcRes is Map &&
-          rpcRes['success'] != true &&
-          (rpcRes['message']?.toString().toLowerCase().contains('session') == true ||
-              rpcRes['message']?.toString().toLowerCase().contains('device') == true ||
-              rpcRes['message']?.toString().toLowerCase().contains('identifier') == true);
-
-      if (usedFallbackToken || serverDemandsIdentifier) {
-        fallbackToken = SessionService.generateUuidV4();
-        fallbackDeviceId = await DeviceService.getPersistentDeviceId();
-        rpcRes = await supabase.rpc(
-          'register_student_strict',
-          params: {
-            'p_phone_number': cleanPhone,
-            'p_full_name': cleanName,
-            'p_grade': grade,
-            'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
-            'p_password': cleanPassword,
-            'p_session_token': fallbackToken,
-            'p_device_id': fallbackDeviceId,
-          },
-        ).timeout(const Duration(seconds: 10));
-        usedFallbackToken = true;
-      }
+      final rpcRes = await supabase.rpc(
+        'register_student_strict',
+        params: {
+          'p_phone_number': cleanPhone,
+          'p_full_name': cleanName,
+          'p_grade': grade,
+          'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
+          'p_password': cleanPassword,
+          'p_session_token': null,
+          'p_device_id': null,
+        },
+      ).timeout(const Duration(seconds: 10));
 
       if (rpcRes is! Map) {
         return CredentialAuthResult(
@@ -817,16 +773,6 @@ class CredentialAuthService {
             fallbackEn: 'Registration could not be completed on the server. Please try again shortly.',
             languageCode: languageCode,
           ),
-        );
-      }
-
-      // If a temporary compatibility token was required by an older RPC, release it
-      // immediately so the account remains unlocked until the student signs in via Login.
-      if (usedFallbackToken && fallbackToken != null && fallbackDeviceId != null) {
-        await SessionService.clearRemoteSession(
-          cleanPhone,
-          sessionToken: fallbackToken,
-          deviceId: fallbackDeviceId,
         );
       }
 

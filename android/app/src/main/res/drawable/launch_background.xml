@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android Native Splash Screen for Ethio Concept Center -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Seamless dark navy background (#010920) matching app logo -->
+    <!-- Seamless dark background (#080E1E) matching app dark theme -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#010920" />
+            <solid android:color="#080E1E" />
         </shape>
     </item>
-    <item
-        android:width="240dp"
-        android:height="240dp"
-        android:gravity="center"
-        android:drawable="@drawable/splash_logo" />
 </layer-list>
 
