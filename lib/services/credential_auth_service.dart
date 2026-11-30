@@ -292,7 +292,8 @@ class CredentialAuthService {
     final prefs = await SharedPreferences.getInstance();
     final int count = (prefs.getInt(_keyFailedAttempts) ?? 0) + 1;
     if (count >= 5) {
-      final lockoutExpiry = DateTime.now().millisecondsSinceEpoch + (120 * 1000);
+      final lockoutExpiry =
+          DateTime.now().millisecondsSinceEpoch + (120 * 1000);
       await prefs.setInt(_keyLockoutExpiry, lockoutExpiry);
       await prefs.setInt(_keyFailedAttempts, 0);
     } else {
@@ -334,10 +335,12 @@ class CredentialAuthService {
     required String languageCode,
     String? fullName,
   }) async {
-    final cachedPhone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+    final cachedPhone =
+        prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
     final cachedHash = prefs.getString(_keyPasswordHash);
     final cachedSalt = prefs.getString(_keyPasswordSalt);
-    final normalizedCached = SubscriptionService.sanitizeEthiopianPhone(cachedPhone);
+    final normalizedCached =
+        SubscriptionService.sanitizeEthiopianPhone(cachedPhone);
 
     if (normalizedCached.isNotEmpty &&
         normalizedCached == cleanPhone &&
@@ -520,7 +523,8 @@ class CredentialAuthService {
               message: _safeServerMessage(
                 serverMsg,
                 fallbackAm: 'በተደጋጋሚ የተሳሳተ ሙከራ ተደርጓል። እባክዎ ትንሽ ቆይተው ይሞክሩ።',
-                fallbackEn: 'Too many failed attempts. Please wait a moment and try again.',
+                fallbackEn:
+                    'Too many failed attempts. Please wait a moment and try again.',
                 languageCode: languageCode,
               ),
             );
@@ -530,7 +534,8 @@ class CredentialAuthService {
               message: _safeServerMessage(
                 serverMsg,
                 fallbackAm: 'መግቢያውን ማረጋገጥ አልተቻለም። እባክዎ መረጃዎን አረጋግጠው ይሞክሩ።',
-                fallbackEn: 'Login failed due to a service error. Please verify your details and try again.',
+                fallbackEn:
+                    'Login failed due to a service error. Please verify your details and try again.',
                 languageCode: languageCode,
               ),
             );
@@ -544,10 +549,13 @@ class CredentialAuthService {
       final dbName = (map['full_name'] as String?)?.trim();
       final effectiveName = (dbName != null && dbName.isNotEmpty)
           ? dbName
-          : (fullName?.trim().isNotEmpty == true ? fullName!.trim() : 'Student');
+          : (fullName?.trim().isNotEmpty == true
+              ? fullName!.trim()
+              : 'Student');
       final int dbGrade = (map['grade'] as num?)?.toInt() ?? grade ?? 12;
       final String? dbStream = map['stream']?.toString();
-      final String resolvedPhone = map['phone_number']?.toString() ?? cleanPhone;
+      final String resolvedPhone =
+          map['phone_number']?.toString() ?? cleanPhone;
 
       List<String> pkgs = [];
       try {
@@ -580,8 +588,8 @@ class CredentialAuthService {
       SessionGuard.startPeriodicMonitoring();
 
       final String? lastPkgUpdate = map['last_package_update']?.toString();
-      final bool hasPackageUpdate =
-          pkgs.isNotEmpty || (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty);
+      final bool hasPackageUpdate = pkgs.isNotEmpty ||
+          (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty);
       final String packageMsg = pkgs.isNotEmpty
           ? _loc(
               languageCode,
@@ -710,12 +718,11 @@ class CredentialAuthService {
     }
 
     final prefs = await SharedPreferences.getInstance();
+    final String deviceId = await DeviceService.getPersistentDeviceId();
+    final String sessionToken = SessionService.generateUuidV4();
 
     try {
       final supabase = Supabase.instance.client;
-      // Registration intentionally creates the student account WITHOUT creating
-      // or locking any session token or device_id. The student activates their
-      // session and packages when they sign in via Login.
       final rpcRes = await supabase.rpc(
         'register_student_strict',
         params: {
@@ -724,8 +731,8 @@ class CredentialAuthService {
           'p_grade': grade,
           'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
           'p_password': cleanPassword,
-          'p_session_token': null,
-          'p_device_id': null,
+          'p_session_token': sessionToken,
+          'p_device_id': deviceId,
         },
       ).timeout(const Duration(seconds: 10));
 
@@ -760,7 +767,8 @@ class CredentialAuthService {
             message: _safeServerMessage(
               serverMsg,
               fallbackAm: 'ያስገቡት መረጃ ትክክል አይደለም። እባክዎ አረጋግጠው እንደገና ይሞክሩ።',
-              fallbackEn: 'Please verify your registration details and try again.',
+              fallbackEn:
+                  'Please verify your registration details and try again.',
               languageCode: languageCode,
             ),
           );
@@ -770,35 +778,72 @@ class CredentialAuthService {
           message: _safeServerMessage(
             serverMsg,
             fallbackAm: 'ምዝገባውን በሰርቨር ላይ ማጠናቀቅ አልተቻለም። እባክዎ ትንሽ ቆይተው ይሞክሩ።',
-            fallbackEn: 'Registration could not be completed on the server. Please try again shortly.',
+            fallbackEn:
+                'Registration could not be completed on the server. Please try again shortly.',
             languageCode: languageCode,
           ),
         );
       }
 
-      // Ensure NO session file/token is stored after registration.
-      await prefs.setBool(_keyIsAuth, false);
-      await prefs.setBool('has_registered', true);
-      await prefs.setString('registered_phone', cleanPhone);
-      await prefs.setInt('selected_grade', grade);
-      await prefs.setInt('user_grade', grade);
-      if (stream != null) {
-        await prefs.setString('user_stream', stream);
+      // Establish active single-device session immediately upon registration
+      await resetFailedAttempts();
+      final String serverToken =
+          (map['active_session_token'] ?? map['session_token'] ?? '')
+              .toString()
+              .trim();
+      final String effectiveToken =
+          serverToken.isNotEmpty ? serverToken : sessionToken;
+
+      await SessionService.setSessionToken(effectiveToken);
+
+      final dbName = (map['full_name'] as String?)?.trim();
+      final effectiveName =
+          (dbName != null && dbName.isNotEmpty) ? dbName : cleanName;
+      final int resolvedGrade = (map['grade'] as num?)?.toInt() ?? grade;
+      final String resolvedStream = map['stream']?.toString() ??
+          (stream ?? (resolvedGrade >= 11 ? 'Natural' : 'General'));
+      final String resolvedPhone =
+          map['phone_number']?.toString() ?? cleanPhone;
+
+      List<String> pkgs = [];
+      try {
+        await SubscriptionService.applyStudentSubscriptionRecord(map);
+        pkgs = (await SubscriptionService.getUnlockedPackages()).toList();
+      } catch (pkgErr) {
+        debugPrint(
+            '[Auth] register applyStudentSubscriptionRecord notice: $pkgErr');
       }
-      await prefs.remove(_keySessionToken);
-      await prefs.remove('session_token');
-      await prefs.remove(_keyPasswordSalt);
-      await prefs.remove(_keyPasswordHash);
-      await SessionService.clearSessionToken();
-      await SubscriptionService.setUnlockedPackages(const []);
+
+      final localSalt = generateSalt();
+      final localHash = hashPassword(cleanPassword, localSalt);
+      await prefs.setString(_keyPasswordSalt, localSalt);
+      await prefs.setString(_keyPasswordHash, localHash);
+
+      await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool('has_registered', true);
+      await prefs.setString(_keyFullName, effectiveName);
+      await prefs.setString('user_name', effectiveName);
+      await prefs.setString(_keyPhone, resolvedPhone);
+      await prefs.setString('phone_number', resolvedPhone);
+      await prefs.setString('registered_phone', resolvedPhone);
+      await prefs.setInt('selected_grade', resolvedGrade);
+      await prefs.setInt('user_grade', resolvedGrade);
+      await prefs.setString('user_stream', resolvedStream);
+      await prefs.setString(_keySessionToken, effectiveToken);
+
+      SessionGuard.startPeriodicMonitoring();
 
       return CredentialAuthResult(
         status: CredentialAuthStatus.success,
-        message: 'Registration successful! Please sign in via Login.',
-        studentName: cleanName,
-        phoneNumber: cleanPhone,
-        sessionToken: null,
-        unlockedPackages: const [],
+        message: _loc(
+          languageCode,
+          'ምዝገባዎ ተሳክቷል! መለያዎ በንቃት ተከፍቷል።',
+          'Registration successful! Your session is now active.',
+        ),
+        studentName: effectiveName,
+        phoneNumber: resolvedPhone,
+        sessionToken: effectiveToken,
+        unlockedPackages: pkgs,
       );
     } catch (e) {
       return _mapCaughtAuthError(
@@ -812,7 +857,8 @@ class CredentialAuthService {
   /// Verifies active session token against database.
   static Future<bool> verifyAndEnforceSingleDeviceSession() async {
     final prefs = await SharedPreferences.getInstance();
-    final phone = prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
+    final phone =
+        prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '';
     if (phone.isEmpty) return true;
 
     final result = await SessionService.validateActiveSession(phone);
@@ -898,8 +944,10 @@ class CredentialAuthService {
     final prefs = await SharedPreferences.getInstance();
     final token = await SessionService.getSessionToken();
     return {
-      'fullName': prefs.getString(_keyFullName) ?? prefs.getString('user_name') ?? '',
-      'phoneNumber': prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '',
+      'fullName':
+          prefs.getString(_keyFullName) ?? prefs.getString('user_name') ?? '',
+      'phoneNumber':
+          prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '',
       'sessionToken': token,
     };
   }

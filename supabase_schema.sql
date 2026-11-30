@@ -574,8 +574,7 @@ BEGIN
 END;
 $$;
 
--- REGISTER: Creates student WITHOUT holding any session_token, active_session_token, or device_id.
--- Student then logs in via Login to bind the device session & sync unlocked packages.
+-- REGISTER: Creates student AND activates the single-device session on registration.
 CREATE OR REPLACE FUNCTION public.register_student_strict(
     p_phone_number TEXT,
     p_full_name TEXT,
@@ -594,6 +593,8 @@ DECLARE
     v_norm_phone TEXT;
     v_clean_name TEXT;
     v_clean_pass TEXT;
+    v_clean_token TEXT;
+    v_clean_device TEXT;
     v_stream TEXT;
     v_grade INTEGER;
     v_salt TEXT;
@@ -603,6 +604,8 @@ BEGIN
     v_norm_phone := public.normalize_ethiopian_phone(p_phone_number);
     v_clean_name := trim(COALESCE(p_full_name, ''));
     v_clean_pass := trim(COALESCE(p_password, ''));
+    v_clean_token := NULLIF(trim(COALESCE(p_session_token, '')), '');
+    v_clean_device := NULLIF(trim(COALESCE(p_device_id, '')), '');
     v_grade := CASE WHEN p_grade IN (9, 10, 11, 12) THEN p_grade ELSE 12 END;
     v_stream := CASE
         WHEN v_grade >= 11 AND p_stream IN ('Natural', 'Social') THEN p_stream
@@ -620,6 +623,10 @@ BEGIN
 
     IF length(v_clean_pass) < 4 THEN
         RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Password must be at least 4 characters.');
+    END IF;
+
+    IF v_clean_token IS NULL OR v_clean_device IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'error_code', 'INVALID_INPUT', 'message', 'Device session identifier is required.');
     END IF;
 
     IF EXISTS (
@@ -661,13 +668,13 @@ BEGIN
             v_stream,
             v_hash,
             v_salt,
-            NULL,
-            NULL,
-            NULL,
+            v_clean_token,
+            v_clean_token,
+            v_clean_device,
             'free',
             '{}'::TEXT[],
             true,
-            NULL,
+            v_now,
             v_now,
             v_now,
             v_now
@@ -687,8 +694,8 @@ BEGIN
         'full_name', v_clean_name,
         'grade', v_grade,
         'stream', v_stream,
-        'active_session_token', NULL,
-        'device_id', NULL,
+        'active_session_token', v_clean_token,
+        'device_id', v_clean_device,
         'unlocked_packages', '[]'::jsonb,
         'subscription_status', 'free'
     );

@@ -62,7 +62,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
   @override
   void initState() {
     super.initState();
-    _selectedGrade = (widget.initialGrade != null && [9, 10, 11, 12].contains(widget.initialGrade))
+    _selectedGrade = (widget.initialGrade != null &&
+            [9, 10, 11, 12].contains(widget.initialGrade))
         ? widget.initialGrade!
         : 9;
   }
@@ -144,7 +145,6 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
 
         final messenger = ScaffoldMessenger.of(context);
         final navigator = Navigator.of(context);
-        final registeredPhone = result.phoneNumber ?? phone;
 
         messenger.showSnackBar(
           SnackBar(
@@ -155,8 +155,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                 Expanded(
                   child: Text(
                     widget.languageCode == 'am'
-                        ? 'ምዝገባዎ ተሳክቷል! ለመግባት እና ፓኬጅ ለማስከፈት አሁን Login ይጠቀሙ።'
-                        : 'Registration successful! Now sign in via Login to activate your session & packages.',
+                        ? 'ምዝገባዎ ተሳክቷል! መለያዎ በንቃት ተከፍቷል።'
+                        : 'Registration successful! Your student session is now active.',
                     style: GoogleFonts.notoSansEthiopic(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -167,29 +167,22 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             duration: const Duration(seconds: 4),
           ),
         );
 
+        widget.onSuccess?.call();
         navigator.pop(true);
-        if (navigator.mounted) {
-          await AccountUpgradeDialog.show(
-            navigator.context,
-            isDarkMode: widget.isDarkMode,
-            languageCode: widget.languageCode,
-            initialGrade: widget.initialGrade,
-            initialPhone: registeredPhone,
-            onSuccess: widget.onSuccess,
-          );
-        }
       } else {
         setState(() {
           _isLoading = false;
           _errorCategory = _categoryForStatus(result.status);
-          _errorMessage = result.message ?? (widget.languageCode == 'am'
-              ? 'ምዝገባው አልተሳካም። እባክዎ መረጃዎን አረጋግጠው እንደገና ይሞክሩ።'
-              : 'Registration failed. Please check your details and try again.');
+          _errorMessage = result.message ??
+              (widget.languageCode == 'am'
+                  ? 'ምዝገባው አልተሳካም። እባክዎ መረጃዎን አረጋግጠው እንደገና ይሞክሩ።'
+                  : 'Registration failed. Please check your details and try again.');
         });
       }
     } catch (e) {
@@ -214,7 +207,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
     final bgColor = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cardBorder =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final fieldBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
     return Dialog(
@@ -254,7 +248,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                           ),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 24),
+                        child: const Icon(Icons.person_add_rounded,
+                            color: Colors.white, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -262,7 +257,9 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAmharic ? 'አዲስ ተማሪ ምዝገባ' : 'Student Registration',
+                              isAmharic
+                                  ? 'አዲስ ተማሪ ምዝገባ'
+                                  : 'Student Registration',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
@@ -302,21 +299,23 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                               _errorCategory == ErrorCategory.serverError)
                           ? _handleRegister
                           : null,
-                      actionLabel: _errorCategory == ErrorCategory.alreadyRegistered
-                          ? (isAmharic ? 'ወደ መግቢያ ሂድ' : 'Sign In')
-                          : null,
-                      onAction: _errorCategory == ErrorCategory.alreadyRegistered
-                          ? () {
-                              Navigator.of(context).pop(false);
-                              AccountUpgradeDialog.show(
-                                context,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                                initialGrade: widget.initialGrade,
-                                onSuccess: widget.onSuccess,
-                              );
-                            }
-                          : null,
+                      actionLabel:
+                          _errorCategory == ErrorCategory.alreadyRegistered
+                              ? (isAmharic ? 'ወደ መግቢያ ሂድ' : 'Sign In')
+                              : null,
+                      onAction:
+                          _errorCategory == ErrorCategory.alreadyRegistered
+                              ? () {
+                                  Navigator.of(context).pop(false);
+                                  AccountUpgradeDialog.show(
+                                    context,
+                                    isDarkMode: widget.isDarkMode,
+                                    languageCode: widget.languageCode,
+                                    initialGrade: widget.initialGrade,
+                                    onSuccess: widget.onSuccess,
+                                  );
+                                }
+                              : null,
                       onDismiss: () => setState(() {
                         _errorMessage = null;
                         _errorCategory = null;
@@ -328,16 +327,22 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   // Full Name
                   Text(
                     isAmharic ? 'ሙሉ ስም (Full Name)' : 'Full Name',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _nameController,
                     style: TextStyle(color: textColor, fontSize: 14),
                     decoration: InputDecoration(
-                      hintText: isAmharic ? 'ምሳሌ፦ አበባው ታደሰ' : 'e.g. Abebaw Tadesse',
-                      hintStyle: TextStyle(color: subColor.withValues(alpha: 0.7), fontSize: 13),
-                      prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF0284C7), size: 20),
+                      hintText:
+                          isAmharic ? 'ምሳሌ፦ አበባው ታደሰ' : 'e.g. Abebaw Tadesse',
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.badge_outlined,
+                          color: Color(0xFF0284C7), size: 20),
                       filled: true,
                       fillColor: fieldBg,
                       border: OutlineInputBorder(
@@ -350,13 +355,17 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.8),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return isAmharic ? 'እባክዎ ሙሉ ስም ያስገቡ' : 'Please enter full name';
+                        return isAmharic
+                            ? 'እባክዎ ሙሉ ስም ያስገቡ'
+                            : 'Please enter full name';
                       }
                       return null;
                     },
@@ -367,7 +376,10 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   // Phone Number
                   Text(
                     isAmharic ? 'ስልክ ቁጥር (Phone Number)' : 'Phone Number',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
@@ -376,8 +388,10 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                     style: TextStyle(color: textColor, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: '09... ወይም 07...',
-                      hintStyle: TextStyle(color: subColor.withValues(alpha: 0.7), fontSize: 13),
-                      prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF0284C7), size: 20),
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.phone_android_rounded,
+                          color: Color(0xFF0284C7), size: 20),
                       filled: true,
                       fillColor: fieldBg,
                       border: OutlineInputBorder(
@@ -390,14 +404,19 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.8),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
-                      final clean = SubscriptionService.sanitizeEthiopianPhone(val ?? '');
+                      final clean =
+                          SubscriptionService.sanitizeEthiopianPhone(val ?? '');
                       if (clean.isEmpty || clean.length < 9) {
-                        return isAmharic ? 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ' : 'Invalid phone number';
+                        return isAmharic
+                            ? 'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ'
+                            : 'Invalid phone number';
                       }
                       return null;
                     },
@@ -408,7 +427,10 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   // Grade Selection
                   Text(
                     isAmharic ? 'የትምህርት ክፍል (Grade)' : 'Select Grade',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -431,10 +453,14 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? const Color(0xFF0284C7)
-                                    : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                                    : (isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: isSelected ? const Color(0xFF0284C7) : cardBorder,
+                                  color: isSelected
+                                      ? const Color(0xFF0284C7)
+                                      : cardBorder,
                                 ),
                               ),
                               child: Text(
@@ -457,21 +483,26 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                     const SizedBox(height: 12),
                     Text(
                       isAmharic ? 'የትምህርት ዘርፍ (Stream)' : 'Academic Stream',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: textColor),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _selectedStream = 'Natural'),
+                            onTap: () =>
+                                setState(() => _selectedStream = 'Natural'),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: _selectedStream == 'Natural'
-                                    ? const Color(0xFF0284C7).withValues(alpha: 0.15)
+                                    ? const Color(0xFF0284C7)
+                                        .withValues(alpha: 0.15)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
@@ -482,7 +513,9 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                                 ),
                               ),
                               child: Text(
-                                isAmharic ? 'የተፈጥሮ ሳይንስ (Natural)' : 'Natural Science',
+                                isAmharic
+                                    ? 'የተፈጥሮ ሳይንስ (Natural)'
+                                    : 'Natural Science',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
@@ -497,14 +530,16 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: InkWell(
-                            onTap: () => setState(() => _selectedStream = 'Social'),
+                            onTap: () =>
+                                setState(() => _selectedStream = 'Social'),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: _selectedStream == 'Social'
-                                    ? const Color(0xFF0284C7).withValues(alpha: 0.15)
+                                    ? const Color(0xFF0284C7)
+                                        .withValues(alpha: 0.15)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
@@ -515,7 +550,9 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                                 ),
                               ),
                               child: Text(
-                                isAmharic ? 'ማህበራዊ ሳይንስ (Social)' : 'Social Science',
+                                isAmharic
+                                    ? 'ማህበራዊ ሳይንስ (Social)'
+                                    : 'Social Science',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
@@ -536,7 +573,10 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   // Password
                   Text(
                     isAmharic ? 'የይለፍ ቃል (Password)' : 'Password',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
@@ -544,16 +584,23 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                     obscureText: _obscurePassword,
                     style: TextStyle(color: textColor, fontSize: 14),
                     decoration: InputDecoration(
-                      hintText: isAmharic ? 'ቢያንስ 4 ፊደላት ወይም ቁጥሮች' : 'At least 4 characters',
-                      hintStyle: TextStyle(color: subColor.withValues(alpha: 0.7), fontSize: 13),
-                      prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF0284C7), size: 20),
+                      hintText: isAmharic
+                          ? 'ቢያንስ 4 ፊደላት ወይም ቁጥሮች'
+                          : 'At least 4 characters',
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded,
+                          color: Color(0xFF0284C7), size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           color: subColor,
                           size: 20,
                         ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                       filled: true,
                       fillColor: fieldBg,
@@ -567,13 +614,17 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.8),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().length < 4) {
-                        return isAmharic ? 'የይለፍ ቃል ቢያንስ 4 ፊደላት ይሁን' : 'Password must be >= 4 chars';
+                        return isAmharic
+                            ? 'የይለፍ ቃል ቢያንስ 4 ፊደላት ይሁን'
+                            : 'Password must be >= 4 chars';
                       }
                       return null;
                     },
@@ -583,8 +634,13 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
 
                   // Confirm Password
                   Text(
-                    isAmharic ? 'የይለፍ ቃል ማረጋገጫ (Confirm Password)' : 'Confirm Password',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textColor),
+                    isAmharic
+                        ? 'የይለፍ ቃል ማረጋገጫ (Confirm Password)'
+                        : 'Confirm Password',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
                   ),
                   const SizedBox(height: 6),
                   TextFormField(
@@ -592,16 +648,23 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                     obscureText: _obscureConfirmPassword,
                     style: TextStyle(color: textColor, fontSize: 14),
                     decoration: InputDecoration(
-                      hintText: isAmharic ? 'የይለፍ ቃሉን ደግመው ያስገቡ' : 'Re-enter your password',
-                      hintStyle: TextStyle(color: subColor.withValues(alpha: 0.7), fontSize: 13),
-                      prefixIcon: const Icon(Icons.lock_reset_rounded, color: Color(0xFF0284C7), size: 20),
+                      hintText: isAmharic
+                          ? 'የይለፍ ቃሉን ደግመው ያስገቡ'
+                          : 'Re-enter your password',
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.lock_reset_rounded,
+                          color: Color(0xFF0284C7), size: 20),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureConfirmPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscureConfirmPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           color: subColor,
                           size: 20,
                         ),
-                        onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                        onPressed: () => setState(() =>
+                            _obscureConfirmPassword = !_obscureConfirmPassword),
                       ),
                       filled: true,
                       fillColor: fieldBg,
@@ -615,13 +678,17 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.8),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return isAmharic ? 'እባክዎ የይለፍ ቃሉን ደግመው ያስገቡ' : 'Please re-enter password';
+                        return isAmharic
+                            ? 'እባክዎ የይለፍ ቃሉን ደግመው ያስገቡ'
+                            : 'Please re-enter password';
                       }
                       return null;
                     },
@@ -649,7 +716,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
                           : Row(
@@ -658,7 +726,9 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                                 const Icon(Icons.how_to_reg_rounded, size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  isAmharic ? 'ተመዝገብ (Create Account)' : 'Create Account',
+                                  isAmharic
+                                      ? 'ተመዝገብ (Create Account)'
+                                      : 'Create Account',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
@@ -684,7 +754,8 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                           onSuccess: widget.onSuccess,
                         );
                       },
-                      icon: const Icon(Icons.login_rounded, size: 16, color: Color(0xFF0284C7)),
+                      icon: const Icon(Icons.login_rounded,
+                          size: 16, color: Color(0xFF0284C7)),
                       label: Text(
                         isAmharic
                             ? 'አስቀድመው ተመዝግበዋል? እዚህ ይግቡ (Login)'

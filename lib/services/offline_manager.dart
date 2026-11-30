@@ -273,14 +273,20 @@ class OfflineManager {
 
       if (phone.isNotEmpty && name.isNotEmpty && password.length >= 4) {
         try {
+          final String deviceId = await DeviceService.getPersistentDeviceId();
+          final String existingToken =
+              await SessionService.getExistingSessionToken();
+          final String sessionToken = existingToken.isNotEmpty
+              ? existingToken
+              : SessionService.generateUuidV4();
           final res = await supabase.rpc('register_student_strict', params: {
             'p_phone_number': phone,
             'p_full_name': name,
             'p_grade': grade,
             'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
             'p_password': password,
-            'p_session_token': null,
-            'p_device_id': null,
+            'p_session_token': sessionToken,
+            'p_device_id': deviceId,
           });
           if (res is Map &&
               (res['success'] == true ||
