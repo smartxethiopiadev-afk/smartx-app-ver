@@ -8,7 +8,7 @@ import 'offline_manager.dart';
 class AppConfig {
   static const String supabaseUrl = 'https://hvohweprzfkhqrcrtepw.supabase.co';
   static const String supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh2b2h3ZXByemZraHFyY3J0ZXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI5NDIwOTIsImV4cCI6MjA5ODUxODA5Mn0.LtJJ7kS_6W-Jri8EBnrbWihmRPjvSe8b3uYpjxUdhi4';
+      'sb_publishable_qAC5ooCApchF3Anf2eFzWQ_lzTOQu2B';
 }
 
 class ShortNoteModel {
@@ -84,7 +84,8 @@ class ShortNoteService {
       final notes = await fetchShortNotes(grade: grade, subject: subject);
       for (final note in notes) {
         if (note.pdfUrl.isNotEmpty) {
-          _pdfUrlCache[_getCacheKey(note.grade, note.subject, note.unitNumber)] =
+          _pdfUrlCache[
+                  _getCacheKey(note.grade, note.subject, note.unitNumber)] =
               note.pdfUrl;
         }
       }
@@ -264,17 +265,14 @@ class PricePlanService {
             }
           }
         }
-        matched ??= resp
-            .map((r) => Map<String, dynamic>.from(r))
-            .firstWhere(
+        matched ??= resp.map((r) => Map<String, dynamic>.from(r)).firstWhere(
               (r) => r['grade'] == null,
               orElse: () => Map<String, dynamic>.from(resp.first),
             );
 
         final String pricePlanCol =
             matched['price_plan_html']?.toString().trim() ?? '';
-        final String htmlCol =
-            matched['html_content']?.toString().trim() ?? '';
+        final String htmlCol = matched['html_content']?.toString().trim() ?? '';
         final String html = htmlCol.isNotEmpty ? htmlCol : pricePlanCol;
         if (html.trim().isNotEmpty) {
           await _cachePricePlan(html, grade: grade);
@@ -289,7 +287,8 @@ class PricePlanService {
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query learning_contents price_plan notice: $e');
+      debugPrint(
+          '[PricePlanService] query learning_contents price_plan notice: $e');
     }
 
     try {
@@ -316,7 +315,8 @@ class PricePlanService {
         }
       }
     } catch (e) {
-      debugPrint('[PricePlanService] query learning_contents tutorial fallback notice: $e');
+      debugPrint(
+          '[PricePlanService] query learning_contents tutorial fallback notice: $e');
     }
 
     final cached = await getCachedPricePlan(grade: grade);
@@ -529,8 +529,10 @@ class ContactService {
 
       final rows = await Supabase.instance.client
           .from('learning_contents')
-          .select('title, telegram_admin_url, bank_account_info, link_url, summary')
-          .inFilter('content_type', ['how_to_start', 'price_plan', 'announcement'])
+          .select(
+              'title, telegram_admin_url, bank_account_info, link_url, summary')
+          .inFilter(
+              'content_type', ['how_to_start', 'price_plan', 'announcement'])
           .eq('is_active', true)
           .order('order_index', ascending: true)
           .limit(25)

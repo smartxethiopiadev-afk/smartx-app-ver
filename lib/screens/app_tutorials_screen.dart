@@ -49,7 +49,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
   final Map<String, double> _downloadProgress = {};
 
   bool _isLoading = true;
-  String _activeFilter = 'all'; // 'all', 'how_to_start', 'motivation', 'offline'
+  String _activeFilter =
+      'all'; // 'all', 'how_to_start', 'motivation', 'offline'
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -148,16 +149,19 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: widget.isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+          backgroundColor:
+              widget.isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           title: Text(
             isAm ? 'ቪዲዮውን መሰረዝ ይፈልጋሉ?' : 'Remove Download?',
-            style: TextStyle(color: widget.isDarkMode ? Colors.white : Colors.black87),
+            style: TextStyle(
+                color: widget.isDarkMode ? Colors.white : Colors.black87),
           ),
           content: Text(
             isAm
                 ? '"${video.title}" ከወረዱ ቪዲዮዎች ይጥፋ?'
                 : 'Remove "${video.title}" from offline storage?',
-            style: TextStyle(color: widget.isDarkMode ? Colors.white70 : Colors.black54),
+            style: TextStyle(
+                color: widget.isDarkMode ? Colors.white70 : Colors.black54),
           ),
           actions: [
             TextButton(
@@ -165,9 +169,11 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
               child: Text(isAm ? 'ተው' : 'Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444)),
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(isAm ? 'አጥፋ' : 'Remove', style: const TextStyle(color: Colors.white)),
+              child: Text(isAm ? 'አጥፋ' : 'Remove',
+                  style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -182,7 +188,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Video removed from offline'),
+              content: Text(
+                  isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Video removed from offline'),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -191,7 +198,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       return;
     }
 
-    if (video.isYoutubeVideo) {
+    if (video.isDownloadBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -218,12 +225,15 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
             const SizedBox(
               width: 16,
               height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: Colors.white),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                isAm ? '"${video.title}" በማውረድ ላይ ነው...' : 'Downloading "${video.title}"...',
+                isAm
+                    ? '"${video.title}" በማውረድ ላይ ነው...'
+                    : 'Downloading "${video.title}"...',
               ),
             ),
           ],
@@ -261,11 +271,14 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isAm ? 'ቪዲዮው ከመስመር ውጭ በተሳካ ሁኔታ ወርዷል!' : 'Video downloaded successfully for offline viewing!',
+                    isAm
+                        ? 'ቪዲዮው ከመስመር ውጭ በተሳካ ሁኔታ ወርዷል!'
+                        : 'Video downloaded successfully for offline viewing!',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -291,7 +304,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                       : 'This video is disabled from downloading')
                   : (isAm ? 'ቪዲዮውን ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
             ),
-            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            backgroundColor:
+                ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -305,7 +319,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       video: video,
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
-      initialCategory: video.videoType,
+      initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
     );
   }
 
@@ -313,11 +327,14 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
   Widget build(BuildContext context) {
     final bool isLight = !widget.isDarkMode;
     final bool isAm = widget.languageCode == 'am';
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -326,7 +343,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         elevation: 0.5,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: textColor),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              size: 20, color: textColor),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -339,7 +357,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, size: 22, color: Color(0xFF0284C7)),
+            icon: const Icon(Icons.refresh_rounded,
+                size: 22, color: Color(0xFF0284C7)),
             onPressed: _loadVideos,
           ),
         ],
@@ -359,7 +378,9 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                   Container(
                     height: 44,
                     decoration: BoxDecoration(
-                      color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
+                      color: isLight
+                          ? const Color(0xFFF1F5F9)
+                          : const Color(0xFF334155),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: TextField(
@@ -370,7 +391,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                       },
                       style: TextStyle(fontSize: 13, color: textColor),
                       decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded, size: 20, color: subColor),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            size: 20, color: subColor),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear_rounded, size: 18),
@@ -382,10 +404,13 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                                 },
                               )
                             : null,
-                        hintText: isAm ? 'ቪዲዮዎችን ፈልግ...' : 'Search tutorials or motivation...',
+                        hintText: isAm
+                            ? 'ቪዲዮዎችን ፈልግ...'
+                            : 'Search tutorials or motivation...',
                         hintStyle: TextStyle(fontSize: 12.5, color: subColor),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
                   ),
@@ -397,7 +422,9 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     child: Row(
                       children: [
                         _buildFilterChip(
-                          label: isAm ? 'ሁሉም (${_allVideos.length})' : 'All (${_allVideos.length})',
+                          label: isAm
+                              ? 'ሁሉም (${_allVideos.length})'
+                              : 'All (${_allVideos.length})',
                           filterKey: 'all',
                           icon: Icons.grid_view_rounded,
                         ),
@@ -417,7 +444,9 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                         ),
                         const SizedBox(width: 8),
                         _buildFilterChip(
-                          label: isAm ? 'የወረዱ (${_downloadedVideoIds.length})' : 'Offline (${_downloadedVideoIds.length})',
+                          label: isAm
+                              ? 'የወረዱ (${_downloadedVideoIds.length})'
+                              : 'Offline (${_downloadedVideoIds.length})',
                           filterKey: 'offline',
                           icon: Icons.download_done_rounded,
                           color: const Color(0xFF10B981),
@@ -433,12 +462,14 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
             Expanded(
               child: _isLoading
                   ? const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF0284C7)),
+                      child:
+                          CircularProgressIndicator(color: Color(0xFF0284C7)),
                     )
                   : _filteredVideos.isEmpty
                       ? _buildEmptyState(isLight, isAm, textColor, subColor)
                       : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
                           itemCount: _filteredVideos.length,
                           itemBuilder: (context, index) {
                             final video = _filteredVideos[index];
@@ -482,7 +513,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
           color: isSelected ? activeColor : activeColor.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? activeColor : activeColor.withValues(alpha: 0.3),
+            color:
+                isSelected ? activeColor : activeColor.withValues(alpha: 0.3),
             width: 1,
           ),
         ),
@@ -509,7 +541,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
     );
   }
 
-  Widget _buildEmptyState(bool isLight, bool isAm, Color textColor, Color subColor) {
+  Widget _buildEmptyState(
+      bool isLight, bool isAm, Color textColor, Color subColor) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -522,7 +555,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                 color: const Color(0xFF0284C7).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.smart_display_rounded, size: 54, color: Color(0xFF0284C7)),
+              child: const Icon(Icons.smart_display_rounded,
+                  size: 54, color: Color(0xFF0284C7)),
             ),
             const SizedBox(height: 16),
             Text(
@@ -562,7 +596,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
     final bool isDownloading = progress != null;
 
     final bool isMotivation = video.isMotivation;
-    final Color badgeColor = isMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
+    final Color badgeColor =
+        isMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
     final String badgeLabel = isMotivation
         ? (isAm ? 'ተነሳሽነት' : 'Motivation')
         : (isAm ? 'እንዴት ልጀምር' : 'How to Start');
@@ -601,7 +636,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildPlaceholderThumbnail(video),
+                        errorBuilder: (_, __, ___) =>
+                            _buildPlaceholderThumbnail(video),
                       )
                     : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                         ? Image.network(
@@ -610,11 +646,14 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                             height: double.infinity,
                             fit: BoxFit.cover,
                             gaplessPlayback: true,
-                            errorBuilder: (ctx, err, stack) => _buildPlaceholderThumbnail(video),
+                            errorBuilder: (ctx, err, stack) =>
+                                _buildPlaceholderThumbnail(video),
                             loadingBuilder: (ctx, child, progress) {
                               if (progress == null) return child;
                               return Container(
-                                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
+                                color: isLight
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF1E293B),
                                 child: Center(
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
@@ -636,7 +675,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: badgeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
@@ -653,15 +693,18 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                         const SizedBox(width: 8),
                         if (isDownloaded)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.offline_pin_rounded, color: Color(0xFF10B981), size: 12),
+                                const Icon(Icons.offline_pin_rounded,
+                                    color: Color(0xFF10B981), size: 12),
                                 const SizedBox(width: 3),
                                 Text(
                                   isAm ? 'ወርዷል' : 'Offline',
@@ -676,9 +719,12 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                           ),
                         const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A),
+                            color: isLight
+                                ? const Color(0xFFF1F5F9)
+                                : const Color(0xFF0F172A),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -706,12 +752,15 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     const SizedBox(height: 4),
                     Text(
                       isMotivation
-                          ? (isAm ? 'የትምህርት ተነሳሽነት እና የሞራል ምክር' : 'Academic inspiration & motivation')
-                          : (isAm ? 'የመተግበሪያ አጠቃቀም ዝርዝር መመሪያ' : 'Step-by-step application walkthrough'),
+                          ? (isAm
+                              ? 'የትምህርት ተነሳሽነት እና የሞራል ምክር'
+                              : 'Academic inspiration & motivation')
+                          : (isAm
+                              ? 'የመተግበሪያ አጠቃቀም ዝርዝር መመሪያ'
+                              : 'Step-by-step application walkthrough'),
                       style: TextStyle(fontSize: 11.5, color: subColor),
                     ),
                     const SizedBox(height: 12),
-
                     Row(
                       children: [
                         // Offline Download Button
@@ -719,7 +768,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                           child: isDownloading
                               ? Container(
                                   height: 38,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
                                   decoration: BoxDecoration(
                                     color: badgeColor.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(10),
@@ -752,25 +802,36 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                               : OutlinedButton.icon(
                                   onPressed: () => _handleDownload(video),
                                   icon: Icon(
-                                    isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                                    isDownloaded
+                                        ? Icons.check_circle_rounded
+                                        : Icons.download_rounded,
                                     size: 16,
-                                    color: isDownloaded ? const Color(0xFF10B981) : textColor,
+                                    color: isDownloaded
+                                        ? const Color(0xFF10B981)
+                                        : textColor,
                                   ),
                                   label: Text(
                                     isDownloaded
                                         ? (isAm ? 'ወርዷል' : 'Saved')
-                                        : (isAm ? 'አውርድ (Offline)' : 'Download'),
+                                        : (isAm
+                                            ? 'አውርድ (Offline)'
+                                            : 'Download'),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
-                                      color: isDownloaded ? const Color(0xFF10B981) : textColor,
+                                      color: isDownloaded
+                                          ? const Color(0xFF10B981)
+                                          : textColor,
                                     ),
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     side: BorderSide(
-                                      color: isDownloaded ? const Color(0xFF10B981) : borderColor,
+                                      color: isDownloaded
+                                          ? const Color(0xFF10B981)
+                                          : borderColor,
                                     ),
-                                    padding: const EdgeInsets.symmetric(vertical: 10),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -784,7 +845,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                           onPressed: () => _playVideo(video),
                           style: TextButton.styleFrom(
                             foregroundColor: badgeColor,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -798,7 +860,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              Icon(Icons.arrow_forward_rounded, size: 14, color: badgeColor),
+                              Icon(Icons.arrow_forward_rounded,
+                                  size: 14, color: badgeColor),
                             ],
                           ),
                         ),
@@ -816,9 +879,12 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
 
   Widget _buildPlaceholderThumbnail(VideoModel video) {
     final bool isAm = widget.languageCode == 'am';
-    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final Color bgAshColor =
+        widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color iconAshColor =
+        widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textAshColor =
+        widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return Container(
       width: double.infinity,

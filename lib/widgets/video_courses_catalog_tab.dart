@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../services/download_service.dart';
 import '../models/video_model.dart';
 import '../services/video_service.dart';
 import '../services/cache_services.dart';
@@ -33,8 +32,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   int _selectedGrade = 0;
   List<VideoModel> _tutorialVideos = [];
   Map<int, List<VideoModel>> _gradeVideos = {9: [], 10: [], 11: [], 12: []};
-  final Set<String> _downloadingIds = {};
-  final Set<String> _downloadedIds = {};
 
   @override
   void initState() {
@@ -59,13 +56,17 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   Future<void> _fetchDatabaseData() async {
     // 1. Fast zero-latency load from local persistent cache
     try {
-      final cachedTutorials = await VideoCacheService().getCachedTutorialVideos();
+      final cachedTutorials =
+          await VideoCacheService().getCachedTutorialVideos();
       final cachedG9 = await VideoCacheService().getCachedGradeVideos(9);
       final cachedG10 = await VideoCacheService().getCachedGradeVideos(10);
       final cachedG11 = await VideoCacheService().getCachedGradeVideos(11);
       final cachedG12 = await VideoCacheService().getCachedGradeVideos(12);
 
-      if ((cachedTutorials.isNotEmpty || cachedG9.isNotEmpty || cachedG10.isNotEmpty) && mounted) {
+      if ((cachedTutorials.isNotEmpty ||
+              cachedG9.isNotEmpty ||
+              cachedG10.isNotEmpty) &&
+          mounted) {
         setState(() {
           if (cachedTutorials.isNotEmpty) _tutorialVideos = cachedTutorials;
           _gradeVideos = {
@@ -195,23 +196,24 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     const SizedBox(height: 8),
 
                     // =========================================================
-                    // 1. MODERN GRADE SWITCHER (Grades 9 - 12)
+                    // 1. APP TUTORIALS & HOW TO START (Above Grades)
+                    // =========================================================
+                    _buildTutorialsAndGuidesSection(
+                        textColor, subColor, isAmharic),
+
+                    const SizedBox(height: 18),
+
+                    // =========================================================
+                    // 2. MODERN GRADE SWITCHER (Grades 9 - 12)
                     // =========================================================
                     _buildGradeSwitcher(textColor, subColor, isAmharic),
 
                     const SizedBox(height: 14),
 
                     // =========================================================
-                    // 2. SELECTED GRADE CURRICULUM SUBJECTS (Horizontal / Cards)
+                    // 3. SELECTED GRADE CURRICULUM SUBJECTS (Horizontal / Cards)
                     // =========================================================
                     _buildSelectedGradeSubjects(textColor, subColor, isAmharic),
-
-                    const SizedBox(height: 20),
-
-                    // =========================================================
-                    // 3. TUTORIALS & STARTER GUIDES (from `videos`)
-                    // =========================================================
-                    _buildTutorialsAndGuidesSection(textColor, subColor, isAmharic),
 
                     const SizedBox(height: 48),
                   ],
@@ -249,11 +251,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               ),
               InkWell(
                 onTap: () {
-                  setState(() => _selectedGrade = 0); // View all grades downward
+                  setState(
+                      () => _selectedGrade = 0); // View all grades downward
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -266,7 +270,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         ),
                       ),
                       const SizedBox(width: 3),
-                      const Icon(Icons.arrow_downward_rounded, size: 13, color: Color(0xFF2563EB)),
+                      const Icon(Icons.arrow_downward_rounded,
+                          size: 13, color: Color(0xFF2563EB)),
                     ],
                   ),
                 ),
@@ -293,22 +298,28 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                     borderRadius: BorderRadius.circular(20),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 15, vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
                             ? const Color(0xFF2563EB)
-                            : (isLight ? Colors.white : const Color(0xFF1E293B)),
+                            : (isLight
+                                ? Colors.white
+                                : const Color(0xFF1E293B)),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: isSelected
                               ? const Color(0xFF2563EB)
-                              : (isLight ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+                              : (isLight
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155)),
                           width: 1.0,
                         ),
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                                  color: const Color(0xFF2563EB)
+                                      .withValues(alpha: 0.35),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -319,16 +330,22 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            g == 0 ? Icons.layers_rounded : Icons.school_rounded,
+                            g == 0
+                                ? Icons.layers_rounded
+                                : Icons.school_rounded,
                             size: 15,
-                            color: isSelected ? Colors.white : const Color(0xFF2563EB),
+                            color: isSelected
+                                ? Colors.white
+                                : const Color(0xFF2563EB),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             label,
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 12.5,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
                               color: isSelected ? Colors.white : textColor,
                             ),
                           ),
@@ -346,7 +363,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }
 
   /// 2. Downward Grade Curriculum List: renders Grades downwards (9, 10, 11, 12)
-  Widget _buildSelectedGradeSubjects(Color textColor, Color subColor, bool isAmharic) {
+  Widget _buildSelectedGradeSubjects(
+      Color textColor, Color subColor, bool isAmharic) {
     if (_selectedGrade == 0) {
       // Downward Grade List for all 4 grades
       return Column(
@@ -357,10 +375,12 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       );
     }
 
-    return _buildSingleGradeSection(_selectedGrade, textColor, subColor, isAmharic);
+    return _buildSingleGradeSection(
+        _selectedGrade, textColor, subColor, isAmharic);
   }
 
-  Widget _buildSingleGradeSection(int grade, Color textColor, Color subColor, bool isAmharic) {
+  Widget _buildSingleGradeSection(
+      int grade, Color textColor, Color subColor, bool isAmharic) {
     final items = _gradeVideos[grade] ?? [];
 
     Color gradeColor = const Color(0xFF2563EB);
@@ -370,16 +390,24 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
     if (grade == 9) {
       gradeColor = const Color(0xFF2563EB);
-      gradeDesc = isAmharic ? 'የ 9ኛ ክፍል መሠረታዊ የሳይንስና የቋንቋ ኮርሶች' : 'Grade 9 Foundation Science & Languages';
+      gradeDesc = isAmharic
+          ? 'የ 9ኛ ክፍል መሠረታዊ የሳይንስና የቋንቋ ኮርሶች'
+          : 'Grade 9 Foundation Science & Languages';
     } else if (grade == 10) {
       gradeColor = const Color(0xFF4F46E5);
-      gradeDesc = isAmharic ? 'የ 10ኛ ክፍል የብሔራዊ ፈተና እና የዥረት መምረጫ ዝግጅት' : 'Grade 10 Matric & Stream Selection Prep';
+      gradeDesc = isAmharic
+          ? 'የ 10ኛ ክፍል የብሔራዊ ፈተና እና የዥረት መምረጫ ዝግጅት'
+          : 'Grade 10 Matric & Stream Selection Prep';
     } else if (grade == 11) {
       gradeColor = const Color(0xFF0D9488);
-      gradeDesc = isAmharic ? 'የ 11ኛ ክፍል የተፈጥሮና ማህበራዊ ሳይንስ ጥልቅ ትምህርቶች' : 'Grade 11 Natural & Social Sciences Advanced';
+      gradeDesc = isAmharic
+          ? 'የ 11ኛ ክፍል የተፈጥሮና ማህበራዊ ሳይንስ ጥልቅ ትምህርቶች'
+          : 'Grade 11 Natural & Social Sciences Advanced';
     } else if (grade == 12) {
       gradeColor = const Color(0xFFD97706);
-      gradeDesc = isAmharic ? 'የ 12ኛ ክፍል ዩኒቨርሲቲ መግቢያ ፈተና (Entrance Exam) ስልጠና' : 'Grade 12 National University Entrance Masterclass';
+      gradeDesc = isAmharic
+          ? 'የ 12ኛ ክፍል ዩኒቨርሲቲ መግቢያ ፈተና (Entrance Exam) ስልጠና'
+          : 'Grade 12 National University Entrance Masterclass';
     }
 
     return Padding(
@@ -398,11 +426,14 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: gradeColor.withValues(alpha: widget.isLight ? 0.12 : 0.22),
+                          color: gradeColor.withValues(
+                              alpha: widget.isLight ? 0.12 : 0.22),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: gradeColor.withValues(alpha: 0.35)),
+                          border: Border.all(
+                              color: gradeColor.withValues(alpha: 0.35)),
                         ),
                         child: Text(
                           'Grade $grade',
@@ -419,7 +450,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAmharic ? 'የ $gradeኛ ክፍል የቪዲዮ ትምህርቶች' : 'Grade $grade Video Lessons',
+                              isAmharic
+                                  ? 'የ $gradeኛ ክፍል የቪዲዮ ትምህርቶች'
+                                  : 'Grade $grade Video Lessons',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
@@ -457,25 +490,34 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                  color: widget.isLight
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFF334155),
                 ),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.video_library_outlined, size: 22, color: gradeColor),
+                  Icon(Icons.video_library_outlined,
+                      size: 22, color: gradeColor),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       _isLoading
-                          ? (isAmharic ? 'ቪዲዮዎችን ከዳታቤዝ በመጫን ላይ...' : 'Loading videos from database...')
+                          ? (isAmharic
+                              ? 'ቪዲዮዎችን ከዳታቤዝ በመጫን ላይ...'
+                              : 'Loading videos from database...')
                           : (isAmharic
                               ? 'ለ $gradeኛ ክፍል ገና ቪዲዮ አልተጫነም።'
                               : 'No videos published for Grade $grade yet.'),
-                      style: TextStyle(fontSize: 12.5, color: subColor, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: subColor,
+                          fontWeight: FontWeight.w600),
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.refresh_rounded, size: 19, color: gradeColor),
+                    icon: Icon(Icons.refresh_rounded,
+                        size: 19, color: gradeColor),
                     onPressed: _fetchDatabaseData,
                     tooltip: isAmharic ? 'አድስ' : 'Refresh',
                   ),
@@ -509,7 +551,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }
 
   /// 3. App Tutorials & Guides Section (from `videos` table)
-  Widget _buildTutorialsAndGuidesSection(Color textColor, Color subColor, bool isAmharic) {
+  Widget _buildTutorialsAndGuidesSection(
+      Color textColor, Color subColor, bool isAmharic) {
     final items = _tutorialVideos;
 
     return Column(
@@ -532,7 +575,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    isAmharic ? 'የመተግበሪያ መመሪያዎች (App Tutorials)' : 'App Tutorials & Guides',
+                    isAmharic
+                        ? 'የመተግበሪያ መመሪያዎች (App Tutorials)'
+                        : 'App Tutorials & Guides',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w900,
@@ -551,7 +596,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Text(
                     isAmharic ? 'ሁሉንም' : 'See All',
                     style: GoogleFonts.plusJakartaSans(
@@ -575,25 +621,34 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
               color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                color: widget.isLight
+                    ? const Color(0xFFE2E8F0)
+                    : const Color(0xFF334155),
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.ondemand_video_rounded, size: 22, color: Color(0xFF10B981)),
+                const Icon(Icons.ondemand_video_rounded,
+                    size: 22, color: Color(0xFF10B981)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     _isLoading
-                        ? (isAmharic ? 'መመሪያዎችን በመጫን ላይ...' : 'Loading tutorials from database...')
+                        ? (isAmharic
+                            ? 'መመሪያዎችን በመጫን ላይ...'
+                            : 'Loading tutorials from database...')
                         : (isAmharic
                             ? 'ምንም የመመሪያ ቪዲዮዎች በዳታቤዝ ውስጥ ገና የሉም።'
                             : 'No tutorial videos published in database yet.'),
-                    style: TextStyle(fontSize: 12.5, color: subColor, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: subColor,
+                        fontWeight: FontWeight.w600),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 19, color: Color(0xFF10B981)),
+                  icon: const Icon(Icons.refresh_rounded,
+                      size: 19, color: Color(0xFF10B981)),
                   onPressed: _fetchDatabaseData,
                   tooltip: isAmharic ? 'አድስ' : 'Refresh',
                 ),
@@ -639,16 +694,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   }) {
     final String courseTitle = video.title.isNotEmpty
         ? video.title
-        : (video.subject.isNotEmpty ? video.subject : 'Lesson Unit ${video.unitNumber}');
-
-    final bool isDownloaded = _downloadedIds.contains(video.id) || video.isOfflineDownloaded;
-    final bool isDownloading = _downloadingIds.contains(video.id);
-
-    final bool hasValidCover = video.thumbnailUrl.isNotEmpty &&
-        (video.thumbnailUrl.startsWith('http://') || video.thumbnailUrl.startsWith('https://'));
-    final bool hasDirectFileDownload = hasValidCover &&
-        video.streamUrl.isNotEmpty &&
-        !video.isYoutubeVideo;
+        : (video.subject.isNotEmpty
+            ? video.subject
+            : 'Lesson Unit ${video.unitNumber}');
 
     return Container(
       width: 192,
@@ -656,7 +704,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         color: widget.isLight ? Colors.white : const Color(0xFF1E293B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: widget.isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+          color: widget.isLight
+              ? const Color(0xFFE2E8F0)
+              : const Color(0xFF334155),
           width: 1.0,
         ),
         boxShadow: [
@@ -680,7 +730,8 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   video: video,
                   isDarkMode: !widget.isLight,
                   languageCode: widget.languageCode,
-                  initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
+                  initialCategory:
+                      video.isMotivation ? 'motivation' : 'how_to_start',
                 );
               } else {
                 _openUnitPlaylist(video.grade, video.subject, video.title);
@@ -694,12 +745,14 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   _buildDatabaseThumbnail(video, isAmharic),
 
                   // Duration badge if present
-                  if (video.durationText != null && video.durationText!.isNotEmpty)
+                  if (video.durationText != null &&
+                      video.durationText!.isNotEmpty)
                     Positioned(
                       bottom: 5,
                       right: 5,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 2),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.78),
                           borderRadius: BorderRadius.circular(4),
@@ -737,167 +790,13 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
 
           const Spacer(),
 
-          // 3. Action Row: Clean "Continue ->" with optional compact download icon pill
+          // 3. Action Row: Clean "Continue ->"
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
             child: Row(
               children: [
-                // Download button if thumbnail is present and direct downloadable stream available
-                if (hasDirectFileDownload)
-                  Expanded(
-                    child: InkWell(
-                      onTap: isDownloading
-                          ? null
-                          : () async {
-                              if (video.isYoutubeVideo) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      isAmharic
-                                          ? 'ይህ video download እንዳይሆን ተደርጓል'
-                                          : 'This video is disabled from downloading',
-                                    ),
-                                    backgroundColor: const Color(0xFFF59E0B),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                return;
-                              }
-                              setState(() => _downloadingIds.add(video.id));
-                              try {
-                                await DownloadService.downloadVideo(video: video);
-                                if (mounted) {
-                                  setState(() {
-                                    _downloadingIds.remove(video.id);
-                                    _downloadedIds.add(video.id);
-                                  });
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        isAmharic
-                                            ? 'ቪዲዮው ወደ Offline ተጭኗል!'
-                                            : 'Video downloaded offline!',
-                                      ),
-                                      backgroundColor: const Color(0xFF10B981),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                if (mounted) {
-                                  setState(() => _downloadingIds.remove(video.id));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        e.toString().contains('download እንዳይሆን')
-                                            ? 'ይህ video download እንዳይሆን ተደርጓል'
-                                            : (isAmharic
-                                                ? 'ማውረድ አልተሳካም'
-                                                : 'Download failed'),
-                                      ),
-                                      backgroundColor: const Color(0xFFF59E0B),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: isDownloaded
-                              ? const Color(0xFFECFDF5)
-                              : (widget.isLight ? const Color(0xFFEFF6FF) : const Color(0xFF1E293B)),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: isDownloaded
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFF2563EB).withValues(alpha: 0.3),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              isDownloaded
-                                  ? Icons.check_circle_rounded
-                                  : (isDownloading ? Icons.sync_rounded : Icons.download_rounded),
-                              size: 13,
-                              color: isDownloaded
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF2563EB),
-                            ),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                isDownloaded
-                                    ? (isAmharic ? 'Offline ወርዷል' : 'Offline Saved')
-                                    : (isDownloading
-                                        ? '...'
-                                        : (isAmharic ? 'Offline አውርድ' : 'Offline Download')),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDownloaded
-                                      ? const Color(0xFF10B981)
-                                      : const Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        if (isTutorial) {
-                          HowToStartScreen.open(
-                            context,
-                            video: video,
-                            isDarkMode: !widget.isLight,
-                            languageCode: widget.languageCode,
-                            initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
-                          );
-                        } else {
-                          _openUnitPlaylist(video.grade, video.subject, video.title);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              isAmharic ? 'ቀጥል' : 'Continue',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF2563EB),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 14,
-                              color: Color(0xFF2563EB),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                if (hasDirectFileDownload) ...[
-                  const SizedBox(width: 6),
-                  InkWell(
+                Expanded(
+                  child: InkWell(
                     onTap: () {
                       if (isTutorial) {
                         HowToStartScreen.open(
@@ -905,37 +804,40 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                           video: video,
                           isDarkMode: !widget.isLight,
                           languageCode: widget.languageCode,
-                          initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
+                          initialCategory: video.isMotivation
+                              ? 'motivation'
+                              : 'how_to_start',
                         );
                       } else {
-                        _openUnitPlaylist(video.grade, video.subject, video.title);
+                        _openUnitPlaylist(
+                            video.grade, video.subject, video.title);
                       }
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Text(
                             isAmharic ? 'ቀጥል' : 'Continue',
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: const Color(0xFF2563EB),
                             ),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: 4),
                           const Icon(
                             Icons.arrow_forward_rounded,
-                            size: 13,
+                            size: 14,
                             color: Color(0xFF2563EB),
                           ),
                         ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
@@ -996,7 +898,9 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
             ),
             const SizedBox(height: 2),
             Text(
-              isAmharic ? 'ምስል ማምጣት አልተቻለም (Image Loading Field)' : 'Image Loading Field',
+              isAmharic
+                  ? 'ምስል ማምጣት አልተቻለም (Image Loading Field)'
+                  : 'Image Loading Field',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 8.5,
                 fontWeight: FontWeight.w700,
@@ -1048,7 +952,8 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
   void _resolveAndCacheThumbnail() async {
     final video = widget.video;
     // 1. Check local file path if already downloaded
-    if (video.localThumbnailPath != null && video.localThumbnailPath!.isNotEmpty) {
+    if (video.localThumbnailPath != null &&
+        video.localThumbnailPath!.isNotEmpty) {
       final f = File(video.localThumbnailPath!);
       if (f.existsSync()) {
         if (mounted) setState(() => _localThumbnailPath = f.path);
@@ -1072,12 +977,14 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
     final isAmharic = widget.isAmharic;
 
     // 1. If downloaded / cached locally, load from disk
-    if (_localThumbnailPath != null && File(_localThumbnailPath!).existsSync()) {
+    if (_localThumbnailPath != null &&
+        File(_localThumbnailPath!).existsSync()) {
       return Image.file(
         File(_localThumbnailPath!),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) =>
-            _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic),
+            _VideoCoursesCatalogTabState._buildCustomOfflineCover(
+                video, isAmharic),
       );
     }
 
@@ -1089,7 +996,8 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
         thumbUrl,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) =>
-            _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic),
+            _VideoCoursesCatalogTabState._buildCustomOfflineCover(
+                video, isAmharic),
         loadingBuilder: (context, child, loadingProgress) {
           if (loadingProgress == null) return child;
           return Container(
@@ -1112,6 +1020,7 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
     }
 
     // 3. Fallback when offline or missing thumbnail in database
-    return _VideoCoursesCatalogTabState._buildCustomOfflineCover(video, isAmharic);
+    return _VideoCoursesCatalogTabState._buildCustomOfflineCover(
+        video, isAmharic);
   }
 }

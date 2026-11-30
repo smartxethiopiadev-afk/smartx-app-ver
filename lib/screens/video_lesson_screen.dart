@@ -575,7 +575,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       return;
     }
 
-    if (video.isYoutubeVideo) {
+    if (video.isDownloadBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

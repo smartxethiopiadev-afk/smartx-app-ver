@@ -25,7 +25,9 @@ void main() {
       expect(model.isMotivation, isFalse);
     });
 
-    test('VideoModel.fromJson safely handles null and malformed types without crashing', () {
+    test(
+        'VideoModel.fromJson safely handles null and malformed types without crashing',
+        () {
       final json = {
         'id': 12345, // int instead of string
         'grade': '12', // string instead of int
@@ -62,7 +64,9 @@ void main() {
       expect(json['part_number'], equals(3));
     });
 
-    test('VideoModel supports cover_image_url column and effectiveCoverUrl for 16:9 Subject Cover Page', () {
+    test(
+        'VideoModel supports cover_image_url column and effectiveCoverUrl for 16:9 Subject Cover Page',
+        () {
       final json = {
         'id': 'vid_math_cover_1',
         'grade': 12,
@@ -75,9 +79,12 @@ void main() {
       };
 
       final model = VideoModel.fromJson(json);
-      expect(model.coverImageUrl, equals('https://example.com/math_cover_16_9.jpg'));
-      expect(model.effectiveCoverUrl, equals('https://example.com/math_cover_16_9.jpg'));
-      expect(model.toJson()['cover_image_url'], equals('https://example.com/math_cover_16_9.jpg'));
+      expect(model.coverImageUrl,
+          equals('https://example.com/math_cover_16_9.jpg'));
+      expect(model.effectiveCoverUrl,
+          equals('https://example.com/math_cover_16_9.jpg'));
+      expect(model.toJson()['cover_image_url'],
+          equals('https://example.com/math_cover_16_9.jpg'));
 
       final fallbackCover = VideoModel.defaultSubjectCoverUrl('Physics');
       expect(fallbackCover, isNotEmpty);
@@ -95,7 +102,9 @@ void main() {
       expect(modelWithoutCover.effectiveCoverUrl, equals(fallbackCover));
     });
 
-    test('VideoModel prioritizes play_link and derives YouTube thumbnails accurately', () {
+    test(
+        'VideoModel prioritizes play_link and derives YouTube thumbnails accurately',
+        () {
       final json = {
         'id': 'vid_yt_play_1',
         'grade': 11,
@@ -119,7 +128,56 @@ void main() {
         model.effectiveCoverUrl,
         equals('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
       );
-      expect(model.toJson()['play_link'], equals('https://youtu.be/dQw4w9WgXcQ'));
+      expect(
+          model.toJson()['play_link'], equals('https://youtu.be/dQw4w9WgXcQ'));
+    });
+
+    test(
+        'VideoModel supports separate play_link and download_url/video_url links',
+        () {
+      final ytWithSeparateDownload = VideoModel.fromJson({
+        'id': 'vid_sep_1',
+        'grade': 12,
+        'subject': 'Mathematics',
+        'title': 'Calculus Part 1',
+        'play_link': 'https://youtu.be/dQw4w9WgXcQ',
+        'download_url': 'https://cdn.example.com/calculus_p1.mp4',
+      });
+      expect(ytWithSeparateDownload.streamUrl,
+          equals('https://youtu.be/dQw4w9WgXcQ'));
+      expect(ytWithSeparateDownload.downloadUrl,
+          equals('https://cdn.example.com/calculus_p1.mp4'));
+      expect(ytWithSeparateDownload.hasDownloadableFile, isTrue);
+      expect(ytWithSeparateDownload.isDownloadBlocked, isFalse);
+
+      final ytOnly = VideoModel.fromJson({
+        'id': 'vid_yt_only',
+        'grade': 0,
+        'subject': 'Motivation',
+        'video_type': 'motivation',
+        'title': 'Study Motivation 1',
+        'play_link': 'https://youtu.be/dQw4w9WgXcQ',
+      });
+      expect(ytOnly.downloadUrl, isEmpty);
+      expect(ytOnly.hasDownloadableFile, isFalse);
+      expect(ytOnly.isDownloadBlocked, isTrue);
+
+      final driveDownloadFallback = VideoModel.fromJson({
+        'id': 'vid_drive_sep',
+        'grade': 0,
+        'subject': 'Motivation',
+        'video_type': 'motivation',
+        'title': 'Study Motivation 2',
+        'play_link': 'https://youtu.be/dQw4w9WgXcQ',
+        'video_url':
+            'https://drive.google.com/file/d/1AbCDefGhIJkLMnOpQRstuVWxyz/view',
+      });
+      expect(
+        driveDownloadFallback.downloadUrl,
+        equals(
+            'https://drive.google.com/uc?export=download&id=1AbCDefGhIJkLMnOpQRstuVWxyz&confirm=t'),
+      );
+      expect(driveDownloadFallback.isDownloadBlocked, isFalse);
     });
   });
 }

@@ -77,7 +77,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
       _videos = _generateStandardUnitParts();
     }
     _isUnlocked = _selectedUnit <= 1 ||
-        SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject) ||
+        SubscriptionService.isGradeUnlockedSync(widget.grade,
+            subject: widget.subject) ||
         SubscriptionService.isVideoUnitAccessibleSync(
           widget.grade,
           _selectedUnit,
@@ -172,7 +173,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     setState(() {
       _videos = unitList.isNotEmpty ? unitList : _generateStandardUnitParts();
       _isUnlocked = unitNum <= 1 ||
-          SubscriptionService.isGradeUnlockedSync(widget.grade, subject: widget.subject) ||
+          SubscriptionService.isGradeUnlockedSync(widget.grade,
+              subject: widget.subject) ||
           SubscriptionService.isVideoUnitAccessibleSync(
             widget.grade,
             unitNum,
@@ -277,7 +279,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
         unitNumber: _selectedUnit,
         partNumber: part,
         title: 'Lesson $part: ${widget.subject} Concept Breakdown',
-        description: 'Comprehensive lecture, exercise walk-through and syllabus summary.',
+        description:
+            'Comprehensive lecture, exercise walk-through and syllabus summary.',
         durationText: '${(6 + part * 2).toString().padLeft(2, '0')}:45',
         videoType: 'curriculum',
       );
@@ -292,7 +295,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
         subject: widget.subject,
         unitNumber: _selectedUnit,
         video: video,
-        customTitle: 'Grade ${widget.grade} ${widget.subject} - Unit $_selectedUnit',
+        customTitle:
+            'Grade ${widget.grade} ${widget.subject} - Unit $_selectedUnit',
         customSubtitle: widget.languageCode == 'am'
             ? 'ይህ የቪዲዮ ትምህርት የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
             : 'This video lesson is locked. Select one of the options below to unlock and continue:',
@@ -317,7 +321,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
       return;
     }
 
-    if (video.isYoutubeVideo) {
+    if (video.isDownloadBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -367,7 +371,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                       ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
                       : 'Could not download video. Please check connection.'),
             ),
-            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            backgroundColor:
+                ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -380,11 +385,14 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     final bool isAm = widget.languageCode == 'am';
     final bool isLight = !widget.isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -439,10 +447,12 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
             Expanded(
               child: ListView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 children: [
                   // Unit Quick Selector Chips (Horizontal scrollable bar)
-                  _buildUnitSelectorBar(isAm, isLight, textColor, subColor, cardBg, borderColor),
+                  _buildUnitSelectorBar(
+                      isAm, isLight, textColor, subColor, cardBg, borderColor),
 
                   // 1. HERO UNIT OVERVIEW CARD (Matching IMG_20261018_052237_139.jpg)
                   _buildHeroUnitCard(isAm, isLight),
@@ -462,7 +472,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: widget.subjectColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
@@ -543,7 +554,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(20),
@@ -551,7 +563,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.school_rounded, size: 14, color: Colors.white),
+                    const Icon(Icons.school_rounded,
+                        size: 14, color: Colors.white),
                     const SizedBox(width: 5),
                     Text(
                       'Grade ${widget.grade}',
@@ -565,7 +578,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(14),
@@ -662,7 +676,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
               if (_selectedUnit == uNum) return;
               setState(() {
                 _selectedUnit = uNum;
-                if (_curriculumUnits.isNotEmpty && index < _curriculumUnits.length) {
+                if (_curriculumUnits.isNotEmpty &&
+                    index < _curriculumUnits.length) {
                   final u = _curriculumUnits[index];
                   _currentUnitTitle = isAm
                       ? (u['amUnit'] ?? u['enUnit'] ?? 'Unit $uNum')
@@ -711,7 +726,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                     fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
                     color: isSelected
                         ? Colors.white
-                        : (isLight ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)),
+                        : (isLight
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFCBD5E1)),
                   ),
                 ),
               ),
@@ -742,9 +759,10 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
     final String displayTitle = video.title.isNotEmpty
         ? video.title
         : 'Lesson $index: ${widget.subject} Concept Breakdown';
-    final String duration = video.durationText != null && video.durationText!.isNotEmpty
-        ? video.durationText!
-        : '08:45';
+    final String duration =
+        video.durationText != null && video.durationText!.isNotEmpty
+            ? video.durationText!
+            : '08:45';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -807,15 +825,19 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                         ),
                         // Duration Tag
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
+                            color: isLight
+                                ? const Color(0xFFF1F5F9)
+                                : const Color(0xFF334155),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.access_time_rounded, size: 11, color: subColor),
+                              Icon(Icons.access_time_rounded,
+                                  size: 11, color: subColor),
                               const SizedBox(width: 3),
                               Text(
                                 duration,
@@ -886,7 +908,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                     decoration: BoxDecoration(
                       color: isDownloaded
                           ? const Color(0xFFECFDF5)
-                          : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155)),
+                          : (isLight
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF334155)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isDownloaded
@@ -910,9 +934,13 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                           )
                         else
                           Icon(
-                            isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                            isDownloaded
+                                ? Icons.check_circle_rounded
+                                : Icons.download_rounded,
                             size: 15,
-                            color: isDownloaded ? const Color(0xFF10B981) : textColor,
+                            color: isDownloaded
+                                ? const Color(0xFF10B981)
+                                : textColor,
                           ),
                         const SizedBox(width: 5),
                         Text(
@@ -924,7 +952,9 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: isDownloaded ? const Color(0xFF10B981) : textColor,
+                            color: isDownloaded
+                                ? const Color(0xFF10B981)
+                                : textColor,
                           ),
                         ),
                       ],
@@ -940,7 +970,8 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
                 onPressed: () => _onPlayVideo(video),
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF2563EB),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

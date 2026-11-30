@@ -229,6 +229,9 @@ CREATE INDEX IF NOT EXISTS idx_learning_contents_type ON public.learning_content
 CREATE INDEX IF NOT EXISTS idx_learning_contents_lookup ON public.learning_contents (content_type, grade, subject, unit_number, part_number);
 CREATE INDEX IF NOT EXISTS idx_learning_contents_package ON public.learning_contents (package_id) WHERE package_id IS NOT NULL;
 
+ALTER TABLE public.learning_contents ADD COLUMN IF NOT EXISTS play_link TEXT;
+ALTER TABLE public.learning_contents ADD COLUMN IF NOT EXISTS download_url TEXT;
+
 -- ==============================================================================
 -- TABLE 3: public.questions
 -- Consolidated: practice_questions + exam_questions + quizzes
@@ -1202,24 +1205,6 @@ INSERT INTO public.learning_contents (
     NULL, NULL, '', 2, false, true
 ),
 (
-    'home_banner_01', 'announcement', NULL, NULL, 'General', 1, 1,
-    'Ethio Concept Center Highlight 1',
-    'Home page promotional banner 1.',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
-    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
-    NULL, NULL, '', 1, true, true
-),
-(
-    'home_banner_02', 'announcement', NULL, NULL, 'General', 1, 2,
-    'Ethio Concept Center Highlight 2',
-    'Home page promotional banner 2.',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
-    NULL, NULL, NULL, 1, 'Banner', 'home_banner', NULL,
-    NULL, NULL, '', 2, true, true
-),
-(
     'home_banner_03', 'announcement', NULL, NULL, 'General', 1, 3,
     'Ethio Concept Center Highlight 3',
     'Home page promotional banner 3.',
@@ -1320,6 +1305,9 @@ ON CONFLICT (id) DO UPDATE SET
     price_plan_html = EXCLUDED.price_plan_html,
     is_free = EXCLUDED.is_free,
     is_active = EXCLUDED.is_active;
+
+DELETE FROM public.learning_contents
+WHERE id IN ('home_banner_01', 'home_banner_02');
 
 -- 2. TABLE: questions (Sample Practice + Entrance Exam Questions)
 INSERT INTO public.questions (

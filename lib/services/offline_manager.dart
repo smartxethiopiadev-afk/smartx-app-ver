@@ -38,28 +38,30 @@ class OfflinePdfModel {
   });
 
   Map<String, dynamic> toJson() => {
-    'unitId': unitId,
-    'pdfUrl': pdfUrl,
-    'localPath': localPath,
-    'title': title,
-    'subject': subject,
-    'grade': grade,
-    'unit': unit,
-    'fileSize': fileSize,
-    'downloadedAt': downloadedAt,
-  };
+        'unitId': unitId,
+        'pdfUrl': pdfUrl,
+        'localPath': localPath,
+        'title': title,
+        'subject': subject,
+        'grade': grade,
+        'unit': unit,
+        'fileSize': fileSize,
+        'downloadedAt': downloadedAt,
+      };
 
-  factory OfflinePdfModel.fromJson(Map<String, dynamic> json) => OfflinePdfModel(
-    unitId: json['unitId'] as String? ?? '',
-    pdfUrl: json['pdfUrl'] as String? ?? '',
-    localPath: json['localPath'] as String? ?? '',
-    title: json['title'] as String? ?? 'Curriculum Short Note PDF',
-    subject: json['subject'] as String? ?? '',
-    grade: json['grade'] as int? ?? 9,
-    unit: json['unit'] as int? ?? 1,
-    fileSize: json['fileSize'] as int? ?? 0,
-    downloadedAt: json['downloadedAt'] as int? ?? DateTime.now().millisecondsSinceEpoch,
-  );
+  factory OfflinePdfModel.fromJson(Map<String, dynamic> json) =>
+      OfflinePdfModel(
+        unitId: json['unitId'] as String? ?? '',
+        pdfUrl: json['pdfUrl'] as String? ?? '',
+        localPath: json['localPath'] as String? ?? '',
+        title: json['title'] as String? ?? 'Curriculum Short Note PDF',
+        subject: json['subject'] as String? ?? '',
+        grade: json['grade'] as int? ?? 9,
+        unit: json['unit'] as int? ?? 1,
+        fileSize: json['fileSize'] as int? ?? 0,
+        downloadedAt: json['downloadedAt'] as int? ??
+            DateTime.now().millisecondsSinceEpoch,
+      );
 
   String get formattedSize {
     if (fileSize <= 0) return '0 KB';
@@ -86,20 +88,22 @@ class OfflineMetadata {
   });
 
   Map<String, dynamic> toJson() => {
-    'unitId': unitId,
-    'grade': grade,
-    'unit': unit,
-    'downloadedAt': downloadedAt,
-    'type': type,
-  };
+        'unitId': unitId,
+        'grade': grade,
+        'unit': unit,
+        'downloadedAt': downloadedAt,
+        'type': type,
+      };
 
-  factory OfflineMetadata.fromJson(Map<String, dynamic> json) => OfflineMetadata(
-    unitId: json['unitId'] as String? ?? '',
-    grade: json['grade'] as int? ?? 9,
-    unit: json['unit'] as int? ?? 1,
-    downloadedAt: json['downloadedAt'] as int? ?? DateTime.now().millisecondsSinceEpoch,
-    type: json['type'] as String? ?? 'quiz',
-  );
+  factory OfflineMetadata.fromJson(Map<String, dynamic> json) =>
+      OfflineMetadata(
+        unitId: json['unitId'] as String? ?? '',
+        grade: json['grade'] as int? ?? 9,
+        unit: json['unit'] as int? ?? 1,
+        downloadedAt: json['downloadedAt'] as int? ??
+            DateTime.now().millisecondsSinceEpoch,
+        type: json['type'] as String? ?? 'quiz',
+      );
 }
 
 class OfflineQuestionPackage {
@@ -134,36 +138,38 @@ class OfflineQuestionPackage {
   });
 
   Map<String, dynamic> toJson() => {
-    'unitId': unitId,
-    'title': title,
-    'subject': subject,
-    'grade': grade,
-    'unit': unit,
-    'totalQuestions': totalQuestions,
-    'mcqCount': mcqCount,
-    'trueFalseCount': trueFalseCount,
-    'blankCount': blankCount,
-    'matchingCount': matchingCount,
-    'examCount': examCount,
-    'downloadedAt': downloadedAt,
-    'payloadSizeBytes': payloadSizeBytes,
-  };
+        'unitId': unitId,
+        'title': title,
+        'subject': subject,
+        'grade': grade,
+        'unit': unit,
+        'totalQuestions': totalQuestions,
+        'mcqCount': mcqCount,
+        'trueFalseCount': trueFalseCount,
+        'blankCount': blankCount,
+        'matchingCount': matchingCount,
+        'examCount': examCount,
+        'downloadedAt': downloadedAt,
+        'payloadSizeBytes': payloadSizeBytes,
+      };
 
-  factory OfflineQuestionPackage.fromJson(Map<String, dynamic> json) => OfflineQuestionPackage(
-    unitId: json['unitId'] as String? ?? '',
-    title: json['title'] as String? ?? 'Unit Practice & Exam Package',
-    subject: json['subject'] as String? ?? 'General',
-    grade: json['grade'] as int? ?? 9,
-    unit: json['unit'] as int? ?? 1,
-    totalQuestions: json['totalQuestions'] as int? ?? 0,
-    mcqCount: json['mcqCount'] as int? ?? 0,
-    trueFalseCount: json['trueFalseCount'] as int? ?? 0,
-    blankCount: json['blankCount'] as int? ?? 0,
-    matchingCount: json['matchingCount'] as int? ?? 0,
-    examCount: json['examCount'] as int? ?? 0,
-    downloadedAt: json['downloadedAt'] as int? ?? DateTime.now().millisecondsSinceEpoch,
-    payloadSizeBytes: json['payloadSizeBytes'] as int? ?? 0,
-  );
+  factory OfflineQuestionPackage.fromJson(Map<String, dynamic> json) =>
+      OfflineQuestionPackage(
+        unitId: json['unitId'] as String? ?? '',
+        title: json['title'] as String? ?? 'Unit Practice & Exam Package',
+        subject: json['subject'] as String? ?? 'General',
+        grade: json['grade'] as int? ?? 9,
+        unit: json['unit'] as int? ?? 1,
+        totalQuestions: json['totalQuestions'] as int? ?? 0,
+        mcqCount: json['mcqCount'] as int? ?? 0,
+        trueFalseCount: json['trueFalseCount'] as int? ?? 0,
+        blankCount: json['blankCount'] as int? ?? 0,
+        matchingCount: json['matchingCount'] as int? ?? 0,
+        examCount: json['examCount'] as int? ?? 0,
+        downloadedAt: json['downloadedAt'] as int? ??
+            DateTime.now().millisecondsSinceEpoch,
+        payloadSizeBytes: json['payloadSizeBytes'] as int? ?? 0,
+      );
 
   String get formattedSize {
     if (payloadSizeBytes <= 0) return '24 KB';
@@ -218,8 +224,8 @@ class OfflineManager {
     if (explicitGrade == null) {
       final gradeMatch =
           RegExp(r'grade_?(\d+)', caseSensitive: false).firstMatch(unitId) ??
-          RegExp(r'g(\d+)', caseSensitive: false).firstMatch(unitId) ??
-          RegExp(r'(\d+)_\w+_u', caseSensitive: false).firstMatch(unitId);
+              RegExp(r'g(\d+)', caseSensitive: false).firstMatch(unitId) ??
+              RegExp(r'(\d+)_\w+_u', caseSensitive: false).firstMatch(unitId);
       if (gradeMatch != null) {
         grade = int.tryParse(gradeMatch.group(1) ?? '') ?? grade;
       }
@@ -228,7 +234,7 @@ class OfflineManager {
     if (explicitUnit == null) {
       final unitMatch =
           RegExp(r'u(\d+)', caseSensitive: false).firstMatch(unitId) ??
-          RegExp(r'unit_?(\d+)', caseSensitive: false).firstMatch(unitId);
+              RegExp(r'unit_?(\d+)', caseSensitive: false).firstMatch(unitId);
       if (unitMatch != null) {
         unit = int.tryParse(unitMatch.group(1) ?? '') ?? unit;
       }
@@ -240,19 +246,22 @@ class OfflineManager {
   static Future<void> syncPendingRegistration() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final bool hasPending = prefs.getBool('has_pending_registration_sync') ?? false;
+      final bool hasPending =
+          prefs.getBool('has_pending_registration_sync') ?? false;
       if (!hasPending) return;
 
       final bool hasConn = await isNetworkAvailable();
       if (!hasConn) return;
 
-      final String? payloadStr = prefs.getString('pending_registration_payload');
+      final String? payloadStr =
+          prefs.getString('pending_registration_payload');
       if (payloadStr == null || payloadStr.isEmpty) {
         await prefs.setBool('has_pending_registration_sync', false);
         return;
       }
 
-      final Map<String, dynamic> payload = jsonDecode(payloadStr) as Map<String, dynamic>;
+      final Map<String, dynamic> payload =
+          jsonDecode(payloadStr) as Map<String, dynamic>;
       final supabase = Supabase.instance.client;
 
       bool syncSuccess = false;
@@ -273,7 +282,9 @@ class OfflineManager {
             'p_session_token': null,
             'p_device_id': null,
           });
-          if (res is Map && (res['success'] == true || res['error_code'] == 'ALREADY_REGISTERED')) {
+          if (res is Map &&
+              (res['success'] == true ||
+                  res['error_code'] == 'ALREADY_REGISTERED')) {
             syncSuccess = true;
           }
         } catch (e) {
@@ -287,7 +298,8 @@ class OfflineManager {
       if (syncSuccess) {
         await prefs.setBool('has_pending_registration_sync', false);
         await prefs.remove('pending_registration_payload');
-        debugPrint("[OfflineManager] Pending registration synced successfully to Supabase.");
+        debugPrint(
+            "[OfflineManager] Pending registration synced successfully to Supabase.");
       }
     } catch (e) {
       debugPrint("[OfflineManager] Pending registration sync error: $e");
@@ -316,7 +328,9 @@ class OfflineManager {
       final mcqs = practiceQuestions.where((q) => q.isMultipleChoice).toList();
       final tf = practiceQuestions.where((q) => q.isTrueFalse).toList();
       final blanks = practiceQuestions.where((q) => q.isBlankSpace).toList();
-      final matching = practiceQuestions.where((q) => q.questionType == QuestionType.matching).toList();
+      final matching = practiceQuestions
+          .where((q) => q.questionType == QuestionType.matching)
+          .toList();
 
       // Combined practice + exam questions
       final allUniqueQuestions = <String, QuestionModel>{};
@@ -328,20 +342,32 @@ class OfflineManager {
       }
 
       // Encode partitions
-      final practiceJson = practiceQuestions.map((q) => jsonEncode(q.toJson())).toList();
-      final examJson = examQuestions.map((q) => jsonEncode(q.toJson())).toList();
+      final practiceJson =
+          practiceQuestions.map((q) => jsonEncode(q.toJson())).toList();
+      final examJson =
+          examQuestions.map((q) => jsonEncode(q.toJson())).toList();
       final mcqJson = mcqs.map((q) => jsonEncode(q.toJson())).toList();
       final tfJson = tf.map((q) => jsonEncode(q.toJson())).toList();
       final blankJson = blanks.map((q) => jsonEncode(q.toJson())).toList();
       final matchingJson = matching.map((q) => jsonEncode(q.toJson())).toList();
-      final allJson = allUniqueQuestions.values.map((q) => jsonEncode(q.toJson())).toList();
+      final allJson =
+          allUniqueQuestions.values.map((q) => jsonEncode(q.toJson())).toList();
 
-      await prefs.setStringList('offline_q_${clean}_practice_all', practiceJson);
+      await prefs.setStringList(
+          'offline_q_${clean}_practice_all', practiceJson);
       await prefs.setStringList('offline_q_${clean}_exam', examJson);
-      if (mcqJson.isNotEmpty) await prefs.setStringList('offline_q_${clean}_practice_multiple_choice', mcqJson);
-      if (tfJson.isNotEmpty) await prefs.setStringList('offline_q_${clean}_practice_true_false', tfJson);
-      if (blankJson.isNotEmpty) await prefs.setStringList('offline_q_${clean}_practice_blank_space', blankJson);
-      if (matchingJson.isNotEmpty) await prefs.setStringList('offline_q_${clean}_practice_matching', matchingJson);
+      if (mcqJson.isNotEmpty)
+        await prefs.setStringList(
+            'offline_q_${clean}_practice_multiple_choice', mcqJson);
+      if (tfJson.isNotEmpty)
+        await prefs.setStringList(
+            'offline_q_${clean}_practice_true_false', tfJson);
+      if (blankJson.isNotEmpty)
+        await prefs.setStringList(
+            'offline_q_${clean}_practice_blank_space', blankJson);
+      if (matchingJson.isNotEmpty)
+        await prefs.setStringList(
+            'offline_q_${clean}_practice_matching', matchingJson);
       await prefs.setStringList('offline_questions_$clean', allJson);
 
       // Estimate byte size
@@ -366,10 +392,12 @@ class OfflineManager {
         payloadSizeBytes: totalBytes > 0 ? totalBytes : 1024 * 18,
       );
 
-      await prefs.setString('offline_pkg_$clean', jsonEncode(packageModel.toJson()));
+      await prefs.setString(
+          'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
 
       // Add to package catalog
-      final List<String> pkgIds = prefs.getStringList('offline_pkg_catalog_ids') ?? [];
+      final List<String> pkgIds =
+          prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       if (!pkgIds.contains(clean)) {
         pkgIds.add(clean);
         await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
@@ -410,28 +438,37 @@ class OfflineManager {
     await init();
     try {
       final prefs = await SharedPreferences.getInstance();
-      final List<String> pkgIds = prefs.getStringList('offline_pkg_catalog_ids') ?? [];
+      final List<String> pkgIds =
+          prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       final List<OfflineQuestionPackage> list = [];
 
       for (final id in pkgIds) {
         final str = prefs.getString('offline_pkg_$id');
         if (str != null && str.isNotEmpty) {
           try {
-            final pkg = OfflineQuestionPackage.fromJson(jsonDecode(str) as Map<String, dynamic>);
+            final pkg = OfflineQuestionPackage.fromJson(
+                jsonDecode(str) as Map<String, dynamic>);
 
             // Re-verify exact counts from actual storage keys to guarantee separation
             final examList = prefs.getStringList('offline_q_${id}_exam');
-            final practiceAll = prefs.getStringList('offline_q_${id}_practice_all') ?? prefs.getStringList('offline_questions_$id');
-            final practiceMcq = prefs.getStringList('offline_q_${id}_practice_multiple_choice');
-            final practiceTf = prefs.getStringList('offline_q_${id}_practice_true_false');
-            final practiceBlank = prefs.getStringList('offline_q_${id}_practice_blank_space');
-            final practiceMatching = prefs.getStringList('offline_q_${id}_practice_matching');
+            final practiceAll =
+                prefs.getStringList('offline_q_${id}_practice_all') ??
+                    prefs.getStringList('offline_questions_$id');
+            final practiceMcq =
+                prefs.getStringList('offline_q_${id}_practice_multiple_choice');
+            final practiceTf =
+                prefs.getStringList('offline_q_${id}_practice_true_false');
+            final practiceBlank =
+                prefs.getStringList('offline_q_${id}_practice_blank_space');
+            final practiceMatching =
+                prefs.getStringList('offline_q_${id}_practice_matching');
 
-            final bool hasPracticeStorage = (practiceAll != null && practiceAll.isNotEmpty) ||
-                (practiceMcq != null && practiceMcq.isNotEmpty) ||
-                (practiceTf != null && practiceTf.isNotEmpty) ||
-                (practiceBlank != null && practiceBlank.isNotEmpty) ||
-                (practiceMatching != null && practiceMatching.isNotEmpty);
+            final bool hasPracticeStorage =
+                (practiceAll != null && practiceAll.isNotEmpty) ||
+                    (practiceMcq != null && practiceMcq.isNotEmpty) ||
+                    (practiceTf != null && practiceTf.isNotEmpty) ||
+                    (practiceBlank != null && practiceBlank.isNotEmpty) ||
+                    (practiceMatching != null && practiceMatching.isNotEmpty);
 
             int exactMcq = 0;
             int exactTf = 0;
@@ -439,19 +476,47 @@ class OfflineManager {
             int exactMatching = 0;
 
             if (hasPracticeStorage) {
-              exactMcq = practiceMcq?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"multiple_choice"')).length : pkg.mcqCount);
-              exactTf = practiceTf?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"true_false"')).length : pkg.trueFalseCount);
-              exactBlank = practiceBlank?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"blank_space"')).length : pkg.blankCount);
-              exactMatching = practiceMatching?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"matching"')).length : pkg.matchingCount);
-              if (exactMcq == 0 && exactTf == 0 && exactBlank == 0 && exactMatching == 0 && practiceAll != null) {
+              exactMcq = practiceMcq?.length ??
+                  (practiceAll != null
+                      ? practiceAll
+                          .where((s) => s.contains('"multiple_choice"'))
+                          .length
+                      : pkg.mcqCount);
+              exactTf = practiceTf?.length ??
+                  (practiceAll != null
+                      ? practiceAll
+                          .where((s) => s.contains('"true_false"'))
+                          .length
+                      : pkg.trueFalseCount);
+              exactBlank = practiceBlank?.length ??
+                  (practiceAll != null
+                      ? practiceAll
+                          .where((s) => s.contains('"blank_space"'))
+                          .length
+                      : pkg.blankCount);
+              exactMatching = practiceMatching?.length ??
+                  (practiceAll != null
+                      ? practiceAll
+                          .where((s) => s.contains('"matching"'))
+                          .length
+                      : pkg.matchingCount);
+              if (exactMcq == 0 &&
+                  exactTf == 0 &&
+                  exactBlank == 0 &&
+                  exactMatching == 0 &&
+                  practiceAll != null) {
                 exactMcq = practiceAll.length;
               }
             }
 
             final bool hasExamStorage = examList != null && examList.isNotEmpty;
-            final int exactExam = hasExamStorage ? examList.length : (hasPracticeStorage ? 0 : pkg.examCount);
+            final int exactExam = hasExamStorage
+                ? examList.length
+                : (hasPracticeStorage ? 0 : pkg.examCount);
 
-            final int total = (exactMcq + exactTf + exactBlank + exactMatching) + (hasExamStorage ? exactExam : 0);
+            final int total =
+                (exactMcq + exactTf + exactBlank + exactMatching) +
+                    (hasExamStorage ? exactExam : 0);
 
             if (hasPracticeStorage || hasExamStorage || total > 0) {
               list.add(OfflineQuestionPackage(
@@ -479,10 +544,12 @@ class OfflineManager {
         if (!pkgIds.contains(id) && !id.endsWith('_pdf')) {
           final genericList = prefs.getStringList('offline_questions_$id');
           final examList = prefs.getStringList('offline_q_${id}_exam');
-          if ((genericList != null && genericList.isNotEmpty) || (examList != null && examList.isNotEmpty)) {
+          if ((genericList != null && genericList.isNotEmpty) ||
+              (examList != null && examList.isNotEmpty)) {
             final parsed = _parseMetadata(id);
             final List<QuestionModel> questions = (genericList ?? [])
-                .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+                .map((str) => QuestionModel.fromJson(
+                    jsonDecode(str) as Map<String, dynamic>))
                 .toList();
 
             final int examCount = examList?.length ?? 0;
@@ -500,7 +567,9 @@ class OfflineManager {
               mcqCount: mcq,
               trueFalseCount: tf,
               blankCount: blanks,
-              matchingCount: questions.where((q) => q.questionType == QuestionType.matching).length,
+              matchingCount: questions
+                  .where((q) => q.questionType == QuestionType.matching)
+                  .length,
               examCount: examCount,
               downloadedAt: DateTime.now().millisecondsSinceEpoch,
               payloadSizeBytes: (questions.length + examCount) * 450 + 1024,
@@ -519,14 +588,16 @@ class OfflineManager {
   }
 
   /// Get a single question package metadata
-  static Future<OfflineQuestionPackage?> getQuestionPackage(String unitId) async {
+  static Future<OfflineQuestionPackage?> getQuestionPackage(
+      String unitId) async {
     await init();
     final clean = cleanKey(unitId);
     try {
       final prefs = await SharedPreferences.getInstance();
       final str = prefs.getString('offline_pkg_$clean');
       if (str != null && str.isNotEmpty) {
-        return OfflineQuestionPackage.fromJson(jsonDecode(str) as Map<String, dynamic>);
+        return OfflineQuestionPackage.fromJson(
+            jsonDecode(str) as Map<String, dynamic>);
       }
       return null;
     } catch (_) {
@@ -541,7 +612,8 @@ class OfflineManager {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('offline_pkg_$clean');
 
-      final List<String> pkgIds = prefs.getStringList('offline_pkg_catalog_ids') ?? [];
+      final List<String> pkgIds =
+          prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       pkgIds.remove(clean);
       await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
 
@@ -570,9 +642,11 @@ class OfflineManager {
     try {
       final clean = cleanKey(unitId);
       final prefs = await SharedPreferences.getInstance();
-      final List<String> jsonList = questions.map((q) => jsonEncode(q.toJson())).toList();
+      final List<String> jsonList =
+          questions.map((q) => jsonEncode(q.toJson())).toList();
       await prefs.setStringList('offline_questions_$clean', jsonList);
-      final parsed = _parseMetadata(clean, explicitGrade: grade, explicitUnit: unit);
+      final parsed =
+          _parseMetadata(clean, explicitGrade: grade, explicitUnit: unit);
       final metadata = OfflineMetadata(
         unitId: clean,
         grade: parsed['grade']!,
@@ -580,7 +654,8 @@ class OfflineManager {
         downloadedAt: DateTime.now().millisecondsSinceEpoch,
         type: 'quiz',
       );
-      await prefs.setString('offline_metadata_$clean', jsonEncode(metadata.toJson()));
+      await prefs.setString(
+          'offline_metadata_$clean', jsonEncode(metadata.toJson()));
       await addDownload(clean);
     } catch (_) {}
   }
@@ -595,7 +670,9 @@ class OfflineManager {
     if (mode == 'exam') {
       return '${clean}_exam';
     }
-    if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+    if (questionType != null &&
+        questionType.isNotEmpty &&
+        questionType != 'all') {
       return '${clean}_practice_$questionType';
     }
     return '${clean}_practice_all';
@@ -614,7 +691,8 @@ class OfflineManager {
   }) async {
     try {
       final clean = cleanKey(unitId);
-      final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
+      final key = buildQuestionKey(
+          unitId: unitId, mode: mode, questionType: questionType);
       final prefs = await SharedPreferences.getInstance();
 
       // Deduplicate questions by unique key before saving
@@ -623,13 +701,15 @@ class OfflineManager {
         uniqueMap[q.uniqueKey] = q;
       }
       final cleanQuestions = uniqueMap.values.toList();
-      final List<String> jsonList = cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();
+      final List<String> jsonList =
+          cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();
 
       await prefs.setStringList('offline_q_$key', jsonList);
       await addDownload(key);
 
       // Load existing package or initialize metadata
-      final parsed = _parseMetadata(clean, explicitGrade: grade, explicitUnit: unit);
+      final parsed =
+          _parseMetadata(clean, explicitGrade: grade, explicitUnit: unit);
       final effectiveGrade = grade ?? parsed['grade'] ?? 9;
       final effectiveUnit = unit ?? parsed['unit'] ?? 1;
       final effectiveTitle = title ?? 'Unit $effectiveUnit Question Set';
@@ -638,11 +718,13 @@ class OfflineManager {
       if (mode == 'practice') {
         // Always aggregate into offline_q_${clean}_practice_all and offline_questions_$clean
         // so that opening Practice Mode with 'all' or default filter works 100% reliably!
-        final existingAllJson = prefs.getStringList('offline_q_${clean}_practice_all') ?? [];
+        final existingAllJson =
+            prefs.getStringList('offline_q_${clean}_practice_all') ?? [];
         final Map<String, QuestionModel> combinedMap = {};
         for (final s in existingAllJson) {
           try {
-            final q = QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
+            final q =
+                QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
             combinedMap[q.uniqueKey] = q;
           } catch (_) {}
         }
@@ -650,24 +732,43 @@ class OfflineManager {
           combinedMap[q.uniqueKey] = q;
         }
         final combinedList = combinedMap.values.toList();
-        final combinedJson = combinedList.map((q) => jsonEncode(q.toJson())).toList();
-        await prefs.setStringList('offline_q_${clean}_practice_all', combinedJson);
+        final combinedJson =
+            combinedList.map((q) => jsonEncode(q.toJson())).toList();
+        await prefs.setStringList(
+            'offline_q_${clean}_practice_all', combinedJson);
         // Also keep offline_questions_$clean strictly synced with practice questions
         await prefs.setStringList('offline_questions_$clean', combinedJson);
       }
 
       // Determine exact counts from stored keys
       final examList = prefs.getStringList('offline_q_${clean}_exam');
-      final practiceAll = prefs.getStringList('offline_q_${clean}_practice_all');
-      final practiceMcq = prefs.getStringList('offline_q_${clean}_practice_multiple_choice');
-      final practiceTf = prefs.getStringList('offline_q_${clean}_practice_true_false');
-      final practiceBlank = prefs.getStringList('offline_q_${clean}_practice_blank_space');
-      final practiceMatching = prefs.getStringList('offline_q_${clean}_practice_matching');
+      final practiceAll =
+          prefs.getStringList('offline_q_${clean}_practice_all');
+      final practiceMcq =
+          prefs.getStringList('offline_q_${clean}_practice_multiple_choice');
+      final practiceTf =
+          prefs.getStringList('offline_q_${clean}_practice_true_false');
+      final practiceBlank =
+          prefs.getStringList('offline_q_${clean}_practice_blank_space');
+      final practiceMatching =
+          prefs.getStringList('offline_q_${clean}_practice_matching');
 
-      int mcqCount = practiceMcq?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"multiple_choice"')).length : 0);
-      int tfCount = practiceTf?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"true_false"')).length : 0);
-      int blankCount = practiceBlank?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"blank_space"')).length : 0);
-      int matchingCount = practiceMatching?.length ?? (practiceAll != null ? practiceAll.where((s) => s.contains('"matching"')).length : 0);
+      int mcqCount = practiceMcq?.length ??
+          (practiceAll != null
+              ? practiceAll.where((s) => s.contains('"multiple_choice"')).length
+              : 0);
+      int tfCount = practiceTf?.length ??
+          (practiceAll != null
+              ? practiceAll.where((s) => s.contains('"true_false"')).length
+              : 0);
+      int blankCount = practiceBlank?.length ??
+          (practiceAll != null
+              ? practiceAll.where((s) => s.contains('"blank_space"')).length
+              : 0);
+      int matchingCount = practiceMatching?.length ??
+          (practiceAll != null
+              ? practiceAll.where((s) => s.contains('"matching"')).length
+              : 0);
       int examCount = examList?.length ?? 0;
 
       if (mode == 'exam') {
@@ -685,11 +786,14 @@ class OfflineManager {
           mcqCount = cleanQuestions.where((q) => q.isMultipleChoice).length;
           tfCount = cleanQuestions.where((q) => q.isTrueFalse).length;
           blankCount = cleanQuestions.where((q) => q.isBlankSpace).length;
-          matchingCount = cleanQuestions.where((q) => q.questionType == QuestionType.matching).length;
+          matchingCount = cleanQuestions
+              .where((q) => q.questionType == QuestionType.matching)
+              .length;
         }
       }
 
-      final int totalQ = (mcqCount + tfCount + blankCount + matchingCount) + examCount;
+      final int totalQ =
+          (mcqCount + tfCount + blankCount + matchingCount) + examCount;
 
       final packageModel = OfflineQuestionPackage(
         unitId: clean,
@@ -707,9 +811,11 @@ class OfflineManager {
         payloadSizeBytes: (totalQ * 450) + 1024,
       );
 
-      await prefs.setString('offline_pkg_$clean', jsonEncode(packageModel.toJson()));
+      await prefs.setString(
+          'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
 
-      final List<String> pkgIds = prefs.getStringList('offline_pkg_catalog_ids') ?? [];
+      final List<String> pkgIds =
+          prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       if (!pkgIds.contains(clean)) {
         pkgIds.add(clean);
         await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
@@ -730,7 +836,8 @@ class OfflineManager {
   }) async {
     await init();
     final clean = cleanKey(unitId);
-    final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
+    final key = buildQuestionKey(
+        unitId: unitId, mode: mode, questionType: questionType);
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -741,7 +848,8 @@ class OfflineManager {
         final examList = prefs.getStringList('offline_q_${clean}_exam');
         if (examList != null && examList.isNotEmpty) {
           final List<QuestionModel> examQuestions = examList
-              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+              .map((str) => QuestionModel.fromJson(
+                  jsonDecode(str) as Map<String, dynamic>))
               .toList();
           return examQuestions;
         }
@@ -754,24 +862,30 @@ class OfflineManager {
       List<String>? jsonList = prefs.getStringList('offline_q_$key');
 
       // 1. If looking for a specific type (e.g. multiple_choice, true_false, blank_space)
-      if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+      if (questionType != null &&
+          questionType.isNotEmpty &&
+          questionType != 'all') {
         if (jsonList != null && jsonList.isNotEmpty) {
           return jsonList
-              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+              .map((str) => QuestionModel.fromJson(
+                  jsonDecode(str) as Map<String, dynamic>))
               .toList();
         }
         // Fall back to filtering from practice_all
-        final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
+        final allPracticeKey = buildQuestionKey(
+            unitId: unitId, mode: 'practice', questionType: 'all');
         final allList = prefs.getStringList('offline_q_$allPracticeKey');
         if (allList != null && allList.isNotEmpty) {
           final allQuestions = allList
-              .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+              .map((str) => QuestionModel.fromJson(
+                  jsonDecode(str) as Map<String, dynamic>))
               .toList();
           final filtered = allQuestions.where((q) {
             if (questionType == 'multiple_choice') return q.isMultipleChoice;
             if (questionType == 'true_false') return q.isTrueFalse;
             if (questionType == 'blank_space') return q.isBlankSpace;
-            if (questionType == 'matching') return q.questionType == QuestionType.matching;
+            if (questionType == 'matching')
+              return q.questionType == QuestionType.matching;
             return true;
           }).toList();
           if (filtered.isNotEmpty) return filtered;
@@ -780,19 +894,27 @@ class OfflineManager {
 
       // 2. If looking for 'all' practice questions (or specific type had no results)
       if (jsonList == null || jsonList.isEmpty) {
-        final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
+        final allPracticeKey = buildQuestionKey(
+            unitId: unitId, mode: 'practice', questionType: 'all');
         jsonList = prefs.getStringList('offline_q_$allPracticeKey');
       }
 
       // 3. If practice_all is still empty, aggregate from individual practice sub-keys!
       if (jsonList == null || jsonList.isEmpty) {
         final Map<String, QuestionModel> aggregated = {};
-        for (final subType in ['multiple_choice', 'true_false', 'blank_space', 'matching']) {
-          final subList = prefs.getStringList('offline_q_${clean}_practice_$subType');
+        for (final subType in [
+          'multiple_choice',
+          'true_false',
+          'blank_space',
+          'matching'
+        ]) {
+          final subList =
+              prefs.getStringList('offline_q_${clean}_practice_$subType');
           if (subList != null && subList.isNotEmpty) {
             for (final s in subList) {
               try {
-                final q = QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
+                final q = QuestionModel.fromJson(
+                    jsonDecode(s) as Map<String, dynamic>);
                 aggregated[q.uniqueKey] = q;
               } catch (_) {}
             }
@@ -801,7 +923,8 @@ class OfflineManager {
         if (aggregated.isNotEmpty) {
           final res = aggregated.values.toList();
           // Cache aggregated back into practice_all for future instant lookup
-          await prefs.setStringList('offline_q_${clean}_practice_all', res.map((q) => jsonEncode(q.toJson())).toList());
+          await prefs.setStringList('offline_q_${clean}_practice_all',
+              res.map((q) => jsonEncode(q.toJson())).toList());
           return res;
         }
       }
@@ -815,26 +938,33 @@ class OfflineManager {
           final examKeys = <String>{};
           for (final eStr in examList) {
             try {
-              final eq = QuestionModel.fromJson(jsonDecode(eStr) as Map<String, dynamic>);
+              final eq = QuestionModel.fromJson(
+                  jsonDecode(eStr) as Map<String, dynamic>);
               examKeys.add(eq.uniqueKey);
               if (eq.id.isNotEmpty) examKeys.add(eq.id);
             } catch (_) {}
           }
 
           final practiceOnly = generic.where((q) {
-            if (examKeys.contains(q.uniqueKey) || examKeys.contains(q.id)) return false;
+            if (examKeys.contains(q.uniqueKey) || examKeys.contains(q.id))
+              return false;
             if (q.year != null && q.year!.isNotEmpty) return false;
-            if (q.examCategory != null && q.examCategory!.isNotEmpty) return false;
+            if (q.examCategory != null && q.examCategory!.isNotEmpty)
+              return false;
             return true;
           }).toList();
 
           if (practiceOnly.isNotEmpty) {
-            if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+            if (questionType != null &&
+                questionType.isNotEmpty &&
+                questionType != 'all') {
               final filtered = practiceOnly.where((q) {
-                if (questionType == 'multiple_choice') return q.isMultipleChoice;
+                if (questionType == 'multiple_choice')
+                  return q.isMultipleChoice;
                 if (questionType == 'true_false') return q.isTrueFalse;
                 if (questionType == 'blank_space') return q.isBlankSpace;
-                if (questionType == 'matching') return q.questionType == QuestionType.matching;
+                if (questionType == 'matching')
+                  return q.questionType == QuestionType.matching;
                 return true;
               }).toList();
               if (filtered.isNotEmpty) return filtered;
@@ -846,7 +976,8 @@ class OfflineManager {
 
       if (jsonList != null && jsonList.isNotEmpty) {
         return jsonList
-            .map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+            .map((str) =>
+                QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
             .toList();
       }
       return [];
@@ -864,7 +995,8 @@ class OfflineManager {
   }) async {
     await init();
     final clean = cleanKey(unitId);
-    final key = buildQuestionKey(unitId: unitId, mode: mode, questionType: questionType);
+    final key = buildQuestionKey(
+        unitId: unitId, mode: mode, questionType: questionType);
     try {
       final prefs = await SharedPreferences.getInstance();
       if (mode == 'exam') {
@@ -877,7 +1009,8 @@ class OfflineManager {
       if (list != null && list.isNotEmpty) return true;
 
       // Check practice_all
-      final allPracticeKey = buildQuestionKey(unitId: unitId, mode: 'practice', questionType: 'all');
+      final allPracticeKey = buildQuestionKey(
+          unitId: unitId, mode: 'practice', questionType: 'all');
       final allList = prefs.getStringList('offline_q_$allPracticeKey');
       if (allList != null && allList.isNotEmpty) {
         if (questionType == null || questionType == 'all') return true;
@@ -885,10 +1018,18 @@ class OfflineManager {
       }
 
       // Check individual practice sub-keys
-      for (final subType in ['multiple_choice', 'true_false', 'blank_space', 'matching']) {
-        final subList = prefs.getStringList('offline_q_${clean}_practice_$subType');
+      for (final subType in [
+        'multiple_choice',
+        'true_false',
+        'blank_space',
+        'matching'
+      ]) {
+        final subList =
+            prefs.getStringList('offline_q_${clean}_practice_$subType');
         if (subList != null && subList.isNotEmpty) {
-          if (questionType == null || questionType == 'all' || questionType == subType) return true;
+          if (questionType == null ||
+              questionType == 'all' ||
+              questionType == subType) return true;
         }
       }
 
@@ -964,7 +1105,8 @@ class OfflineManager {
           localPath = file.path;
         } else {
           final uri = Uri.parse(resolvedUrl);
-          final response = await http.get(uri).timeout(const Duration(seconds: 45));
+          final response =
+              await http.get(uri).timeout(const Duration(seconds: 45));
 
           if (response.statusCode >= 200 && response.statusCode < 300) {
             final bytes = response.bodyBytes;
@@ -976,7 +1118,8 @@ class OfflineManager {
             }
           } else {
             // Save metadata gracefully even if external storage has a glitch
-            debugPrint('[OfflineManager] PDF download status: ${response.statusCode}');
+            debugPrint(
+                '[OfflineManager] PDF download status: ${response.statusCode}');
           }
         }
       }
@@ -996,7 +1139,8 @@ class OfflineManager {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('offline_pdf_$clean', jsonEncode(model.toJson()));
 
-      final List<String> ids = prefs.getStringList('offline_pdf_catalog_ids') ?? [];
+      final List<String> ids =
+          prefs.getStringList('offline_pdf_catalog_ids') ?? [];
       if (!ids.contains(clean)) {
         ids.add(clean);
         await prefs.setStringList('offline_pdf_catalog_ids', ids);
@@ -1048,7 +1192,8 @@ class OfflineManager {
       final prefs = await SharedPreferences.getInstance();
       final str = prefs.getString('offline_pdf_$clean');
       if (str != null && str.isNotEmpty) {
-        return OfflinePdfModel.fromJson(jsonDecode(str) as Map<String, dynamic>);
+        return OfflinePdfModel.fromJson(
+            jsonDecode(str) as Map<String, dynamic>);
       }
       return null;
     } catch (_) {
@@ -1060,13 +1205,15 @@ class OfflineManager {
     await init();
     try {
       final prefs = await SharedPreferences.getInstance();
-      final List<String> ids = prefs.getStringList('offline_pdf_catalog_ids') ?? [];
+      final List<String> ids =
+          prefs.getStringList('offline_pdf_catalog_ids') ?? [];
       final List<OfflinePdfModel> list = [];
       for (final id in ids) {
         final str = prefs.getString('offline_pdf_$id');
         if (str != null && str.isNotEmpty) {
           try {
-            final model = OfflinePdfModel.fromJson(jsonDecode(str) as Map<String, dynamic>);
+            final model = OfflinePdfModel.fromJson(
+                jsonDecode(str) as Map<String, dynamic>);
             list.add(model);
           } catch (_) {}
         }
@@ -1097,7 +1244,8 @@ class OfflineManager {
         } catch (_) {}
       }
       await prefs.remove('offline_pdf_$clean');
-      final List<String> ids = prefs.getStringList('offline_pdf_catalog_ids') ?? [];
+      final List<String> ids =
+          prefs.getStringList('offline_pdf_catalog_ids') ?? [];
       ids.remove(clean);
       await prefs.setStringList('offline_pdf_catalog_ids', ids);
       await removeDownload('${clean}_pdf');
@@ -1124,15 +1272,20 @@ class OfflineManager {
     final bool tamperOk = await DeviceService.verifyOfflineTamperIntegrity();
     if (!tamperOk) return [];
     if (await isExpired(unitId)) {
-      debugPrint('[OfflineManager] Offline questions for $unitId is expired. Access blocked.');
+      debugPrint(
+          '[OfflineManager] Offline questions for $unitId is expired. Access blocked.');
       return [];
     }
     final clean = cleanKey(unitId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final List<String>? jsonList = prefs.getStringList('offline_questions_$clean');
+      final List<String>? jsonList =
+          prefs.getStringList('offline_questions_$clean');
       if (jsonList == null || jsonList.isEmpty) return [];
-      return jsonList.map((str) => QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>)).toList();
+      return jsonList
+          .map((str) =>
+              QuestionModel.fromJson(jsonDecode(str) as Map<String, dynamic>))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -1150,7 +1303,8 @@ class OfflineManager {
       final List<String> jsonList = notes.map((n) => jsonEncode(n)).toList();
       await prefs.setStringList('offline_notes_$cleanId', jsonList);
 
-      final parsed = _parseMetadata(cleanId, explicitGrade: grade, explicitUnit: unit);
+      final parsed =
+          _parseMetadata(cleanId, explicitGrade: grade, explicitUnit: unit);
       final metadata = OfflineMetadata(
         unitId: cleanId,
         grade: parsed['grade']!,
@@ -1158,17 +1312,20 @@ class OfflineManager {
         downloadedAt: DateTime.now().millisecondsSinceEpoch,
         type: 'note',
       );
-      await prefs.setString('offline_metadata_$cleanId', jsonEncode(metadata.toJson()));
+      await prefs.setString(
+          'offline_metadata_$cleanId', jsonEncode(metadata.toJson()));
       await addDownload(cleanId);
     } catch (_) {}
   }
 
-  static Future<List<Map<String, dynamic>>> getOfflineNotes(String unitId) async {
+  static Future<List<Map<String, dynamic>>> getOfflineNotes(
+      String unitId) async {
     await init();
     final bool tamperOk = await DeviceService.verifyOfflineTamperIntegrity();
     if (!tamperOk) return [];
     if (await isExpired(unitId)) {
-      debugPrint('[OfflineManager] Offline notes for $unitId is expired. Access blocked.');
+      debugPrint(
+          '[OfflineManager] Offline notes for $unitId is expired. Access blocked.');
       return [];
     }
     final cleanId = cleanKey(unitId);
@@ -1182,9 +1339,12 @@ class OfflineManager {
       if (jsonList == null || jsonList.isEmpty) {
         return [];
       }
-      return jsonList.map((str) => Map<String, dynamic>.from(jsonDecode(str) as Map)).toList();
+      return jsonList
+          .map((str) => Map<String, dynamic>.from(jsonDecode(str) as Map))
+          .toList();
     } catch (e) {
-      debugPrint('[OfflineManager] Error reading offline notes for $unitId: $e');
+      debugPrint(
+          '[OfflineManager] Error reading offline notes for $unitId: $e');
       return [];
     }
   }
@@ -1194,7 +1354,8 @@ class OfflineManager {
     final cleanId = cleanKey(unitId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final List<String>? jsonList = prefs.getStringList('offline_questions_$cleanId');
+      final List<String>? jsonList =
+          prefs.getStringList('offline_questions_$cleanId');
       return jsonList != null && jsonList.isNotEmpty;
     } catch (_) {
       return false;
@@ -1211,8 +1372,9 @@ class OfflineManager {
         metadataStr = prefs.getString('offline_metadata_${cleanId}_notes');
       }
       if (metadataStr == null) {
-        final hasNotes = prefs.getStringList('offline_notes_$cleanId') != null ||
-            prefs.getStringList('offline_notes_${cleanId}_notes') != null;
+        final hasNotes =
+            prefs.getStringList('offline_notes_$cleanId') != null ||
+                prefs.getStringList('offline_notes_${cleanId}_notes') != null;
         if (hasNotes) {
           final parsed = _parseMetadata(cleanId);
           return OfflineMetadata(
@@ -1227,8 +1389,9 @@ class OfflineManager {
       }
       final decoded = jsonDecode(metadataStr) as Map<String, dynamic>;
       if (!decoded.containsKey('type')) {
-        final hasNotes = prefs.getStringList('offline_notes_$cleanId') != null ||
-            prefs.getStringList('offline_notes_${cleanId}_notes') != null;
+        final hasNotes =
+            prefs.getStringList('offline_notes_$cleanId') != null ||
+                prefs.getStringList('offline_notes_${cleanId}_notes') != null;
         decoded['type'] = hasNotes ? 'note' : 'quiz';
       }
       return OfflineMetadata.fromJson(decoded);
@@ -1277,13 +1440,15 @@ class OfflineManager {
 
   static bool isDownloadedSync(String id) {
     final cleanId = cleanKey(id);
-    return _downloadedUnitIds.contains(cleanId) || _downloadedUnitIds.contains('${cleanId}_notes');
+    return _downloadedUnitIds.contains(cleanId) ||
+        _downloadedUnitIds.contains('${cleanId}_notes');
   }
 
   static Future<bool> isDownloaded(String id) async {
     await init();
     final cleanId = cleanKey(id);
-    return _downloadedUnitIds.contains(cleanId) || _downloadedUnitIds.contains('${cleanId}_notes');
+    return _downloadedUnitIds.contains(cleanId) ||
+        _downloadedUnitIds.contains('${cleanId}_notes');
   }
 
   static Future<void> addDownload(String id) async {
@@ -1293,7 +1458,8 @@ class OfflineManager {
     _downloadedUnitIds.add(cleanId);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList('downloaded_unit_ids', _downloadedUnitIds.toList());
+      await prefs.setStringList(
+          'downloaded_unit_ids', _downloadedUnitIds.toList());
     } catch (_) {}
     _notifyListeners();
   }
@@ -1305,7 +1471,8 @@ class OfflineManager {
     _downloadedUnitIds.remove('${cleanId}_notes');
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList('downloaded_unit_ids', _downloadedUnitIds.toList());
+      await prefs.setStringList(
+          'downloaded_unit_ids', _downloadedUnitIds.toList());
     } catch (_) {}
     _notifyListeners();
   }
@@ -1328,7 +1495,8 @@ class OfflineManager {
 
   static Future<bool> isNetworkAvailable() async {
     try {
-      final List<ConnectivityResult> results = await Connectivity().checkConnectivity();
+      final List<ConnectivityResult> results =
+          await Connectivity().checkConnectivity();
       return !results.contains(ConnectivityResult.none);
     } catch (e) {
       debugPrint('Connectivity check error: $e');
@@ -1409,15 +1577,9 @@ class OfflineManager {
     String localThumbPath = video.localThumbnailPath ?? '';
     int fileSize = 0;
 
-    // 0. BLOCK YOUTUBE LINKS FROM DOWNLOADING:
-    if (video.isYoutubeVideo) {
-      throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
-    }
-
-    // VERIFY VIDEO EXISTS IN DATABASE & HAS VALID NON-YOUTUBE URL:
-    String streamUrl = video.streamUrl.isNotEmpty
-        ? video.streamUrl
-        : (video.videoUrl ?? '');
+    // 0. Resolve dedicated download URL (prioritizing download_url, video_url, storage_path, then non-YouTube play_link)
+    VideoModel effectiveVideo = video;
+    String downloadTargetUrl = effectiveVideo.downloadUrl.trim();
 
     final bool hasConn = await isNetworkAvailable();
     if (hasConn) {
@@ -1427,46 +1589,58 @@ class OfflineManager {
         try {
           dbRow = await supabase
               .from('learning_contents')
-              .select('id, video_url, play_link, youtube_video_id, storage_path')
+              .select(
+                  'id, video_url, play_link, download_url, youtube_video_id, storage_path')
               .eq('id', video.id)
               .maybeSingle();
-        } catch (_) {}
+        } catch (_) {
+          try {
+            dbRow = await supabase
+                .from('learning_contents')
+                .select(
+                    'id, video_url, play_link, youtube_video_id, storage_path')
+                .eq('id', video.id)
+                .maybeSingle();
+          } catch (_) {}
+        }
 
-        if (dbRow == null && streamUrl.isEmpty) {
-          throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
+        if (dbRow == null &&
+            downloadTargetUrl.isEmpty &&
+            effectiveVideo.isDownloadBlocked) {
+          throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
+        }
+
+        if (dbRow == null && downloadTargetUrl.isEmpty) {
+          throw Exception(
+              'ይህ ቪዲዮ በዳታቤዝ ውስጥ አልተገኘም! (Video not found in database)');
         }
 
         if (dbRow != null) {
           final String? dbPlayLink = (dbRow['play_link'] as String?)?.trim();
+          final String? dbDownloadLink =
+              (dbRow['download_url'] as String?)?.trim();
           final String? dbUrl = (dbRow['video_url'] as String?)?.trim();
           final String? dbYtId = (dbRow['youtube_video_id'] as String?)?.trim();
           final String? dbStorage = (dbRow['storage_path'] as String?)?.trim();
 
-          final bool dbIsYoutube = (dbYtId != null && dbYtId.isNotEmpty) ||
-              VideoModel.extractYoutubeIdFromUrl(dbPlayLink).isNotEmpty ||
-              VideoModel.extractYoutubeIdFromUrl(dbUrl).isNotEmpty ||
-              ((dbPlayLink ?? '').toLowerCase().contains('youtube.com') ||
-                  (dbPlayLink ?? '').toLowerCase().contains('youtu.be')) ||
-              ((dbUrl ?? '').toLowerCase().contains('youtube.com') ||
-                  (dbUrl ?? '').toLowerCase().contains('youtu.be'));
-          if (dbIsYoutube) {
-            throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
-          }
-
-          if ((dbPlayLink == null || dbPlayLink.isEmpty) &&
-              (dbUrl == null || dbUrl.isEmpty) &&
-              (dbStorage == null || dbStorage.isEmpty) &&
-              streamUrl.isEmpty) {
-            throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video URL is empty in database)');
-          }
-
-          final String? effectiveDbLink = (dbPlayLink != null && dbPlayLink.isNotEmpty)
-              ? dbPlayLink
-              : dbUrl;
-          if (effectiveDbLink != null && effectiveDbLink.isNotEmpty) {
-            final tempModel = video.copyWith(playLink: effectiveDbLink, videoUrl: dbUrl);
-            streamUrl = tempModel.streamUrl.isNotEmpty ? tempModel.streamUrl : effectiveDbLink;
-          }
+          effectiveVideo = effectiveVideo.copyWith(
+            playLink: (dbPlayLink != null && dbPlayLink.isNotEmpty)
+                ? dbPlayLink
+                : effectiveVideo.playLink,
+            downloadLink: (dbDownloadLink != null && dbDownloadLink.isNotEmpty)
+                ? dbDownloadLink
+                : effectiveVideo.downloadLink,
+            videoUrl: (dbUrl != null && dbUrl.isNotEmpty)
+                ? dbUrl
+                : effectiveVideo.videoUrl,
+            storagePath: (dbStorage != null && dbStorage.isNotEmpty)
+                ? dbStorage
+                : effectiveVideo.storagePath,
+            youtubeVideoId: (dbYtId != null && dbYtId.isNotEmpty)
+                ? dbYtId
+                : effectiveVideo.youtubeVideoId,
+          );
+          downloadTargetUrl = effectiveVideo.downloadUrl.trim();
         }
       } catch (e) {
         if (e.toString().contains('Video not found') ||
@@ -1479,15 +1653,24 @@ class OfflineManager {
       }
     }
 
-    if (streamUrl.isEmpty || !streamUrl.startsWith('http')) {
-      throw Exception('ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video stream URL is not available)');
+    if (downloadTargetUrl.isEmpty) {
+      if (effectiveVideo.isDownloadBlocked) {
+        throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
+      }
+      throw Exception(
+          'ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video download link is not available)');
+    }
+
+    if (!downloadTargetUrl.startsWith('http')) {
+      throw Exception(
+          'ይህ ቪዲዮ በዳታቤዝ ውስጥ ገና አልተጫነም! (Video download link is not available)');
     }
 
     final String cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
     if (!kIsWeb) {
       // 1. Download and cache 16:9 cover image for 100% offline cover display
-      final String coverUrl = video.effectiveCoverUrl;
+      final String coverUrl = effectiveVideo.effectiveCoverUrl;
       if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
         try {
           final thumbResponse = await http
@@ -1496,7 +1679,8 @@ class OfflineManager {
           if (thumbResponse.statusCode >= 200 &&
               thumbResponse.statusCode < 300 &&
               thumbResponse.bodyBytes.isNotEmpty) {
-            final thumbDir = await getProtectedDirectory('downloads/video_thumbnails');
+            final thumbDir =
+                await getProtectedDirectory('downloads/video_thumbnails');
             final thumbFile = File('${thumbDir.path}/$cleanId.jpg');
             await thumbFile.writeAsBytes(thumbResponse.bodyBytes, flush: true);
             localThumbPath = thumbFile.path;
@@ -1506,12 +1690,11 @@ class OfflineManager {
         }
       }
 
-      // 2. Download video MP4 stream if direct HTTP URL
-      if (streamUrl.isNotEmpty &&
-          streamUrl.startsWith('http') &&
-          !VideoModel.isValidYoutubeId(video.youtubeId)) {
+      // 2. Download video file from resolved downloadUrl (separate from play_link)
+      if (downloadTargetUrl.isNotEmpty &&
+          downloadTargetUrl.startsWith('http')) {
         try {
-          final uri = Uri.parse(streamUrl);
+          final uri = Uri.parse(downloadTargetUrl);
           final client = http.Client();
           final request = http.Request('GET', uri);
           final response =
@@ -1523,9 +1706,8 @@ class OfflineManager {
 
             await for (final chunk in response.stream) {
               bytes.addAll(chunk);
-              final progress = total > 0
-                  ? (bytes.length / total).clamp(0.05, 0.98)
-                  : 0.55;
+              final progress =
+                  total > 0 ? (bytes.length / total).clamp(0.05, 0.98) : 0.55;
               if (onProgress != null) {
                 onProgress(progress, bytes.length, total);
               }
@@ -1544,7 +1726,8 @@ class OfflineManager {
             localPath = targetFile.path;
           } else {
             client.close();
-            throw Exception('የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (HTTP ${response.statusCode})');
+            throw Exception(
+                'የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (HTTP ${response.statusCode})');
           }
           client.close();
         } catch (e) {
@@ -1583,7 +1766,8 @@ class OfflineManager {
 
     await saveOfflineVideo(updatedVideo);
     if (onProgress != null) {
-      onProgress(1.0, updatedVideo.fileSize ?? fileSize, updatedVideo.fileSize ?? fileSize);
+      onProgress(1.0, updatedVideo.fileSize ?? fileSize,
+          updatedVideo.fileSize ?? fileSize);
     }
     return updatedVideo;
   }
@@ -1603,7 +1787,8 @@ class OfflineManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       final List<String> list = prefs.getStringList('offline_video_ids') ?? [];
-      return list.contains(videoId) && prefs.containsKey('offline_video_$videoId');
+      return list.contains(videoId) &&
+          prefs.containsKey('offline_video_$videoId');
     } catch (_) {
       return false;
     }
@@ -1665,7 +1850,8 @@ class OfflineManager {
       // If connected, cache the image once for permanent offline availability
       final hasConn = await isNetworkAvailable();
       if (hasConn) {
-        final resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+        final resp =
+            await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
         if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
           final dir = await getApplicationDocumentsDirectory();
           final cacheDir = Directory('${dir.path}/cached_images');
@@ -1684,10 +1870,12 @@ class OfflineManager {
     return null;
   }
 
-  static Future<void> cacheSubjectCovers(int grade, Map<String, String> covers) async {
+  static Future<void> cacheSubjectCovers(
+      int grade, Map<String, String> covers) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('cached_subject_covers_g$grade', jsonEncode(covers));
+      await prefs.setString(
+          'cached_subject_covers_g$grade', jsonEncode(covers));
       // Cache each image in background for offline viewing
       for (final url in covers.values) {
         if (url.isNotEmpty && url.startsWith('http')) {
@@ -1719,7 +1907,8 @@ class OfflineManager {
   }
 
   /// Retrieves cached tutorial and motivation video list, filtered by videoType
-  static Future<List<VideoModel>> getCachedTutorialsList({String? videoType}) async {
+  static Future<List<VideoModel>> getCachedTutorialsList(
+      {String? videoType}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final str = prefs.getString('cached_tutorial_videos_v2');
@@ -1772,7 +1961,6 @@ class OfflineManager {
     return [];
   }
 
-
   static Future<List<VideoModel>> getOfflineVideos() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1782,7 +1970,8 @@ class OfflineManager {
         final str = prefs.getString('offline_video_$id');
         if (str != null && str.isNotEmpty) {
           try {
-            videos.add(VideoModel.fromJson(jsonDecode(str) as Map<String, dynamic>));
+            videos.add(
+                VideoModel.fromJson(jsonDecode(str) as Map<String, dynamic>));
           } catch (_) {}
         }
       }
@@ -1797,7 +1986,8 @@ class OfflineManager {
     await CredentialAuthService.logout();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
-    await prefs.setString('smart_learn_persistent_device_id', persistentDeviceId);
+    await prefs.setString(
+        'smart_learn_persistent_device_id', persistentDeviceId);
     await SubscriptionService.revokeSession();
     _downloadedUnitIds.clear();
     _isLoaded = false;

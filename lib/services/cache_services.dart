@@ -12,7 +12,7 @@ import 'offline_manager.dart';
 
 /// High-performance offline caching and prefetching service for DB-driven home banners.
 class BannerCacheService {
-  static const String _cachedBannerUrlsKey = 'cached_banner_urls_v3';
+  static const String _cachedBannerUrlsKey = 'cached_banner_urls_v4';
   static final Map<String, Uint8List> _memoryCache = {};
   static final Map<String, String> _diskCachePaths = {};
   static final ValueNotifier<int> cacheUpdateNotifier = ValueNotifier<int>(0);
@@ -20,8 +20,6 @@ class BannerCacheService {
 
   /// Official Home Page Showcase Banner URLs (synced with public.learning_contents).
   static const List<String> defaultHomeBannerUrls = [
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021352_734.jpg',
-    'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021357_668.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021400_258.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021402_864.jpg',
     'https://hvohweprzfkhqrcrtepw.supabase.co/storage/v1/object/public/thumbnails/IMG_20261017_021405_142.jpg',
@@ -145,9 +143,8 @@ class BannerCacheService {
     }
 
     try {
-      final response = await http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 15));
+      final response =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
         final bytes = response.bodyBytes;

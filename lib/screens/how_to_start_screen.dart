@@ -123,7 +123,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   Future<void> _loadRelatedVideos() async {
     try {
       List<VideoModel> list = [];
-      if (_currentVideo.grade > 0 &&
+      if (!_currentVideo.isMotivation &&
+          !_currentVideo.isHowToStart &&
+          _currentVideo.grade > 0 &&
           _currentVideo.subject.isNotEmpty &&
           _currentVideo.subject != 'መተግበሪያ አጠቃቀም' &&
           _currentVideo.subject != 'የትምህርት ተነሳሽነት') {
@@ -132,8 +134,10 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
           subject: _currentVideo.subject,
         );
       } else {
+        final String targetCategory =
+            _currentVideo.isMotivation ? 'motivation' : widget.initialCategory;
         list = await VideoService.fetchTutorialVideosList(
-          videoType: widget.initialCategory,
+          videoType: targetCategory,
         );
       }
       if (mounted) {
@@ -148,7 +152,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       );
       if (mounted) {
         setState(() {
-          _relatedVideos = cached.where((v) => v.id != _currentVideo.id).toList();
+          _relatedVideos =
+              cached.where((v) => v.id != _currentVideo.id).toList();
           _isLoadingRelated = false;
         });
       }
@@ -175,14 +180,18 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     });
 
     // 1. Check local offline download
-    if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
+    if (!kIsWeb &&
+        video.localFilePath != null &&
+        video.localFilePath!.isNotEmpty) {
       final file = File(video.localFilePath!);
       if (await file.exists()) {
         VideoPlayerController? offlineController;
         try {
           offlineController = VideoPlayerController.file(file);
           _videoController = offlineController;
-          await offlineController.initialize().timeout(const Duration(seconds: 12));
+          await offlineController
+              .initialize()
+              .timeout(const Duration(seconds: 12));
           if (!mounted) {
             await offlineController.dispose();
             return;
@@ -227,13 +236,17 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
     // 3. Direct streaming video file URL
     if (targetStream.isNotEmpty &&
-        (targetStream.startsWith('http://') || targetStream.startsWith('https://'))) {
+        (targetStream.startsWith('http://') ||
+            targetStream.startsWith('https://'))) {
       VideoPlayerController? pendingController;
       try {
-        pendingController = VideoPlayerController.networkUrl(Uri.parse(targetStream));
+        pendingController =
+            VideoPlayerController.networkUrl(Uri.parse(targetStream));
         _videoController = pendingController;
 
-        await pendingController.initialize().timeout(const Duration(seconds: 12));
+        await pendingController
+            .initialize()
+            .timeout(const Duration(seconds: 12));
         if (!mounted) {
           await pendingController.dispose();
           return;
@@ -277,7 +290,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   void _videoListener() {
     if (!mounted) return;
-    if (_videoController != null && _videoController!.value.isCompleted && _isAutoReplay) {
+    if (_videoController != null &&
+        _videoController!.value.isCompleted &&
+        _isAutoReplay) {
       _videoController!.seekTo(Duration.zero);
       _videoController!.play();
     }
@@ -306,7 +321,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   void _startHideControlsTimer() {
     _hideControlsTimer?.cancel();
     _hideControlsTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted && _videoController != null && _videoController!.value.isPlaying) {
+      if (mounted &&
+          _videoController != null &&
+          _videoController!.value.isPlaying) {
         setState(() => _showControls = false);
       }
     });
@@ -394,7 +411,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAm ? 'ይህ ቪዲዮ ቀደም ሲል ከመስመር ውጭ ወርዷል!' : 'Video already downloaded offline!',
+            isAm
+                ? 'ይህ ቪዲዮ ቀደም ሲል ከመስመር ውጭ ወርዷል!'
+                : 'Video already downloaded offline!',
           ),
           backgroundColor: const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
@@ -403,7 +422,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       return;
     }
 
-    if (_currentVideo.isYoutubeVideo) {
+    if (_currentVideo.isDownloadBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -440,7 +459,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -470,7 +490,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                       : 'This video is disabled from downloading')
                   : (isAm ? 'ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
             ),
-            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            backgroundColor:
+                ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -483,11 +504,14 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     final bool isDark = widget.isDarkMode;
     final bool isAm = widget.languageCode == 'am';
 
-    final Color bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final Color bgColor =
+        isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final Color surfaceColor = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final Color borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final Color textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textSecondary =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     final bool isMotivation = _currentVideo.isMotivation;
     final bool isGradeLesson = _currentVideo.grade > 0 &&
@@ -523,7 +547,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   backgroundColor: Colors.black54,
                   radius: 20,
                   child: IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                    icon: const Icon(Icons.arrow_back_rounded,
+                        color: Colors.white, size: 20),
                     onPressed: _toggleLandscape,
                   ),
                 ),
@@ -541,13 +566,16 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: textPrimary, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           isGradeLesson
               ? '${widget.languageCode == "am" ? "${_currentVideo.grade}ኛ ክፍል • " : "Grade ${_currentVideo.grade} • "}${_currentVideo.subject}'
-              : (isAm ? 'የመተግበሪያ አጠቃቀም እና መመሪያ' : 'How to Start Guide'),
+              : (isMotivation
+                  ? (isAm ? 'የትምህርት ተነሳሽነት (Motivation)' : 'Study Motivation')
+                  : (isAm ? 'የመተግበሪያ አጠቃቀም እና መመሪያ' : 'How to Start Guide')),
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16,
             fontWeight: FontWeight.w800,
@@ -558,7 +586,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _isLandscape ? Icons.crop_portrait_rounded : Icons.crop_landscape_rounded,
+              _isLandscape
+                  ? Icons.crop_portrait_rounded
+                  : Icons.crop_landscape_rounded,
               color: accentColor,
             ),
             tooltip: isAm ? 'በጎን አሳይ (Landscape)' : 'Rotate Landscape',
@@ -622,7 +652,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              isAm ? 'ጥያቄ / እርዳታ ጠይቅ (Support)' : 'Contact Support Team',
+                              isAm
+                                  ? 'ጥያቄ / እርዳታ ጠይቅ (Support)'
+                                  : 'Contact Support Team',
                               style: GoogleFonts.plusJakartaSans(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -646,7 +678,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
             // 2. Video Title, Category & Action Bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -654,11 +687,13 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: accentColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: accentColor.withValues(alpha: 0.3)),
                         ),
                         child: Text(
                           categoryLabel,
@@ -681,15 +716,18 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                       if (_isDownloaded) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 12),
+                              const Icon(Icons.check_circle_rounded,
+                                  color: Color(0xFF10B981), size: 12),
                               const SizedBox(width: 4),
                               Text(
                                 isAm ? 'ከመስመር ውጭ (Offline)' : 'Offline',
@@ -732,14 +770,20 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    value: _downloadProgress > 0.05 ? _downloadProgress : null,
+                                    value: _downloadProgress > 0.05
+                                        ? _downloadProgress
+                                        : null,
                                     color: accentColor,
                                   ),
                                 )
                               : Icon(
-                                  _isDownloaded ? Icons.download_done_rounded : Icons.download_rounded,
+                                  _isDownloaded
+                                      ? Icons.download_done_rounded
+                                      : Icons.download_rounded,
                                   size: 16,
-                                  color: _isDownloaded ? const Color(0xFF10B981) : accentColor,
+                                  color: _isDownloaded
+                                      ? const Color(0xFF10B981)
+                                      : accentColor,
                                 ),
                           label: Text(
                             _isDownloading
@@ -750,14 +794,18 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: _isDownloaded ? const Color(0xFF10B981) : textPrimary,
+                              color: _isDownloaded
+                                  ? const Color(0xFF10B981)
+                                  : textPrimary,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: surfaceColor,
                             side: BorderSide(color: borderColor),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 9, horizontal: 12),
                           ),
                         ),
                       ),
@@ -814,7 +862,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          (_currentVideo.description != null && _currentVideo.description!.isNotEmpty)
+                          (_currentVideo.description != null &&
+                                  _currentVideo.description!.isNotEmpty)
                               ? _currentVideo.description!
                               : (isAm
                                   ? 'በዚህ የቪዲዮ መመሪያ ውስጥ የመተግበሪያውን ዋና ዋና ገጽታዎች፣ ፈተናዎች እንዴት እንደሚሰሩ እና ከመስመር ውጭ እንዴት እንደሚጠና ዝርዝር ገለጻ ተደርጓል።'
@@ -829,11 +878,14 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         ),
                         const SizedBox(height: 4),
                         GestureDetector(
-                          onTap: () => setState(() => _isDescriptionExpanded = !_isDescriptionExpanded),
+                          onTap: () => setState(() =>
+                              _isDescriptionExpanded = !_isDescriptionExpanded),
                           child: Text(
                             _isDescriptionExpanded
                                 ? (isAm ? 'አሳጥር (Show Less)' : 'Show Less')
-                                : (isAm ? 'ተጨማሪ አንብብ (Read More)...' : 'Read More...'),
+                                : (isAm
+                                    ? 'ተጨማሪ አንብብ (Read More)...'
+                                    : 'Read More...'),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -876,16 +928,20 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                               ),
                               child: Center(
                                 child: Text(
-                                  isAm ? 'ተጨማሪ መመሪያዎች በቅርቡ ይጨመራሉ' : 'More tutorials coming soon',
-                                  style: TextStyle(color: textSecondary, fontSize: 12),
+                                  isAm
+                                      ? 'ተጨማሪ መመሪያዎች በቅርቡ ይጨመራሉ'
+                                      : 'More tutorials coming soon',
+                                  style: TextStyle(
+                                      color: textSecondary, fontSize: 12),
                                 ),
                               ),
                             )
                           : ListView.separated(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _relatedVideos.length.clamp(0, 5),
-                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemCount: _relatedVideos.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
                               itemBuilder: (context, idx) {
                                 final rel = _relatedVideos[idx];
                                 return _buildRelatedVideoCard(
@@ -911,7 +967,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   }
 
   /// Builds the Video Player Area with Full YouTube/Chewie style controls
-  Widget _buildVideoPlayerArea(Color accentColor, bool isDark, bool isAm, bool isFullscreen) {
+  Widget _buildVideoPlayerArea(
+      Color accentColor, bool isDark, bool isAm, bool isFullscreen) {
     if (_activeYoutubeId != null && _activeYoutubeId!.isNotEmpty) {
       return YoutubeEmbedPlayer(
         videoId: _activeYoutubeId!,
@@ -959,7 +1016,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
               Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.black54, Colors.transparent, Colors.black87],
+                    colors: [
+                      Colors.black54,
+                      Colors.transparent,
+                      Colors.black87
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   ),
@@ -1013,30 +1074,46 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                     PopupMenuButton<double>(
                       initialValue: _playbackSpeed,
                       icon: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
                           color: Colors.black45,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '${_playbackSpeed}x',
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
                       onSelected: _setPlaybackSpeed,
                       itemBuilder: (context) => _speeds.map((s) {
                         return PopupMenuItem(
                           value: s,
-                          child: Text('${s}x', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          child: Text('${s}x',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                         );
                       }).toList(),
                     ),
                     IconButton(
-                      icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 20),
+                      icon: Icon(
+                          _isMuted
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded,
+                          color: Colors.white,
+                          size: 20),
                       onPressed: _toggleMute,
                     ),
                     IconButton(
-                      icon: Icon(isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, color: Colors.white, size: 22),
+                      icon: Icon(
+                          isFullscreen
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          color: Colors.white,
+                          size: 22),
                       onPressed: _toggleLandscape,
                     ),
                   ],
@@ -1053,7 +1130,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   children: [
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                        thumbShape:
+                            const RoundSliderThumbShape(enabledThumbRadius: 6),
                         trackHeight: 3,
                         activeTrackColor: accentColor,
                         inactiveTrackColor: Colors.white30,
@@ -1062,11 +1140,16 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                       child: Slider(
                         value: _videoController!.value.position.inMilliseconds
                             .toDouble()
-                            .clamp(0.0, _videoController!.value.duration.inMilliseconds.toDouble()),
+                            .clamp(
+                                0.0,
+                                _videoController!.value.duration.inMilliseconds
+                                    .toDouble()),
                         min: 0.0,
-                        max: _videoController!.value.duration.inMilliseconds.toDouble(),
+                        max: _videoController!.value.duration.inMilliseconds
+                            .toDouble(),
                         onChanged: (val) {
-                          _videoController!.seekTo(Duration(milliseconds: val.toInt()));
+                          _videoController!
+                              .seekTo(Duration(milliseconds: val.toInt()));
                           _startHideControlsTimer();
                         },
                       ),
@@ -1078,11 +1161,17 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         children: [
                           Text(
                             _formatDuration(_videoController!.value.position),
-                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600),
                           ),
                           Text(
                             _formatDuration(_videoController!.value.duration),
-                            style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -1109,7 +1198,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         alignment: Alignment.center,
         children: [
           // Cover Thumbnail if available
-          if (_currentVideo.thumbnailUrl.isNotEmpty && _currentVideo.thumbnailUrl.startsWith('http'))
+          if (_currentVideo.thumbnailUrl.isNotEmpty &&
+              _currentVideo.thumbnailUrl.startsWith('http'))
             Image.network(
               _currentVideo.thumbnailUrl,
               fit: BoxFit.cover,
@@ -1123,7 +1213,10 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.black.withValues(alpha: 0.7), Colors.black.withValues(alpha: 0.3)],
+                colors: [
+                  Colors.black.withValues(alpha: 0.7),
+                  Colors.black.withValues(alpha: 0.3)
+                ],
                 begin: Alignment.bottomCenter,
                 end: Alignment.topCenter,
               ),
@@ -1137,7 +1230,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                     color: accentColor.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.school_rounded, color: accentColor, size: 36),
+                  child:
+                      Icon(Icons.school_rounded, color: accentColor, size: 36),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -1145,7 +1239,10 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -1162,7 +1259,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentColor,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   ),
                 ),
               ],
@@ -1185,7 +1283,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     required bool isAm,
   }) {
     final bool isRelMotivation = rel.isMotivation;
-    final Color relBadgeColor = isRelMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
+    final Color relBadgeColor =
+        isRelMotivation ? const Color(0xFF8B5CF6) : const Color(0xFF0284C7);
     final String thumbUrl = rel.effectiveCoverUrl;
 
     return Container(
@@ -1214,7 +1313,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         width: double.infinity,
                         height: double.infinity,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildFallbackThumbnail(relBadgeColor, rel.title),
+                        errorBuilder: (_, __, ___) =>
+                            _buildFallbackThumbnail(relBadgeColor, rel.title),
                       )
                     : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                         ? Image.network(
@@ -1222,7 +1322,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                             width: double.infinity,
                             height: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => _buildFallbackThumbnail(relBadgeColor, rel.title),
+                            errorBuilder: (_, __, ___) =>
+                                _buildFallbackThumbnail(
+                                    relBadgeColor, rel.title),
                           )
                         : _buildFallbackThumbnail(relBadgeColor, rel.title)),
               ),
@@ -1239,7 +1341,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2.5),
                                 decoration: BoxDecoration(
                                   color: relBadgeColor.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(5),
@@ -1286,7 +1389,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                       onPressed: () => _switchVideo(rel),
                       style: TextButton.styleFrom(
                         foregroundColor: relBadgeColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 4),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -1302,7 +1406,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_rounded, size: 14, color: relBadgeColor),
+                          Icon(Icons.arrow_forward_rounded,
+                              size: 14, color: relBadgeColor),
                         ],
                       ),
                     ),
@@ -1318,9 +1423,12 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   Widget _buildFallbackThumbnail(Color badgeColor, String title) {
     final bool isAm = widget.languageCode == 'am';
-    final Color bgAshColor = widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final Color iconAshColor = widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final Color textAshColor = widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
+    final Color bgAshColor =
+        widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final Color iconAshColor =
+        widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final Color textAshColor =
+        widget.isDarkMode ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return Container(
       width: double.infinity,
