@@ -25,8 +25,7 @@ class QuizSelectionDialogs {
     final List<Map<String, dynamic>> questionTypes = [
       {
         'id': 'blank_space',
-        'title':
-            isAm ? "ባዶ ቦታ (Blank Space)" : "Blank Space (Fill in Blanks)",
+        'title': isAm ? "ባዶ ቦታ (Blank Space)" : "Blank Space (Fill in Blanks)",
         'subtitle': isAm
             ? "ሳይንሳዊ ቃላትንና ትርጓሜዎችን በመፃፍ የማስታወስ ችሎታዎን ይፈትሹ"
             : "Type accurate terms and definitions to test precise recall",
@@ -35,9 +34,8 @@ class QuizSelectionDialogs {
       },
       {
         'id': 'true_false',
-        'title': isAm
-            ? "እውነት / ሐሰት (True or False)"
-            : "True or False Questions",
+        'title':
+            isAm ? "እውነት / ሐሰት (True or False)" : "True or False Questions",
         'subtitle': isAm
             ? "ፅንሰ-ሀሳቦችን በፍጥነት በማረጋገጥ ግንዛቤዎን ይገምግሙ"
             : "Quick conceptual validation to reinforce core syllabus principles",
@@ -46,9 +44,8 @@ class QuizSelectionDialogs {
       },
       {
         'id': 'multiple_choice',
-        'title': isAm
-            ? "ምርጫ ጥያቄዎች (Multiple Choice)"
-            : "Multiple Choice Questions",
+        'title':
+            isAm ? "ምርጫ ጥያቄዎች (Multiple Choice)" : "Multiple Choice Questions",
         'subtitle': isAm
             ? "ከቀረቡት አማራጮች ትክክለኛውን በመምረጥ ከነማብራሪያው ይማሩ"
             : "Standard 4-choice questions with complete step-by-step rationale",
@@ -57,9 +54,7 @@ class QuizSelectionDialogs {
       },
       {
         'id': 'all',
-        'title': isAm
-            ? "ሁሉንም በአንድ ላይ (All Questions)"
-            : "All Question Types",
+        'title': isAm ? "ሁሉንም በአንድ ላይ (All Questions)" : "All Question Types",
         'subtitle': isAm
             ? "ሁሉንም ዓይነት ጥያቄዎች (ባዶ ቦታ፣ እውነት/ሐሰት፣ ምርጫ) በአንድ ላይ"
             : "Comprehensive mix of Blank Space, True/False, and MCQs",
@@ -107,8 +102,8 @@ class QuizSelectionDialogs {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB)
-                                .withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF2563EB).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -285,8 +280,7 @@ class QuizResultDialog extends StatefulWidget {
         (totalQuestions > 0 ? (score / totalQuestions * 100).round() : 0);
     final Color effectiveThemeColor =
         subjectColor ?? themeColor ?? const Color(0xFF3B82F6);
-    final bool effectiveIsDark =
-        isDark ?? (isLight != null ? !isLight : false);
+    final bool effectiveIsDark = isDark ?? (isLight != null ? !isLight : false);
     final VoidCallback effectiveOnReview =
         onReviewAnswers ?? onReview ?? () => Navigator.of(context).pop();
     final VoidCallback effectiveOnDone = onDone ?? effectiveOnReview;
@@ -628,41 +622,33 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                   const SizedBox(height: 16),
                   Text(
                     isEn
-                        ? "You can now review all questions with step-by-step explanations."
-                        : "አሁን ሁሉንም ጥያቄዎች ከነዝርዝር ማብራሪያቸው መገምገም ይችላሉ።",
+                        ? "Tap Review Answers to see what you answered, the correct answer, and step-by-step explanations."
+                        : "የመረጡትን መልስ፣ ትክክለኛውን መልስ እና ዝርዝር ማብራሪያ ለማየት 'መልሶችን ገምግም' የሚለውን ይጫኑ።",
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
-                      height: 1.4,
+                      height: 1.45,
                       fontWeight: FontWeight.w500,
                       color: subColor,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   SizedBox(
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.of(context).pop();
-                        if (widget.isExam) {
-                          widget.onReview();
-                        } else {
-                          widget.onDone();
-                        }
+                        widget.onReview();
                       },
-                      icon: Icon(
-                        widget.isExam
-                            ? Icons.fact_check_rounded
-                            : Icons.check_circle_rounded,
+                      icon: const Icon(
+                        Icons.fact_check_rounded,
                         size: 18,
                       ),
                       label: Text(
-                        widget.isExam
-                            ? (isEn
-                                ? "Review All Explanations"
-                                : "ሁሉንም መልሶች ገምግም")
-                            : (isEn ? "Done" : "ተጠናቋል"),
+                        isEn
+                            ? "Review Answers & Explanations"
+                            : "መልሶችን እና ውጤትን ገምግም",
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
@@ -674,6 +660,33 @@ class _QuizResultDialogState extends State<QuizResultDialog>
                         elevation: 2,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        widget.onDone();
+                      },
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          size: 18),
+                      label: Text(
+                        isEn ? "Done / Exit" : "ጨርስ / ውጣ",
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: titleColor,
+                        side: BorderSide(color: borderCol, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                     ),

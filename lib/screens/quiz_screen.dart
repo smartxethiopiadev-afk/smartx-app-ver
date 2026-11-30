@@ -45,24 +45,36 @@ class _QuizScreenState extends State<QuizScreen> {
   late String _selectedTypeFilter;
   int _attemptCount = 0;
   bool _isRandomized = false;
-  
+
   int _currentIndex = 0;
-  final Map<int, int> _selectedAnswers = {}; // For MCQ and True/False (option index)
-  final Map<int, String> _blankInputAnswers = {}; // For Blank Space (typed string)
-  final Map<int, Map<int, String>> _matchingAnswers = {}; // For Matching (question index -> pair index -> chosen right item)
+  final Map<int, int> _selectedAnswers =
+      {}; // For MCQ and True/False (option index)
+  final Map<int, String> _blankInputAnswers =
+      {}; // For Blank Space (typed string)
+  final Map<int, Map<int, String>> _matchingAnswers =
+      {}; // For Matching (question index -> pair index -> chosen right item)
   final Map<int, TextEditingController> _blankControllers = {};
   final Set<int> _revealedHints = {};
-  final Set<int> _submittedQuestions = {}; // Only for practice mode (already checked)
-  bool _showAnswersAndExplanations = false; // Set to true after exam is finished/submitted
+  final Set<int> _submittedQuestions =
+      {}; // Only for practice mode (already checked)
+  bool _showAnswersAndExplanations =
+      false; // Set to true after exam is finished/submitted
 
   String _getUnitId() {
     if (widget.offlineUnitId != null && widget.offlineUnitId!.isNotEmpty) {
       String clean = widget.offlineUnitId!.trim();
-      while (clean.endsWith('_quiz') || clean.endsWith('_notes') || clean.endsWith('_exam') || clean.endsWith('_pdf')) {
-        if (clean.endsWith('_quiz')) clean = clean.substring(0, clean.length - 5);
-        if (clean.endsWith('_notes')) clean = clean.substring(0, clean.length - 6);
-        if (clean.endsWith('_exam')) clean = clean.substring(0, clean.length - 5);
-        if (clean.endsWith('_pdf')) clean = clean.substring(0, clean.length - 4);
+      while (clean.endsWith('_quiz') ||
+          clean.endsWith('_notes') ||
+          clean.endsWith('_exam') ||
+          clean.endsWith('_pdf')) {
+        if (clean.endsWith('_quiz'))
+          clean = clean.substring(0, clean.length - 5);
+        if (clean.endsWith('_notes'))
+          clean = clean.substring(0, clean.length - 6);
+        if (clean.endsWith('_exam'))
+          clean = clean.substring(0, clean.length - 5);
+        if (clean.endsWith('_pdf'))
+          clean = clean.substring(0, clean.length - 4);
       }
       return clean;
     }
@@ -88,7 +100,10 @@ class _QuizScreenState extends State<QuizScreen> {
       prefix = 'econ_u';
     } else if (sub.contains('agri') || sub.contains('agr')) {
       prefix = 'agri_u';
-    } else if (sub.contains('ict') || sub.contains('it') || sub.contains('info') || sub.contains('comp')) {
+    } else if (sub.contains('ict') ||
+        sub.contains('it') ||
+        sub.contains('info') ||
+        sub.contains('comp')) {
       prefix = 'ict_u';
     } else if (sub.contains('bus')) {
       prefix = 'bus_u';
@@ -173,10 +188,12 @@ class _QuizScreenState extends State<QuizScreen> {
       final String modeStr = widget.mode == QuizMode.exam ? 'exam' : 'practice';
 
       // 1. Check if questions for this specific mode and type are downloaded offline
-      final offlineModeQuestions = await OfflineManager.getOfflineQuestionsByMode(
+      final offlineModeQuestions =
+          await OfflineManager.getOfflineQuestionsByMode(
         unitId: unitId,
         mode: modeStr,
-        questionType: widget.mode == QuizMode.practice ? _selectedTypeFilter : null,
+        questionType:
+            widget.mode == QuizMode.practice ? _selectedTypeFilter : null,
       );
 
       if (widget.mode == QuizMode.exam) {
@@ -198,7 +215,8 @@ class _QuizScreenState extends State<QuizScreen> {
           fetched = offlineModeQuestions;
         } else {
           // If offlineModeQuestions for requested type was empty, check if ANY practice questions are downloaded for this unit
-          final allOfflinePractice = await OfflineManager.getOfflineQuestionsByMode(
+          final allOfflinePractice =
+              await OfflineManager.getOfflineQuestionsByMode(
             unitId: unitId,
             mode: 'practice',
             questionType: 'all',
@@ -222,10 +240,12 @@ class _QuizScreenState extends State<QuizScreen> {
       List<QuestionModel> typeFiltered = fetched;
       if (_selectedTypeFilter != 'all' && widget.mode == QuizMode.practice) {
         final matches = fetched.where((q) {
-          if (_selectedTypeFilter == 'multiple_choice') return q.isMultipleChoice;
+          if (_selectedTypeFilter == 'multiple_choice')
+            return q.isMultipleChoice;
           if (_selectedTypeFilter == 'true_false') return q.isTrueFalse;
           if (_selectedTypeFilter == 'blank_space') return q.isBlankSpace;
-          if (_selectedTypeFilter == 'matching') return q.questionType == QuestionType.matching;
+          if (_selectedTypeFilter == 'matching')
+            return q.questionType == QuestionType.matching;
           return true;
         }).toList();
 
@@ -265,15 +285,19 @@ class _QuizScreenState extends State<QuizScreen> {
       }
 
       final int attemptCount = await QuizService.getQuizAttemptCount(unitId);
-      final bool shouldRandomize = (attemptCount >= 3) && (widget.mode == QuizMode.exam);
+      final bool shouldRandomize =
+          (attemptCount >= 3) && (widget.mode == QuizMode.exam);
 
-      List<QuestionModel> processedQuestions = List<QuestionModel>.from(uniqueQuestions);
+      List<QuestionModel> processedQuestions =
+          List<QuestionModel>.from(uniqueQuestions);
 
       if (shouldRandomize) {
         // After 3 attempts and in Exam Mode: Randomize question sequence and shuffle choices
         final random = Random();
         processedQuestions.shuffle(random);
-        processedQuestions = processedQuestions.map((q) => q.copyWithShuffledOptions(random)).toList();
+        processedQuestions = processedQuestions
+            .map((q) => q.copyWithShuffledOptions(random))
+            .toList();
       } else {
         // Initial 3 attempts (or Practice Mode): Strictly sequential ordering by orderIndex, questionNumber, id
         processedQuestions.sort((a, b) {
@@ -292,7 +316,8 @@ class _QuizScreenState extends State<QuizScreen> {
           _attemptCount = attemptCount;
           _isRandomized = shouldRandomize;
           _questions = processedQuestions;
-          _questionKeys = List.generate(processedQuestions.length, (_) => GlobalKey());
+          _questionKeys =
+              List.generate(processedQuestions.length, (_) => GlobalKey());
           _isLoading = false;
         });
 
@@ -305,7 +330,8 @@ class _QuizScreenState extends State<QuizScreen> {
 
         // Start countdown timer for Exam Mode
         if (widget.mode == QuizMode.exam) {
-          _timeLeftSeconds = _questions.length * 90; // 90 seconds per question in exam mode
+          _timeLeftSeconds =
+              _questions.length * 90; // 90 seconds per question in exam mode
           _startTimer();
         }
       }
@@ -368,7 +394,9 @@ class _QuizScreenState extends State<QuizScreen> {
       final isAm = AppStateProvider.of(context).languageCode == 'am';
       final typeLabel = widget.mode == QuizMode.exam
           ? (isAm ? "የፈተና ጥያቄዎች (Exam Mode)" : "Exam Questions")
-          : (isAm ? "የልምምድ ጥያቄዎች (${_selectedTypeFilter.toUpperCase()})" : "Practice Questions (${_selectedTypeFilter.toUpperCase()})");
+          : (isAm
+              ? "የልምምድ ጥያቄዎች (${_selectedTypeFilter.toUpperCase()})"
+              : "Practice Questions (${_selectedTypeFilter.toUpperCase()})");
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -397,9 +425,12 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _onOptionSelected(int optionIndex) {
-    if (_questions.isEmpty || _currentIndex >= _questions.length || _currentIndex < 0) return;
+    if (_questions.isEmpty ||
+        _currentIndex >= _questions.length ||
+        _currentIndex < 0) return;
     if (_showAnswersAndExplanations) return;
-    if (widget.mode == QuizMode.practice && _submittedQuestions.contains(_currentIndex)) return;
+    if (widget.mode == QuizMode.practice &&
+        _submittedQuestions.contains(_currentIndex)) return;
 
     setState(() {
       _selectedAnswers[_currentIndex] = optionIndex;
@@ -421,12 +452,13 @@ class _QuizScreenState extends State<QuizScreen> {
       if (text.isEmpty) return;
     } else if (q.questionType == QuestionType.matching) {
       final userPairs = _matchingAnswers[_currentIndex];
-      if (userPairs == null || userPairs.length < q.matchingPairs.length) return;
+      if (userPairs == null || userPairs.length < q.matchingPairs.length)
+        return;
     } else {
       final selectedIdx = _selectedAnswers[_currentIndex];
       if (selectedIdx == null) return;
     }
-    
+
     setState(() {
       _submittedQuestions.add(_currentIndex);
     });
@@ -470,7 +502,8 @@ class _QuizScreenState extends State<QuizScreen> {
         );
         return;
       }
-      if (_currentIndex < _questionKeys.length && _questionKeys[_currentIndex].currentContext != null) {
+      if (_currentIndex < _questionKeys.length &&
+          _questionKeys[_currentIndex].currentContext != null) {
         Scrollable.ensureVisible(
           _questionKeys[_currentIndex].currentContext!,
           duration: const Duration(milliseconds: 400),
@@ -478,7 +511,8 @@ class _QuizScreenState extends State<QuizScreen> {
           alignment: 0.08,
         );
       } else if (_scrollController.hasClients && _questions.isNotEmpty) {
-        final targetOffset = (_currentIndex / _questions.length) * _scrollController.position.maxScrollExtent;
+        final targetOffset = (_currentIndex / _questions.length) *
+            _scrollController.position.maxScrollExtent;
         _scrollController.animateTo(
           targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
           duration: const Duration(milliseconds: 400),
@@ -491,7 +525,8 @@ class _QuizScreenState extends State<QuizScreen> {
   void _scrollToExplanation() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_currentIndex < _questionKeys.length && _questionKeys[_currentIndex].currentContext != null) {
+      if (_currentIndex < _questionKeys.length &&
+          _questionKeys[_currentIndex].currentContext != null) {
         Scrollable.ensureVisible(
           _questionKeys[_currentIndex].currentContext!,
           duration: const Duration(milliseconds: 500),
@@ -505,7 +540,8 @@ class _QuizScreenState extends State<QuizScreen> {
   void _scrollToShiftExamQuestionUp() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_currentIndex < _questionKeys.length && _questionKeys[_currentIndex].currentContext != null) {
+      if (_currentIndex < _questionKeys.length &&
+          _questionKeys[_currentIndex].currentContext != null) {
         Scrollable.ensureVisible(
           _questionKeys[_currentIndex].currentContext!,
           duration: const Duration(milliseconds: 500),
@@ -544,11 +580,11 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   bool _shouldShowExplanation(int index) {
+    if (_showAnswersAndExplanations) return true;
     if (widget.mode == QuizMode.practice) {
       return _submittedQuestions.contains(index);
-    } else {
-      return _showAnswersAndExplanations;
     }
+    return false;
   }
 
   void _showExitConfirmationDialog() {
@@ -571,14 +607,17 @@ class _QuizScreenState extends State<QuizScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text("Cancel", style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text("Cancel",
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(ctx).pop();
               Navigator.of(context).pop();
             },
-            child: const Text("Exit", style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+            child: const Text("Exit",
+                style: TextStyle(
+                    color: Color(0xFFEF4444), fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -598,21 +637,25 @@ class _QuizScreenState extends State<QuizScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final key = 'quiz_session_progress_${_getUnitId()}';
-      
+
       final Map<String, dynamic> data = {
         'questions': _questions.map((q) => q.toJson()).toList(),
         'currentIndex': _currentIndex,
-        'selectedAnswers': _selectedAnswers.map((k, v) => MapEntry(k.toString(), v)),
-        'blankInputAnswers': _blankInputAnswers.map((k, v) => MapEntry(k.toString(), v)),
+        'selectedAnswers':
+            _selectedAnswers.map((k, v) => MapEntry(k.toString(), v)),
+        'blankInputAnswers':
+            _blankInputAnswers.map((k, v) => MapEntry(k.toString(), v)),
         'matchingAnswers': _matchingAnswers.map(
-          (k, v) => MapEntry(k.toString(), v.map((k2, v2) => MapEntry(k2.toString(), v2))),
+          (k, v) => MapEntry(
+              k.toString(), v.map((k2, v2) => MapEntry(k2.toString(), v2))),
         ),
-        'submittedQuestions': _submittedQuestions.map((e) => e.toString()).toList(),
+        'submittedQuestions':
+            _submittedQuestions.map((e) => e.toString()).toList(),
         'revealedHints': _revealedHints.map((e) => e.toString()).toList(),
         'timeLeftSeconds': _timeLeftSeconds,
         'mode': widget.mode.toString(),
       };
-      
+
       await prefs.setString(key, jsonEncode(data));
     } catch (e) {
       debugPrint("QuizScreen: Failed to save progress: $e");
@@ -627,29 +670,32 @@ class _QuizScreenState extends State<QuizScreen> {
         await _loadQuestions();
         return;
       }
-      
+
       final String? dataStr = prefs.getString(key);
       if (dataStr == null) {
         await _loadQuestions();
         return;
       }
-      
-      final Map<String, dynamic> data = jsonDecode(dataStr) as Map<String, dynamic>;
-      
+
+      final Map<String, dynamic> data =
+          jsonDecode(dataStr) as Map<String, dynamic>;
+
       if (!mounted) return;
-      
+
       final bool isLight = Theme.of(context).brightness == Brightness.light;
-      
+
       showDialog(
         context: context,
         barrierDismissible: false,
         builder: (ctx) {
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
             title: Row(
               children: [
-                const Icon(Icons.restore_rounded, color: Color(0xFFFF6D00), size: 28),
+                const Icon(Icons.restore_rounded,
+                    color: Color(0xFFFF6D00), size: 28),
                 const SizedBox(width: 10),
                 const Text(
                   "Resume Quiz?",
@@ -670,7 +716,9 @@ class _QuizScreenState extends State<QuizScreen> {
                 },
                 child: Text(
                   "Start New Session",
-                  style: TextStyle(color: isLight ? Colors.black54 : Colors.white70, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: isLight ? Colors.black54 : Colors.white70,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
               ElevatedButton(
@@ -681,7 +729,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFF6D00),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: const Text(
                   "Resume",
@@ -704,11 +753,13 @@ class _QuizScreenState extends State<QuizScreen> {
       final List<QuestionModel> restoredQuestions = questionsJson
           .map((item) => QuestionModel.fromJson(item as Map<String, dynamic>))
           .toList();
-          
+
       final int savedIndex = data['currentIndex'] as int? ?? 0;
-      final int savedTime = data['timeLeftSeconds'] as int? ?? (restoredQuestions.length * 90);
-      
-      final Map<String, dynamic> answersJson = data['selectedAnswers'] as Map<String, dynamic>? ?? {};
+      final int savedTime =
+          data['timeLeftSeconds'] as int? ?? (restoredQuestions.length * 90);
+
+      final Map<String, dynamic> answersJson =
+          data['selectedAnswers'] as Map<String, dynamic>? ?? {};
       final Map<int, int> restoredAnswers = {};
       answersJson.forEach((k, v) {
         final intIndex = int.tryParse(k);
@@ -717,7 +768,8 @@ class _QuizScreenState extends State<QuizScreen> {
         }
       });
 
-      final Map<String, dynamic> blankJson = data['blankInputAnswers'] as Map<String, dynamic>? ?? {};
+      final Map<String, dynamic> blankJson =
+          data['blankInputAnswers'] as Map<String, dynamic>? ?? {};
       final Map<int, String> restoredBlankAnswers = {};
       blankJson.forEach((k, v) {
         final intIndex = int.tryParse(k);
@@ -726,7 +778,8 @@ class _QuizScreenState extends State<QuizScreen> {
         }
       });
 
-      final Map<String, dynamic> matchingJson = data['matchingAnswers'] as Map<String, dynamic>? ?? {};
+      final Map<String, dynamic> matchingJson =
+          data['matchingAnswers'] as Map<String, dynamic>? ?? {};
       final Map<int, Map<int, String>> restoredMatching = {};
       matchingJson.forEach((qKey, mapVal) {
         final qIdx = int.tryParse(qKey);
@@ -741,7 +794,7 @@ class _QuizScreenState extends State<QuizScreen> {
           restoredMatching[qIdx] = pairMap;
         }
       });
-      
+
       setState(() {
         _questions = restoredQuestions;
         _currentIndex = savedIndex;
@@ -752,12 +805,15 @@ class _QuizScreenState extends State<QuizScreen> {
         _blankInputAnswers.addAll(restoredBlankAnswers);
         _matchingAnswers.clear();
         _matchingAnswers.addAll(restoredMatching);
-        _questionKeys = List.generate(restoredQuestions.length, (_) => GlobalKey());
+        _questionKeys =
+            List.generate(restoredQuestions.length, (_) => GlobalKey());
         _isLoading = false;
-        
+
         _submittedQuestions.clear();
-        if (data.containsKey('submittedQuestions') && data['submittedQuestions'] is List) {
-          final List<dynamic> subList = data['submittedQuestions'] as List<dynamic>;
+        if (data.containsKey('submittedQuestions') &&
+            data['submittedQuestions'] is List) {
+          final List<dynamic> subList =
+              data['submittedQuestions'] as List<dynamic>;
           for (final item in subList) {
             final parsedIdx = int.tryParse(item.toString());
             if (parsedIdx != null) {
@@ -770,7 +826,8 @@ class _QuizScreenState extends State<QuizScreen> {
         }
 
         _revealedHints.clear();
-        if (data.containsKey('revealedHints') && data['revealedHints'] is List) {
+        if (data.containsKey('revealedHints') &&
+            data['revealedHints'] is List) {
           final List<dynamic> hintList = data['revealedHints'] as List<dynamic>;
           for (final item in hintList) {
             final parsedIdx = int.tryParse(item.toString());
@@ -790,12 +847,13 @@ class _QuizScreenState extends State<QuizScreen> {
           }
         }
       }
-      
+
       if (widget.mode == QuizMode.exam) {
         _startTimer();
       }
     } catch (e) {
-      debugPrint("QuizScreen: Failed to restore session data: $e. Loading fresh instead.");
+      debugPrint(
+          "QuizScreen: Failed to restore session data: $e. Loading fresh instead.");
       _loadQuestions();
     }
   }
@@ -813,18 +871,20 @@ class _QuizScreenState extends State<QuizScreen> {
     }
     _hasShownBreakDialog = true;
     _quizTimer?.cancel();
-    
+
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
         final bool isLight = Theme.of(context).brightness == Brightness.light;
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
           title: Row(
             children: [
-              const Icon(Icons.coffee_rounded, color: Color(0xFFFF6D00), size: 28),
+              const Icon(Icons.coffee_rounded,
+                  color: Color(0xFFFF6D00), size: 28),
               const SizedBox(width: 10),
               Text(
                 "Take a Quick Rest!",
@@ -846,7 +906,9 @@ class _QuizScreenState extends State<QuizScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   height: 1.4,
-                  color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                  color: isLight
+                      ? const Color(0xFF475569)
+                      : const Color(0xFF94A3B8),
                 ),
               ),
               const SizedBox(height: 8),
@@ -873,7 +935,8 @@ class _QuizScreenState extends State<QuizScreen> {
               },
               child: const Text(
                 "Rest/Pause",
-                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: Colors.redAccent, fontWeight: FontWeight.bold),
               ),
             ),
             ElevatedButton(
@@ -891,7 +954,8 @@ class _QuizScreenState extends State<QuizScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFFF6D00),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text(
                 "Continue",
@@ -904,6 +968,118 @@ class _QuizScreenState extends State<QuizScreen> {
     );
   }
 
+  bool _resolveTrueFalseCorrectBool(QuestionModel q) {
+    if (q.correctBoolean != null) return q.correctBoolean!;
+    for (final opt in q.options) {
+      if (opt.isCorrect) {
+        final t = opt.text.trim().toLowerCase();
+        if (t.contains('false') || t.contains('ሐሰት')) return false;
+        if (t.contains('true') || t.contains('እውነት')) return true;
+      }
+    }
+    if (q.options.isNotEmpty) return q.options[0].isCorrect;
+    return true;
+  }
+
+  bool _isQuestionCorrect(int index) {
+    if (index < 0 || index >= _questions.length) return false;
+    final q = _questions[index];
+    if (q.isBlankSpace) {
+      return q.checkBlankAnswer(_blankInputAnswers[index] ?? '');
+    } else if (q.questionType == QuestionType.matching) {
+      final userPairs = _matchingAnswers[index] ?? {};
+      if (q.matchingPairs.isEmpty) return false;
+      for (int pIdx = 0; pIdx < q.matchingPairs.length; pIdx++) {
+        final userVal = userPairs[pIdx]?.trim().toLowerCase() ?? '';
+        final expectedVal = q.matchingPairs[pIdx].right.trim().toLowerCase();
+        if (userVal.isEmpty || userVal != expectedVal) {
+          return false;
+        }
+      }
+      return true;
+    } else if (q.questionType == QuestionType.trueFalse) {
+      if (!_selectedAnswers.containsKey(index)) return false;
+      final selectedIdx = _selectedAnswers[index]!;
+      final bool correctBool = _resolveTrueFalseCorrectBool(q);
+      return (selectedIdx == 0 && correctBool) ||
+          (selectedIdx == 1 && !correctBool);
+    } else {
+      if (!_selectedAnswers.containsKey(index)) return false;
+      final selectedIdx = _selectedAnswers[index]!;
+      if (selectedIdx >= 0 && selectedIdx < q.options.length) {
+        return q.options[selectedIdx].isCorrect;
+      }
+      return false;
+    }
+  }
+
+  int _computeTotalScore() {
+    int score = 0;
+    for (int i = 0; i < _questions.length; i++) {
+      if (_isQuestionCorrect(i)) score++;
+    }
+    return score;
+  }
+
+  String _getUserAnswerSummary(int index, bool isAm) {
+    final q = _questions[index];
+    if (!_hasUserAnswered(index)) {
+      return isAm ? 'አልተመለሰም (Not answered)' : 'Not answered';
+    }
+    if (q.questionType == QuestionType.trueFalse) {
+      final sel = _selectedAnswers[index];
+      if (sel == 0) return isAm ? 'እውነት (True)' : 'True';
+      if (sel == 1) return isAm ? 'ሐሰት (False)' : 'False';
+      return isAm ? 'አልተመለሰም' : 'Not answered';
+    } else if (q.questionType == QuestionType.multipleChoice) {
+      final sel = _selectedAnswers[index];
+      if (sel != null && sel >= 0 && sel < q.options.length) {
+        final opt = q.options[sel];
+        final letter = opt.key ?? String.fromCharCode(65 + sel);
+        return '[ $letter ] ${opt.text}';
+      }
+      return isAm ? 'አልተመለሰም' : 'Not answered';
+    } else if (q.questionType == QuestionType.blankSpace) {
+      return (_blankInputAnswers[index] ?? '').trim();
+    } else {
+      final userPairs = _matchingAnswers[index] ?? {};
+      int matched = 0;
+      for (int pIdx = 0; pIdx < q.matchingPairs.length; pIdx++) {
+        final userVal = userPairs[pIdx]?.trim().toLowerCase() ?? '';
+        final expectedVal = q.matchingPairs[pIdx].right.trim().toLowerCase();
+        if (userVal.isNotEmpty && userVal == expectedVal) matched++;
+      }
+      return isAm
+          ? '$matched / ${q.matchingPairs.length} ትክክል ተዛምዷል'
+          : '$matched / ${q.matchingPairs.length} pairs matched';
+    }
+  }
+
+  String _getCorrectAnswerSummary(QuestionModel q, bool isAm) {
+    if (q.questionType == QuestionType.trueFalse) {
+      final bool isTrue = _resolveTrueFalseCorrectBool(q);
+      return isTrue
+          ? (isAm ? 'እውነት (True)' : 'True')
+          : (isAm ? 'ሐሰት (False)' : 'False');
+    } else if (q.questionType == QuestionType.multipleChoice) {
+      for (int i = 0; i < q.options.length; i++) {
+        if (q.options[i].isCorrect) {
+          final opt = q.options[i];
+          final letter = opt.key ?? String.fromCharCode(65 + i);
+          return '[ $letter ] ${opt.text}';
+        }
+      }
+      return isAm ? 'ከላይ ይመልከቱ' : 'See highlighted option';
+    } else if (q.questionType == QuestionType.blankSpace) {
+      if (q.acceptedAnswers.isNotEmpty) {
+        return q.acceptedAnswers.join(' / ');
+      }
+      return q.blankAnswer ?? '';
+    } else {
+      return q.matchingPairs.map((p) => '${p.left} -> ${p.right}').join(' • ');
+    }
+  }
+
   Future<void> _showResults() async {
     _quizTimer?.cancel();
     if (_questions.isEmpty) return;
@@ -912,38 +1088,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
     await _clearProgress();
 
-    int score = 0;
-    
-    for (int i = 0; i < _questions.length; i++) {
-      final q = _questions[i];
-      if (q.isBlankSpace) {
-        final userInput = _blankInputAnswers[i] ?? '';
-        if (q.checkBlankAnswer(userInput)) {
-          score++;
-        }
-      } else if (q.questionType == QuestionType.matching) {
-        final userPairs = _matchingAnswers[i] ?? {};
-        int correctCount = 0;
-        for (int pIdx = 0; pIdx < q.matchingPairs.length; pIdx++) {
-          final userVal = userPairs[pIdx]?.trim().toLowerCase() ?? '';
-          final expectedVal = q.matchingPairs[pIdx].right.trim().toLowerCase();
-          if (userVal.isNotEmpty && userVal == expectedVal) {
-            correctCount++;
-          }
-        }
-        if (q.matchingPairs.isNotEmpty && correctCount == q.matchingPairs.length) {
-          score++;
-        }
-      } else {
-        if (_selectedAnswers.containsKey(i)) {
-          final selectedIdx = _selectedAnswers[i]!;
-          if (selectedIdx < q.options.length) {
-            final isCorrect = q.options[selectedIdx].isCorrect;
-            if (isCorrect) score++;
-          }
-        }
-      }
-    }
+    final int score = _computeTotalScore();
 
     if (!mounted) return;
 
@@ -964,7 +1109,8 @@ class _QuizScreenState extends State<QuizScreen> {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final String scoreKey = 'best_score_${widget.grade}_${widget.subject ?? ""}_u${widget.unit ?? 1}';
+      final String scoreKey =
+          'best_score_${widget.grade}_${widget.subject ?? ""}_u${widget.unit ?? 1}';
       final int existingBest = prefs.getInt(scoreKey) ?? 0;
       if (percent > existingBest) {
         await prefs.setInt(scoreKey, percent);
@@ -1014,11 +1160,14 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
-    final backgroundColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final backgroundColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final titleTextColor = isLight ? const Color(0xFF0F172A) : Colors.white;
 
     return PopScope(
-      canPop: _showAnswersAndExplanations || widget.mode == QuizMode.practice || _questions.isEmpty,
+      canPop: _showAnswersAndExplanations ||
+          widget.mode == QuizMode.practice ||
+          _questions.isEmpty,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         _showExitConfirmationDialog();
@@ -1030,7 +1179,9 @@ class _QuizScreenState extends State<QuizScreen> {
             icon: const Icon(Icons.arrow_back_ios_new_rounded),
             tooltip: "Exit",
             onPressed: () {
-              if (_showAnswersAndExplanations || widget.mode == QuizMode.practice || _questions.isEmpty) {
+              if (_showAnswersAndExplanations ||
+                  widget.mode == QuizMode.practice ||
+                  _questions.isEmpty) {
                 Navigator.of(context).pop();
               } else {
                 _showExitConfirmationDialog();
@@ -1041,35 +1192,41 @@ class _QuizScreenState extends State<QuizScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.subject != null ? "${widget.subject!.toUpperCase()} QUIZ" : "QUIZ",
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, letterSpacing: 0.5),
+                widget.subject != null
+                    ? "${widget.subject!.toUpperCase()} QUIZ"
+                    : "QUIZ",
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                    letterSpacing: 0.5),
               ),
               const SizedBox(height: 3),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
                 decoration: BoxDecoration(
-                  color: _showAnswersAndExplanations 
+                  color: _showAnswersAndExplanations
                       ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                      : (widget.mode == QuizMode.exam 
-                          ? const Color(0xFFEF4444).withValues(alpha: 0.12) 
+                      : (widget.mode == QuizMode.exam
+                          ? const Color(0xFFEF4444).withValues(alpha: 0.12)
                           : const Color(0xFF3B82F6).withValues(alpha: 0.12)),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  _showAnswersAndExplanations 
-                      ? "REVIEW MODE" 
-                      : (widget.mode == QuizMode.exam 
-                          ? (_isRandomized 
-                              ? "EXAM MODE • RANDOMIZED" 
-                              : "EXAM MODE • ATTEMPT ${_attemptCount + 1}/3 (IN ORDER)") 
+                  _showAnswersAndExplanations
+                      ? "REVIEW MODE"
+                      : (widget.mode == QuizMode.exam
+                          ? (_isRandomized
+                              ? "EXAM MODE • RANDOMIZED"
+                              : "EXAM MODE • ATTEMPT ${_attemptCount + 1}/3 (IN ORDER)")
                           : "PRACTICE MODE (IN ORDER)"),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    color: _showAnswersAndExplanations 
+                    color: _showAnswersAndExplanations
                         ? const Color(0xFF10B981)
-                        : (widget.mode == QuizMode.exam 
-                            ? const Color(0xFFEF4444) 
+                        : (widget.mode == QuizMode.exam
+                            ? const Color(0xFFEF4444)
                             : const Color(0xFF3B82F6)),
                   ),
                 ),
@@ -1093,7 +1250,8 @@ class _QuizScreenState extends State<QuizScreen> {
             IconButton(
               icon: Icon(
                 isLight ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                color: isLight ? const Color(0xFF0F172A) : const Color(0xFFFBBF24),
+                color:
+                    isLight ? const Color(0xFF0F172A) : const Color(0xFFFBBF24),
                 size: 22,
               ),
               tooltip: isLight ? "Dark Mode" : "Light Mode",
@@ -1122,7 +1280,8 @@ class _QuizScreenState extends State<QuizScreen> {
               height: 48,
               child: CircularProgressIndicator(
                 strokeWidth: 3.5,
-                valueColor: AlwaysStoppedAnimation<Color>(_getSubjectThemeColor()),
+                valueColor:
+                    AlwaysStoppedAnimation<Color>(_getSubjectThemeColor()),
               ),
             ),
             const SizedBox(height: 20),
@@ -1143,8 +1302,9 @@ class _QuizScreenState extends State<QuizScreen> {
     if (_errorMessage != null || _questions.isEmpty) {
       final bool isLight = Theme.of(context).brightness == Brightness.light;
       final bool isAm = AppStateProvider.of(context).languageCode == 'am';
-      final String unitLabel = 'Grade ${widget.grade} • Unit ${widget.unit ?? 1}';
-      
+      final String unitLabel =
+          'Grade ${widget.grade} • Unit ${widget.unit ?? 1}';
+
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
@@ -1155,7 +1315,8 @@ class _QuizScreenState extends State<QuizScreen> {
               color: isLight ? Colors.white : const Color(0xFF1E293B),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                color:
+                    isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
                 width: 1.5,
               ),
               boxShadow: [
@@ -1175,11 +1336,13 @@ class _QuizScreenState extends State<QuizScreen> {
                     color: _getSubjectThemeColor().withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Icons.hourglass_top_rounded, size: 48, color: _getSubjectThemeColor()),
+                  child: Icon(Icons.hourglass_top_rounded,
+                      size: 48, color: _getSubjectThemeColor()),
                 ),
                 const SizedBox(height: 18),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: _getSubjectThemeColor().withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -1196,7 +1359,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 const SizedBox(height: 12),
                 Text(
                   isAm ? "በቅርቡ ይጫናል (Coming Soon)" : "Coming Soon",
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 20),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1208,7 +1372,9 @@ class _QuizScreenState extends State<QuizScreen> {
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.5,
-                    color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                    color: isLight
+                        ? const Color(0xFF64748B)
+                        : const Color(0xFF94A3B8),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1220,8 +1386,10 @@ class _QuizScreenState extends State<QuizScreen> {
                       icon: const Icon(Icons.arrow_back_rounded, size: 18),
                       label: Text(isAm ? "ተመለስ" : "Go Back"),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1232,8 +1400,10 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _getSubjectThemeColor(),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         elevation: 0,
                       ),
                     ),
@@ -1246,21 +1416,30 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
 
+    final bool isAmHeader = AppStateProvider.of(context).languageCode == 'am';
+    final int reviewScore =
+        _showAnswersAndExplanations ? _computeTotalScore() : 0;
+    final int reviewPercent =
+        (_showAnswersAndExplanations && _questions.isNotEmpty)
+            ? (reviewScore / _questions.length * 100).round()
+            : 0;
+
     return Column(
       children: [
         if (_showAnswersAndExplanations)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             color: const Color(0xFF10B981).withValues(alpha: 0.12),
             child: Row(
               children: [
-                const Icon(Icons.fact_check_rounded, color: Color(0xFF10B981), size: 20),
+                const Icon(Icons.fact_check_rounded,
+                    color: Color(0xFF10B981), size: 20),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    AppStateProvider.of(context).languageCode == 'am'
-                        ? "የፈተና መልሶችና ማብራሪያዎች ግምገማ (Review Mode)"
-                        : "Exam Review: All Explanations & Answers",
+                    isAmHeader
+                        ? "የመልሶች ግምገማ • ውጤት: $reviewScore/${_questions.length} ($reviewPercent%)"
+                        : "Review Mode • Score: $reviewScore/${_questions.length} ($reviewPercent%)",
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
@@ -1271,12 +1450,14 @@ class _QuizScreenState extends State<QuizScreen> {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     minimumSize: Size.zero,
                   ),
                   child: Text(
-                    AppStateProvider.of(context).languageCode == 'am' ? "ውጣ (Exit)" : "Exit",
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
+                    isAmHeader ? "ውጣ (Exit)" : "Exit",
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFF10B981)),
                   ),
                 ),
               ],
@@ -1286,13 +1467,26 @@ class _QuizScreenState extends State<QuizScreen> {
         Expanded(
           child: ListView.builder(
             controller: _scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-            itemCount: _questions.length + 1,
-            itemBuilder: (context, index) {
-              if (index == _questions.length) {
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            itemCount:
+                _questions.length + 1 + (_showAnswersAndExplanations ? 1 : 0),
+            itemBuilder: (context, rawIndex) {
+              if (_showAnswersAndExplanations) {
+                if (rawIndex == 0) {
+                  return _buildReviewSummaryCard(
+                      reviewScore, reviewPercent, isAmHeader);
+                }
+                final index = rawIndex - 1;
+                if (index == _questions.length) {
+                  return _buildFinishedSection();
+                }
+                return _buildQuestionItem(index);
+              }
+              if (rawIndex == _questions.length) {
                 return _buildFinishedSection();
               }
-              return _buildQuestionItem(index);
+              return _buildQuestionItem(rawIndex);
             },
           ),
         ),
@@ -1320,7 +1514,6 @@ class _QuizScreenState extends State<QuizScreen> {
         itemBuilder: (context, idx) {
           final isCurrent = idx == _currentIndex;
           final isAnswered = _hasUserAnswered(idx);
-          final q = _questions[idx];
 
           Color bgColor;
           Color textColor;
@@ -1330,29 +1523,25 @@ class _QuizScreenState extends State<QuizScreen> {
             bgColor = _getSubjectThemeColor();
             textColor = Colors.white;
           } else if (_shouldShowExplanation(idx)) {
-            bool isCorrect = false;
-            if (q.isBlankSpace) {
-              isCorrect = q.checkBlankAnswer(_blankInputAnswers[idx] ?? '');
-            } else if (_selectedAnswers.containsKey(idx)) {
-              final sel = _selectedAnswers[idx]!;
-              if (sel < q.options.length) {
-                isCorrect = q.options[sel].isCorrect;
-              }
-            }
+            final bool isCorrect = _isQuestionCorrect(idx);
             bgColor = isCorrect
                 ? const Color(0xFF10B981).withValues(alpha: 0.15)
                 : const Color(0xFFEF4444).withValues(alpha: 0.15);
-            textColor = isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+            textColor =
+                isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444);
             border = Border.all(
-              color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              color:
+                  isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
               width: 1.5,
             );
           } else if (isAnswered) {
-            bgColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+            bgColor =
+                isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
             textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
           } else {
             bgColor = Colors.transparent;
-            textColor = isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+            textColor =
+                isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
           }
 
           return Padding(
@@ -1390,9 +1579,10 @@ class _QuizScreenState extends State<QuizScreen> {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
     final bool showFeedback = _shouldShowExplanation(index);
     final bool isSubmitted = _submittedQuestions.contains(index);
-    final bool isExamReview = _showAnswersAndExplanations && widget.mode == QuizMode.exam;
+    final bool isReviewMode = _showAnswersAndExplanations;
     final bool isAm = AppStateProvider.of(context).languageCode == 'am';
-    final bool isExamActive = widget.mode == QuizMode.exam && !_showAnswersAndExplanations;
+    final bool isExamActive =
+        widget.mode == QuizMode.exam && !_showAnswersAndExplanations;
     final bool answered = _hasUserAnswered(index);
 
     return Container(
@@ -1418,9 +1608,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   const SizedBox(width: 8),
                   // Question Type Pill
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _getTypeColor(q.questionType).withValues(alpha: 0.12),
+                      color:
+                          _getTypeColor(q.questionType).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1435,20 +1627,27 @@ class _QuizScreenState extends State<QuizScreen> {
                   if (isExamActive && !isActive) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: answered
                             ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                            : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                            : (isLight
+                                ? const Color(0xFFE2E8F0)
+                                : const Color(0xFF334155)),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            answered ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
+                            answered
+                                ? Icons.check_circle_rounded
+                                : Icons.visibility_off_rounded,
                             size: 11,
-                            color: answered ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                            color: answered
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF94A3B8),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -1458,7 +1657,9 @@ class _QuizScreenState extends State<QuizScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: answered ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                              color: answered
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF94A3B8),
                             ),
                           ),
                         ],
@@ -1469,14 +1670,16 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
               if (widget.mode == QuizMode.exam && isActive)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEF4444).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.timer_rounded, size: 14, color: Color(0xFFEF4444)),
+                      const Icon(Icons.timer_rounded,
+                          size: 14, color: Color(0xFFEF4444)),
                       const SizedBox(width: 5),
                       Text(
                         _formatTime(_timeLeftSeconds),
@@ -1496,8 +1699,10 @@ class _QuizScreenState extends State<QuizScreen> {
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
               value: (index + 1) / _questions.length,
-              backgroundColor: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-              valueColor: AlwaysStoppedAnimation<Color>(_getSubjectThemeColor()),
+              backgroundColor:
+                  isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+              valueColor:
+                  AlwaysStoppedAnimation<Color>(_getSubjectThemeColor()),
               minHeight: 5,
             ),
           ),
@@ -1515,14 +1720,17 @@ class _QuizScreenState extends State<QuizScreen> {
                   border: Border.all(
                     color: isActive
                         ? _getSubjectThemeColor().withValues(alpha: 0.6)
-                        : (isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155)),
+                        : (isLight
+                            ? const Color(0xFFEDF2F7)
+                            : const Color(0xFF334155)),
                     width: isActive ? 2.0 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isActive
                           ? _getSubjectThemeColor().withValues(alpha: 0.12)
-                          : Colors.black.withValues(alpha: isLight ? 0.04 : 0.16),
+                          : Colors.black
+                              .withValues(alpha: isLight ? 0.04 : 0.16),
                       blurRadius: isActive ? 18.0 : 14.0,
                       offset: const Offset(0, 4),
                     )
@@ -1541,26 +1749,40 @@ class _QuizScreenState extends State<QuizScreen> {
                         letterSpacing: -0.1,
                         color: isLight ? const Color(0xFF0F172A) : Colors.white,
                       ).copyWith(
-                        fontFamilyFallback: const ['Roboto', 'Inter', 'SF Pro Display', 'SF Pro Text', '-apple-system', 'sans-serif', 'Noto Sans Ethiopic'],
+                        fontFamilyFallback: const [
+                          'Roboto',
+                          'Inter',
+                          'SF Pro Display',
+                          'SF Pro Text',
+                          '-apple-system',
+                          'sans-serif',
+                          'Noto Sans Ethiopic'
+                        ],
                       ),
                     ),
                     const SizedBox(height: 14),
                     Divider(
                       height: 1,
                       thickness: 1,
-                      color: isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155),
+                      color: isLight
+                          ? const Color(0xFFEDF2F7)
+                          : const Color(0xFF334155),
                     ),
                     const SizedBox(height: 14),
 
                     // Render based on Question Type
                     if (q.questionType == QuestionType.multipleChoice)
-                      _buildMultipleChoiceContent(q, index, isActive, showFeedback, isLight)
+                      _buildMultipleChoiceContent(
+                          q, index, isActive, showFeedback, isLight)
                     else if (q.questionType == QuestionType.trueFalse)
-                      _buildTrueFalseContent(q, index, isActive, showFeedback, isLight, isAm)
+                      _buildTrueFalseContent(
+                          q, index, isActive, showFeedback, isLight, isAm)
                     else if (q.questionType == QuestionType.blankSpace)
-                      _buildBlankSpaceContent(q, index, isActive, showFeedback, isLight, isAm)
+                      _buildBlankSpaceContent(
+                          q, index, isActive, showFeedback, isLight, isAm)
                     else if (q.questionType == QuestionType.matching)
-                      _buildMatchingContent(q, index, isActive, showFeedback, isLight, isAm),
+                      _buildMatchingContent(
+                          q, index, isActive, showFeedback, isLight, isAm),
                   ],
                 ),
               ),
@@ -1583,22 +1805,29 @@ class _QuizScreenState extends State<QuizScreen> {
                             borderRadius: BorderRadius.circular(20.0),
                             child: Center(
                               child: Container(
-                                margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-                                padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
+                                margin: const EdgeInsets.symmetric(
+                                    horizontal: 16.0, vertical: 12.0),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18.0, vertical: 14.0),
                                 decoration: BoxDecoration(
                                   color: isLight
                                       ? Colors.white.withValues(alpha: 0.95)
-                                      : const Color(0xFF1E293B).withValues(alpha: 0.95),
+                                      : const Color(0xFF1E293B)
+                                          .withValues(alpha: 0.95),
                                   borderRadius: BorderRadius.circular(16.0),
                                   border: Border.all(
                                     color: answered
-                                        ? const Color(0xFF10B981).withValues(alpha: 0.4)
-                                        : (isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                        ? const Color(0xFF10B981)
+                                            .withValues(alpha: 0.4)
+                                        : (isLight
+                                            ? const Color(0xFFCBD5E1)
+                                            : const Color(0xFF475569)),
                                     width: 1.5,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.08),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.08),
                                       blurRadius: 12.0,
                                       offset: const Offset(0, 4),
                                     )
@@ -1611,41 +1840,60 @@ class _QuizScreenState extends State<QuizScreen> {
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
                                         color: answered
-                                            ? const Color(0xFF10B981).withValues(alpha: 0.14)
-                                            : _getSubjectThemeColor().withValues(alpha: 0.12),
+                                            ? const Color(0xFF10B981)
+                                                .withValues(alpha: 0.14)
+                                            : _getSubjectThemeColor()
+                                                .withValues(alpha: 0.12),
                                         shape: BoxShape.circle,
                                       ),
                                       child: Icon(
-                                        answered ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
+                                        answered
+                                            ? Icons.check_circle_rounded
+                                            : Icons.visibility_off_rounded,
                                         size: 20,
-                                        color: answered ? const Color(0xFF10B981) : _getSubjectThemeColor(),
+                                        color: answered
+                                            ? const Color(0xFF10B981)
+                                            : _getSubjectThemeColor(),
                                       ),
                                     ),
                                     const SizedBox(width: 12),
                                     Flexible(
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             answered
-                                                ? (isAm ? "ጥያቄ ${index + 1} ተመልሷል" : "Question ${index + 1} Answered")
-                                                : (isAm ? "ጥያቄ ${index + 1} ተሸፍኗል (Hidden)" : "Question ${index + 1} Hidden"),
+                                                ? (isAm
+                                                    ? "ጥያቄ ${index + 1} ተመልሷል"
+                                                    : "Question ${index + 1} Answered")
+                                                : (isAm
+                                                    ? "ጥያቄ ${index + 1} ተሸፍኗል (Hidden)"
+                                                    : "Question ${index + 1} Hidden"),
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w800,
-                                              color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                                              color: isLight
+                                                  ? const Color(0xFF0F172A)
+                                                  : Colors.white,
                                             ),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
                                             answered
-                                                ? (isAm ? "መልስ ለመቀየር ወይም ለማየት ይንኩ" : "Tap to view or change answer")
-                                                : (isAm ? "ይህንን ጥያቄ ለመክፈት ይንኩ" : "Tap to open and focus"),
+                                                ? (isAm
+                                                    ? "መልስ ለመቀየር ወይም ለማየት ይንኩ"
+                                                    : "Tap to view or change answer")
+                                                : (isAm
+                                                    ? "ይህንን ጥያቄ ለመክፈት ይንኩ"
+                                                    : "Tap to open and focus"),
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
-                                              color: answered ? const Color(0xFF10B981) : const Color(0xFF64748B),
+                                              color: answered
+                                                  ? const Color(0xFF10B981)
+                                                  : const Color(0xFF64748B),
                                             ),
                                           ),
                                         ],
@@ -1655,7 +1903,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                     Icon(
                                       Icons.arrow_forward_ios_rounded,
                                       size: 13,
-                                      color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: isLight
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
                                     ),
                                   ],
                                 ),
@@ -1676,38 +1926,59 @@ class _QuizScreenState extends State<QuizScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _hasUserAnswered(index) ? _submitPracticeAnswer : null,
+                onPressed:
+                    _hasUserAnswered(index) ? _submitPracticeAnswer : null,
                 icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                 label: Text(
                   isAm ? "መልስ አረጋግጥ (Check Answer)" : "Check Answer",
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _getSubjectThemeColor(),
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                  disabledBackgroundColor: isLight
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFF334155),
                   disabledForegroundColor: Colors.grey,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
                 ),
               ),
             ),
           ],
 
-          // Explanations Box (Active question or in Exam Review mode)
-          if (showFeedback && (isActive || isExamReview)) ...[
-            const SizedBox(height: 18),
+          // Answer Comparison + Explanations Box (Active submitted or Review mode)
+          if (showFeedback && (isActive || isReviewMode)) ...[
+            const SizedBox(height: 16),
+            _buildAnswerReviewBanner(q, index, isLight, isAm),
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isLight ? const Color(0xFFF0F7FF) : const Color(0xFF1E293B).withValues(alpha: 0.8),
+                color: isLight
+                    ? const Color(0xFFF0F7FF)
+                    : const Color(0xFF1E293B).withValues(alpha: 0.8),
                 borderRadius: BorderRadius.circular(16),
                 border: Border(
                   left: BorderSide(color: _getSubjectThemeColor(), width: 4.0),
-                  top: BorderSide(color: isLight ? const Color(0xFFDBEAFE) : const Color(0xFF334155), width: 1.0),
-                  right: BorderSide(color: isLight ? const Color(0xFFDBEAFE) : const Color(0xFF334155), width: 1.0),
-                  bottom: BorderSide(color: isLight ? const Color(0xFFDBEAFE) : const Color(0xFF334155), width: 1.0),
+                  top: BorderSide(
+                      color: isLight
+                          ? const Color(0xFFDBEAFE)
+                          : const Color(0xFF334155),
+                      width: 1.0),
+                  right: BorderSide(
+                      color: isLight
+                          ? const Color(0xFFDBEAFE)
+                          : const Color(0xFF334155),
+                      width: 1.0),
+                  bottom: BorderSide(
+                      color: isLight
+                          ? const Color(0xFFDBEAFE)
+                          : const Color(0xFF334155),
+                      width: 1.0),
                 ),
               ),
               child: Column(
@@ -1715,7 +1986,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.lightbulb_outline_rounded, size: 18, color: _getSubjectThemeColor()),
+                      Icon(Icons.lightbulb_outline_rounded,
+                          size: 18, color: _getSubjectThemeColor()),
                       const SizedBox(width: 8),
                       Text(
                         isAm ? "ማብራሪያ (Explanation)" : "Explanation",
@@ -1736,9 +2008,18 @@ class _QuizScreenState extends State<QuizScreen> {
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                       height: 1.5,
-                      color: isLight ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                      color: isLight
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
                     ).copyWith(
-                      fontFamilyFallback: const ['Roboto', 'Inter', 'SF Pro Text', '-apple-system', 'sans-serif', 'Noto Sans Ethiopic'],
+                      fontFamilyFallback: const [
+                        'Roboto',
+                        'Inter',
+                        'SF Pro Text',
+                        '-apple-system',
+                        'sans-serif',
+                        'Noto Sans Ethiopic'
+                      ],
                     ),
                     align: TextAlign.left,
                   ),
@@ -1759,11 +2040,15 @@ class _QuizScreenState extends State<QuizScreen> {
                       icon: const Icon(Icons.arrow_back_rounded, size: 16),
                       label: Text(
                         isAm ? "ወደ ኋላ" : "Back",
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 14),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
-                        foregroundColor: isLight ? const Color(0xFF0F172A) : Colors.white,
+                        backgroundColor: isLight
+                            ? const Color(0xFFF1F5F9)
+                            : const Color(0xFF334155),
+                        foregroundColor:
+                            isLight ? const Color(0xFF0F172A) : Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -1775,22 +2060,25 @@ class _QuizScreenState extends State<QuizScreen> {
                 ],
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: index == _questions.length - 1 && isExamReview
+                    onPressed: index == _questions.length - 1 && isReviewMode
                         ? () => Navigator.of(context).pop()
                         : _advanceToNext,
                     icon: Icon(
                       index == _questions.length - 1
-                          ? (isExamReview ? Icons.check_circle_rounded : Icons.check_rounded)
+                          ? (isReviewMode
+                              ? Icons.check_circle_rounded
+                              : Icons.check_rounded)
                           : Icons.arrow_forward_rounded,
                       size: 16,
                     ),
                     label: Text(
-                      index == _questions.length - 1 
-                          ? (isExamReview
+                      index == _questions.length - 1
+                          ? (isReviewMode
                               ? (isAm ? "ግምገማ ጨርስ (Done)" : "Finish Review")
                               : (isAm ? "ፈተናውን ጨርስ" : "Finish"))
                           : (isAm ? "ቀጣይ ጥያቄ" : "Next"),
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 14),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _getSubjectThemeColor(),
@@ -1847,7 +2135,8 @@ class _QuizScreenState extends State<QuizScreen> {
     if (q.options.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(12.0),
-        child: Text("No options provided for this question.", style: TextStyle(color: isLight ? Colors.black54 : Colors.white60)),
+        child: Text("No options provided for this question.",
+            style: TextStyle(color: isLight ? Colors.black54 : Colors.white60)),
       );
     }
 
@@ -1865,16 +2154,26 @@ class _QuizScreenState extends State<QuizScreen> {
           final isCorrect = opt.isCorrect;
           if (isCorrect) {
             borderCol = const Color(0xFF10B981);
-            bgCol = isLight ? const Color(0xFFD1FAE5) : const Color(0xFF064E3B).withValues(alpha: 0.5);
-            txtCol = isLight ? const Color(0xFF065F46) : const Color(0xFFA7F3D0);
+            bgCol = isLight
+                ? const Color(0xFFD1FAE5)
+                : const Color(0xFF064E3B).withValues(alpha: 0.5);
+            txtCol =
+                isLight ? const Color(0xFF065F46) : const Color(0xFFA7F3D0);
           } else if (isOptSelected) {
             borderCol = const Color(0xFFEF4444);
-            bgCol = isLight ? const Color(0xFFFEE2E2) : const Color(0xFF7F1D1D).withValues(alpha: 0.5);
-            txtCol = isLight ? const Color(0xFF991B1B) : const Color(0xFFFECACA);
+            bgCol = isLight
+                ? const Color(0xFFFEE2E2)
+                : const Color(0xFF7F1D1D).withValues(alpha: 0.5);
+            txtCol =
+                isLight ? const Color(0xFF991B1B) : const Color(0xFFFECACA);
           } else {
-            borderCol = isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
-            bgCol = isLight ? const Color(0xFFF8FAFC).withValues(alpha: 0.5) : const Color(0xFF0F172A).withValues(alpha: 0.5);
-            txtCol = isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+            borderCol =
+                isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
+            bgCol = isLight
+                ? const Color(0xFFF8FAFC).withValues(alpha: 0.5)
+                : const Color(0xFF0F172A).withValues(alpha: 0.5);
+            txtCol =
+                isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
           }
         } else {
           const selectedAmber = Color(0xFFF59E0B);
@@ -1884,7 +2183,7 @@ class _QuizScreenState extends State<QuizScreen> {
           bgCol = isOptSelected
               ? selectedAmber.withValues(alpha: isLight ? 0.10 : 0.18)
               : (isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A));
-          txtCol = isOptSelected 
+          txtCol = isOptSelected
               ? (isLight ? const Color(0xFFB45309) : const Color(0xFFFDE68A))
               : (isLight ? const Color(0xFF334155) : const Color(0xFFE2E8F0));
         }
@@ -1900,13 +2199,16 @@ class _QuizScreenState extends State<QuizScreen> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             margin: const EdgeInsets.only(bottom: 12.0),
-            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
             decoration: BoxDecoration(
               color: bgCol,
               borderRadius: BorderRadius.circular(14.0),
               border: Border.all(
                 color: borderCol,
-                width: isOptSelected || (showFeedback && opt.isCorrect) ? 2.0 : 1.5,
+                width: isOptSelected || (showFeedback && opt.isCorrect)
+                    ? 2.0
+                    : 1.5,
               ),
             ),
             child: Row(
@@ -1917,7 +2219,11 @@ class _QuizScreenState extends State<QuizScreen> {
                   height: 28,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: isOptSelected ? _getSubjectThemeColor() : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+                    color: isOptSelected
+                        ? _getSubjectThemeColor()
+                        : (isLight
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF334155)),
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -1925,9 +2231,17 @@ class _QuizScreenState extends State<QuizScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: isOptSelected ? Colors.white : (isLight ? const Color(0xFF475569) : Colors.white70),
+                      color: isOptSelected
+                          ? Colors.white
+                          : (isLight
+                              ? const Color(0xFF475569)
+                              : Colors.white70),
                     ).copyWith(
-                      fontFamilyFallback: const ['Roboto', 'SF Pro Text', 'sans-serif'],
+                      fontFamilyFallback: const [
+                        'Roboto',
+                        'SF Pro Text',
+                        'sans-serif'
+                      ],
                     ),
                   ),
                 ),
@@ -1941,15 +2255,24 @@ class _QuizScreenState extends State<QuizScreen> {
                       height: 1.4,
                       color: txtCol,
                     ).copyWith(
-                      fontFamilyFallback: const ['Roboto', 'Inter', 'SF Pro Text', '-apple-system', 'sans-serif', 'Noto Sans Ethiopic'],
+                      fontFamilyFallback: const [
+                        'Roboto',
+                        'Inter',
+                        'SF Pro Text',
+                        '-apple-system',
+                        'sans-serif',
+                        'Noto Sans Ethiopic'
+                      ],
                     ),
                     align: TextAlign.left,
                   ),
                 ),
                 if (showFeedback && opt.isCorrect)
-                  const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20)
+                  const Icon(Icons.check_circle_rounded,
+                      color: Color(0xFF10B981), size: 20)
                 else if (showFeedback && isOptSelected && !opt.isCorrect)
-                  const Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 20),
+                  const Icon(Icons.cancel_rounded,
+                      color: Color(0xFFEF4444), size: 20),
               ],
             ),
           ),
@@ -1970,8 +2293,9 @@ class _QuizScreenState extends State<QuizScreen> {
     final isTrueSelected = _selectedAnswers[index] == 0;
     final isFalseSelected = _selectedAnswers[index] == 1;
 
-    final isCorrectTrue = q.correctBoolean == true || (q.options.isNotEmpty && q.options[0].isCorrect);
-    final isCorrectFalse = q.correctBoolean == false || (q.options.length > 1 && q.options[1].isCorrect);
+    final bool correctBool = _resolveTrueFalseCorrectBool(q);
+    final bool isCorrectTrue = correctBool == true;
+    final bool isCorrectFalse = correctBool == false;
 
     Widget buildTFButton({
       required bool isTrue,
@@ -1987,32 +2311,60 @@ class _QuizScreenState extends State<QuizScreen> {
       if (showFeedback) {
         if (isCorrectOption) {
           borderCol = const Color(0xFF10B981);
-          bgCol = isLight ? const Color(0xFFD1FAE5) : const Color(0xFF064E3B).withValues(alpha: 0.5);
+          bgCol = isLight
+              ? const Color(0xFFD1FAE5)
+              : const Color(0xFF064E3B).withValues(alpha: 0.5);
           txtCol = isLight ? const Color(0xFF065F46) : const Color(0xFFA7F3D0);
           iconCol = const Color(0xFF10B981);
         } else if (isSelected) {
           borderCol = const Color(0xFFEF4444);
-          bgCol = isLight ? const Color(0xFFFEE2E2) : const Color(0xFF7F1D1D).withValues(alpha: 0.5);
+          bgCol = isLight
+              ? const Color(0xFFFEE2E2)
+              : const Color(0xFF7F1D1D).withValues(alpha: 0.5);
           txtCol = isLight ? const Color(0xFF991B1B) : const Color(0xFFFECACA);
           iconCol = const Color(0xFFEF4444);
         } else {
-          borderCol = isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
+          borderCol =
+              isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
           bgCol = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
           txtCol = isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
           iconCol = txtCol;
         }
       } else {
         if (isSelected) {
-          final themeColor = isTrue ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+          final themeColor =
+              isTrue ? const Color(0xFF10B981) : const Color(0xFFEF4444);
           borderCol = themeColor;
           bgCol = themeColor.withValues(alpha: isLight ? 0.12 : 0.22);
-          txtCol = isLight ? (isTrue ? const Color(0xFF065F46) : const Color(0xFF991B1B)) : Colors.white;
+          txtCol = isLight
+              ? (isTrue ? const Color(0xFF065F46) : const Color(0xFF991B1B))
+              : Colors.white;
           iconCol = themeColor;
         } else {
-          borderCol = isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
+          borderCol =
+              isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155);
           bgCol = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
           txtCol = isLight ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
           iconCol = isTrue ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+        }
+      }
+
+      String? statusBadge;
+      Color statusBg = Colors.transparent;
+      Color statusTxt = txtCol;
+      if (showFeedback) {
+        if (isSelected && isCorrectOption) {
+          statusBadge = isAm ? 'ምርጫዎ • ትክክል' : 'Your Pick • Correct';
+          statusBg = const Color(0xFF10B981);
+          statusTxt = Colors.white;
+        } else if (isCorrectOption) {
+          statusBadge = isAm ? 'ትክክለኛ መልስ' : 'Correct Answer';
+          statusBg = const Color(0xFF10B981);
+          statusTxt = Colors.white;
+        } else if (isSelected) {
+          statusBadge = isAm ? 'የእርስዎ ምርጫ' : 'Your Pick';
+          statusBg = const Color(0xFFEF4444);
+          statusTxt = Colors.white;
         }
       }
 
@@ -2025,13 +2377,15 @@ class _QuizScreenState extends State<QuizScreen> {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 12.0),
+            padding:
+                const EdgeInsets.symmetric(vertical: 16.0, horizontal: 12.0),
             decoration: BoxDecoration(
               color: bgCol,
               borderRadius: BorderRadius.circular(16.0),
               border: Border.all(
                 color: borderCol,
-                width: isSelected || (showFeedback && isCorrectOption) ? 2.5 : 1.5,
+                width:
+                    isSelected || (showFeedback && isCorrectOption) ? 2.5 : 1.5,
               ),
             ),
             child: Column(
@@ -2043,8 +2397,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  isTrue 
-                      ? (isAm ? "እውነት (True)" : "TRUE") 
+                  isTrue
+                      ? (isAm ? "እውነት (True)" : "TRUE")
                       : (isAm ? "ሐሰት (False)" : "FALSE"),
                   style: GoogleFonts.inter(
                     fontSize: 14,
@@ -2052,9 +2406,34 @@ class _QuizScreenState extends State<QuizScreen> {
                     letterSpacing: 0.5,
                     color: txtCol,
                   ).copyWith(
-                    fontFamilyFallback: const ['Roboto', 'SF Pro Display', 'sans-serif', 'Noto Sans Ethiopic'],
+                    fontFamilyFallback: const [
+                      'Roboto',
+                      'SF Pro Display',
+                      'sans-serif',
+                      'Noto Sans Ethiopic'
+                    ],
                   ),
                 ),
+                if (statusBadge != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      statusBadge,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: statusTxt,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -2114,12 +2493,15 @@ class _QuizScreenState extends State<QuizScreen> {
           decoration: InputDecoration(
             hintText: isAm ? "መልስዎን እዚህ ይጻፉ..." : "Type your answer here...",
             hintStyle: TextStyle(
-              color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              color:
+                  isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               fontSize: 14,
             ),
             filled: true,
-            fillColor: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-            prefixIcon: const Icon(Icons.edit_note_rounded, color: Color(0xFF8B5CF6)),
+            fillColor:
+                isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+            prefixIcon:
+                const Icon(Icons.edit_note_rounded, color: Color(0xFF8B5CF6)),
             suffixIcon: (userInput.isNotEmpty && isActive && !showFeedback)
                 ? IconButton(
                     icon: const Icon(Icons.clear_rounded, size: 18),
@@ -2132,18 +2514,21 @@ class _QuizScreenState extends State<QuizScreen> {
                     },
                   )
                 : null,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(
-                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                color:
+                    isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
                 width: 1.5,
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide(
-                color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                color:
+                    isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
                 width: 1.5,
               ),
             ),
@@ -2179,13 +2564,15 @@ class _QuizScreenState extends State<QuizScreen> {
                   _saveProgress();
                 },
                 icon: Icon(
-                  isHintRevealed ? Icons.lightbulb_rounded : Icons.lightbulb_outline_rounded,
+                  isHintRevealed
+                      ? Icons.lightbulb_rounded
+                      : Icons.lightbulb_outline_rounded,
                   color: const Color(0xFFF59E0B),
                   size: 16,
                 ),
                 label: Text(
-                  isHintRevealed 
-                      ? (isAm ? "ፍንጭ ደብቅ" : "Hide Hint") 
+                  isHintRevealed
+                      ? (isAm ? "ፍንጭ ደብቅ" : "Hide Hint")
                       : (isAm ? "ፍንጭ አሳይ (Show Hint)" : "Show Hint"),
                   style: const TextStyle(
                     fontSize: 12,
@@ -2201,7 +2588,8 @@ class _QuizScreenState extends State<QuizScreen> {
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: isLight ? 0.10 : 0.18),
+                color: const Color(0xFFF59E0B)
+                    .withValues(alpha: isLight ? 0.10 : 0.18),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
@@ -2210,7 +2598,8 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFFF59E0B)),
+                  const Icon(Icons.info_outline_rounded,
+                      size: 16, color: Color(0xFFF59E0B)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -2218,7 +2607,9 @@ class _QuizScreenState extends State<QuizScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: isLight ? const Color(0xFFB45309) : const Color(0xFFFDE68A),
+                        color: isLight
+                            ? const Color(0xFFB45309)
+                            : const Color(0xFFFDE68A),
                       ),
                     ),
                   ),
@@ -2234,11 +2625,17 @@ class _QuizScreenState extends State<QuizScreen> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: isCorrect
-                  ? (isLight ? const Color(0xFFD1FAE5) : const Color(0xFF064E3B).withValues(alpha: 0.4))
-                  : (isLight ? const Color(0xFFFEE2E2) : const Color(0xFF7F1D1D).withValues(alpha: 0.4)),
+                  ? (isLight
+                      ? const Color(0xFFD1FAE5)
+                      : const Color(0xFF064E3B).withValues(alpha: 0.4))
+                  : (isLight
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFF7F1D1D).withValues(alpha: 0.4)),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                color: isCorrect
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFFEF4444),
                 width: 1.5,
               ),
             ),
@@ -2248,21 +2645,31 @@ class _QuizScreenState extends State<QuizScreen> {
                 Row(
                   children: [
                     Icon(
-                      isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                      color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                      isCorrect
+                          ? Icons.check_circle_rounded
+                          : Icons.cancel_rounded,
+                      color: isCorrect
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFFEF4444),
                       size: 18,
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      isCorrect 
-                          ? (isAm ? "ትክክል ነው! (Correct)" : "Correct Answer!") 
-                          : (isAm ? "ትክክል አይደለም (Incorrect)" : "Incorrect Answer"),
+                      isCorrect
+                          ? (isAm ? "ትክክል ነው! (Correct)" : "Correct Answer!")
+                          : (isAm
+                              ? "ትክክል አይደለም (Incorrect)"
+                              : "Incorrect Answer"),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                         color: isCorrect
-                            ? (isLight ? const Color(0xFF065F46) : const Color(0xFFA7F3D0))
-                            : (isLight ? const Color(0xFF991B1B) : const Color(0xFFFECACA)),
+                            ? (isLight
+                                ? const Color(0xFF065F46)
+                                : const Color(0xFFA7F3D0))
+                            : (isLight
+                                ? const Color(0xFF991B1B)
+                                : const Color(0xFFFECACA)),
                       ),
                     ),
                   ],
@@ -2270,8 +2677,8 @@ class _QuizScreenState extends State<QuizScreen> {
                 if (!isCorrect && q.blankAnswer != null) ...[
                   const SizedBox(height: 6),
                   Text(
-                    isAm 
-                        ? "ትክክለኛው መልስ፡ ${q.blankAnswer}" 
+                    isAm
+                        ? "ትክክለኛው መልስ፡ ${q.blankAnswer}"
                         : "Expected Answer: ${q.blankAnswer}",
                     style: TextStyle(
                       fontSize: 13,
@@ -2288,39 +2695,325 @@ class _QuizScreenState extends State<QuizScreen> {
     );
   }
 
+  Widget _buildReviewSummaryCard(int score, int percent, bool isAm) {
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    int correct = 0;
+    int wrong = 0;
+    int unanswered = 0;
+    for (int i = 0; i < _questions.length; i++) {
+      if (!_hasUserAnswered(i)) {
+        unanswered++;
+      } else if (_isQuestionCorrect(i)) {
+        correct++;
+      } else {
+        wrong++;
+      }
+    }
+
+    final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
+    final Color borderCol =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color titleCol = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color subCol =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: _getSubjectThemeColor().withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: _getSubjectThemeColor().withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _getSubjectThemeColor().withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.emoji_events_rounded,
+                  color: _getSubjectThemeColor(),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAm ? 'የጥያቄ ውጤት እና መልስ ግምገማ' : 'Score & Answer Review',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        color: titleCol,
+                      ),
+                    ),
+                    Text(
+                      isAm
+                          ? 'ያገኙት ውጤት: $score / ${_questions.length} ($percent%)'
+                          : 'Your Final Score: $score / ${_questions.length} ($percent%)',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: percent >= 50
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFFEF4444),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _buildReviewCountTile(
+                  label: isAm ? 'ትክክል' : 'Correct',
+                  count: '$correct',
+                  color: const Color(0xFF10B981),
+                  isLight: isLight,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildReviewCountTile(
+                  label: isAm ? 'ስህተት' : 'Wrong',
+                  count: '$wrong',
+                  color: const Color(0xFFEF4444),
+                  isLight: isLight,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildReviewCountTile(
+                  label: isAm ? 'ያልተመለሰ' : 'Skipped',
+                  count: '$unanswered',
+                  color: subCol,
+                  isLight: isLight,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Divider(color: borderCol, height: 1),
+          const SizedBox(height: 8),
+          Text(
+            isAm
+                ? 'ከታች በእያንዳንዱ ጥያቄ ላይ የመረጡትን መልስ እና ትክክለኛውን መልስ ማነጻጸር ይችላሉ።'
+                : 'Scroll below to compare what you answered against the correct answer for every question.',
+            style: TextStyle(fontSize: 12, color: subCol, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewCountTile({
+    required String label,
+    required String count,
+    required Color color,
+    required bool isLight,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isLight ? 0.10 : 0.18),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            count,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnswerReviewBanner(
+    QuestionModel q,
+    int index,
+    bool isLight,
+    bool isAm,
+  ) {
+    final bool answered = _hasUserAnswered(index);
+    final bool isCorrect = answered && _isQuestionCorrect(index);
+    final Color statusColor = !answered
+        ? const Color(0xFFF59E0B)
+        : (isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444));
+    final IconData statusIcon = !answered
+        ? Icons.remove_circle_outline_rounded
+        : (isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded);
+    final String statusText = !answered
+        ? (isAm ? 'አልተመለሰም (Not Answered • 0/1)' : 'Not Answered (0/1)')
+        : (isCorrect
+            ? (isAm ? 'ትክክል መልሰዋል! (+1 ነጥብ)' : 'Correct Answer! (+1 pt)')
+            : (isAm ? 'ስህተት ነው (0 ነጥብ)' : 'Incorrect Answer (0 pt)'));
+
+    final String userAnswer = _getUserAnswerSummary(index, isAm);
+    final String correctAnswer = _getCorrectAnswerSummary(q, isAm);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: isLight ? 0.08 : 0.16),
+        borderRadius: BorderRadius.circular(14),
+        border:
+            Border.all(color: statusColor.withValues(alpha: 0.45), width: 1.3),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(statusIcon, size: 18, color: statusColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isAm ? 'የመረጡት መልስ፡ ' : 'Your Answer: ',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: isLight
+                      ? const Color(0xFF475569)
+                      : const Color(0xFF94A3B8),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  userAnswer,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isAm ? 'ትክክለኛው መልስ፡ ' : 'Correct Answer: ',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: isLight
+                      ? const Color(0xFF475569)
+                      : const Color(0xFF94A3B8),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  correctAnswer,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF10B981),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFinishedSection() {
     if (_questions.isEmpty) return const SizedBox.shrink();
     final bool isAm = AppStateProvider.of(context).languageCode == 'am';
-    final bool isExamReview = _showAnswersAndExplanations && widget.mode == QuizMode.exam;
+    final bool isReviewMode = _showAnswersAndExplanations;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 40.0),
       child: Column(
         children: [
-          const Icon(Icons.check_circle_outline_rounded, size: 64, color: Color(0xFF10B981)),
+          const Icon(Icons.check_circle_outline_rounded,
+              size: 64, color: Color(0xFF10B981)),
           const SizedBox(height: 16),
           Text(
-            isExamReview
-                ? (isAm ? "የፈተናውን ማብራሪያዎች ሙሉ በሙሉ ገምግመዋል!" : "You've reviewed all exam explanations!")
-                : (isAm ? "ሁሉንም ጥያቄዎች አጠናቀዋል!" : "You've completed all questions!"),
+            isReviewMode
+                ? (isAm
+                    ? "ሁሉንም መልሶች እና ማብራሪያዎች ገምግመዋል!"
+                    : "You've reviewed all answers and explanations!")
+                : (isAm
+                    ? "ሁሉንም ጥያቄዎች አጠናቀዋል!"
+                    : "You've completed all questions!"),
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 24),
           ElevatedButton(
-            onPressed: isExamReview ? () => Navigator.of(context).pop() : _showResults,
+            onPressed:
+                isReviewMode ? () => Navigator.of(context).pop() : _showResults,
             style: ElevatedButton.styleFrom(
               backgroundColor: _getSubjectThemeColor(),
               foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 56),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
             ),
             child: Text(
-              isExamReview
+              isReviewMode
                   ? (isAm ? "ግምገማ ጨርስ / ተመለስ (Exit Review)" : "Finish Review")
-                  : (widget.mode == QuizMode.exam 
-                      ? (isAm ? "ፈተናውን አስገባ (Submit Exam)" : "Submit Exam") 
-                      : (isAm ? "ውጤት ተመልከት (View Results)" : "View Results")),
+                  : (widget.mode == QuizMode.exam
+                      ? (isAm ? "ፈተናውን አስገባ (Submit Exam)" : "Submit Exam")
+                      : (isAm
+                          ? "ውጤትና መልስ ገምግም (Finish & Review)"
+                          : "Finish & Review Results")),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
           ),
@@ -2334,25 +3027,32 @@ class _QuizScreenState extends State<QuizScreen> {
     if (q.questionType == QuestionType.multipleChoice) {
       final correctOpt = q.options.firstWhere(
         (o) => o.isCorrect,
-        orElse: () => q.options.isNotEmpty ? q.options.first : QuestionOption(key: 'A', text: '', isCorrect: true),
+        orElse: () => q.options.isNotEmpty
+            ? q.options.first
+            : QuestionOption(key: 'A', text: '', isCorrect: true),
       );
       final optLetter = correctOpt.key ?? 'A';
       return isAm
           ? "ትክክለኛው መልስ [ $optLetter ] ${correctOpt.text} ነው።"
           : "The correct answer is [ $optLetter ] ${correctOpt.text}.";
     } else if (q.questionType == QuestionType.trueFalse) {
-      final isTrue = q.correctBoolean == true || (q.options.isNotEmpty && q.options[0].isCorrect);
+      final isTrue = _resolveTrueFalseCorrectBool(q);
       return isAm
           ? "ትክክለኛው መልስ ${isTrue ? 'እውነት (True)' : 'ሐሰት (False)'} ነው።"
           : "The correct answer is ${isTrue ? 'True' : 'False'}.";
     } else if (q.questionType == QuestionType.blankSpace) {
-      final ans = q.acceptedAnswers.isNotEmpty ? q.acceptedAnswers.join(" / ") : (q.blankAnswer ?? "");
+      final ans = q.acceptedAnswers.isNotEmpty
+          ? q.acceptedAnswers.join(" / ")
+          : (q.blankAnswer ?? "");
       return isAm ? "ትክክለኛው ክፍት ቦታ መልስ፡ $ans" : "The correct answer is: $ans";
     }
-    return isAm ? "ትክክለኛውን ምርጫ ከላይ ይመልከቱ።" : "Refer to the correct highlighted choice above.";
+    return isAm
+        ? "ትክክለኛውን ምርጫ ከላይ ይመልከቱ።"
+        : "Refer to the correct highlighted choice above.";
   }
 
-  Widget _buildMathText(String text, TextStyle baseStyle, {TextAlign align = TextAlign.left}) {
+  Widget _buildMathText(String text, TextStyle baseStyle,
+      {TextAlign align = TextAlign.left}) {
     return MathText(
       text,
       style: baseStyle,
@@ -2379,7 +3079,8 @@ class _QuizScreenState extends State<QuizScreen> {
     }
 
     final userAnswers = _matchingAnswers[index] ?? {};
-    final List<String> rightOptions = q.matchingPairs.map((p) => p.right).toSet().toList();
+    final List<String> rightOptions =
+        q.matchingPairs.map((p) => p.right).toSet().toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2387,11 +3088,14 @@ class _QuizScreenState extends State<QuizScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12.0),
           child: Text(
-            isAm ? "እባክዎ በምድብ ሀ (Column A) ያሉትን ከምድብ ለ (Column B) ጋር ያዛምዱ:" : "Match Column A with Column B:",
+            isAm
+                ? "እባክዎ በምድብ ሀ (Column A) ያሉትን ከምድብ ለ (Column B) ጋር ያዛምዱ:"
+                : "Match Column A with Column B:",
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+              color:
+                  isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
             ),
           ),
         ),
@@ -2399,20 +3103,27 @@ class _QuizScreenState extends State<QuizScreen> {
           final pairIdx = entry.key;
           final pair = entry.value;
           final selectedRight = userAnswers[pairIdx];
-          final isCorrect = selectedRight != null && selectedRight.trim().toLowerCase() == pair.right.trim().toLowerCase();
+          final isCorrect = selectedRight != null &&
+              selectedRight.trim().toLowerCase() ==
+                  pair.right.trim().toLowerCase();
 
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
+              color:
+                  isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: showFeedback
-                    ? (isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444))
+                    ? (isCorrect
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFEF4444))
                     : (selectedRight != null
                         ? _getSubjectThemeColor()
-                        : (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155))),
+                        : (isLight
+                            ? const Color(0xFFE2E8F0)
+                            : const Color(0xFF334155))),
                 width: 1.5,
               ),
             ),
@@ -2445,7 +3156,8 @@ class _QuizScreenState extends State<QuizScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                          color:
+                              isLight ? const Color(0xFF0F172A) : Colors.white,
                         ),
                       ),
                     ),
@@ -2453,25 +3165,34 @@ class _QuizScreenState extends State<QuizScreen> {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                   decoration: BoxDecoration(
                     color: isLight ? Colors.white : const Color(0xFF1E293B),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: isLight ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                      color: isLight
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
                     ),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       isExpanded: true,
                       hint: Text(
-                        isAm ? "-- ከምድብ ለ ይምረጡ --" : "-- Select Match from Column B --",
+                        isAm
+                            ? "-- ከምድብ ለ ይምረጡ --"
+                            : "-- Select Match from Column B --",
                         style: TextStyle(
                           fontSize: 12,
-                          color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isLight
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
-                      value: rightOptions.contains(selectedRight) ? selectedRight : null,
+                      value: rightOptions.contains(selectedRight)
+                          ? selectedRight
+                          : null,
                       onChanged: (isActive && !showFeedback)
                           ? (val) {
                               if (val == null) return;
@@ -2492,7 +3213,9 @@ class _QuizScreenState extends State<QuizScreen> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: isLight ? const Color(0xFF0F172A) : Colors.white,
+                              color: isLight
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white,
                             ),
                           ),
                         );
@@ -2505,20 +3228,28 @@ class _QuizScreenState extends State<QuizScreen> {
                   Row(
                     children: [
                       Icon(
-                        isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                        isCorrect
+                            ? Icons.check_circle_rounded
+                            : Icons.cancel_rounded,
                         size: 16,
-                        color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                        color: isCorrect
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFFEF4444),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           isCorrect
                               ? (isAm ? "ትክክለኛ ማዛመጃ!" : "Correct match!")
-                              : (isAm ? "ትክክለኛው መልስ: ${pair.right}" : "Correct match: ${pair.right}"),
+                              : (isAm
+                                  ? "ትክክለኛው መልስ: ${pair.right}"
+                                  : "Correct match: ${pair.right}"),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                            color: isCorrect
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFEF4444),
                           ),
                         ),
                       ),
