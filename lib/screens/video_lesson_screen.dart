@@ -127,14 +127,16 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
     if (_videos.isNotEmpty) {
       _isLoading = false;
-      final unitMatches = _videos.where((v) => v.unitNumber == widget.unitNumber);
+      final unitMatches =
+          _videos.where((v) => v.unitNumber == widget.unitNumber);
       final VideoModel initialTarget = widget.initialVideo ??
           (widget.unitNumber > 0 && unitMatches.isNotEmpty
               ? unitMatches.first
               : _videos.first);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _currentVideo == null) {
-          _selectAndPlayVideo(initialTarget, autoPlay: widget.initialVideo != null);
+          _selectAndPlayVideo(initialTarget,
+              autoPlay: widget.initialVideo != null);
         }
       });
     }
@@ -259,7 +261,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           return v;
         }).toList();
 
-        if (_currentVideo != null && offlineMap.containsKey(_currentVideo!.id)) {
+        if (_currentVideo != null &&
+            offlineMap.containsKey(_currentVideo!.id)) {
           final saved = offlineMap[_currentVideo!.id]!;
           _currentVideo = _currentVideo!.copyWith(
             localFilePath: saved.localFilePath,
@@ -309,14 +312,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             _videos = fetched;
             _isLoading = false;
           });
-          VideoCacheService().cacheSubjectVideos(widget.grade, widget.subject, fetched);
+          VideoCacheService()
+              .cacheSubjectVideos(widget.grade, widget.subject, fetched);
           _syncDownloadedIds();
           _initInitialVideo(fetched);
         } else if (_videos.isEmpty) {
           // If network failed and cache was empty, check offline downloads
           final offlineList = await OfflineManager.getOfflineVideos();
           final matching = offlineList
-              .where((v) => v.grade == widget.grade && v.subject.toLowerCase() == widget.subject.toLowerCase())
+              .where((v) =>
+                  v.grade == widget.grade &&
+                  v.subject.toLowerCase() == widget.subject.toLowerCase())
               .toList();
           setState(() {
             _videos = matching;
@@ -340,7 +346,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     VideoModel? target = widget.initialVideo;
     if (target == null && list.isNotEmpty) {
       if (widget.unitNumber > 0) {
-        target = list.where((v) => v.unitNumber == widget.unitNumber).firstOrNull;
+        target =
+            list.where((v) => v.unitNumber == widget.unitNumber).firstOrNull;
       }
       target ??= list.first;
     }
@@ -367,7 +374,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       subject: widget.subject,
       unitNumber: video.unitNumber,
       video: video,
-      customTitle: 'Grade ${widget.grade} ${widget.subject} • Unit ${video.unitNumber}',
+      customTitle:
+          'Grade ${widget.grade} ${widget.subject} • Unit ${video.unitNumber}',
       customSubtitle: widget.languageCode == 'am'
           ? 'ይህ የቪዲዮ ትምህርት የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
           : 'This video lesson is locked. Enroll to unlock the full course and access telegram tutor support:',
@@ -397,7 +405,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     }
   }
 
-  Future<void> _selectAndPlayVideo(VideoModel video, {bool autoPlay = true}) async {
+  Future<void> _selectAndPlayVideo(VideoModel video,
+      {bool autoPlay = true}) async {
     if (!_isVideoUnlocked(video)) {
       _openLockedUnitPaywall(video);
       return;
@@ -414,11 +423,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     VideoPlayerController? pendingController;
     try {
       // 1. Offline file on disk
-      if (!kIsWeb && video.localFilePath != null && video.localFilePath!.isNotEmpty) {
+      if (!kIsWeb &&
+          video.localFilePath != null &&
+          video.localFilePath!.isNotEmpty) {
         final file = File(video.localFilePath!);
         if (await file.exists()) {
           pendingController = VideoPlayerController.file(file);
-          await pendingController.initialize().timeout(const Duration(seconds: 12));
+          await pendingController
+              .initialize()
+              .timeout(const Duration(seconds: 12));
           if (!mounted) {
             await pendingController.dispose();
             return;
@@ -454,9 +467,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       }
 
       // 3. Streamable direct MP4 / Cloud storage / Stream URL
-      if (streamUrl.isNotEmpty && streamUrl.startsWith('http') && !_isYoutubeUrl(streamUrl)) {
-        pendingController = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
-        await pendingController.initialize().timeout(const Duration(seconds: 12));
+      if (streamUrl.isNotEmpty &&
+          streamUrl.startsWith('http') &&
+          !_isYoutubeUrl(streamUrl)) {
+        pendingController =
+            VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+        await pendingController
+            .initialize()
+            .timeout(const Duration(seconds: 12));
         if (!mounted) {
           await pendingController.dispose();
           return;
@@ -509,7 +527,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   void _startHideControlsTimer() {
     _controlsHideTimer?.cancel();
     _controlsHideTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted && _videoController != null && _videoController!.value.isPlaying) {
+      if (mounted &&
+          _videoController != null &&
+          _videoController!.value.isPlaying) {
         setState(() => _showControls = false);
       }
     });
@@ -534,7 +554,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final current = ctrl.value.position;
     final target = current + Duration(seconds: seconds);
     final clamped = Duration(
-      milliseconds: target.inMilliseconds.clamp(0, ctrl.value.duration.inMilliseconds),
+      milliseconds:
+          target.inMilliseconds.clamp(0, ctrl.value.duration.inMilliseconds),
     );
     ctrl.seekTo(clamped);
     _startHideControlsTimer();
@@ -579,7 +600,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               const SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.2, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -631,7 +653,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       ? 'ቪዲዮውን ማውረድ አልተቻለም'
                       : 'Could not download video'),
             ),
-            backgroundColor: ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            backgroundColor:
+                ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -640,8 +663,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   void _shareLesson(VideoModel video) {
-    Share.share(
-      '${video.title}\nGrade ${widget.grade} ${widget.subject}',
+    SharePlus.instance.share(
+      ShareParams(
+        text: '${video.title}\nGrade ${widget.grade} ${widget.subject}',
+      ),
     );
   }
 
@@ -659,11 +684,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final bool isAm = widget.languageCode == 'am';
     final bool isLight = !widget.isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
     const Color brandPrimary = Color(0xFF1E60D5);
 
     final active = _currentVideo;
@@ -706,8 +734,12 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           if (active != null && _isVideoUnlocked(active))
             IconButton(
               icon: Icon(
-                _bookmarkedIds.contains(active.id) ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                color: _bookmarkedIds.contains(active.id) ? brandPrimary : textColor,
+                _bookmarkedIds.contains(active.id)
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                color: _bookmarkedIds.contains(active.id)
+                    ? brandPrimary
+                    : textColor,
               ),
               tooltip: isAm ? 'አስታውስ' : 'Bookmark',
               onPressed: () => _toggleBookmark(active),
@@ -731,8 +763,13 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    isAm ? 'የትምህርት ቪዲዮዎችን በመጫን ላይ...' : 'Loading video lessons...',
-                    style: TextStyle(color: subColor, fontSize: 13, fontWeight: FontWeight.w600),
+                    isAm
+                        ? 'የትምህርት ቪዲዮዎችን በመጫን ላይ...'
+                        : 'Loading video lessons...',
+                    style: TextStyle(
+                        color: subColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -750,16 +787,21 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                         physics: const BouncingScrollPhysics(),
                         padding: EdgeInsets.zero,
                         children: [
-                          if (active != null) _buildVideoInfoCard(active, isAm, isLight, textColor, subColor, cardBg, borderColor),
+                          if (active != null)
+                            _buildVideoInfoCard(active, isAm, isLight,
+                                textColor, subColor, cardBg, borderColor),
 
                           // 3. SEGMENTED TABS
-                          _buildSegmentedTabBar(isAm, isLight, textColor, subColor, cardBg, borderColor),
+                          _buildSegmentedTabBar(isAm, isLight, textColor,
+                              subColor, cardBg, borderColor),
 
                           // TAB CONTENT
                           if (_activeTab == 0)
-                            _buildCourseContentTab(isAm, isLight, textColor, subColor, cardBg, borderColor)
+                            _buildCourseContentTab(isAm, isLight, textColor,
+                                subColor, cardBg, borderColor)
                           else
-                            _buildAskTutorTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+                            _buildAskTutorTab(isAm, isLight, textColor,
+                                subColor, cardBg, borderColor),
 
                           const SizedBox(height: 40),
                         ],
@@ -809,12 +851,18 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       const SizedBox(
                         width: 34,
                         height: 34,
-                        child: CircularProgressIndicator(color: Color(0xFF38BDF8), strokeWidth: 2.8),
+                        child: CircularProgressIndicator(
+                            color: Color(0xFF38BDF8), strokeWidth: 2.8),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        isAm ? 'ቪዲዮውን በመክፈት ላይ...' : 'Preparing video lesson...',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                        isAm
+                            ? 'ቪዲዮውን በመክፈት ላይ...'
+                            : 'Preparing video lesson...',
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -855,20 +903,25 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   children: [
                     // Top Bar (Speed + Quality Badges)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           // Quality Badge
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
                               color: Colors.black54,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               _selectedQuality,
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -877,16 +930,21 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                             initialValue: _playbackSpeed,
                             onSelected: _setPlaybackSpeed,
                             color: const Color(0xFF1E293B),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: Colors.black54,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 '${_playbackSpeed}x',
-                                style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800),
                               ),
                             ),
                             itemBuilder: (context) => _availableSpeeds
@@ -895,7 +953,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                                       child: Text(
                                         '${s}x Speed',
                                         style: TextStyle(
-                                          color: s == _playbackSpeed ? const Color(0xFF38BDF8) : Colors.white,
+                                          color: s == _playbackSpeed
+                                              ? const Color(0xFF38BDF8)
+                                              : Colors.white,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -911,7 +971,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 32),
+                          icon: const Icon(Icons.replay_10_rounded,
+                              color: Colors.white, size: 32),
                           onPressed: () => _seekRelative(-10),
                         ),
                         const SizedBox(width: 20),
@@ -921,12 +982,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E60D5).withValues(alpha: 0.9),
+                              color: const Color(0xFF1E60D5)
+                                  .withValues(alpha: 0.9),
                               shape: BoxShape.circle,
-                              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10)],
+                              boxShadow: const [
+                                BoxShadow(color: Colors.black38, blurRadius: 10)
+                              ],
                             ),
                             child: Icon(
-                              ctrl.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              ctrl.value.isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
                               color: Colors.white,
                               size: 34,
                             ),
@@ -934,7 +1000,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                         ),
                         const SizedBox(width: 20),
                         IconButton(
-                          icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 32),
+                          icon: const Icon(Icons.forward_10_rounded,
+                              color: Colors.white, size: 32),
                           onPressed: () => _seekRelative(10),
                         ),
                       ],
@@ -950,26 +1017,36 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                             children: [
                               Text(
                                 _formatDuration(position),
-                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700),
                               ),
                               Expanded(
                                 child: SliderTheme(
                                   data: SliderTheme.of(context).copyWith(
                                     trackHeight: 3,
-                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                    thumbShape: const RoundSliderThumbShape(
+                                        enabledThumbRadius: 6),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                        overlayRadius: 12),
                                     activeTrackColor: const Color(0xFF1E60D5),
                                     inactiveTrackColor: Colors.white24,
                                     thumbColor: Colors.white,
                                   ),
                                   child: Slider(
                                     value: duration.inMilliseconds > 0
-                                        ? position.inMilliseconds.clamp(0, duration.inMilliseconds).toDouble()
+                                        ? position.inMilliseconds
+                                            .clamp(0, duration.inMilliseconds)
+                                            .toDouble()
                                         : 0.0,
-                                    max: duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0,
+                                    max: duration.inMilliseconds > 0
+                                        ? duration.inMilliseconds.toDouble()
+                                        : 1.0,
                                     onChanged: (val) {
                                       if (ctrl.value.isInitialized) {
-                                        ctrl.seekTo(Duration(milliseconds: val.toInt()));
+                                        ctrl.seekTo(Duration(
+                                            milliseconds: val.toInt()));
                                       }
                                     },
                                   ),
@@ -977,11 +1054,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                               ),
                               Text(
                                 _formatDuration(duration),
-                                style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(width: 6),
                               IconButton(
-                                icon: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 22),
+                                icon: const Icon(Icons.fullscreen_rounded,
+                                    color: Colors.white, size: 22),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
                                 onPressed: () {
@@ -990,7 +1071,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                                       context,
                                       controller: _videoController,
                                       title: _currentVideo!.title,
-                                      subtitle: 'Grade ${widget.grade} ${widget.subject}',
+                                      subtitle:
+                                          'Grade ${widget.grade} ${widget.subject}',
                                       isDarkMode: widget.isDarkMode,
                                       languageCode: widget.languageCode,
                                     );
@@ -1026,12 +1108,18 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.play_circle_outline_rounded, color: Color(0xFF38BDF8), size: 34),
+              const Icon(Icons.play_circle_outline_rounded,
+                  color: Color(0xFF38BDF8), size: 34),
               const SizedBox(height: 8),
               Text(
                 _playerErrorMessage ??
-                    (isAm ? 'ቪዲዮውን ማጫወት አልተቻለም' : 'Unable to stream video directly'),
-                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                    (isAm
+                        ? 'ቪዲዮውን ማጫወት አልተቻለም'
+                        : 'Unable to stream video directly'),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
@@ -1047,22 +1135,27 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF1E60D5),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                   if (extUrl.isNotEmpty)
                     OutlinedButton.icon(
                       onPressed: () => _openExternalVideoUrl(extUrl),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 15, color: Color(0xFF38BDF8)),
+                      icon: const Icon(Icons.open_in_new_rounded,
+                          size: 15, color: Color(0xFF38BDF8)),
                       label: Text(
                         isAm ? 'በውጭ አጫውት' : 'Open Externally',
                         style: const TextStyle(color: Color(0xFF38BDF8)),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: Color(0xFF38BDF8)),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
                 ],
@@ -1079,7 +1172,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     if (v != null && (v.isGoogleDrive || v.hasDirectStream)) {
       return _buildSecureVideoCard(v, isAm);
     }
-    if (v != null && v.effectiveCoverUrl.isNotEmpty && v.effectiveCoverUrl.startsWith('http')) {
+    if (v != null &&
+        v.effectiveCoverUrl.isNotEmpty &&
+        v.effectiveCoverUrl.startsWith('http')) {
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -1098,7 +1193,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 40),
+                child: const Icon(Icons.play_arrow_rounded,
+                    color: Colors.white, size: 40),
               ),
             ),
           ),
@@ -1127,16 +1223,19 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: const Color(0xFF1E60D5).withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                  border:
+                      Border.all(color: const Color(0xFF38BDF8), width: 1.2),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_outline_rounded, color: Color(0xFF38BDF8), size: 16),
+                    const Icon(Icons.lock_outline_rounded,
+                        color: Color(0xFF38BDF8), size: 16),
                     const SizedBox(width: 6),
                     Text(
                       isAm ? 'የተጠበቀ የቪዲዮ ትምህርት' : 'Protected Video Lesson',
@@ -1151,7 +1250,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                v.title.isNotEmpty ? v.title : 'Unit ${v.unitNumber} Video Lesson',
+                v.title.isNotEmpty
+                    ? v.title
+                    : 'Unit ${v.unitNumber} Video Lesson',
                 style: GoogleFonts.plusJakartaSans(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
@@ -1171,7 +1272,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                     onPressed: () => _selectAndPlayVideo(v),
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xFF38BDF8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1185,7 +1287,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_rounded, size: 15, color: Color(0xFF38BDF8)),
+                        const Icon(Icons.arrow_forward_rounded,
+                            size: 15, color: Color(0xFF38BDF8)),
                       ],
                     ),
                   ),
@@ -1195,12 +1298,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                         ? const SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF38BDF8)),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Color(0xFF38BDF8)),
                           )
                         : Icon(
-                            isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                            isDownloaded
+                                ? Icons.check_circle_rounded
+                                : Icons.download_rounded,
                             size: 18,
-                            color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                            color: isDownloaded
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF38BDF8),
                           ),
                     label: Text(
                       isDownloaded
@@ -1211,17 +1319,23 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
-                        color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                        color: isDownloaded
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF38BDF8),
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
-                        color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                        color: isDownloaded
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF38BDF8),
                         width: 1.2,
                       ),
                       backgroundColor: Colors.white.withValues(alpha: 0.10),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ],
@@ -1257,12 +1371,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               color: const Color(0xFF1E60D5).withValues(alpha: 0.18),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.play_arrow_rounded, color: Color(0xFF38BDF8), size: 36),
+            child: const Icon(Icons.play_arrow_rounded,
+                color: Color(0xFF38BDF8), size: 36),
           ),
           const SizedBox(height: 8),
           Text(
-            _currentVideo?.title ?? (isAm ? 'ትምህርቱን ለመክፈት ይጫኑ' : 'Tap to start lesson'),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+            _currentVideo?.title ??
+                (isAm ? 'ትምህርቱን ለመክፈት ይጫኑ' : 'Tap to start lesson'),
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
             textAlign: TextAlign.center,
           ),
         ],
@@ -1280,7 +1397,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     Color cardBg,
     Color borderColor,
   ) {
-    final bool isDownloaded = _downloadedIds.contains(video.id) || video.isOfflineDownloaded;
+    final bool isDownloaded =
+        _downloadedIds.contains(video.id) || video.isOfflineDownloaded;
     final bool isDownloading = _downloadingIds.contains(video.id);
     final double prog = _downloadProgress[video.id] ?? 0.0;
     final bool isSaved = _bookmarkedIds.contains(video.id);
@@ -1332,11 +1450,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
+                  color: isLight
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFF334155),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  video.partNumber > 0 ? 'Part ${video.partNumber}' : 'Unit ${video.unitNumber}',
+                  video.partNumber > 0
+                      ? 'Part ${video.partNumber}'
+                      : 'Unit ${video.unitNumber}',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -1346,9 +1468,12 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               ),
               if (video.durationText != null && video.durationText!.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155),
+                    color: isLight
+                        ? const Color(0xFFF1F5F9)
+                        : const Color(0xFF334155),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1366,7 +1491,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
           // Title
           Text(
-            video.title.isNotEmpty ? video.title : 'Unit ${video.unitNumber} Video Lesson',
+            video.title.isNotEmpty
+                ? video.title
+                : 'Unit ${video.unitNumber} Video Lesson',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 16.5,
               fontWeight: FontWeight.w900,
@@ -1387,21 +1514,30 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       ? SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(value: prog > 0 ? prog : null, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              value: prog > 0 ? prog : null, strokeWidth: 2),
                         )
                       : Icon(
-                          isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                          isDownloaded
+                              ? Icons.check_circle_rounded
+                              : Icons.download_rounded,
                           size: 16,
-                          color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF1E60D5),
+                          color: isDownloaded
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF1E60D5),
                         ),
                   label: Text(
                     isDownloaded
                         ? (isAm ? 'Offline ወርዷል' : 'Downloaded')
-                        : (isDownloading ? '${(prog * 100).toInt()}%' : (isAm ? 'አውርድ (Download)' : 'Download')),
+                        : (isDownloading
+                            ? '${(prog * 100).toInt()}%'
+                            : (isAm ? 'አውርድ (Download)' : 'Download')),
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
-                      color: isDownloaded ? const Color(0xFF10B981) : const Color(0xFF1E60D5),
+                      color: isDownloaded
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF1E60D5),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -1410,8 +1546,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           ? const Color(0xFF10B981).withValues(alpha: 0.5)
                           : const Color(0xFF1E60D5).withValues(alpha: 0.5),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                 ),
               ),
@@ -1421,13 +1559,17 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               IconButton(
                 onPressed: () => _toggleBookmark(video),
                 icon: Icon(
-                  isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  isSaved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
                   color: isSaved ? const Color(0xFF1E60D5) : subColor,
                   size: 20,
                 ),
                 tooltip: isAm ? 'አስቀምጥ' : 'Bookmark',
                 style: IconButton.styleFrom(
-                  backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                  backgroundColor: isLight
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFF1E293B),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                     side: BorderSide(color: borderColor),
@@ -1442,7 +1584,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 icon: Icon(Icons.share_rounded, color: subColor, size: 20),
                 tooltip: isAm ? 'አጋራ' : 'Share',
                 style: IconButton.styleFrom(
-                  backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+                  backgroundColor: isLight
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFF1E293B),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                     side: BorderSide(color: borderColor),
@@ -1489,7 +1633,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     );
   }
 
-  Widget _buildSegmentTabItem({required int index, required String title, required IconData icon}) {
+  Widget _buildSegmentTabItem(
+      {required int index, required String title, required IconData icon}) {
     final bool isSelected = _activeTab == index;
     return Expanded(
       child: InkWell(
@@ -1501,7 +1646,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           decoration: BoxDecoration(
             color: isSelected ? Colors.white : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            boxShadow: isSelected ? const [BoxShadow(color: Colors.black12, blurRadius: 4)] : [],
+            boxShadow: isSelected
+                ? const [BoxShadow(color: Colors.black12, blurRadius: 4)]
+                : [],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1509,7 +1656,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               Icon(
                 icon,
                 size: 14,
-                color: isSelected ? const Color(0xFF1E60D5) : const Color(0xFF64748B),
+                color: isSelected
+                    ? const Color(0xFF1E60D5)
+                    : const Color(0xFF64748B),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -1518,7 +1667,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                    color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                    color: isSelected
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFF64748B),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1545,7 +1696,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     for (final v in _videos) {
       grouped.putIfAbsent(v.unitNumber, () => []).add(v);
     }
-    grouped.forEach((u, list) => list.sort((a, b) => a.partNumber.compareTo(b.partNumber)));
+    grouped.forEach(
+        (u, list) => list.sort((a, b) => a.partNumber.compareTo(b.partNumber)));
 
     final sortedUnits = grouped.keys.toList()..sort();
 
@@ -1570,7 +1722,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               color: cardBg,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isUnlocked ? borderColor : const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                color: isUnlocked
+                    ? borderColor
+                    : const Color(0xFFF59E0B).withValues(alpha: 0.35),
                 width: 1.0,
               ),
             ),
@@ -1580,16 +1734,23 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               children: [
                 // Unit Section Header
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   color: isUnlocked
-                      ? (isLight ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B))
+                      ? (isLight
+                          ? const Color(0xFFF8FAFC)
+                          : const Color(0xFF1E293B))
                       : const Color(0xFFF59E0B).withValues(alpha: 0.1),
                   child: Row(
                     children: [
                       Icon(
-                        isUnlocked ? Icons.folder_open_rounded : Icons.lock_rounded,
+                        isUnlocked
+                            ? Icons.folder_open_rounded
+                            : Icons.lock_rounded,
                         size: 16,
-                        color: isUnlocked ? const Color(0xFF1E60D5) : const Color(0xFFF59E0B),
+                        color: isUnlocked
+                            ? const Color(0xFF1E60D5)
+                            : const Color(0xFFF59E0B),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -1603,7 +1764,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: isUnlocked
                               ? const Color(0xFF10B981).withValues(alpha: 0.15)
@@ -1612,12 +1774,18 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                         ),
                         child: Text(
                           isUnlocked
-                              ? (isUnitFree ? (isAm ? 'ነጻ (Free Preview)' : 'Free Preview') : (isAm ? 'ተከፍቷል' : 'Unlocked'))
+                              ? (isUnitFree
+                                  ? (isAm
+                                      ? 'ነጻ (Free Preview)'
+                                      : 'Free Preview')
+                                  : (isAm ? 'ተከፍቷል' : 'Unlocked'))
                               : (isAm ? 'ለመክፈት ይመዝገቡ' : 'Enroll to Unlock'),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: isUnlocked ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                            color: isUnlocked
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFD97706),
                           ),
                         ),
                       ),
@@ -1630,14 +1798,16 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: unitVideos.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: borderColor),
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: borderColor),
                   itemBuilder: (context, idx) {
                     final video = unitVideos[idx];
                     final bool isPlaying = _currentVideo?.id == video.id;
 
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 2),
                       leading: Container(
                         width: 32,
                         height: 32,
@@ -1645,47 +1815,66 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                           color: isPlaying
                               ? const Color(0xFF1E60D5)
                               : (isUnlocked
-                                  ? const Color(0xFF1E60D5).withValues(alpha: 0.12)
+                                  ? const Color(0xFF1E60D5)
+                                      .withValues(alpha: 0.12)
                                   : Colors.grey.withValues(alpha: 0.15)),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
                           isPlaying
                               ? Icons.volume_up_rounded
-                              : (isUnlocked ? Icons.play_arrow_rounded : Icons.lock_outline_rounded),
-                          color: isPlaying ? Colors.white : (isUnlocked ? const Color(0xFF1E60D5) : Colors.grey),
+                              : (isUnlocked
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.lock_outline_rounded),
+                          color: isPlaying
+                              ? Colors.white
+                              : (isUnlocked
+                                  ? const Color(0xFF1E60D5)
+                                  : Colors.grey),
                           size: 18,
                         ),
                       ),
                       title: Text(
-                        video.title.isNotEmpty ? video.title : 'Part ${video.partNumber}',
+                        video.title.isNotEmpty
+                            ? video.title
+                            : 'Part ${video.partNumber}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
-                          fontWeight: isPlaying ? FontWeight.w900 : FontWeight.w700,
-                          color: isPlaying ? const Color(0xFF1E60D5) : textColor,
+                          fontWeight:
+                              isPlaying ? FontWeight.w900 : FontWeight.w700,
+                          color:
+                              isPlaying ? const Color(0xFF1E60D5) : textColor,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        video.durationText ?? (isAm ? 'የቪዲዮ ክፍል' : 'Video Lesson'),
+                        video.durationText ??
+                            (isAm ? 'የቪዲዮ ክፍል' : 'Video Lesson'),
                         style: TextStyle(fontSize: 11, color: subColor),
                       ),
                       trailing: isUnlocked
                           ? (isPlaying
                               ? Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF1E60D5).withValues(alpha: 0.15),
+                                    color: const Color(0xFF1E60D5)
+                                        .withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: const Text(
                                     'Playing',
-                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF1E60D5)),
+                                    style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF1E60D5)),
                                   ),
                                 )
-                              : const Icon(Icons.play_circle_outline_rounded, size: 18, color: Color(0xFF1E60D5)))
-                          : const Icon(Icons.lock_rounded, size: 16, color: Color(0xFFF59E0B)),
+                              : const Icon(Icons.play_circle_outline_rounded,
+                                  size: 18, color: Color(0xFF1E60D5)))
+                          : const Icon(Icons.lock_rounded,
+                              size: 16, color: Color(0xFFF59E0B)),
                       onTap: () {
                         if (isUnlocked) {
                           _selectAndPlayVideo(video, autoPlay: true);
@@ -1727,7 +1916,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.send_rounded, color: Color(0xFF0088CC), size: 20),
+                const Icon(Icons.send_rounded,
+                    color: Color(0xFF0088CC), size: 20),
                 const SizedBox(width: 8),
                 Text(
                   isAm ? 'የአስተማሪ ድጋፍ እና ጥያቄዎች' : 'Priority Tutor Support',
@@ -1764,7 +1954,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF1E60D5),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ],
@@ -1783,11 +1974,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           color: widget.isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            color: widget.isDarkMode
+                ? const Color(0xFF334155)
+                : const Color(0xFFE2E8F0),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: widget.isDarkMode ? 0.2 : 0.05),
+              color: Colors.black
+                  .withValues(alpha: widget.isDarkMode ? 0.2 : 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -1839,8 +2033,10 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 backgroundColor: const Color(0xFF1E60D5),
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ],
