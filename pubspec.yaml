@@ -51,12 +51,14 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/images/app_launcher_round.png"
+  image_path: "assets/images/app_icon_legacy.png"
+  adaptive_icon_background: "#010920"
+  adaptive_icon_foreground: "assets/images/app_icon_foreground.png"
   min_sdk_android: 21
   web:
     generate: false
-    background_color: "#010C25"
-    theme_color: "#010C25"
+    background_color: "#010920"
+    theme_color: "#010920"
 
 flutter_native_splash:
   color: "#006837"

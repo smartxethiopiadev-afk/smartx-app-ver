@@ -171,6 +171,9 @@ jobs:
               cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
             fi
           done
+          if [ -f "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" ]; then
+            cp -f "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          fi
           echo "✅ Automated asset image pipeline & launcher icon sync complete."
 
       - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
@@ -237,6 +240,9 @@ jobs:
               cp -f "android/app/src/main/res/mipmap-$dir/ic_launcher.png" "android/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
             fi
           done
+          if [ -f "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" ]; then
+            cp -f "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml" "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml"
+          fi
           echo "✅ Launcher icons generated and verified."
 
       - name: Setup Signing Keystore Strictly from Secrets
