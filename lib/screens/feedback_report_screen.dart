@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/feedback_service.dart';
 
-
 class FeedbackReportScreen extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -32,7 +31,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   final TextEditingController _contactController = TextEditingController();
 
   // Report Form State
-  String _issueType = 'Wrong Quiz Answer Key';
+  String _issueType = 'የጥያቄ ወይም መልስ ስህተት (Wrong Quiz Question/Key)';
   String _reportSubject = 'Mathematics';
   int _reportGrade = 12;
   int _reportUnit = 1;
@@ -43,8 +42,6 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   bool _isSubmitting = false;
   List<FeedbackReportItem> _historyItems = [];
   bool _isLoadingHistory = true;
-
-
 
   // Feedback Categories
   final List<String> _feedbackCategories = [
@@ -105,14 +102,22 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
 
   Future<void> _loadUserDefaultInfo() async {
     final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString('user_fullName') ?? prefs.getString('user_name') ?? '';
-    final phone = prefs.getString('user_phone') ?? '';
-    final gradeStr = prefs.getString('user_grade') ?? '12';
+    final name =
+        prefs.getString('user_fullName') ?? prefs.getString('user_name') ?? '';
+    final phone = prefs.getString('user_phoneNumber') ??
+        prefs.getString('phone_number') ??
+        prefs.getString('registered_phone') ??
+        prefs.getString('user_phone') ??
+        '';
+    final Object? rawGrade = prefs.get('user_grade');
+    final int parsedGrade = rawGrade is int
+        ? rawGrade
+        : int.tryParse(rawGrade?.toString() ?? '12') ?? 12;
     if (mounted) {
       setState(() {
         if (name.isNotEmpty) _nameController.text = name;
         if (phone.isNotEmpty) _contactController.text = phone;
-        _reportGrade = int.tryParse(gradeStr) ?? 12;
+        _reportGrade = parsedGrade.clamp(9, 12);
       });
     }
   }
@@ -131,7 +136,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   Future<void> _submitFeedback() async {
     final text = _feedbackController.text.trim();
     if (text.isEmpty) {
-      _showToast(widget.languageCode == 'am' ? 'እባክዎ አስተያየትዎን ያስገቡ' : 'Please enter your feedback');
+      _showToast(widget.languageCode == 'am'
+          ? 'እባክዎ አስተያየትዎን ያስገቡ'
+          : 'Please enter your feedback');
       return;
     }
 
@@ -146,23 +153,30 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
       subject: _reportSubject,
       title: '$_rating-Star Rating: $_feedbackCategory',
       description: text,
-      authorName: _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'Student',
+      authorName: _nameController.text.trim().isNotEmpty
+          ? _nameController.text.trim()
+          : 'Student',
       authorPhone: _contactController.text.trim(),
       urgency: 'normal',
       status: 'received',
       createdAt: DateTime.now(),
     );
 
-    final success = await FeedbackService.submitItem(item);
+    final result = await FeedbackService.submitItemWithStatus(item);
     setState(() => _isSubmitting = false);
 
-    if (success && mounted) {
+    if (result.savedLocally && mounted) {
       _feedbackController.clear();
+      final bool isAm = widget.languageCode == 'am';
       _showSuccessDialog(
-        title: widget.languageCode == 'am' ? 'እናመሰግናለን! 🙏' : 'Thank You! 🙏',
-        message: widget.languageCode == 'am'
-            ? 'አስተያየትዎ በተሳካ ሁኔታ ደርሶናል (ቲኬት ${item.id})። መተግበሪያውን ለማሻሻል እንጠቀምበታለን።'
-            : 'Your feedback was submitted successfully (${item.id}). We appreciate your contribution to making the app better!',
+        title: isAm ? 'እናመሰግናለን! 🙏' : 'Thank You! 🙏',
+        message: result.syncedToCloud
+            ? (isAm
+                ? 'አስተያየትዎ በተሳካ ሁኔታ ወደ ዋናው ዳታቤዝ ደርሷል (ቲኬት ${item.id})። መተግበሪያውን ለማሻሻል እንጠቀምበታለን።'
+                : 'Your feedback has been saved to our database (${item.id}). Thank you for helping us improve!')
+            : (isAm
+                ? 'አስተያየትዎ በስልክዎ ላይ ተቀምጧል (ቲኬት ${item.id})፤ ኢንተርኔት ሲኖር ወዲያውኑ ወደ አስተዳዳሪው ዳታቤዝ ይላካል።'
+                : 'Your feedback is saved offline (${item.id}) and will sync automatically when you are back online.'),
       );
       _loadHistory();
     }
@@ -172,7 +186,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     final title = _reportTitleController.text.trim();
     final desc = _reportDescController.text.trim();
     if (title.isEmpty || desc.isEmpty) {
-      _showToast(widget.languageCode == 'am' ? 'እባክዎ የችግሩን ርዕስና ዝርዝር ያስገቡ' : 'Please provide issue title and details');
+      _showToast(widget.languageCode == 'am'
+          ? 'እባክዎ የችግሩን ርዕስና ዝርዝር ያስገቡ'
+          : 'Please provide issue title and details');
       return;
     }
 
@@ -187,24 +203,31 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
       unitNumber: _reportUnit,
       title: title,
       description: desc,
-      authorName: _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'Student',
+      authorName: _nameController.text.trim().isNotEmpty
+          ? _nameController.text.trim()
+          : 'Student',
       authorPhone: _contactController.text.trim(),
       urgency: _urgency,
       status: 'under_review',
       createdAt: DateTime.now(),
     );
 
-    final success = await FeedbackService.submitItem(item);
+    final result = await FeedbackService.submitItemWithStatus(item);
     setState(() => _isSubmitting = false);
 
-    if (success && mounted) {
+    if (result.savedLocally && mounted) {
       _reportTitleController.clear();
       _reportDescController.clear();
+      final bool isAm = widget.languageCode == 'am';
       _showSuccessDialog(
-        title: widget.languageCode == 'am' ? 'ሪፖርትዎ ተመዝግቧል! 🚨' : 'Report Logged! 🚨',
-        message: widget.languageCode == 'am'
-            ? 'ያጋጠመዎት ችግር በቲኬት ቁጥር ${item.id} ተመዝግቧል። የቴክኒክ ቡድናችን በፍጥነት ይመረምረዋል!'
-            : 'Your issue has been logged with ticket ID ${item.id}. Our technical team will review and resolve it promptly!',
+        title: isAm ? 'ሪፖርትዎ ተመዝግቧል! 🚨' : 'Report Logged! 🚨',
+        message: result.syncedToCloud
+            ? (isAm
+                ? 'ያጋጠመዎት ችግር በቲኬት ቁጥር ${item.id} በቀጥታ ወደ ዋናው ዳታቤዝ (feedback_reports) ተልኳል። የቴክኒክ ቡድናችን በፍጥነት ይመረምረዋል!'
+                : 'Your issue (${item.id}) has been sent to our live support database. Our team will review and resolve it promptly!')
+            : (isAm
+                ? 'ሪፖርትዎ በቲኬት ቁጥር ${item.id} በጊዜያዊነት ተቀምጧል፤ ኢንተርኔት ሲገናኝ ወዲያውኑ ወደ ዋናው ዳታቤዝ ይላካል።'
+                : 'Report queued offline (${item.id}). It will upload automatically once internet is available.'),
         ticketId: item.id,
       );
       _loadHistory();
@@ -221,7 +244,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     );
   }
 
-  void _showSuccessDialog({required String title, required String message, String? ticketId}) {
+  void _showSuccessDialog(
+      {required String title, required String message, String? ticketId}) {
     final bool isAm = widget.languageCode == 'am';
     showDialog(
       context: context,
@@ -229,12 +253,14 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 28),
+            const Icon(Icons.check_circle_rounded,
+                color: Color(0xFF10B981), size: 28),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 title,
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w900, fontSize: 17),
+                style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w900, fontSize: 17),
               ),
             ),
           ],
@@ -247,7 +273,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             if (ticketId != null) ...[
               const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(8),
@@ -256,11 +283,15 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.confirmation_number_rounded, size: 16, color: Color(0xFF2563EB)),
+                    const Icon(Icons.confirmation_number_rounded,
+                        size: 16, color: Color(0xFF2563EB)),
                     const SizedBox(width: 6),
                     Text(
                       'Ticket: $ticketId',
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E40AF), fontSize: 12),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E40AF),
+                          fontSize: 12),
                     ),
                   ],
                 ),
@@ -275,10 +306,12 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 Navigator.pop(ctx);
                 _tabController.animateTo(2);
               },
-              icon: const Icon(Icons.track_changes_rounded, size: 16, color: Color(0xFF0284C7)),
+              icon: const Icon(Icons.track_changes_rounded,
+                  size: 16, color: Color(0xFF0284C7)),
               label: Text(
                 isAm ? 'ሁኔታውን ተከታተል' : 'Track Ticket',
-                style: const TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                    color: Color(0xFF0284C7), fontWeight: FontWeight.w700),
               ),
             ),
           ElevatedButton(
@@ -288,9 +321,12 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2563EB),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
-            child: Text(isAm ? 'እሺ' : 'OK', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            child: Text(isAm ? 'እሺ' : 'OK',
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w800)),
           ),
         ],
       ),
@@ -302,11 +338,14 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     final bool isAm = widget.languageCode == 'am';
     final bool isLight = !widget.isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color subColor = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color borderColor = isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    final Color subColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color borderColor =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -341,8 +380,13 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  isAm ? 'ዳታቤዝ ተገናኝቷል • Live Sync' : 'Database Connected • Live Sync',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: subColor),
+                  isAm
+                      ? 'ዳታቤዝ ተገናኝቷል • Live Sync'
+                      : 'Database Connected • Live Sync',
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: subColor),
                 ),
               ],
             ),
@@ -351,7 +395,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         actions: [
           IconButton(
             tooltip: isAm ? 'ችግር ሪፖርት አድርግ' : 'Report Issue',
-            icon: const Icon(Icons.headset_mic_rounded, color: Color(0xFF0284C7)),
+            icon:
+                const Icon(Icons.headset_mic_rounded, color: Color(0xFF0284C7)),
             onPressed: () => _tabController.animateTo(0),
           ),
         ],
@@ -363,8 +408,10 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           unselectedLabelColor: subColor,
           indicatorColor: const Color(0xFF2563EB),
           indicatorWeight: 3,
-          labelStyle: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800),
-          unselectedLabelStyle: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600),
+          labelStyle: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5, fontWeight: FontWeight.w800),
+          unselectedLabelStyle: GoogleFonts.plusJakartaSans(
+              fontSize: 12, fontWeight: FontWeight.w600),
           tabs: [
             Tab(text: isAm ? '🚨 ስህተት ሪፖርት' : '🚨 Report Issue'),
             Tab(text: isAm ? '💬 አስተያየት' : '💬 Feedback'),
@@ -377,13 +424,16 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           controller: _tabController,
           children: [
             // Tab 1: Issue Report Form (Quiz mistakes, typos, lesson feedback)
-            _buildReportTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+            _buildReportTab(
+                isAm, isLight, textColor, subColor, cardBg, borderColor),
 
             // Tab 2: Feedback & Suggestions Form
-            _buildFeedbackTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+            _buildFeedbackTab(
+                isAm, isLight, textColor, subColor, cardBg, borderColor),
 
             // Tab 3: History & Ticket Status
-            _buildHistoryTab(isAm, isLight, textColor, subColor, cardBg, borderColor),
+            _buildHistoryTab(
+                isAm, isLight, textColor, subColor, cardBg, borderColor),
           ],
         ),
       ),
@@ -429,8 +479,12 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   return IconButton(
                     iconSize: 34,
                     icon: Icon(
-                      starIndex <= _rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                      color: starIndex <= _rating ? const Color(0xFFF59E0B) : subColor,
+                      starIndex <= _rating
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: starIndex <= _rating
+                          ? const Color(0xFFF59E0B)
+                          : subColor,
                     ),
                     onPressed: () => setState(() => _rating = starIndex),
                   );
@@ -453,7 +507,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         // Category Chips
         Text(
           isAm ? 'የአስተያየት ዘርፍ ይምረጡ' : 'Select Feedback Topic',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -471,7 +526,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 fontSize: 12,
                 fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
               ),
-              backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+              backgroundColor:
+                  isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
             );
           }).toList(),
         ),
@@ -509,13 +565,19 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             backgroundColor: const Color(0xFF2563EB),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           child: _isSubmitting
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2))
               : Text(
                   isAm ? 'አስተያየትን ላክ (Submit Feedback)' : 'Submit Feedback',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 14),
                 ),
         ),
       ],
@@ -546,7 +608,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.report_problem_rounded, color: Color(0xFFEF4444), size: 22),
+              const Icon(Icons.report_problem_rounded,
+                  color: Color(0xFFEF4444), size: 22),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -565,7 +628,10 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                       isAm
                           ? 'በጥያቄዎች ላይ የተሳሳተ መልስ፣ በቪዲዮዎች ወይም በማስታወሻዎች ላይ ችግር ካጋጠመዎት እባክዎን እዚህ ያሳውቁን። ፈጣን እርምት ይደረጋል!'
                           : 'Report typos, incorrect answer keys in quizzes, broken video streams, or download bugs. Our team investigates each ticket!',
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), height: 1.3),
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFFB91C1C),
+                          height: 1.3),
                     ),
                   ],
                 ),
@@ -579,7 +645,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
         // 1. Issue Type Chips
         Text(
           isAm ? 'የችግሩ አይነት (Issue Category)' : 'Issue Type',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
+          style: TextStyle(
+              fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -597,7 +664,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 fontSize: 11.5,
                 fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
               ),
-              backgroundColor: isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+              backgroundColor:
+                  isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
             );
           }).toList(),
         ),
@@ -621,12 +689,17 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   child: DropdownButton<String>(
                     value: _reportSubject,
                     dropdownColor: cardBg,
-                    style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                        color: textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700),
                     onChanged: (val) {
                       if (val != null) setState(() => _reportSubject = val);
                     },
                     items: _subjects
-                        .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+                        .map((s) => DropdownMenuItem(
+                            value: s,
+                            child: Text(s, overflow: TextOverflow.ellipsis)))
                         .toList(),
                   ),
                 ),
@@ -647,12 +720,16 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   child: DropdownButton<int>(
                     value: _reportGrade,
                     dropdownColor: cardBg,
-                    style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                        color: textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700),
                     onChanged: (val) {
                       if (val != null) setState(() => _reportGrade = val);
                     },
                     items: [9, 10, 11, 12]
-                        .map((g) => DropdownMenuItem(value: g, child: Text('Grade $g')))
+                        .map((g) =>
+                            DropdownMenuItem(value: g, child: Text('Grade $g')))
                         .toList(),
                   ),
                 ),
@@ -668,7 +745,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           children: [
             Text(
               isAm ? 'ምዕራፍ (Unit):' : 'Unit Number:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: subColor),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: subColor),
             ),
             const SizedBox(width: 10),
             ...[1, 2, 3, 4, 5, 6].map((u) {
@@ -679,9 +757,14 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   onTap: () => setState(() => _reportUnit = u),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isSel ? const Color(0xFFEF4444) : (isLight ? const Color(0xFFF1F5F9) : const Color(0xFF334155)),
+                      color: isSel
+                          ? const Color(0xFFEF4444)
+                          : (isLight
+                              ? const Color(0xFFF1F5F9)
+                              : const Color(0xFF334155)),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -711,10 +794,13 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           ),
           child: TextField(
             controller: _reportTitleController,
-            style: TextStyle(color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
             decoration: InputDecoration(
               border: InputBorder.none,
-              hintText: isAm ? 'የችግሩ አጭር ርዕስ (ለምሳሌ፡ የጥያቄ ቁጥር 14 የተሳሳተ መልስ)' : 'Short summary of issue (e.g. Question 14 answer key typo)',
+              hintText: isAm
+                  ? 'የችግሩ አጭር ርዕስ (ለምሳሌ፡ የጥያቄ ቁጥር 14 የተሳሳተ መልስ)'
+                  : 'Short summary of issue (e.g. Question 14 answer key typo)',
               hintStyle: TextStyle(color: subColor, fontSize: 12.5),
             ),
           ),
@@ -751,12 +837,15 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           children: [
             Text(
               isAm ? 'አጣዳፊነት:' : 'Urgency:',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: subColor),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: subColor),
             ),
             const SizedBox(width: 8),
-            _buildUrgencyChip('normal', isAm ? 'መደበኛ' : 'Normal', const Color(0xFF2563EB)),
+            _buildUrgencyChip(
+                'normal', isAm ? 'መደበኛ' : 'Normal', const Color(0xFF2563EB)),
             const SizedBox(width: 6),
-            _buildUrgencyChip('urgent', isAm ? 'ፈጣን መፍትሄ 🚨' : 'Urgent 🚨', const Color(0xFFEF4444)),
+            _buildUrgencyChip('high', isAm ? 'ፈጣን መፍትሄ 🚨' : 'Urgent 🚨',
+                const Color(0xFFEF4444)),
           ],
         ),
 
@@ -774,7 +863,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             backgroundColor: const Color(0xFFEF4444),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
 
@@ -828,7 +918,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             const SizedBox(height: 8),
             Text(
               isAm ? 'ምንም የተመዘገበ ሪፖርት የለም' : 'No submitted tickets yet',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textColor),
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w700, color: textColor),
             ),
           ],
         ),
@@ -858,9 +949,12 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: isReport ? const Color(0xFFFEE2E2) : const Color(0xFFEFF6FF),
+                      color: isReport
+                          ? const Color(0xFFFEE2E2)
+                          : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -868,7 +962,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: isReport ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                        color: isReport
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF2563EB),
                       ),
                     ),
                   ),
@@ -903,14 +999,17 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF059669)),
+                      const Icon(Icons.verified_rounded,
+                          size: 16, color: Color(0xFF059669)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isAm ? 'ምላሽ ከአስተዳዳሪው (Admin Response):' : 'Official Admin Response:',
+                              isAm
+                                  ? 'ምላሽ ከአስተዳዳሪው (Admin Response):'
+                                  : 'Official Admin Response:',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
@@ -920,7 +1019,10 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                             const SizedBox(height: 2),
                             Text(
                               item.adminNotes,
-                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF065F46), height: 1.3),
+                              style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF065F46),
+                                  height: 1.3),
                             ),
                           ],
                         ),
@@ -933,10 +1035,26 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${item.subject} • ${item.grade}',
-                    style: TextStyle(fontSize: 10.5, color: subColor, fontWeight: FontWeight.w600),
+                  Expanded(
+                    child: Text(
+                      '${item.subject} • ${item.grade}',
+                      style: TextStyle(
+                          fontSize: 10.5,
+                          color: subColor,
+                          fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+                  if (!item.syncedToCloud) ...[
+                    Text(
+                      isAm ? 'በመላክ ላይ • ' : 'Queued • ',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFD97706),
+                      ),
+                    ),
+                  ],
                   Text(
                     _formatDate(item.createdAt),
                     style: TextStyle(fontSize: 10.5, color: subColor),
@@ -976,7 +1094,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: text),
+        style:
+            TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: text),
       ),
     );
   }
@@ -984,7 +1103,9 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   String _getRatingText(int rating, bool isAm) {
     switch (rating) {
       case 5:
-        return isAm ? 'እጅግ በጣም ጥሩ! 🌟🌟🌟🌟🌟' : 'Excellent! Outstanding Experience 🌟';
+        return isAm
+            ? 'እጅግ በጣም ጥሩ! 🌟🌟🌟🌟🌟'
+            : 'Excellent! Outstanding Experience 🌟';
       case 4:
         return isAm ? 'በጣም ጥሩ 👍' : 'Very Good 👍';
       case 3:

@@ -102,6 +102,12 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     _initPlayerForVideo(_currentVideo);
     _loadRelatedVideos();
     _checkDownloadedStatus();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
   }
 
   @override
@@ -376,15 +382,32 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   }
 
   void _toggleLandscape() {
-    setState(() => _isLandscape = !_isLandscape);
-    if (_isLandscape) {
+    final bool currentlyLandscape = _isLandscape ||
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final bool targetLandscape = !currentlyLandscape;
+    setState(() => _isLandscape = targetLandscape);
+    if (targetLandscape) {
       SystemChrome.setPreferredOrientations([
         DeviceOrientation.landscapeLeft,
         DeviceOrientation.landscapeRight,
       ]);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     } else {
-      _restorePortraitOrientation();
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (mounted && !_isLandscape) {
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+            DeviceOrientation.landscapeLeft,
+            DeviceOrientation.landscapeRight,
+          ]);
+        }
+      });
     }
   }
 
@@ -530,8 +553,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
             ? (isAm ? 'የትምህርት ተነሳሽነት' : 'Study Motivation')
             : (isAm ? 'የመተግበሪያ አጠቃቀም መመሪያ' : 'App Tutorial Guide'));
 
+    final bool isEffectiveLandscape = _isLandscape ||
+        MediaQuery.of(context).orientation == Orientation.landscape;
+
     // Landscape Fullscreen View
-    if (_isLandscape) {
+    if (isEffectiveLandscape) {
       return Scaffold(
         backgroundColor: Colors.black,
         body: SafeArea(
@@ -586,7 +612,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _isLandscape
+              isEffectiveLandscape
                   ? Icons.crop_portrait_rounded
                   : Icons.crop_landscape_rounded,
               color: accentColor,
@@ -606,11 +632,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Video Player Area (Slightly compact vertical height from bottom up)
+            // 1. Video Player Area (16:9 widescreen ratio)
             Container(
               color: Colors.black,
               child: AspectRatio(
-                aspectRatio: 16 / 8.0,
+                aspectRatio: 16 / 9,
                 child: _buildVideoPlayerArea(accentColor, isDark, isAm, false),
               ),
             ),
@@ -975,6 +1001,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         title: _currentVideo.title,
         autoPlay: true,
         languageCode: widget.languageCode,
+        isFullscreen: isFullscreen,
+        onToggleFullscreen: _toggleLandscape,
       );
     }
 

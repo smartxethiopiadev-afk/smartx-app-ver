@@ -14,6 +14,8 @@ class YoutubeEmbedPlayer extends StatefulWidget {
   final bool autoPlay;
   final String languageCode;
   final VoidCallback? onClose;
+  final bool isFullscreen;
+  final VoidCallback? onToggleFullscreen;
 
   const YoutubeEmbedPlayer({
     super.key,
@@ -22,6 +24,8 @@ class YoutubeEmbedPlayer extends StatefulWidget {
     this.autoPlay = true,
     this.languageCode = 'am',
     this.onClose,
+    this.isFullscreen = false,
+    this.onToggleFullscreen,
   });
 
   @override
@@ -66,6 +70,34 @@ class _YoutubeEmbedPlayerState extends State<YoutubeEmbedPlayer> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+      )
+      ..addJavaScriptChannel(
+        'FullscreenChannel',
+        onMessageReceived: (_) {
+          widget.onToggleFullscreen?.call();
+        },
+      )
+      ..addJavaScriptChannel(
+        'PlayerStatusChannel',
+        onMessageReceived: (JavaScriptMessage msg) {
+          if (!mounted) return;
+          if (msg.message == 'ready') {
+            _loadingTimeoutTimer?.cancel();
+            setState(() {
+              _isLoading = false;
+              _hasError = false;
+            });
+          } else if (msg.message.startsWith('error:')) {
+            _loadingTimeoutTimer?.cancel();
+            setState(() {
+              _isLoading = false;
+              _hasError = true;
+            });
+          }
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (_) {
@@ -123,7 +155,7 @@ class _YoutubeEmbedPlayerState extends State<YoutubeEmbedPlayer> {
 
     _controller!.loadHtmlString(
       _buildEmbedHtml(),
-      baseUrl: 'https://www.youtube-nocookie.com',
+      baseUrl: 'https://www.youtube.com',
     );
   }
 
@@ -142,10 +174,62 @@ class _YoutubeEmbedPlayerState extends State<YoutubeEmbedPlayer> {
 </head>
 <body>
   <iframe
-    src="https://www.youtube-nocookie.com/embed/$_safeVideoId?playsinline=1&rel=0&modestbranding=1&autoplay=$autoplayFlag"
+    id="ytplayer"
+    src="https://www.youtube.com/embed/$_safeVideoId?playsinline=1&rel=0&modestbranding=1&fs=1&enablejsapi=1&autoplay=$autoplayFlag&origin=https://www.youtube.com"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
     allowfullscreen>
   </iframe>
+  <script>
+    (function() {
+      function notifyFullscreen() {
+        try {
+          if (window.FullscreenChannel) {
+            window.FullscreenChannel.postMessage('toggle');
+          }
+        } catch (e) {}
+      }
+      document.addEventListener('fullscreenchange', notifyFullscreen);
+      document.addEventListener('webkitfullscreenchange', notifyFullscreen);
+      try {
+        var origReq = Element.prototype.requestFullscreen;
+        Element.prototype.requestFullscreen = function() {
+          notifyFullscreen();
+          if (origReq) { return origReq.apply(this, arguments); }
+        };
+      } catch (e) {}
+      try {
+        var origWebkitReq = Element.prototype.webkitRequestFullscreen;
+        Element.prototype.webkitRequestFullscreen = function() {
+          notifyFullscreen();
+          if (origWebkitReq) { return origWebkitReq.apply(this, arguments); }
+        };
+      } catch (e) {}
+    })();
+
+    function onYouTubeIframeAPIReady() {
+      try {
+        new YT.Player('ytplayer', {
+          events: {
+            'onReady': function() {
+              try {
+                if (window.PlayerStatusChannel) {
+                  window.PlayerStatusChannel.postMessage('ready');
+                }
+              } catch (e) {}
+            },
+            'onError': function(ev) {
+              try {
+                if (window.PlayerStatusChannel) {
+                  window.PlayerStatusChannel.postMessage('error:' + (ev ? ev.data : 'unknown'));
+                }
+              } catch (e) {}
+            }
+          }
+        });
+      } catch (e) {}
+    }
+  </script>
+  <script src="https://www.youtube.com/iframe_api" async></script>
 </body>
 </html>
 ''';
@@ -204,6 +288,46 @@ class _YoutubeEmbedPlayerState extends State<YoutubeEmbedPlayer> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+          if (widget.onToggleFullscreen != null && !_hasError)
+            Positioned(
+              top: 8,
+              right: widget.onClose != null ? 46 : 8,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.68),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: widget.onToggleFullscreen,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          widget.isFullscreen
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.screen_rotation_rounded,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          widget.isFullscreen
+                              ? (isAm ? 'መደበኛ' : 'Exit')
+                              : (isAm ? 'ወደ ጎን' : 'Landscape'),
+                          style: GoogleFonts.notoSansEthiopic(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

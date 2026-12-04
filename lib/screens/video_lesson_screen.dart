@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,7 +19,6 @@ import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/youtube_embed_player.dart';
 import 'feedback_report_screen.dart';
-import 'fullscreen_video_player_screen.dart';
 
 /// Redesigned Modern In-App Video Lesson Screen
 /// 100% replaced old YouTube clone with custom in-app playback controls,
@@ -95,6 +95,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   Timer? _controlsHideTimer;
   double _playbackSpeed = 1.0;
   String _selectedQuality = '1080p HD';
+  bool _isLandscape = false;
 
   // Real Bookmarks
   final Set<String> _bookmarkedIds = {};
@@ -109,6 +110,12 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     SubscriptionService.addListener(_onSubscriptionChanged);
     DownloadService.tasksNotifier.addListener(_onDownloadTaskUpdate);
     OfflineManager.addListener(_onOfflineChanged);
@@ -154,7 +161,46 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     OfflineManager.removeListener(_onOfflineChanged);
     _controlsHideTimer?.cancel();
     _disposeActivePlayer();
+    _restoreDefaultOrientations();
     super.dispose();
+  }
+
+  void _toggleLandscape() {
+    final bool currentlyLandscape = _isLandscape ||
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final bool targetLandscape = !currentlyLandscape;
+    setState(() => _isLandscape = targetLandscape);
+    if (targetLandscape) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (mounted && !_isLandscape) {
+          SystemChrome.setPreferredOrientations([
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+            DeviceOrientation.landscapeLeft,
+            DeviceOrientation.landscapeRight,
+          ]);
+        }
+      });
+    }
+  }
+
+  void _restoreDefaultOrientations() {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
   void _disposeActivePlayer() {
@@ -695,6 +741,39 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     const Color brandPrimary = Color(0xFF1E60D5);
 
     final active = _currentVideo;
+    final bool isEffectiveLandscape = _isLandscape ||
+        MediaQuery.of(context).orientation == Orientation.landscape;
+
+    if (isEffectiveLandscape && _videos.isNotEmpty && !_isLoading) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildInAppVideoPlayer(isAm, isLight, isFullscreen: true),
+              Positioned(
+                top: 12,
+                left: 12,
+                child: CircleAvatar(
+                  backgroundColor: Colors.black54,
+                  radius: 20,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    tooltip: isAm ? 'ወደ መደበኛ እይታ ተመለስ' : 'Exit Landscape',
+                    onPressed: _toggleLandscape,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -731,6 +810,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.screen_rotation_rounded, color: brandPrimary),
+            tooltip: isAm ? 'ወደ ጎን አሳይ (Landscape)' : 'Rotate Landscape',
+            onPressed: _toggleLandscape,
+          ),
           if (active != null && _isVideoUnlocked(active))
             IconButton(
               icon: Icon(
@@ -813,283 +897,285 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   /// 1. IN-APP CUSTOM VIDEO PLAYER
-  Widget _buildInAppVideoPlayer(bool isAm, bool isLight) {
+  Widget _buildInAppVideoPlayer(
+    bool isAm,
+    bool isLight, {
+    bool isFullscreen = false,
+  }) {
     final ctrl = _videoController;
     final bool isInitialized = ctrl != null && ctrl.value.isInitialized;
     final position = isInitialized ? ctrl.value.position : Duration.zero;
     final duration = isInitialized ? ctrl.value.duration : Duration.zero;
 
-    return AspectRatio(
-      aspectRatio: 16 / 7.2,
-      child: Container(
-        color: Colors.black,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Video Output, YouTube Embed, Loading, Error, or Thumbnail
-            if (_activeYoutubeId != null && _activeYoutubeId!.isNotEmpty)
-              YoutubeEmbedPlayer(
-                videoId: _activeYoutubeId!,
-                title: _currentVideo?.title ?? '',
-                autoPlay: true,
-                languageCode: widget.languageCode,
-              )
-            else if (isInitialized)
-              Center(
-                child: AspectRatio(
-                  aspectRatio: ctrl.value.aspectRatio,
-                  child: VideoPlayer(ctrl),
-                ),
-              )
-            else if (_isPlayerInitializing)
-              Container(
-                color: const Color(0xFF0F172A),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(
-                        width: 34,
-                        height: 34,
-                        child: CircularProgressIndicator(
-                            color: Color(0xFF38BDF8), strokeWidth: 2.8),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        isAm
-                            ? 'ቪዲዮውን በመክፈት ላይ...'
-                            : 'Preparing video lesson...',
-                        style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else if (_playerErrorMessage != null && _currentVideo != null)
-              _buildPlayerErrorOverlay(_currentVideo!, isAm)
-            else
-              _buildCoverOrPlaceholder(isAm),
-
-            // Tap detector to toggle custom controls (only when video is initialized)
-            if (isInitialized)
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () {
-                  setState(() => _showControls = !_showControls);
-                  if (_showControls) _startHideControlsTimer();
-                },
+    final Widget playerSurface = Container(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Video Output, YouTube Embed, Loading, Error, or Thumbnail
+          if (_activeYoutubeId != null && _activeYoutubeId!.isNotEmpty)
+            YoutubeEmbedPlayer(
+              videoId: _activeYoutubeId!,
+              title: _currentVideo?.title ?? '',
+              autoPlay: true,
+              languageCode: widget.languageCode,
+              isFullscreen: isFullscreen,
+              onToggleFullscreen: _toggleLandscape,
+            )
+          else if (isInitialized)
+            Center(
+              child: AspectRatio(
+                aspectRatio: ctrl.value.aspectRatio,
+                child: VideoPlayer(ctrl),
               ),
-
-            // Custom Controls Overlay (only shown when initialized to avoid covering error/fallback card)
-            if (_showControls && isInitialized && !_isPlayerInitializing)
-              Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0x80000000),
-                      Colors.transparent,
-                      Colors.transparent,
-                      Color(0x99000000),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
+            )
+          else if (_isPlayerInitializing)
+            Container(
+              color: const Color(0xFF0F172A),
+              child: Center(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Top Bar (Speed + Quality Badges)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          // Quality Badge
-                          Container(
+                    const SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: CircularProgressIndicator(
+                          color: Color(0xFF38BDF8), strokeWidth: 2.8),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isAm ? 'ቪዲዮውን በመክፈት ላይ...' : 'Preparing video lesson...',
+                      style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (_playerErrorMessage != null && _currentVideo != null)
+            _buildPlayerErrorOverlay(_currentVideo!, isAm)
+          else
+            _buildCoverOrPlaceholder(isAm),
+
+          // Tap detector to toggle custom controls (only when video is initialized)
+          if (isInitialized)
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () {
+                setState(() => _showControls = !_showControls);
+                if (_showControls) _startHideControlsTimer();
+              },
+            ),
+
+          // Custom Controls Overlay (only shown when initialized to avoid covering error/fallback card)
+          if (_showControls && isInitialized && !_isPlayerInitializing)
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0x80000000),
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0x99000000),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Top Bar (Speed + Quality Badges)
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        // Quality Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            _selectedQuality,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Speed Selector
+                        PopupMenuButton<double>(
+                          initialValue: _playbackSpeed,
+                          onSelected: _setPlaybackSpeed,
+                          color: const Color(0xFF1E293B),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 3),
+                                horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: Colors.black54,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              _selectedQuality,
+                              '${_playbackSpeed}x',
                               style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          // Speed Selector
-                          PopupMenuButton<double>(
-                            initialValue: _playbackSpeed,
-                            onSelected: _setPlaybackSpeed,
-                            color: const Color(0xFF1E293B),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.black54,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                '${_playbackSpeed}x',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            itemBuilder: (context) => _availableSpeeds
-                                .map((s) => PopupMenuItem(
-                                      value: s,
-                                      child: Text(
-                                        '${s}x Speed',
-                                        style: TextStyle(
-                                          color: s == _playbackSpeed
-                                              ? const Color(0xFF38BDF8)
-                                              : Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                          itemBuilder: (context) => _availableSpeeds
+                              .map((s) => PopupMenuItem(
+                                    value: s,
+                                    child: Text(
+                                      '${s}x Speed',
+                                      style: TextStyle(
+                                        color: s == _playbackSpeed
+                                            ? const Color(0xFF38BDF8)
+                                            : Colors.white,
+                                        fontWeight: FontWeight.w700,
                                       ),
-                                    ))
-                                .toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Center Playback Buttons: -10s, Play/Pause, +10s
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.replay_10_rounded,
-                              color: Colors.white, size: 32),
-                          onPressed: () => _seekRelative(-10),
-                        ),
-                        const SizedBox(width: 20),
-                        InkWell(
-                          onTap: _togglePlayPause,
-                          borderRadius: BorderRadius.circular(32),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E60D5)
-                                  .withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                              boxShadow: const [
-                                BoxShadow(color: Colors.black38, blurRadius: 10)
-                              ],
-                            ),
-                            child: Icon(
-                              ctrl.value.isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 34,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 20),
-                        IconButton(
-                          icon: const Icon(Icons.forward_10_rounded,
-                              color: Colors.white, size: 32),
-                          onPressed: () => _seekRelative(10),
+                                    ),
+                                  ))
+                              .toList(),
                         ),
                       ],
                     ),
+                  ),
 
-                    // Bottom Bar (Progress Scrubber & Fullscreen)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                _formatDuration(position),
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700),
-                              ),
-                              Expanded(
-                                child: SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    trackHeight: 3,
-                                    thumbShape: const RoundSliderThumbShape(
-                                        enabledThumbRadius: 6),
-                                    overlayShape: const RoundSliderOverlayShape(
-                                        overlayRadius: 12),
-                                    activeTrackColor: const Color(0xFF1E60D5),
-                                    inactiveTrackColor: Colors.white24,
-                                    thumbColor: Colors.white,
-                                  ),
-                                  child: Slider(
-                                    value: duration.inMilliseconds > 0
-                                        ? position.inMilliseconds
-                                            .clamp(0, duration.inMilliseconds)
-                                            .toDouble()
-                                        : 0.0,
-                                    max: duration.inMilliseconds > 0
-                                        ? duration.inMilliseconds.toDouble()
-                                        : 1.0,
-                                    onChanged: (val) {
-                                      if (ctrl.value.isInitialized) {
-                                        ctrl.seekTo(Duration(
-                                            milliseconds: val.toInt()));
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                _formatDuration(duration),
-                                style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                icon: const Icon(Icons.fullscreen_rounded,
-                                    color: Colors.white, size: 22),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                onPressed: () {
-                                  if (_currentVideo != null) {
-                                    FullscreenVideoPlayerScreen.open(
-                                      context,
-                                      controller: _videoController,
-                                      title: _currentVideo!.title,
-                                      subtitle:
-                                          'Grade ${widget.grade} ${widget.subject}',
-                                      isDarkMode: widget.isDarkMode,
-                                      languageCode: widget.languageCode,
-                                    );
-                                  }
-                                },
-                              ),
+                  // Center Playback Buttons: -10s, Play/Pause, +10s
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.replay_10_rounded,
+                            color: Colors.white, size: 32),
+                        onPressed: () => _seekRelative(-10),
+                      ),
+                      const SizedBox(width: 20),
+                      InkWell(
+                        onTap: _togglePlayPause,
+                        borderRadius: BorderRadius.circular(32),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF1E60D5).withValues(alpha: 0.9),
+                            shape: BoxShape.circle,
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black38, blurRadius: 10)
                             ],
                           ),
-                        ],
+                          child: Icon(
+                            ctrl.value.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 34,
+                          ),
+                        ),
                       ),
+                      const SizedBox(width: 20),
+                      IconButton(
+                        icon: const Icon(Icons.forward_10_rounded,
+                            color: Colors.white, size: 32),
+                        onPressed: () => _seekRelative(10),
+                      ),
+                    ],
+                  ),
+
+                  // Bottom Bar (Progress Scrubber & Fullscreen)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              _formatDuration(position),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                            Expanded(
+                              child: SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 3,
+                                  thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 6),
+                                  overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 12),
+                                  activeTrackColor: const Color(0xFF1E60D5),
+                                  inactiveTrackColor: Colors.white24,
+                                  thumbColor: Colors.white,
+                                ),
+                                child: Slider(
+                                  value: duration.inMilliseconds > 0
+                                      ? position.inMilliseconds
+                                          .clamp(0, duration.inMilliseconds)
+                                          .toDouble()
+                                      : 0.0,
+                                  max: duration.inMilliseconds > 0
+                                      ? duration.inMilliseconds.toDouble()
+                                      : 1.0,
+                                  onChanged: (val) {
+                                    if (ctrl.value.isInitialized) {
+                                      ctrl.seekTo(
+                                          Duration(milliseconds: val.toInt()));
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _formatDuration(duration),
+                              style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton(
+                              icon: Icon(
+                                  isFullscreen
+                                      ? Icons.fullscreen_exit_rounded
+                                      : Icons.fullscreen_rounded,
+                                  color: Colors.white,
+                                  size: 22),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: _toggleLandscape,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
+    );
+
+    if (isFullscreen) {
+      return SizedBox.expand(child: playerSurface);
+    }
+
+    return AspectRatio(
+      aspectRatio: 16 / 9,
+      child: playerSurface,
     );
   }
 
