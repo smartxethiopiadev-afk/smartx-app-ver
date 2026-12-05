@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,13 +80,9 @@ class PaymentReceiptDialog extends StatefulWidget {
 class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _nameController = TextEditingController();
-  final _txRefController = TextEditingController();
-  final _amountController = TextEditingController();
 
-  String _paymentMethod = 'telebirr'; // 'telebirr', 'cbe'
   late int _selectedGrade;
 
   Uint8List? _selectedImageBytes;
@@ -96,11 +93,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   List<PaymentSubmissionModel> _mySubmissions = [];
   bool _isLoadingHistory = false;
 
-  static const String telebirrPhone = '09xxxxxxxx';
-  static const String telebirrName = 'Ethio Concept Center';
-  static const String cbeAccount = '1000xxxxxxxxx';
-  static const String cbeName = 'Ethio Concept Center';
-
+  static const String supportTelegramUsername = '@Ethioconcept_centerteam';
+  static const String supportTelegramUrl = 'https://t.me/Ethioconcept_centerteam';
+  
   @override
   void initState() {
     super.initState();
@@ -174,8 +169,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     _tabController.dispose();
     _phoneController.dispose();
     _nameController.dispose();
-    _txRefController.dispose();
-    _amountController.dispose();
+    _nameController.dispose();
     super.dispose();
   }
 
@@ -219,25 +213,25 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       final cached = await CredentialAuthService.getCachedCredentials();
       phone = (cached['phoneNumber'] ?? '').trim();
     }
-    final name = _nameController.text.trim();
-    final txRef = _txRefController.text.trim();
-    final rawAmount = _amountController.text.trim();
-    final amount = rawAmount.isEmpty ? 0.0 : (double.tryParse(rawAmount) ?? 0.0);
-    final resolvedPackageType = (widget.defaultPackage != null && widget.defaultPackage!.trim().isNotEmpty)
-        ? widget.defaultPackage!.trim()
-        : 'Receipt Submission';
+    
+    final resolvedPackageType =
+        (widget.defaultPackage != null && widget.defaultPackage!.trim().isNotEmpty)
+            ? widget.defaultPackage!.trim()
+            : 'Receipt Submission';
 
     final result = await PaymentReceiptService.submitPaymentReceipt(
       userPhone: phone,
       studentName: name.isNotEmpty ? name : 'Student ($phone)',
       grade: _selectedGrade,
       packageType: resolvedPackageType,
-      paymentMethod: _paymentMethod,
-      transactionRef: txRef.isNotEmpty ? txRef : 'TXN_${DateTime.now().millisecondsSinceEpoch}',
-      amountPaid: amount,
+      paymentMethod: 'receipt_upload',
+      transactionRef: 'REC_${DateTime.now().millisecondsSinceEpoch}',
+      amountPaid: 0.0,
       imageBytes: _selectedImageBytes,
       fileExtension: _selectedFileName?.split('.').last ?? 'jpg',
     );
+    
+    
 
     if (!mounted) return;
     setState(() => _isUploading = false);
@@ -250,6 +244,31 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       setState(() {
         _errorMessage = result.message;
       });
+    }
+  }
+
+  void _showSuccessDialog(PaymentSubmissionModel submission) {
+  Future<void> _openTelegramSupport() async {
+    final Uri uri = Uri.parse(supportTelegramUrl);
+    bool launched = false;
+    try {
+      if (await canLaunchUrl(uri)) {
+        launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched) {
+      await Clipboard.setData(const ClipboardData(text: supportTelegramUsername));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Telegram username copied: $supportTelegramUsername'),
+            backgroundColor: Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -274,7 +293,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             ),
             const SizedBox(height: 16),
             Text(
-              isAm ? 'ደረሰኝዎ በዳታቤዝ ተመዝግቧል!' : 'Logged in Database Successfully!',
+              isAm ? 'ደረሰኝዎ በዳታቤዝ ተመዝግቧል!' : 'Uploaded to Database Successfully!',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
@@ -296,7 +315,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   Icon(Icons.hourglass_top_rounded, color: Color(0xFFF59E0B), size: 14),
                   SizedBox(width: 4),
                   Text(
-                    'ሁኔታ፡ በመጠባበቅ ላይ (PENDING ⏳)',
+                    'በመጠባበቅ ላይ (3–12 ሰዓት • PENDING)',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFD97706)),
                   ),
                 ],
@@ -305,12 +324,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             const SizedBox(height: 12),
             Text(
               isAm
-                  ? (submission.amountPaid > 0
-                      ? 'የላኩት የክፍያ ስክሪንሾት (${submission.amountPaid.toStringAsFixed(0)} ETB) በትክክል ወደ Supabase ዳታቤዝ ገብቷል። አድሚኑ ፈትሾ አካውንትዎን በደቂቃዎች ውስጥ ያረጋግጣል (Approved ያደርጋል)።'
-                      : 'የላኩት የክፍያ ስክሪንሾት በትክክል ወደ Supabase ዳታቤዝ ገብቷል። አድሚኑ ፈትሾ አካውንትዎን በደቂቃዎች ውስጥ ያረጋግጣል (Approved ያደርጋል)።')
-                  : (submission.amountPaid > 0
-                      ? 'Your payment receipt (${submission.amountPaid.toStringAsFixed(0)} ETB) was written to the database. The admin will review and approve your submission shortly.'
-                      : 'Your payment receipt was written to the database. The admin will review and approve your submission shortly.'),
+                  ? 'ደረሰኝዎ በትክክል ወደ ዳታቤዝ ገብቷል። በ3 እስከ 12 ሰዓታት ውስጥ ተፈትሾ Approve ይደረጋል። ከ12 ሰዓት በላይ ከቆየ በቴሌግራም $supportTelegramUsername ያውሩን።'
+                  : 'Your receipt has been saved to the database. It will be reviewed and approved within 3–12 hours. If it takes longer, message us on Telegram $supportTelegramUsername.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -318,7 +333,22 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 color: widget.isDarkMode ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: _openTelegramSupport,
+              icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
+              label: Text(
+                isAm
+                    ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                    : 'Telegram: $supportTelegramUsername',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0284C7),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 44,
@@ -338,17 +368,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     );
   }
 
-  void _copyToClipboard(String text, String label) {
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label: $text ተገልብጧል (Copied)'),
-        backgroundColor: const Color(0xFF10B981),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
 
+
+
+
+  
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -572,145 +596,69 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       return null;
                     },
                   ),
-                ],
+
+      ],
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
-            // 2. Easy Bank Selection (Telebirr / CBE)
-            Text(
-              isAm ? 'ባንክ / የክፍያ መንገድ ይምረጡ *' : 'Select Bank *',
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: textColor),
-            ),
-            const SizedBox(height: 8),
-
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _paymentMethod = 'telebirr'),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: _paymentMethod == 'telebirr'
-                            ? const Color(0xFF0284C7).withValues(alpha: 0.14)
-                            : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _paymentMethod == 'telebirr' ? const Color(0xFF0284C7) : borderColor,
-                          width: _paymentMethod == 'telebirr' ? 1.8 : 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _paymentMethod == 'telebirr' ? Icons.radio_button_checked : Icons.radio_button_off,
-                            color: const Color(0xFF0284C7),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Telebirr',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _paymentMethod = 'cbe'),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: _paymentMethod == 'cbe'
-                            ? const Color(0xFF8B5CF6).withValues(alpha: 0.14)
-                            : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _paymentMethod == 'cbe' ? const Color(0xFF8B5CF6) : borderColor,
-                          width: _paymentMethod == 'cbe' ? 1.8 : 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _paymentMethod == 'cbe' ? Icons.radio_button_checked : Icons.radio_button_off,
-                            color: const Color(0xFF8B5CF6),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'CBE Bank',
-                              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            // Selected Bank Account Copy Box
+            // 3–12 Hours Approval & Telegram Notice
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                color: const Color(0xFF0284C7).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: borderColor),
+                border: Border.all(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.25)),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Column(
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _paymentMethod == 'telebirr' ? 'Telebirr: $telebirrPhone' : 'CBE: $cbeAccount',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          color: _paymentMethod == 'telebirr' ? const Color(0xFF0284C7) : const Color(0xFF8B5CF6),
+                      const Icon(Icons.info_outline_rounded,
+                          color: Color(0xFF0284C7), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isAm
+                              ? 'ደረሰኝዎን ብቻ በነፃ ይላኩ (Upload ያድርጉ)። በ3 እስከ 12 ሰዓታት ውስጥ Approve ይደረጋል። ከ12 ሰዓት ካለፈ በቴሌግራም $supportTelegramUsername ያውሩን።'
+                              : 'Simply upload your receipt image below. It will be approved within 3–12 hours. If it exceeds 12h, contact us on Telegram $supportTelegramUsername.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: textColor,
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      Text(
-                        _paymentMethod == 'telebirr' ? telebirrName : cbeName,
-                        style: TextStyle(fontSize: 11, color: subColor),
                       ),
                     ],
                   ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  const SizedBox(height: 6),
+                  InkWell(
+                    onTap: _openTelegramSupport,
+                    child: Text(
+                      isAm
+                          ? '👉 በቴሌግራም ያውሩን: $supportTelegramUsername'
+                          : '👉 Chat on Telegram: $supportTelegramUsername',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0284C7),
+                      ),
                     ),
-                    icon: const Icon(Icons.copy_rounded, size: 13),
-                    label: Text(isAm ? 'ቅዳ' : 'Copy', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                    onPressed: () {
-                      if (_paymentMethod == 'telebirr') {
-                        _copyToClipboard(telebirrPhone, 'Telebirr');
-                      } else {
-                        _copyToClipboard(cbeAccount, 'CBE Account');
-                      }
-                    },
                   ),
                 ],
               ),
             ),
 
             const SizedBox(height: 16),
+
+
+
+
 
             // 3. Screenshot Upload Box
             Text(
