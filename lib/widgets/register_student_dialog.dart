@@ -49,6 +49,26 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _areaController = TextEditingController();
+  String? _selectedRegion;
+
+  static const List<String> _ethiopianRegions = [
+    'Addis Ababa (አዲስ አበባ)',
+    'Oromia (ኦሮሚያ)',
+    'Amhara (አማራ)',
+    'Tigray (ትግራይ)',
+    'Sidama (ሲዳማ)',
+    'Central Ethiopia (ማዕከላዊ ኢትዮጵያ)',
+    'South Ethiopia (ደቡብ ኢትዮጵያ)',
+    'South West Ethiopia (ደቡብ ምዕራብ ኢትዮጵያ)',
+    'Somali (ሶማሌ)',
+    'Afar (አፋር)',
+    'Benishangul-Gumuz (ቤኒሻንጉል ጉሙዝ)',
+    'Gambela (ጋምቤላ)',
+    'Harari (ሐረሪ)',
+    'Dire Dawa (ድሬዳዋ)',
+  ];
+  
 
   late int _selectedGrade;
   String _selectedStream = 'Natural';
@@ -72,6 +92,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _areaController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -124,9 +145,11 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
       _errorMessage = null;
       _errorCategory = null;
     });
+    
 
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
+    final location = '$_selectedRegion - ${_areaController.text.trim()}';
 
     try {
       final result = await CredentialAuthService.registerStudent(
@@ -135,6 +158,7 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
         password: pass,
         grade: _selectedGrade,
         stream: _selectedGrade >= 11 ? _selectedStream : null,
+        location: location,
         languageCode: widget.languageCode,
       );
 
@@ -423,6 +447,117 @@ class _RegisterStudentDialogState extends State<RegisterStudentDialog> {
                   ),
 
                   const SizedBox(height: 12),
+
+                  const SizedBox(height: 12),
+
+                  // Region Selection (ክልል / ከተማ አስተዳደር)
+                  Text(
+                    isAmharic
+                        ? 'ክልል / ከተማ አስተዳደር (Region)'
+                        : 'Region / City Administration',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: _selectedRegion,
+                    dropdownColor: bgColor,
+                    isExpanded: true,
+                    style: TextStyle(color: textColor, fontSize: 13.5),
+                    decoration: InputDecoration(
+                      hintText: isAmharic ? 'ክልልዎን ይምረጡ' : 'Select your region',
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.map_outlined,
+                          color: Color(0xFF0284C7), size: 20),
+                      filled: true,
+                      fillColor: fieldBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cardBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                    ),
+                    items: _ethiopianRegions
+                        .map((r) => DropdownMenuItem<String>(
+                              value: r,
+                              child: Text(r, overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (val) => setState(() => _selectedRegion = val),
+                    validator: (val) {
+                      if (val == null || val.isEmpty) {
+                        return isAmharic
+                            ? 'እባክዎ ክልል ይምረጡ'
+                            : 'Please select your region';
+                      }
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Detailed City / Sub-city / Area (ሙሉ አድራሻ)
+                  Text(
+                    isAmharic
+                        ? 'ሙሉ አድራሻ / አካባቢ (ከተማ፣ ክፍለ ከተማ፣ ወረዳ)'
+                        : 'City / Sub-city / Woreda / Area',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _areaController,
+                    style: TextStyle(color: textColor, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: isAmharic
+                          ? 'ምሳሌ፦ ቦሌ ክፍለ ከተማ፣ ወረዳ 03 / አዳማ'
+                          : 'e.g. Bole Sub-city, Woreda 03 / Adama',
+                      hintStyle: TextStyle(
+                          color: subColor.withValues(alpha: 0.7), fontSize: 13),
+                      prefixIcon: const Icon(Icons.location_on_outlined,
+                          color: Color(0xFF0284C7), size: 20),
+                      filled: true,
+                      fillColor: fieldBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: cardBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                            color: Color(0xFF0284C7), width: 1.8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.trim().length < 3) {
+                        return isAmharic
+                            ? 'እባክዎ የሚኖሩበትን አካባቢ በሙላት ያስገቡ'
+                            : 'Please enter your full city/area';
+                      }
+                      return null;
+                    },
+                  ),
 
                   // Grade Selection
                   Text(
