@@ -535,7 +535,8 @@ class VideoModel {
 
   /// Returns the extracted 11-character YouTube Video ID if present in youtubeVideoId, play_link, or video_url
   String get youtubeId {
-    if (youtubeVideoId.trim().isNotEmpty) return youtubeVideoId.trim();
+   final fromField = extractYoutubeIdFromUrl(youtubeVideoId);
+    if (fromField.isNotEmpty) return fromField; 
     final fromPlayLink = extractYoutubeIdFromUrl(playLink);
     if (fromPlayLink.isNotEmpty) return fromPlayLink;
     final fromVideoUrl = extractYoutubeIdFromUrl(videoUrl);
