@@ -751,7 +751,16 @@ class SubscriptionService {
   static Future<bool> syncWithSupabase(String phoneNumber) async {
     final cleanPhone = sanitizeEthiopianPhone(phoneNumber);
     if (cleanPhone.isEmpty) return false;
-
+    final prefsCheck = await SharedPreferences.getInstance();
+    if (prefsCheck.getBool('is_demo_reviewer_account') == true ||
+        CredentialAuthService.demoReviewerAccounts.containsKey(cleanPhone)) {
+      await applyActiveSubscription(
+        packages: CredentialAuthService.demoAllPackages,
+        duration: const Duration(days: 365),
+        mergeExisting: false,
+      );
+      return true;
+    }
     try {
       final validation = await SessionService.validateActiveSession(cleanPhone);
       if (!validation.isValid || validation.studentData == null) {
