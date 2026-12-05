@@ -67,6 +67,39 @@ class CredentialAuthService {
 
   static const String deviceBlockedMessage =
       'Account active on another device. Please log out from your previous device first';
+  static const String _keyDemoReviewer = 'is_demo_reviewer_account';
+
+  static const List<String> demoAllPackages = [
+    'pkg_all_grades',
+    'pkg_grade_9',
+    'pkg_grade_10',
+    'pkg_grade_11',
+    'pkg_grade_12',
+    'pkg_exam_12',
+    'pkg_exam_12_natural',
+    'pkg_exam_12_social',
+  ];
+
+  static const Map<String, Map<String, dynamic>> demoReviewerAccounts = {
+    '0900000001': {
+      'password': 'Review@2026',
+      'name': 'Play Reviewer 1',
+      'grade': 9,
+      'stream': 'General',
+    },
+    '0900000002': {
+      'password': 'Review@2026',
+      'name': 'Play Reviewer 2',
+      'grade': 12,
+      'stream': 'Natural',
+    },
+    '0900000003': {
+      'password': 'Review@2026',
+      'name': 'Play Reviewer 3',
+      'grade': 12,
+      'stream': 'Social',
+    },
+  };
 
   static String _loc(String languageCode, String am, String en) =>
       languageCode == 'am' ? am : en;
@@ -419,6 +452,66 @@ class CredentialAuthService {
       );
     }
 
+// Play Store Review Demo Accounts (3 accounts — unlocks everything, bypasses device lock)
+    final demoEntry = demoReviewerAccounts[cleanPhone];
+    if (demoEntry != null) {
+      if (cleanPassword != demoEntry['password']) {
+        return CredentialAuthResult(
+          status: CredentialAuthStatus.invalidCredentials,
+          message: _loc(
+            languageCode,
+            'ስልክ ቁጥር ወይም የይለፍ ቃል ስህተት ነው።',
+            'Incorrect demo account password.',
+          ),
+        );
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final demoName = demoEntry['name'] as String;
+      final demoGrade = demoEntry['grade'] as int;
+      final demoStream = demoEntry['stream'] as String;
+      final demoToken =
+          'demo_reviewer_${cleanPhone}_${DateTime.now().millisecondsSinceEpoch}';
+
+      await resetFailedAttempts();
+      await SessionService.setSessionToken(demoToken);
+      await prefs.setBool(_keyIsAuth, true);
+      await prefs.setBool(_keyDemoReviewer, true);
+      await prefs.setBool('has_registered', true);
+      await prefs.setString(_keyFullName, demoName);
+      await prefs.setString('user_name', demoName);
+      await prefs.setString(_keyPhone, cleanPhone);
+      await prefs.setString('phone_number', cleanPhone);
+      await prefs.setString('registered_phone', cleanPhone);
+      await prefs.setString('student_phone', cleanPhone);
+      await prefs.setInt('selected_grade', demoGrade);
+      await prefs.setInt('user_grade', demoGrade);
+      await prefs.setString('user_stream', demoStream);
+      await prefs.setString(_keySessionToken, demoToken);
+
+      await SubscriptionService.applyActiveSubscription(
+        packages: demoAllPackages,
+        duration: const Duration(days: 365),
+        mergeExisting: false,
+      );
+
+      return CredentialAuthResult(
+        status: CredentialAuthStatus.success,
+        message: 'Demo login successful!',
+        studentName: demoName,
+        phoneNumber: cleanPhone,
+        sessionToken: demoToken,
+        unlockedPackages: demoAllPackages,
+        hasPackageUpdate: true,
+        packageUpdateMessage: _loc(
+          languageCode,
+          'እንኳን ደህና መጡ $demoName! ሁሉም ትምህርቶች ተከፍተዋል።',
+          'Signed in ($demoName)! All grades, lessons & exams are unlocked.',
+        ),
+      );
+    }
+    
+
     final prefs = await SharedPreferences.getInstance();
     final String deviceId = await DeviceService.getPersistentDeviceId();
     final String currentSessionToken =
@@ -658,6 +751,7 @@ class CredentialAuthService {
     required String password,
     required int grade,
     String? stream,
+    String? location,
     String languageCode = 'en',
   }) async {
     final rateLimitMsg = await checkRateLimit(languageCode: languageCode);
@@ -720,32 +814,51 @@ class CredentialAuthService {
     final prefs = await SharedPreferences.getInstance();
     final String deviceId = await DeviceService.getPersistentDeviceId();
     final String sessionToken = SessionService.generateUuidV4();
+    final cleanLocation = (location ?? '').trim();
 
     try {
       final supabase = Supabase.instance.client;
-      final rpcRes = await supabase.rpc(
-        'register_student_strict',
-        params: {
-          'p_phone_number': cleanPhone,
-          'p_full_name': cleanName,
-          'p_grade': grade,
-          'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
-          'p_password': cleanPassword,
-          'p_session_token': sessionToken,
-          'p_device_id': deviceId,
-        },
-      ).timeout(const Duration(seconds: 10));
+      final baseParams = {
+        'p_phone_number': cleanPhone,
+        'p_full_name': cleanName,
+        'p_grade': grade,
+        'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
+        'p_password': cleanPassword,
+        'p_session_token': sessionToken,
+        'p_device_id': deviceId,
+      };
 
-      if (rpcRes is! Map) {
-        return CredentialAuthResult(
-          status: CredentialAuthStatus.serverError,
-          message: _loc(
-            languageCode,
-            'ከሰርቨሩ ያልተጠበቀ መልስ መጥቷል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።',
-            'Unable to verify registration due to an unexpected server response. Please try again.',
-          ),
-        );
+      dynamic rpcRes;
+      try {
+        rpcRes = await supabase
+            .rpc(
+              'register_student_strict',
+              params: {
+                ...baseParams,
+                if (cleanLocation.isNotEmpty) 'p_location': cleanLocation,
+              },
+            )
+            .timeout(const Duration(seconds: 10));
+      } on PostgrestException catch (e) {
+        // Fallback if Supabase RPC doesn't yet declare p_location parameter
+        if (cleanLocation.isNotEmpty &&
+            (e.code == 'PGRST202' || e.code == '42883')) {
+          rpcRes = await supabase
+              .rpc('register_student_strict', params: baseParams)
+              .timeout(const Duration(seconds: 10));
+          try {
+            await supabase
+                .from('students')
+                .update({'location': cleanLocation})
+                .eq('phone_number', cleanPhone)
+                .timeout(const Duration(seconds: 5));
+          } catch (_) {}
+        } else {
+          rethrow;
+        }
       }
+
+      
 
       final map = Map<String, dynamic>.from(rpcRes);
       if (map['success'] != true) {
@@ -795,7 +908,7 @@ class CredentialAuthService {
           serverToken.isNotEmpty ? serverToken : sessionToken;
 
       await SessionService.setSessionToken(effectiveToken);
-
+      
       final dbName = (map['full_name'] as String?)?.trim();
       final effectiveName =
           (dbName != null && dbName.isNotEmpty) ? dbName : cleanName;
@@ -891,14 +1004,15 @@ class CredentialAuthService {
         prefs.getString('session_token') ??
         '';
     final deviceId = await DeviceService.getPersistentDeviceId();
-
-    if (phone.isNotEmpty) {
+    final isDemo = prefs.getBool(_keyDemoReviewer) == true;
+    if (phone.isNotEmpty && !isDemo) {
       await SessionService.clearRemoteSession(
         phone,
         sessionToken: token,
         deviceId: deviceId,
       );
     }
+    await prefs.remove(_keyDemoReviewer);
 
     await prefs.setBool(_keyIsAuth, false);
     await prefs.remove(_keyFullName);
@@ -925,6 +1039,7 @@ class CredentialAuthService {
   /// Returns non-session saved phone hint (e.g. just-registered phone) for pre-filling Login.
   static Future<String> getSavedPhoneHint() async {
     final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_keyDemoReviewer) == true) return true;
     return prefs.getString(_keyPhone) ??
         prefs.getString('registered_phone') ??
         prefs.getString('phone_number') ??
@@ -949,6 +1064,9 @@ class CredentialAuthService {
       'phoneNumber':
           prefs.getString(_keyPhone) ?? prefs.getString('phone_number') ?? '',
       'sessionToken': token,
+      if (cleanLocation.isNotEmpty) {
+        await prefs.setString('user_location', cleanLocation);
+      }
     };
   }
 }
