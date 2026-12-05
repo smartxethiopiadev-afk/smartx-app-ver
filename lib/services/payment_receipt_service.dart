@@ -298,9 +298,11 @@ class PaymentReceiptService {
 
       return PaymentSubmitResult(
         success: true,
-        message: 'ደረሰኝዎ በተሳካ ሁኔታ ተመዝግቧል! ክፍያዎ በመጠባበቅ ላይ (Pending) ነው። አድሚኑ ፈትሾ አካውንትዎን በቅርቡ ያነቃል።',
+        message:
+            'ደረሰኝዎ በተሳካ ሁኔታ ወደ ዳታቤዝ ገብቷል! በ3 እስከ 12 ሰዓታት ውስጥ Approve ይደረጋል። ከ12 ሰዓት ካለፈ በቴሌግራም @Ethioconcept_centerteam ያውሩን።',
         submission: submission,
       );
+      
     } catch (e) {
       debugPrint('[PaymentReceiptService] submitPaymentReceipt error: $e');
       return PaymentSubmitResult(
