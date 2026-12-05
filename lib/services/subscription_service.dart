@@ -159,6 +159,7 @@ class SubscriptionService {
       await prefs.remove(_checkpointKey);
       await prefs.remove(_isAdminKey);
       await prefs.remove('smartx_activation_code');
+      await prefs.remove('is_demo_reviewer_account');
       await prefs.setString(_statusKey, 'revoked');
     } catch (e) {
       debugPrint('[SubscriptionService] revokeSession notice: $e');
@@ -391,7 +392,17 @@ class SubscriptionService {
       _cachedExpiresAt = null;
       await prefs.remove(_expiresAtKey);
     }
-
+     final prefsCheck = await SharedPreferences.getInstance();
+      if (prefsCheck.getBool('is_demo_reviewer_account') == true) {
+        if (!_unlockedPackages.contains('pkg_all_grades')) {
+          await applyActiveSubscription(
+            packages: CredentialAuthService.demoAllPackages,
+            duration: const Duration(days: 365),
+            mergeExisting: false,
+          );
+        }
+        return;
+      }
     // 4. Cache DB-backed admin flag
     final bool dbAdmin = record['is_admin'] == true;
     _isAdmin = dbAdmin;
