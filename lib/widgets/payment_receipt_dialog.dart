@@ -760,12 +760,17 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         ],
                       )
                     : Text(
-                        isAm ? 'ደረሰኙን ላክ' : 'Submit Receipt',
-                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w900, fontSize: 13.5),
-                      ),
-              ),
+                          isAm ? 'የተላከ ደረሰኝ' : 'Uploaded Receipt',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                            color: textColor,
+                          ),
+                        ),
+              
             ),
           ],
+          
         ),
       ),
     );
