@@ -1014,7 +1014,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       onPressed: () {
                         setState(() {
                           _selectedGrade = item.grade;
-                          _amountController.text =
+                          
                               item.amountPaid > 0 ? item.amountPaid.toStringAsFixed(0) : '';
                         });
                         _tabController.animateTo(0);
@@ -1031,39 +1031,60 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     ),
                   ),
                 ] else ...[
-                  // Pending explanation
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 15),
-                        const SizedBox(width: 6),
-                        Expanded(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.schedule_rounded,
+                                color: Color(0xFFD97706), size: 16),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'ደረሰኝዎ ወደ ዳታቤዝ ገብቷል። በ3–12 ሰዓታት ውስጥ Approve ይደረጋል። ከ12 ሰዓት ካለፈ በቴሌግራም $supportTelegramUsername ያውሩን።'
+                                    : 'Saved to database. Approval takes 3–12 hours. If it exceeds 12h, contact $supportTelegramUsername on Telegram.',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFFB45309),
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: _openTelegramSupport,
                           child: Text(
                             isAm
-                                ? 'ደረሰኝዎ በዳታቤዝ ተመዝግቧል። አድሚኑ ፈትሾ አካውንትዎን በቅርቡ ያነቃል።'
-                                : 'Recorded in database. The admin will verify and activate shortly.',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFFB45309)),
+                                ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                                : 'Telegram Support: $supportTelegramUsername',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF0284C7),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ],
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
 
-  void _showImageSourcePicker() {
+
+ void _showImageSourcePicker() {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
