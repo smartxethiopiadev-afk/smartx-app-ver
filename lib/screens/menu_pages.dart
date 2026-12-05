@@ -895,7 +895,7 @@ class PrivacyPolicyPage extends StatelessWidget {
   });
 
   static const String _policyUrl =
-      'https://sites.google.com/view/smartxethiopia-privacy-policy/home';
+      'https://smartxethiopiadev-afk.github.io/ethio-concept-center-privacy/';
 
   Future<void> _openOnlinePolicy(BuildContext context) async {
     final uri = Uri.parse(_policyUrl);
