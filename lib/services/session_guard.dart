@@ -47,6 +47,9 @@ class SessionGuard {
       }
 
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('is_demo_reviewer_account') == true) {
+        return true;
+      }
       final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number') ?? '';
       if (phone.isEmpty) {
         _isChecking = false;
@@ -76,6 +79,9 @@ class SessionGuard {
       }
 
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('is_demo_reviewer_account') == true) {
+        return true;
+      }
       final phone = prefs.getString('user_phoneNumber') ?? prefs.getString('phone_number') ?? '';
       if (phone.isEmpty) return true;
 
