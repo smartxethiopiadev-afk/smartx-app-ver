@@ -597,3 +597,12 @@ Future<void> _openTelegramSupport() async {
                     ),
                   ),
                   
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
