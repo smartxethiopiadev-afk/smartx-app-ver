@@ -62,9 +62,8 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
   String? _errorMessage;
   ErrorCategory? _errorCategory;
 
-  static const String supportPhoneDisplay = '+251 992 480 372';
-  static const String supportPhoneDial = '+251992480372';
-
+  static const String supportTelegramUsername = '@Ethioconcept_centerteam';
+  static const String supportTelegramUrl = 'https://t.me/Ethioconcept_centerteam';
   @override
   void initState() {
     super.initState();
@@ -88,31 +87,38 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
     _passwordController.dispose();
     super.dispose();
   }
-
-  Future<void> _callSupport() async {
-    final Uri telUri = Uri(scheme: 'tel', path: supportPhoneDial);
+Future<void> _openTelegramSupport() async {
+    final Uri tgUri = Uri.parse(supportTelegramUrl);
     bool launched = false;
     try {
-      if (await canLaunchUrl(telUri)) {
-        launched = await launchUrl(telUri);
+      if (await canLaunchUrl(tgUri)) {
+        launched = await launchUrl(tgUri, mode: LaunchMode.externalApplication);
       }
     } catch (_) {
       launched = false;
     }
 
     if (!launched) {
-      await Clipboard.setData(const ClipboardData(text: supportPhoneDisplay));
+      await Clipboard.setData(const ClipboardData(text: supportTelegramUsername));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Support phone copied: $supportPhoneDisplay'),
+            content: Text('Telegram username copied: $supportTelegramUsername'),
             backgroundColor: Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
     }
-  }
+}
+  
+  
+  
+
+
+
+
+  
 
   Future<void> _showDeviceBlockedAlert() async {
     final bool isDark = widget.isDarkMode;
@@ -576,24 +582,18 @@ class _AccountUpgradeDialogState extends State<AccountUpgradeDialog> {
 
                   Center(
                     child: TextButton.icon(
-                      onPressed: _callSupport,
-                      icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFF64748B)),
+                      onPressed: _openTelegramSupport,
+                      icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFF0284C7)),
                       label: Text(
-                        'Support: $supportPhoneDisplay',
-                        style: TextStyle(
+                        isAm
+                            ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                            : 'Chat on Telegram: $supportTelegramUsername',
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: subColor,
+                          color: Color(0xFF0284C7),
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+                  
