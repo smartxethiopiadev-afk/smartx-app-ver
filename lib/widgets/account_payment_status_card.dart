@@ -489,4 +489,5 @@ Widget _buildLatestStatusBanner(
         ],
       ),
     );
+  }
 }
