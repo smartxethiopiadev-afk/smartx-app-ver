@@ -237,27 +237,18 @@ $trimmed
   }
 
   Future<void> _openSupportAction() async {
-    if (_telegramUrl.trim().isNotEmpty && _telegramUrl.startsWith('http')) {
-      final Uri uri = Uri.parse(_telegramUrl);
-      try {
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-          return;
-        }
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FeedbackReportScreen(
-          isDarkMode: !widget.isLight,
-          languageCode: widget.languageCode,
-          initialTabIndex: 1,
-        ),
-      ),
-    );
-  }
+    final targetUrl = _telegramUrl.trim().startsWith('http')
+        ? _telegramUrl.trim()
+        : 'https://t.me/Ethioconcept_centerteam';
+    final Uri uri = Uri.parse(targetUrl);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
 
+    
   @override
   Widget build(BuildContext context) {
     final bool isAm = widget.languageCode == 'am';
