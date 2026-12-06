@@ -1237,7 +1237,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       ),
                     ),
                   ),
-                ] else ...[
+              ] else ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -1262,17 +1262,13 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                isAm
-                                    ? (isOverdue12h
-                                        ? 'ከ12 ሰዓት በላይ ሆኖታል። እባክዎ በቴሌግራም $supportTelegramUsername ያውሩን።'
-                                        : 'ደረሰኝዎ ወደ ዳታቤዝ ገብቷል። በ3–12 ሰዓታት ውስጥ Approve ይደረጋል። ከ12 ሰዓት ካለፈ በቴሌግራም $supportTelegramUsername ያውሩን።')
-                                    : (isOverdue12h
-                                        ? 'Over 12 hours passed. Please contact $supportTelegramUsername on Telegram.'
-                                        : 'Saved to database. Approval takes 3–12 hours. If it exceeds 12h, contact $supportTelegramUsername on Telegram.'),
+                                isOverdue12h
+                                    ? 'ደረሰኝዎ ከ12 ሰዓት በላይ ሆኖታል። እባክዎ የተመዘገቡበትን ስልክ ቁጥርና ደረሰኝ ይዘው አሁኑኑ በቴሌግራም $supportTelegramUsername ያውሩን።'
+                                    : _amharicReviewExplanation,
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Color(0xFFB45309),
-                                  height: 1.35,
+                                  height: 1.45,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1282,11 +1278,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: _openTelegramSupport,
-                          child: Text(
-                            isAm
-                                ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
-                                : 'Telegram Support: $supportTelegramUsername',
-                            style: const TextStyle(
+                          child: const Text(
+                            'በቴሌግራም ያውሩን: $supportTelegramUsername',
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF0284C7),
@@ -1296,7 +1290,13 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       ],
                     ),
                   ),
-                ],
+                ],  
+
+
+
+
+
+                
               ],
             ),
           );
