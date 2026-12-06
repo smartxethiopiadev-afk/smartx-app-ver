@@ -349,8 +349,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
       ),
     );
   }
-
-  Widget _buildLatestStatusBanner(
+Widget _buildLatestStatusBanner(
     PaymentSubmissionModel sub,
     bool isAm,
     bool isLight,
@@ -364,35 +363,26 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
     Color bannerBg = const Color(0xFFF59E0B);
     Color statusTextColor = const Color(0xFFB45309);
     IconData statusIcon = Icons.hourglass_top_rounded;
-    String statusTitle = isAm
-        ? (isOverdue12h ? 'ከ12 ሰዓት አልፏል (PENDING)' : 'በመጠባበቅ ላይ (3–12 ሰዓት)')
-        : (isOverdue12h ? 'Delayed (>12 Hours)' : 'Pending (3–12 Hours)');
-    String statusDesc = isAm
-        ? (isOverdue12h
-            ? 'ደረሰኝዎ ከ12 ሰዓት በላይ ሆኖታል። እባክዎ አሁኑኑ በቴሌግራም @Ethioconcept_centerteam ያውሩን።'
-            : 'ደረሰኝዎ ወደ ዳታቤዝ ገብቷል። በ3–12 ሰዓታት ውስጥ Approve ይደረጋል። ከ12 ሰዓት ካለፈ በቴሌግራም @Ethioconcept_centerteam ያውሩን።')
-        : (isOverdue12h
-            ? 'Over 12 hours passed. Please contact @Ethioconcept_centerteam on Telegram.'
-            : 'Receipt saved to database. Approval takes 3–12 hours. If delayed >12h, message @Ethioconcept_centerteam on Telegram.');
+    String statusTitle =
+        isOverdue12h ? 'ከ12 ሰዓት አልፏል (PENDING)' : 'በመጠባበቅ ላይ (ከ3–12 ሰዓት)';
+    String statusDesc = isOverdue12h
+        ? 'ደረሰኝዎ ከ12 ሰዓት በላይ ሆኖታል። እባክዎ ስልክ ቁጥርዎንና ደረሰኝዎን በመያዝ በቴሌግራም @Ethioconcept_centerteam ላይ አሁኑኑ ያውሩን።'
+        : 'ደረሰኝዎ ወደ ዳታቤዝ ገብቷል። የድጋፍ ቡድናችን አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ መለያዎን ያጸድቃል (Approve ያደርጋል)። ከ12 ሰዓት ካለፈ በቴሌግራም @Ethioconcept_centerteam ያውሩን።';
 
     if (isApproved) {
       bannerBg = const Color(0xFF10B981);
       statusTextColor = const Color(0xFF047857);
       statusIcon = Icons.check_circle_rounded;
-      statusTitle = isAm ? 'ደረሰኝዎ ጸድቋል (APPROVED)' : 'Receipt Approved';
-      statusDesc = isAm
-          ? 'ጥቅልዎ ተረጋግጦ ሙሉ የትምህርት ይዘቶች ተከፍተዋል።'
-          : 'Verified! Curriculum unlocked.';
+      statusTitle = 'ደረሰኝዎ ጸድቋል (APPROVED)';
+      statusDesc = 'ደረሰኝዎ ተረጋግጦ የመረጡት የትምህርት ፓኬጅ ተከፍቷል።';
     } else if (isRejected) {
       bannerBg = const Color(0xFFEF4444);
       statusTextColor = const Color(0xFFB91C1C);
       statusIcon = Icons.cancel_rounded;
-      statusTitle = isAm ? 'ደረሰኙ ውድቅ ተደርጓል (REJECTED)' : 'Receipt Rejected';
+      statusTitle = 'ደረሰኙ ውድቅ ተደርጓል (REJECTED)';
       statusDesc = (sub.adminNotes?.isNotEmpty ?? false)
           ? sub.adminNotes!
-          : (isAm
-              ? 'ደረሰኙ ግልጽ አይደለም። እንደገና Upload ያድርጉ ወይም @Ethioconcept_centerteam ያውሩን።'
-              : 'Invalid receipt. Re-upload or contact @Ethioconcept_centerteam on Telegram.');
+          : 'የላኩት ደረሰኝ ግልጽ ወይም ትክክል አይደለም። እባክዎ ትክክለኛውን ደረሰኝ እንደገና ይላኩ ወይም በቴሌግራም @Ethioconcept_centerteam ያውሩን።';
     }
 
     return Container(
@@ -421,14 +411,14 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
             statusDesc,
             style: TextStyle(
               fontSize: 11.5,
               color:
                   isLight ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-              height: 1.35,
+              height: 1.45,
             ),
           ),
           if (isPending || isRejected) ...[
@@ -446,20 +436,18 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
                     color: const Color(0xFF0284C7).withValues(alpha: 0.35),
                   ),
                 ),
-                child: Row(
+                child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.send_rounded,
                       size: 14,
                       color: Color(0xFF0284C7),
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6),
                     Text(
-                      isAm
-                          ? 'በቴሌግራም ያውሩን: @Ethioconcept_centerteam'
-                          : 'Telegram: @Ethioconcept_centerteam',
-                      style: const TextStyle(
+                      'በቴሌግራም ያውሩን: @Ethioconcept_centerteam',
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF0284C7),
@@ -475,7 +463,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${sub.packageType} (${isAm ? 'ክፍል' : 'Grade'} ${sub.grade})',
+                '${sub.packageType} (ክፍል ${sub.grade})',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -486,9 +474,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
                 onTap: () =>
                     _handleAddReceiptTap(initialTabIndex: isRejected ? 0 : 1),
                 child: Text(
-                  isRejected
-                      ? (isAm ? 'እንደገና ላክ' : 'Re-submit')
-                      : (isAm ? 'ዝርዝር እይ >' : 'View Status >'),
+                  isRejected ? 'እንደገና ላክ' : 'ዝርዝር እይ >',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
@@ -503,5 +489,4 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
         ],
       ),
     );
-  }
 }
