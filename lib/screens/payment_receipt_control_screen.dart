@@ -224,7 +224,7 @@ class _PaymentReceiptControlScreenState
                   children: [
                     Expanded(
                       child: Text(
-                        '${sub.studentName} • ${sub.amountPaid.toStringAsFixed(0)} ETB',
+                        '${sub.studentName} • ${sub.amountPaid.toStringAsFixed(0)} ',
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                       ),
                     ),
