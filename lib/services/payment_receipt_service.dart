@@ -305,9 +305,9 @@ class PaymentReceiptService {
               'p_package_type': packageType,
               'p_payment_method': paymentMethod,
               'p_transaction_ref': effectiveTxRef,
-              'p_receipt_image_url': uploadedUrl ?? '',
+              'p_receipt_image_url': uploadedUrl,
               'p_amount_paid': amountPaid,
-            },
+            }, 
           ).timeout(const Duration(seconds: 12));
           if (rpcRes is Map && rpcRes['success'] == true) {
             final serverId = rpcRes['id']?.toString();
