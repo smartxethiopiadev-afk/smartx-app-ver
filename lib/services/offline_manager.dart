@@ -196,24 +196,59 @@ class OfflineQuestionPackage {
 
 class OfflineManager {
   static final Set<String> _downloadedUnitIds = {};
+  static final Set<String> _downloadedNoteIds = {};
+  static final Set<String> _downloadedQuizIds = {};
   static bool _isLoaded = false;
   static final List<VoidCallback> _listeners = [];
 
-  /// Helper to strip '_notes', '_quiz', '_exam', '_pdf' suffixes for normalized raw unit ID storage
+  static void notifyChanged() => _notifyListeners();
+
+  /// Canonical base unit ID: e.g. "g9_mathematics_u1"
+  static String buildBaseUnitId({
+    required int grade,
+    required String subject,
+    required int unit,
+  }) {
+    final slug = SubscriptionService.normalizeSubjectSlug(subject);
+    return 'g${grade}_${slug}_u$unit';
+  }
+
+  /// Dedicated Short Note (PDF) ID: e.g. "g9_mathematics_u1_note"
+  static String buildShortNoteId({
+    required int grade,
+    required String subject,
+    required int unit,
+  }) {
+    return '${buildBaseUnitId(grade: grade, subject: subject, unit: unit)}_note';
+  }
+
+  /// Dedicated Question Package ID: e.g. "g9_mathematics_u1_quiz"
+  static String buildQuestionPackageId({
+    required int grade,
+    required String subject,
+    required int unit,
+  }) {
+    return '${buildBaseUnitId(grade: grade, subject: subject, unit: unit)}_quiz';
+  }
+
+  /// Preserves separate '_note' and '_quiz' IDs while normalizing legacy suffixes
   static String cleanKey(String id) {
     String res = id.trim();
-    bool changed = true;
-    while (changed) {
-      final prev = res;
-      if (res.endsWith('_quiz')) res = res.substring(0, res.length - 5);
-      if (res.endsWith('_notes')) res = res.substring(0, res.length - 6);
-      if (res.endsWith('_exam')) res = res.substring(0, res.length - 5);
-      if (res.endsWith('_pdf')) res = res.substring(0, res.length - 4);
-      changed = prev != res;
+    if (res.endsWith('_notes')) {
+      res = '${res.substring(0, res.length - 6)}_note';
+    } else if (res.endsWith('_pdf')) {
+      res = '${res.substring(0, res.length - 4)}_note';
+    } else if (res.endsWith('_exam')) {
+      res = res.substring(0, res.length - 5);
     }
     return res;
   }
 
+
+
+
+
+  
   static Map<String, int> _parseMetadata(
     String unitId, {
     int? explicitGrade,
