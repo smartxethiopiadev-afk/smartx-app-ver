@@ -115,6 +115,20 @@ class EntranceExamDb {
     }
   }
 
+/// Removes ALL Grade 12 Entrance Exam offline questions, metadata, and local results.
+  static Future<void> clearAllOfflineData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().toList();
+    for (final k in keys) {
+      if (k.startsWith(_prefixQuestions) ||
+          k.startsWith(_prefixMeta) ||
+          k.startsWith(_prefixResult)) {
+        await prefs.remove(k);
+      }
+    }
+  }
+  
+
   /// Records the student's local result (with pending sync status if offline).
   static Future<void> saveLocalResult(EntranceExamSubmission submission) async {
     final prefs = await SharedPreferences.getInstance();
