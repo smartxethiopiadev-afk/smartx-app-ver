@@ -1139,7 +1139,9 @@ final List<String> pkgIds =
     return url;
   }
 
-  static Future<OfflinePdfModel?> downloadAndSavePdfFile({
+
+
+static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     required String unitId,
     required String pdfUrl,
     required String title,
@@ -1149,6 +1151,7 @@ final List<String> pkgIds =
     Function(double progress, int received, int total)? onProgress,
   }) async {
     try {
+      await init();
       final clean = cleanKey(unitId);
       String localPath = '';
       int fileSize = 0;
@@ -1156,30 +1159,47 @@ final List<String> pkgIds =
       final resolvedUrl = resolveDirectMediaUrl(pdfUrl);
 
       if (!kIsWeb && resolvedUrl.isNotEmpty) {
-        final downloadsDir = await getProtectedDirectory('downloads');
+        final downloadsDir = await getProtectedDirectory('downloads/pdfs');
         final file = File('${downloadsDir.path}/$clean.pdf');
 
-        // If file already exists and is not empty, use it directly
         if (await file.exists() && await file.length() > 0) {
           fileSize = await file.length();
           localPath = file.path;
+          onProgress?.call(1.0, fileSize, fileSize);
         } else {
           final uri = Uri.parse(resolvedUrl);
-          final response =
-              await http.get(uri).timeout(const Duration(seconds: 45));
+          final client = http.Client();
+          try {
+            final request = http.Request('GET', uri);
+            final response =
+                await client.send(request).timeout(const Duration(seconds: 50));
 
-          if (response.statusCode >= 200 && response.statusCode < 300) {
-            final bytes = response.bodyBytes;
-            fileSize = bytes.length;
-            await file.writeAsBytes(bytes, flush: true);
-            localPath = file.path;
-            if (onProgress != null) {
-              onProgress(1.0, fileSize, fileSize);
+            if (response.statusCode >= 200 && response.statusCode < 300) {
+              final total = response.contentLength ?? 0;
+              final List<int> bytes = [];
+
+              await for (final chunk in response.stream) {
+                bytes.addAll(chunk);
+                final progress =
+                    total > 0 ? (bytes.length / total).clamp(0.05, 0.98) : 0.5;
+                onProgress?.call(progress, bytes.length, total);
+              }
+
+              fileSize = bytes.length;
+              final tmpFile = File('${downloadsDir.path}/$clean.pdf.tmp');
+              await tmpFile.writeAsBytes(bytes, flush: true);
+              if (await file.exists()) {
+                await file.delete();
+              }
+              await tmpFile.rename(file.path);
+              localPath = file.path;
+              onProgress?.call(1.0, fileSize, fileSize);
+            } else {
+              throw StateError(
+                  'PDF download failed with HTTP ${response.statusCode}');
             }
-          } else {
-            // Save metadata gracefully even if external storage has a glitch
-            debugPrint(
-                '[OfflineManager] PDF download status: ${response.statusCode}');
+          } finally {
+            client.close();
           }
         }
       }
@@ -1206,7 +1226,7 @@ final List<String> pkgIds =
         await prefs.setStringList('offline_pdf_catalog_ids', ids);
       }
 
-      await addDownload('${clean}_pdf');
+      await _addNoteDownloadId(clean);
       await addDownload(clean);
 
       // Log download analytics for PDF short note
@@ -1224,8 +1244,10 @@ final List<String> pkgIds =
       debugPrint('[OfflineManager] downloadAndSavePdfFile error: $e');
       rethrow;
     }
-  }
+}
+  
 
+  
   static Future<void> saveOfflinePdf({
     required String unitId,
     required String pdfUrl,
