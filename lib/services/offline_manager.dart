@@ -650,9 +650,13 @@ class OfflineManager {
     }
   }
 
-  /// Delete a question package
+  
+
+
+  /// Delete a question package without touching Short Note PDFs
   static Future<void> deleteQuestionPackage(String unitId) async {
     try {
+      await init();
       final clean = cleanKey(unitId);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('offline_pkg_$clean');
@@ -662,7 +666,7 @@ class OfflineManager {
       pkgIds.remove(clean);
       await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
 
-      // Remove specific question arrays
+      // Remove specific question arrays & saved quiz progress for this package
       await prefs.remove('offline_questions_$clean');
       await prefs.remove('offline_q_${clean}_exam');
       await prefs.remove('offline_q_${clean}_practice_all');
@@ -670,7 +674,10 @@ class OfflineManager {
       await prefs.remove('offline_q_${clean}_practice_true_false');
       await prefs.remove('offline_q_${clean}_practice_blank_space');
       await prefs.remove('offline_q_${clean}_practice_matching');
+      await prefs.remove('offline_metadata_$clean');
+      await prefs.remove('quiz_session_progress_$clean');
 
+      await _removeQuizDownloadId(clean);
       await removeDownload(clean);
       _notifyListeners();
     } catch (e) {
@@ -678,6 +685,10 @@ class OfflineManager {
     }
   }
 
+
+
+
+  
   static Future<void> saveOfflineQuestions(
     String unitId,
     List<QuestionModel> questions, {
@@ -751,6 +762,7 @@ class OfflineManager {
 
       await prefs.setStringList('offline_q_$key', jsonList);
       await addDownload(key);
+      
 
       // Load existing package or initialize metadata
       final parsed =
@@ -784,6 +796,7 @@ class OfflineManager {
         // Also keep offline_questions_$clean strictly synced with practice questions
         await prefs.setStringList('offline_questions_$clean', combinedJson);
       }
+      
 
       // Determine exact counts from stored keys
       final examList = prefs.getStringList('offline_q_${clean}_exam');
@@ -858,16 +871,18 @@ class OfflineManager {
 
       await prefs.setString(
           'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
-
-      final List<String> pkgIds =
+final List<String> pkgIds =
           prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       if (!pkgIds.contains(clean)) {
         pkgIds.add(clean);
         await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
       }
 
+      await _addQuizDownloadId(clean);
       await addDownload(clean);
       _notifyListeners();
+
+      
     } catch (e) {
       debugPrint('[OfflineManager] Error saving questions by mode: $e');
     }
