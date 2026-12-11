@@ -437,6 +437,7 @@ class OfflineManager {
       await prefs.setString(
           'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
 
+ 
       // Add to package catalog
       final List<String> pkgIds =
           prefs.getStringList('offline_pkg_catalog_ids') ?? [];
@@ -445,7 +446,9 @@ class OfflineManager {
         await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
       }
 
+      await _addQuizDownloadId(clean);
       await addDownload(clean);
+      
 
       // Log download analytics for practice and exam modes
       if (practiceQuestions.isNotEmpty) {
