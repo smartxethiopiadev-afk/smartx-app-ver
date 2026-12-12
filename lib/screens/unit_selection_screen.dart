@@ -1362,10 +1362,13 @@ Future<void> _downloadUnit(String unitId) async {
     final String languageCode = appConfig.languageCode;
     final bool isLight = !isDarkMode;
 
-    final Color bgColor = isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final Color cardBgColor = isLight ? Colors.white : const Color(0xFF1E293B);
-    final Color headerTextColor = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color descColor = isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8);
+    final Color headerTextColor =
+        isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color descColor =
+        isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8);
 
     final allUnits = _getUnits();
     final filteredUnits = allUnits;
@@ -1376,7 +1379,8 @@ Future<void> _downloadUnit(String unitId) async {
         elevation: 0.0,
         backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: headerTextColor, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded,
+              color: headerTextColor, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -1391,7 +1395,8 @@ Future<void> _downloadUnit(String unitId) async {
         actions: [
           IconButton(
             tooltip: 'Downloads Hub',
-            icon: Icon(Icons.download_done_rounded, color: headerTextColor, size: 20),
+            icon: Icon(Icons.download_done_rounded,
+                color: headerTextColor, size: 20),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -1404,12 +1409,15 @@ Future<void> _downloadUnit(String unitId) async {
             },
           ),
           IconButton(
-            icon: Icon(Icons.info_outline_rounded, color: headerTextColor, size: 20),
+            icon: Icon(Icons.info_outline_rounded,
+                color: headerTextColor, size: 20),
             onPressed: _showInfoSheet,
           ),
           IconButton(
             icon: Icon(
-              isDarkMode ? Icons.wb_sunny_rounded : Icons.nightlight_round_outlined,
+              isDarkMode
+                  ? Icons.wb_sunny_rounded
+                  : Icons.nightlight_round_outlined,
               color: headerTextColor,
               size: 20,
             ),
@@ -1427,695 +1435,219 @@ Future<void> _downloadUnit(String unitId) async {
             image: const AssetImage('assets/images/education_bg_pattern.png'),
             repeat: ImageRepeat.repeat,
             opacity: isLight ? 0.09 : 0.03,
-            colorFilter: isLight ? null : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
+            colorFilter: isLight
+                ? null
+                : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
           ),
         ),
         child: SafeArea(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Beautiful Hero section with Subject Card presentation
-              Container(
-                decoration: BoxDecoration(
-                  color: isLight ? Colors.white : const Color(0xFF1E293B),
-                  borderRadius: const BorderRadius.only(
-                    bottomLeft: Radius.circular(32),
-                    bottomRight: Radius.circular(32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Hero section with Subject Card presentation
+                Container(
+                  decoration: BoxDecoration(
+                    color: isLight ? Colors.white : const Color(0xFF1E293B),
+                    borderRadius: const BorderRadius.only(
+                      bottomLeft: Radius.circular(32),
+                      bottomRight: Radius.circular(32),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: isLight
+                            ? Colors.black.withValues(alpha: 0.03)
+                            : Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 16,
+                        offset: const Offset(0, 8),
+                      )
+                    ],
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isLight
-                          ? Colors.black.withValues(alpha: 0.03)
-                          : Colors.black.withValues(alpha: 0.2),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
-                    )
-                  ],
-                ),
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: Column(
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Dynamic scaled illustration in unique background box
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: widget.color.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Center(
-                            child: SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: widget.icon,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  child: Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: widget.color.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Center(
+                              child: SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: widget.icon,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: widget.color.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    languageCode == 'en'
+                                        ? 'GRADE ${widget.grade}'
+                                        : 'ክፍል ${widget.grade}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      color: widget.color,
+                                      letterSpacing: 1.0,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  languageCode == 'en'
+                                      ? widget.enTitle
+                                      : widget.amTitle,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    color: headerTextColor,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  languageCode == 'en'
+                                      ? 'High-quality comprehensive unit reviews'
+                                      : 'ምርጥ ከመስመር ውጭ የትምህርት ክፍሎች',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: descColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Divider(height: 1, thickness: 1),
+                      const SizedBox(height: 8),
+                      // Progress metric section (Short Notes vs Questions separated)
+                      Builder(builder: (_) {
+                        final prefix =
+                            'g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_';
+                        final downloadedCount = _activeDownloadedSet
+                            .where((id) => id.startsWith(prefix))
+                            .length;
+                        return Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  _local('progress_label'),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: headerTextColor),
+                                ),
+                                Text(
+                                  languageCode == 'en'
+                                      ? '$downloadedCount / ${allUnits.length} Offline'
+                                      : '$downloadedCount / ${allUnits.length} ወርዷል',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: widget.color,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: LinearProgressIndicator(
+                                value: allUnits.isEmpty
+                                    ? 0.0
+                                    : (downloadedCount / allUnits.length)
+                                        .clamp(0.0, 1.0),
+                                minHeight: 6.0,
+                                backgroundColor:
+                                    widget.color.withValues(alpha: 0.12),
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(widget.color),
+                              ),
+                            ),
+                          ],
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+
+                if (_showOfflineTipBanner)
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00BFFF)
+                          .withValues(alpha: isLight ? 0.08 : 0.15),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFF00BFFF).withValues(alpha: 0.3),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF00BFFF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.download_for_offline_rounded,
+                              color: Colors.white, size: 20),
                         ),
-                        const SizedBox(width: 14),
-                        // Titles and Grade
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: widget.color.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  languageCode == 'en'
-                                      ? 'GRADE ${widget.grade}'
-                                      : 'ክፍል ${widget.grade}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    color: widget.color,
-                                    letterSpacing: 1.0,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
                               Text(
-                                languageCode == 'en' ? widget.enTitle : widget.amTitle,
+                                languageCode == 'am'
+                                    ? '💡 ከመስመር ውጭ (Offline) ያንብቡ'
+                                    : '💡 Study 100% Offline',
                                 style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: headerTextColor,
-                                  letterSpacing: -0.5,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isLight
+                                      ? const Color(0xFF0F172A)
+                                      : Colors.white,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                languageCode == 'en'
-                                    ? 'High-quality comprehensive unit reviews'
-                                    : 'ምርጥ ከመስመር ውጭ የትምህርት ክፍሎች',
+                                languageCode == 'am'
+                                    ? 'የእያንዳንዱን ምዕራፍ ጥያቄዎችና ማስታወሻዎች አውርደው ያለ ኢንተርኔት ይጠቀሙ!'
+                                    : 'Download units once to access quizzes & short notes without any internet connection!',
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: descColor,
+                                  fontSize: 11.5,
+                                  color: isLight
+                                      ? const Color(0xFF475569)
+                                      : const Color(0xFF94A3B8),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Divider(height: 1, thickness: 1),
-                    const SizedBox(height: 8),
-                    // Progress metric section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _local('progress_label'),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: headerTextColor),
-                        ),
-                        Text(
-                          ? '${_activeDownloadedSet.where((id) => id.startsWith("g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_")).length} / ${allUnits.length} Offline'
-                              : '${_activeDownloadedSet.where((id) => id.startsWith("g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_")).length} / ${allUnits.length} ወርዷል',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: widget.color,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    // Custom layout ProgressBar
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: allUnits.isEmpty ? 0.0 : (_downloadedUnits.length / allUnits.length),
-                        minHeight: 6.0,
-                        backgroundColor: widget.color.withValues(alpha: 0.12),
-                        valueColor: AlwaysStoppedAnimation<Color>(widget.color),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              if (_showOfflineTipBanner)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF00BFFF).withValues(alpha: isLight ? 0.08 : 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFF00BFFF).withValues(alpha: 0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF00BFFF),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.download_for_offline_rounded, color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              languageCode == 'am' ? '💡 ከመስመር ውጭ (Offline) ያንብቡ' : '💡 Study 100% Offline',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: isLight ? const Color(0xFF0F172A) : Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              languageCode == 'am'
-                                  ? 'የእያንዳንዱን ምዕራፍ ጥያቄዎችና ማስታወሻዎች አውርደው ያለ ኢንተርኔት ይጠቀሙ!'
-                                  : 'Download units once to access quizzes & short notes without any internet connection!',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: _dismissOfflineTipBanner,
-                        color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                      ),
-                    ],
-                  ),
-                ),
-
-              if (filteredUnits.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-                  child: Column(
-                    children: [
-                      Icon(Icons.layers_clear_rounded, color: descColor.withValues(alpha: 0.4), size: 48),
-                      const SizedBox(height: 12),
-                      Text(
-                        languageCode == 'en' ? 'No units available yet.' : 'ምንም የትምህርት ክፍሎች አልተገኙም።',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: descColor, fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                  itemCount: filteredUnits.length,
-                  itemBuilder: (context, index) {
-                    final unit = filteredUnits[index];
-                    final String unitId = unit['id'];
-                    final String typeSuffix = widget.isShortNotesMode ? '_notes' : '_quiz';
-                    final String downloadKey = 'g${widget.grade}_${unitId}$typeSuffix';
-                    final String cleanKey = downloadKey.replaceAll('_notes', '');
-                    final bool isDownloaded = _downloadedUnits.contains(cleanKey) || _downloadedUnits.contains(downloadKey);
-                    final bool isExpired = _expiredUnits.contains(downloadKey);
-                    final double? progress = _downloadProgress[downloadKey];
-
-                    final String title = unit['enUnit'] ?? '';
-                    final String desc = languageCode == 'en' ? unit['enDesc'] : unit['amDesc'];
-                    final bool isSelected = _selectedUnitIndex == index;
-
-                    final selectedUnit = filteredUnits[index];
-                    final originalIndex = allUnits.indexOf(selectedUnit);
-                    final int activeUnitNum = originalIndex >= 0 ? originalIndex + 1 : index + 1;
-
-                    final indexFactor = index * 100;
-                    final bool isLocked = activeUnitNum > 1 && !_isPackageUnlocked;
-                    return TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0.0, end: 1.0),
-                      duration: Duration(milliseconds: 300 + indexFactor),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, animValue, animChild) {
-                        return Transform.translate(
-                          offset: Offset(0.0, 30.0 * (1.1 - animValue)),
-                          child: Opacity(
-                            opacity: animValue,
-                            child: animChild,
-                          ),
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 11.0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: cardBgColor,
-                                  borderRadius: BorderRadius.circular(20),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: isLight ? 0.02 : 0.12),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? widget.color
-                                        : (isLight ? const Color(0xFFEDF2F7) : const Color(0xFF334155)),
-                                    width: isSelected ? 1.5 : 1.0,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () {
-                                        if (widget.isShortNotesMode) {
-                                          setState(() {
-                                            _selectedUnitIndex = index;
-                                          });
-                                          _checkRegistrationAndProceed(index, activeUnitNum, onSuccess: () {
-                                            _openShortNotePdf(activeUnitNum);
-                                          });
-                                        } else {
-                                          _checkRegistrationAndProceed(index, activeUnitNum, onSuccess: () {
-                                            setState(() {
-                                              _selectedUnitIndex = index;
-                                            });
-                                            _showUnitOptionsSheet(context, activeUnitNum, unitId, title, isDownloaded);
-                                          });
-                                        }
-                                      },
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
-                                        child: Row(
-                                          children: [
-                                            // Left: circular container with lock or icon
-                                            Container(
-                                              width: 44,
-                                              height: 44,
-                                              decoration: BoxDecoration(
-                                                color: isLocked
-                                                    ? (isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155))
-                                                    : widget.color.withValues(alpha: 0.08),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: Center(
-                                                child: isLocked
-                                                    ? Icon(
-                                                        Icons.lock_rounded,
-                                                        color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                                        size: 20,
-                                                      )
-                                                    : SizedBox(
-                                                        width: 24,
-                                                        height: 24,
-                                                        child: widget.icon,
-                                                      ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 14),
-                                            // Middle: Unit Title and subtitle
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    title,
-                                                    style: TextStyle(
-                                                      fontSize: 14.0,
-                                                      fontWeight: FontWeight.w900,
-                                                      color: headerTextColor,
-                                                      height: 1.25,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    desc,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 11.5,
-                                                      fontWeight: FontWeight.w500,
-                                                      color: descColor,
-                                                    ),
-                                                  ),
-                                                  if (isLocked) ...[
-                                                    const SizedBox(height: 4),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                                                        borderRadius: BorderRadius.circular(6),
-                                                        border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisSize: MainAxisSize.min,
-                                                        children: [
-                                                          const Icon(Icons.lock_rounded, size: 11, color: Color(0xFFEF4444)),
-                                                          const SizedBox(width: 4),
-                                                          Text(
-                                                            widget.isShortNotesMode
-                                                                ? (languageCode == 'am' ? 'Subscribe • ተቆልፏል' : 'Subscribe to Unlock')
-                                                                : (languageCode == 'am' ? 'ተቆልፏል • ለመክፈት ይንኩ' : 'Locked • Tap to unlock'),
-                                                            style: const TextStyle(
-                                                              fontSize: 10,
-                                                              fontWeight: FontWeight.w800,
-                                                              color: Color(0xFFEF4444),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                  if (progress != null) ...[
-                                                    const SizedBox(height: 8),
-                                                    Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                                      mainAxisSize: MainAxisSize.min,
-                                                      children: [
-                                                        Row(
-                                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                          children: [
-                                                            Text(
-                                                              widget.isShortNotesMode
-                                                                  ? (languageCode == 'en' ? 'Downloading short note...' : 'ማስታወሻ በማውረድ ላይ...')
-                                                                  : (languageCode == 'en' ? 'Downloading questions...' : 'ጥያቄዎችን በማውረድ ላይ...'),
-                                                              style: TextStyle(
-                                                                fontSize: 10.5,
-                                                                fontWeight: FontWeight.bold,
-                                                                color: widget.color,
-                                                              ),
-                                                            ),
-                                                            Text(
-                                                              '${(progress * 100).toInt()}%',
-                                                              style: TextStyle(
-                                                                fontSize: 10.5,
-                                                                fontWeight: FontWeight.w900,
-                                                                color: widget.color,
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                        const SizedBox(height: 4),
-                                                        ClipRRect(
-                                                          borderRadius: BorderRadius.circular(4),
-                                                          child: LinearProgressIndicator(
-                                                            value: progress,
-                                                            minHeight: 6,
-                                                            backgroundColor: widget.color.withValues(alpha: 0.12),
-                                                            valueColor: AlwaysStoppedAnimation<Color>(widget.color),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                  if (_unitBestScores.containsKey(activeUnitNum)) ...[
-                                                    const SizedBox(height: 4),
-                                                    Row(
-                                                      children: [
-                                                        Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                                          decoration: BoxDecoration(
-                                                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                                                            borderRadius: BorderRadius.circular(6),
-                                                            border: Border.all(
-                                                              color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                                                              width: 1.0,
-                                                            ),
-                                                          ),
-                                                          child: Row(
-                                                            mainAxisSize: MainAxisSize.min,
-                                                            children: [
-                                                              const Icon(
-                                                                Icons.emoji_events_rounded,
-                                                                color: Colors.amber,
-                                                                size: 12,
-                                                              ),
-                                                              const SizedBox(width: 4),
-                                                              Text(
-                                                                languageCode == 'en'
-                                                                    ? "Score: ${_unitBestScores[activeUnitNum]}%"
-                                                                    : "ውጤት: ${_unitBestScores[activeUnitNum]}%",
-                                                                style: const TextStyle(
-                                                                  fontSize: 10.5,
-                                                                  fontWeight: FontWeight.w800,
-                                                                  color: Color(0xFF10B981),
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            // Tiny grey chevron arrow on the right
-                                            Icon(
-                                              Icons.chevron_right_rounded,
-                                              color: isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
-                                              size: 16,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                             // Separate Download Button next to each card
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: isLocked
-                                    ? (isLight ? const Color(0xFF8C95A0) : const Color(0xFF475569)) // Grey for locked
-                                    : (isDownloaded
-                                        ? (isExpired ? const Color(0xFFD97706) : const Color(0xFF10B981)) // Amber if expired, Green if fresh
-                                        : const Color(0xFFCC4A52)), // Red if unlocked / not downloaded
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: (isLocked
-                                            ? Colors.black
-                                            : (isDownloaded
-                                                ? (isExpired ? const Color(0xFFD97706) : const Color(0xFF10B981))
-                                                : const Color(0xFFCC4A52)))
-                                        .withValues(alpha: 0.25),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  )
-                                ],
-                              ),
-                              child: Tooltip(
-                                message: isLocked 
-                                     ? (widget.isShortNotesMode ? (languageCode == 'am' ? 'Subscribe • ተቆልፏል' : 'Subscribe to Unlock') : 'Locked') 
-                                     : (languageCode == 'en'
-                                         ? (isDownloaded
-                                             ? (isExpired ? 'Re-download' : 'Completed')
-                                             : 'Download')
-                                         : (isDownloaded
-                                             ? (isExpired ? 'እንደገና አውርድ' : 'ወርዷል (Completed)')
-                                             : 'አውርድ')),
-                                child: progress != null
-                                    ? Center(
-                                        child: Text(
-                                          '${(progress * 100).toInt()}%',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                      )
-                                    : IconButton(
-                                        padding: EdgeInsets.zero,
-                                        icon: Icon(
-                                          isLocked 
-                                              ? Icons.lock_rounded
-                                              : (isDownloaded
-                                                  ? (isExpired ? Icons.update_rounded : Icons.cloud_done_rounded)
-                                                  : Icons.download_rounded),
-                                          color: Colors.white,
-                                          size: 22,
-                                        ),
-                                        onPressed: () {
-                                          if (isLocked) {
-                                            LockedUnitPaywallDialog.show(
-                                              context,
-                                              grade: widget.grade,
-                                              subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
-                                              unitNumber: activeUnitNum,
-                                              customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
-                                              customSubtitle: widget.languageCode == 'am'
-                                                  ? 'ይህ ምዕራፍ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
-                                                  : 'This unit is locked. Select one of the options below to unlock and continue:',
-                                              languageCode: widget.languageCode,
-                                              isDarkMode: AppStateProvider.of(context).isDarkMode,
-                                              onUnlocked: () {
-                                                _checkRegistrationStatus();
-                                                if (widget.isShortNotesMode) {
-                                                  _openShortNotePdf(activeUnitNum);
-                                                }
-                                              },
-                                            );
-                                            return;
-                                          }
-                                          if (widget.isShortNotesMode) {
-                                            if (isDownloaded) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(
-                                                  content: Row(
-                                                    children: [
-                                                      const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                                                      const SizedBox(width: 8),
-                                                      Expanded(
-                                                        child: Text(
-                                                          languageCode == 'am'
-                                                              ? 'የ Unit $activeUnitNum ማስታወሻ አስቀድሞ በተሟላ ሁኔታ ወርዷል (Completed)!'
-                                                              : 'Unit $activeUnitNum Short Note is already downloaded completely (Completed)!',
-                                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  backgroundColor: const Color(0xFF10B981),
-                                                  behavior: SnackBarBehavior.floating,
-                                                ),
-                                              );
-                                            } else {
-                                              _downloadUnit(unitId);
-                                            }
-                                            return;
-                                          }
-                                          _checkRegistrationAndProceed(index, activeUnitNum, onSuccess: () {
-                                            _showDownloadOptionsModal(
-                                              unitId: unitId,
-                                              activeUnitNum: activeUnitNum,
-                                              unitTitle: title,
-                                            );
-                                          });
-                                        },
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              const SizedBox(height: 32),
-            ],
-          ),
-        ),
-      ),
-    ),
-      floatingActionButton: Tooltip(
-        message: widget.languageCode == 'am'
-            ? 'ስማርት AI አስተማሪ (Coming Soon)'
-            : 'Smart AI Tutor (Coming Soon)',
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          elevation: 6,
-          shadowColor: const Color(0xFF7C3AED).withValues(alpha: 0.5),
-          child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AiChatComingSoonScreen(
-                    isDarkMode: widget.isDarkMode,
-                    languageCode: widget.languageCode,
-                  ),
-                ),
-              );
-            },
-            customBorder: const CircleBorder(),
-            child: Ink(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF4F46E5),
-                    Color(0xFF7C3AED),
-                    Color(0xFFEC4899),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(
-                    Icons.smart_toy_rounded,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                      child: const Text(
-                        'AI',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+                                            
