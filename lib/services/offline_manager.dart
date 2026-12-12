@@ -12,7 +12,6 @@ import '../models/video_model.dart';
 import 'device_session_service.dart';
 import 'entrance_exam_db.dart';
 import 'subscription_service.dart';
-import 'credential_auth_service.dart';
 import 'analytics_service.dart';
 
 class OfflinePdfModel {
