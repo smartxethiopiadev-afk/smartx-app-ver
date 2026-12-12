@@ -1308,8 +1308,10 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     }
   }
 
+
   static Future<void> deleteOfflinePdf(String unitId) async {
     try {
+      await init();
       final clean = cleanKey(unitId);
       final prefs = await SharedPreferences.getInstance();
       final str = prefs.getString('offline_pdf_$clean');
@@ -1325,12 +1327,26 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
           }
         } catch (_) {}
       }
+
+      if (!kIsWeb) {
+        try {
+          final pdfsDir = await getProtectedDirectory('downloads/pdfs');
+          final pdfFile1 = File('${pdfsDir.path}/$clean.pdf');
+          if (await pdfFile1.exists()) await pdfFile1.delete();
+
+          final legacyDir = await getProtectedDirectory('downloads');
+          final pdfFile2 = File('${legacyDir.path}/$clean.pdf');
+          if (await pdfFile2.exists()) await pdfFile2.delete();
+        } catch (_) {}
+      }
+
       await prefs.remove('offline_pdf_$clean');
       final List<String> ids =
           prefs.getStringList('offline_pdf_catalog_ids') ?? [];
       ids.remove(clean);
       await prefs.setStringList('offline_pdf_catalog_ids', ids);
-      await removeDownload('${clean}_pdf');
+
+      await _removeNoteDownloadId(clean);
       await removeDownload(clean);
       _notifyListeners();
     } catch (e) {
@@ -1338,6 +1354,9 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     }
   }
 
+  
+
+  
   static Future<bool> hasOfflinePdf(String unitId) async {
     await init();
     final clean = cleanKey(unitId);
