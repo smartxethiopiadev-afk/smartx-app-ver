@@ -388,7 +388,7 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
 
   int _selectedUnitIndex = 0;
 
-  Future<void> _showDownloadOptionsModal({
+Future<void> _showDownloadOptionsModal({
     required String unitId,
     required int activeUnitNum,
     required String unitTitle,
@@ -399,15 +399,15 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
 
     // State trackers using separate Short Note ID and Question Package ID
     bool hasPdf = await OfflineManager.hasOfflinePdf(noteUnitId);
-    bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'multiple_choice');
-    bool hasPracticeTf = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'true_false');
-    bool hasPracticeBlank = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'blank_space');
-
-    
+    bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(
+        unitId: quizUnitId, mode: 'practice', questionType: 'multiple_choice');
+    bool hasPracticeTf = await OfflineManager.hasOfflineQuestionsByMode(
+        unitId: quizUnitId, mode: 'practice', questionType: 'true_false');
+    bool hasPracticeBlank = await OfflineManager.hasOfflineQuestionsByMode(
+        unitId: quizUnitId, mode: 'practice', questionType: 'blank_space');
 
     if (!mounted) return;
 
-    // Download progress trackers for each independent item
     double? pdfProgress;
     double? mcqProgress;
     double? tfProgress;
@@ -422,17 +422,19 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
           builder: (modalContext, setModalState) {
             final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
             final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-            final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+            final subColor =
+                isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.82,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: Column(
                 children: [
-                  // Handle bar
                   Center(
                     child: Container(
                       margin: const EdgeInsets.only(top: 12, bottom: 8),
@@ -444,18 +446,20 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                       ),
                     ),
                   ),
-                  // Header
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF2563EB).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(Icons.download_rounded, color: Color(0xFF2563EB), size: 22),
+                          child: const Icon(Icons.download_rounded,
+                              color: Color(0xFF2563EB), size: 22),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -490,16 +494,15 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                     ),
                   ),
                   const Divider(height: 1),
-
-                  // Options List - Each item downloads independently
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 14),
                       children: [
-                        // 1. Short Note PDF (Independent)
                         _buildDownloadOptionTile(
                           title: 'Short Note PDF',
-                          subtitle: 'Official Ethiopian curriculum syllabus notes in PDF',
+                          subtitle:
+                              'Official Ethiopian curriculum syllabus notes in PDF',
                           icon: Icons.picture_as_pdf_rounded,
                           iconColor: const Color(0xFFEF4444),
                           isDownloaded: hasPdf,
@@ -511,9 +514,11 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                               cleanUnitId: noteUnitId,
                               activeUnitNum: activeUnitNum,
                               unitTitle: unitTitle,
-                              onProgress: (p) => setModalState(() => pdfProgress = p),
+                              onProgress: (p) =>
+                                  setModalState(() => pdfProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflinePdf(noteUnitId);
+                            final updated =
+                                await OfflineManager.hasOfflinePdf(noteUnitId);
                             setModalState(() {
                               pdfProgress = null;
                               hasPdf = updated;
@@ -525,8 +530,6 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           subColor: subColor,
                         ),
                         const SizedBox(height: 10),
-
-                        // Section Header: Practice Mode by Type
                         Padding(
                           padding: const EdgeInsets.only(top: 8, bottom: 8),
                           child: Text(
@@ -538,11 +541,10 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                             ),
                           ),
                         ),
-
-                        // 3a. Multiple Choice (Independent)
                         _buildDownloadOptionTile(
                           title: 'Multiple Choice - MCQ',
-                          subtitle: 'Complete practice sets with 4 interactive choices',
+                          subtitle:
+                              'Complete practice sets with 4 interactive choices',
                           icon: Icons.checklist_rounded,
                           iconColor: const Color(0xFF3B82F6),
                           isDownloaded: hasPracticeMcq,
@@ -555,9 +557,14 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'multiple_choice',
-                              onProgress: (p) => setModalState(() => mcqProgress = p),
+                              onProgress: (p) =>
+                                  setModalState(() => mcqProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId quizUnitId, mode: 'practice', questionType: 'multiple_choice');
+                            final updated =
+                                await OfflineManager.hasOfflineQuestionsByMode(
+                                    unitId: quizUnitId,
+                                    mode: 'practice',
+                                    questionType: 'multiple_choice');
                             setModalState(() {
                               mcqProgress = null;
                               hasPracticeMcq = updated;
@@ -569,11 +576,10 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           subColor: subColor,
                         ),
                         const SizedBox(height: 10),
-
-                        // 3b. True / False (Independent)
                         _buildDownloadOptionTile(
                           title: 'True or False',
-                          subtitle: 'Concept-testing statement verification questions',
+                          subtitle:
+                              'Concept-testing statement verification questions',
                           icon: Icons.rule_rounded,
                           iconColor: const Color(0xFF10B981),
                           isDownloaded: hasPracticeTf,
@@ -586,9 +592,14 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'true_false',
-                              onProgress: (p) => setModalState(() => tfProgress = p),
+                              onProgress: (p) =>
+                                  setModalState(() => tfProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId:  quizUnitId, mode: 'practice', questionType: 'true_false');
+                            final updated =
+                                await OfflineManager.hasOfflineQuestionsByMode(
+                                    unitId: quizUnitId,
+                                    mode: 'practice',
+                                    questionType: 'true_false');
                             setModalState(() {
                               tfProgress = null;
                               hasPracticeTf = updated;
@@ -600,11 +611,10 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           subColor: subColor,
                         ),
                         const SizedBox(height: 10),
-
-                        // 3c. Fill in the blank (Independent)
                         _buildDownloadOptionTile(
                           title: 'Blank Space (Fill in the Blank)',
-                          subtitle: 'Formula and keyword memorization verification questions',
+                          subtitle:
+                              'Formula and keyword memorization verification questions',
                           icon: Icons.edit_note_rounded,
                           iconColor: const Color(0xFF8B5CF6),
                           isDownloaded: hasPracticeBlank,
@@ -617,9 +627,14 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'blank_space',
-                              onProgress: (p) => setModalState(() => blankProgress = p),
+                              onProgress: (p) =>
+                                  setModalState(() => blankProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'blank_space');
+                            final updated =
+                                await OfflineManager.hasOfflineQuestionsByMode(
+                                    unitId: quizUnitId,
+                                    mode: 'practice',
+                                    questionType: 'blank_space');
                             setModalState(() {
                               blankProgress = null;
                               hasPracticeBlank = updated;
@@ -642,7 +657,12 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
       },
     );
   }
+  
 
+
+
+  
+  
   Future<void> _downloadUnitPdf({
     required String cleanUnitId,
     required int activeUnitNum,
