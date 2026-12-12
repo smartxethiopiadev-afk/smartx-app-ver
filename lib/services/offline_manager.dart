@@ -2221,17 +2221,18 @@ static Future<void> init() async {
       return [];
     }
   }
-
-  static Future<void> clearAll() async {
+static Future<void> clearAll() async {
     final persistentDeviceId = await DeviceService.getPersistentDeviceId();
-    await CredentialAuthService.logout();
+    await deleteAllDownloads();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await prefs.setString(
         'smart_learn_persistent_device_id', persistentDeviceId);
     await SubscriptionService.revokeSession();
     _downloadedUnitIds.clear();
+    _downloadedNoteIds.clear();
+    _downloadedQuizIds.clear();
     _isLoaded = false;
     _notifyListeners();
-  }
 }
+  
