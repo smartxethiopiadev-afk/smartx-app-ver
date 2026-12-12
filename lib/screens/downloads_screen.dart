@@ -442,10 +442,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             ),
           ],
         ),
-        content: Text(
-          'This will permanently remove all ${_allPdfs.length} PDF Notes and ${_allQuestionPkgs.length} Question Packages (${_formatBytes(_totalPdfBytes + _totalQuestionBytes)}) from your device storage.',
+content: Text(
+          'This will permanently remove all ${_allPdfs.length} PDF Notes, ${_allQuestionPkgs.length} Question Packages, ${_allEntranceExams.length} Entrance Exams, and ${_allVideos.length} Videos from your device storage.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.4),
         ),
+        
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
