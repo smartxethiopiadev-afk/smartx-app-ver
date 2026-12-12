@@ -777,115 +777,94 @@ static Future<void> revokeSession() async {
   /// Check if a specific package is unlocked
   static Future<bool> isPackageUnlocked(String packageId) async {
     await init();
-    if (await isSubscriptionExpired()) return false;
-    return _unlockedPackages.contains(packageId) ||
-        _unlockedPackages.contains('all_inclusive') ||
-        _unlockedPackages.contains('all_grades') ||
-        _unlockedPackages.contains('pkg_all_grades') ||
-        _unlockedPackages.contains('pkg_all_inclusive');
+    return _hasAnyActivePackageSync([
+      packageId,
+      'pkg_all_grades',
+      'all_grades',
+      'all_inclusive',
+      'pkg_all_inclusive',
+    ]);
   }
 
-  /// Check if a specific Grade package or subject is unlocked.
-  /// Access Verification Rules:
-  /// - Master all-inclusive pass (pkg_all_grades, all_grades, all_inclusive, pkg_all_inclusive)
-  /// - Grade-wide pack (pkg_grade_$grade, grade_$grade, pkg_g$grade)
-  /// - Specific subject package (pkg_g{grade}_{subject_slug})
-  /// Access is solely governed by packages present in [unlocked_packages]
-  /// and is NOT restricted by or tied to the student's default profile grade.
   static Future<bool> isGradeUnlocked(int grade, {String? subject}) async {
     await init();
     return isGradeUnlockedSync(grade, subject: subject);
   }
 
-  /// Core Business Rule:
-  /// Unit 1 is ALWAYS 100% FREE for all subjects and grades (Universal Trial mode).
-  /// Unit 2+ requires an active package unlock or student subscription that is not expired.
-  static Future<bool> isUnitAccessible(int grade, int unitNumber, {String? subject}) async {
-    if (unitNumber <= 1) {
-      return true; // Unit 1 is 100% FREE for all grades and subjects!
-    }
-    return isGradeUnlocked(grade, subject: subject);
+  static Future<bool> isUnitAccessible(int grade, int unitNumber,
+      {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return isUnitAccessibleSync(grade, unitNumber, subject: subject);
   }
 
-  /// Asynchronous check returning the set of unlocked packages after initialization
   static Future<Set<String>> getUnlockedPackages() async {
     await init();
-    return Set.unmodifiable(_unlockedPackages);
+    return Set.unmodifiable(
+        _unlockedPackages.where((p) => isPackageActiveSync(p)).toSet());
   }
 
-  /// Synchronous quick check for UI builds (uses cached in-memory set)
   static Set<String> getUnlockedPackagesSync() {
-    return Set.unmodifiable(_unlockedPackages);
+    return Set.unmodifiable(
+        _unlockedPackages.where((p) => isPackageActiveSync(p)).toSet());
   }
 
-  /// Synchronous check if a grade or subject is unlocked.
-  /// Governed solely by packages in [_unlockedPackages], independent of user's registered grade.
+  /// Checks Full Grade, All-Grades VIP, or Full Subject access (respecting per-package expiry).
   static bool isGradeUnlockedSync(int grade, {String? subject}) {
-    if (isSubscriptionExpiredSync()) {
-      return false;
-    }
-
-    // 1. Check all-inclusive / all-grades master subscriptions
-    if (_unlockedPackages.contains('pkg_all_grades') ||
-        _unlockedPackages.contains('all_grades') ||
-        _unlockedPackages.contains('all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive_g$grade') ||
-        _unlockedPackages.contains('all')) {
+    if (_hasAnyActivePackageSync([
+      'pkg_all_grades',
+      'all_grades',
+      'all_inclusive',
+      'pkg_all_inclusive',
+      'pkg_all_inclusive_g$grade',
+      'all',
+      'pkg_grade_$grade',
+      'grade_$grade',
+      'pkg_g$grade',
+    ])) {
       return true;
     }
 
-    // 2. Check full grade package
-    final String targetPkg = 'pkg_grade_$grade';
-    if (_unlockedPackages.contains(targetPkg) ||
-        _unlockedPackages.contains('grade_$grade') ||
-        _unlockedPackages.contains('pkg_g$grade')) {
-      return true;
-    }
-
-    // 3. Check individual subject package (e.g. pkg_g12_mathematics, pkg_g9_physics)
     if (subject != null && subject.trim().isNotEmpty) {
       final String slug = normalizeSubjectSlug(subject);
-      final String canonicalSubjectPkg = 'pkg_g${grade}_$slug';
-      if (_unlockedPackages.contains(canonicalSubjectPkg) ||
-          _unlockedPackages.contains('pkg_grade_${grade}_$slug') ||
-          _unlockedPackages.contains('pkg_${grade}_$slug') ||
-          _unlockedPackages.contains('g${grade}_$slug') ||
-          _unlockedPackages.contains(slug)) {
-        return true;
-      }
+      return _hasAnyActivePackageSync([
+        'pkg_g${grade}_$slug',
+        'pkg_grade_${grade}_$slug',
+        'pkg_${grade}_$slug',
+        'g${grade}_$slug',
+        slug,
+      ]);
     }
 
     return false;
   }
 
-  /// Synchronous check for Grade 12 Entrance Exam (Exam Mode) access.
-  /// Unlocks for stream-specific (`pkg_exam_12_social` / `pkg_exam_12_natural`),
-  /// combined (`pkg_exam_12`), full Grade 12 (`pkg_grade_12`), or All-Grades VIP (`pkg_all_grades`).
+  /// Grade 12 Entrance Exam (Exam Mode) access — separated by Natural / Social stream
   static bool hasExamMode12AccessSync({String? stream}) {
-    if (isSubscriptionExpiredSync()) return false;
-    for (final raw in _unlockedPackages) {
-      final pkg = normalizePackageId(raw);
-      if (pkg == 'pkg_exam_12' || pkg == 'pkg_grade_12' || pkg == 'pkg_all_grades') {
+    if (_hasAnyActivePackageSync([
+      'pkg_exam_12',
+      'pkg_grade_12',
+      'pkg_all_grades',
+    ])) {
+      return true;
+    }
+    if (stream != null && stream.trim().isNotEmpty) {
+      final s = stream.trim().toLowerCase();
+      if (s == 'social' && isPackageActiveSync('pkg_exam_12_social')) {
         return true;
       }
-      if (stream != null && stream.trim().isNotEmpty) {
-        final s = stream.trim().toLowerCase();
-        if (s == 'social' && pkg == 'pkg_exam_12_social') return true;
-        if (s == 'natural' && pkg == 'pkg_exam_12_natural') return true;
+      if (s == 'natural' && isPackageActiveSync('pkg_exam_12_natural')) {
+        return true;
       }
     }
     return isGradeUnlockedSync(12);
   }
 
-  /// Synchronous check whether the student has ANY Grade 12 Exam Mode access
-  /// (either Natural-only, Social-only, combined `pkg_exam_12`, `pkg_grade_12`, or `pkg_all_grades`).
   static bool hasAnyExamMode12AccessSync() {
     return hasExamMode12AccessSync(stream: 'Natural') ||
         hasExamMode12AccessSync(stream: 'Social');
   }
 
-  /// Whether the currently logged-in student holds database admin privileges
   static bool isAdminSync() => _isAdmin;
 
   static Future<bool> isAdmin() async {
@@ -893,49 +872,51 @@ static Future<void> revokeSession() async {
     return _isAdmin;
   }
 
-  /// Synchronous check if full access (both video and PDF/notes) is unlocked
   static bool hasFullAccessSync({int? grade}) {
-    if (isSubscriptionExpiredSync()) return false;
-    if (_unlockedPackages.contains('pkg_all_grades') ||
-        _unlockedPackages.contains('all_grades') ||
-        _unlockedPackages.contains('all_inclusive') ||
-        _unlockedPackages.contains('pkg_all_inclusive')) {
+    if (_hasAnyActivePackageSync([
+      'pkg_all_grades',
+      'all_grades',
+      'all_inclusive',
+      'pkg_all_inclusive',
+    ])) {
       return true;
     }
     if (grade != null) {
-      if (_unlockedPackages.contains('pkg_grade_$grade') ||
-          _unlockedPackages.contains('grade_$grade') ||
-          _unlockedPackages.contains('pkg_all_inclusive_g$grade')) {
-        return true;
-      }
+      return _hasAnyActivePackageSync([
+        'pkg_grade_$grade',
+        'grade_$grade',
+        'pkg_all_inclusive_g$grade',
+      ]);
     }
     return false;
   }
 
-  /// Synchronous check if Video Lessons are unlocked for a grade/subject
   static bool hasVideoAccessSync({int? grade, String? subject}) {
-    if (isSubscriptionExpiredSync()) return false;
     if (hasFullAccessSync(grade: grade)) return true;
 
-    // Check video-specific unlocked packages
-    if (_unlockedPackages.contains('video_all') ||
-        _unlockedPackages.contains('pkg_video_all') ||
-        _unlockedPackages.contains('pkg_all_videos')) {
+    if (_hasAnyActivePackageSync([
+      'video_all',
+      'pkg_video_all',
+      'pkg_all_videos',
+    ])) {
       return true;
     }
 
-    if (grade != null) {
-      if (_unlockedPackages.contains('pkg_video_grade_$grade') ||
-          _unlockedPackages.contains('video_grade_$grade') ||
-          _unlockedPackages.contains('pkg_video_g$grade')) {
-        return true;
-      }
+    if (grade != null &&
+        _hasAnyActivePackageSync([
+          'pkg_video_grade_$grade',
+          'video_grade_$grade',
+          'pkg_video_g$grade',
+        ])) {
+      return true;
     }
 
     if (grade != null && subject != null && subject.trim().isNotEmpty) {
       final slug = normalizeSubjectSlug(subject);
-      if (_unlockedPackages.contains('pkg_g${grade}_${slug}_video') ||
-          _unlockedPackages.contains('${slug}_video')) {
+      if (_hasAnyActivePackageSync([
+        'pkg_g${grade}_${slug}_video',
+        '${slug}_video',
+      ])) {
         return true;
       }
     }
@@ -943,33 +924,44 @@ static Future<void> revokeSession() async {
     return isGradeUnlockedSync(grade ?? 0, subject: subject);
   }
 
-  /// Synchronous check if PDF Short Notes, Worksheets, and Questions are unlocked
-  static bool hasPdfAccessSync({int? grade, String? subject}) {
-    if (isSubscriptionExpiredSync()) return false;
+  /// Notes / PDF access (Grade-level, Subject-level, or Unit-level)
+  static bool hasPdfAccessSync(
+      {int? grade, String? subject, int? unitNumber}) {
     if (hasFullAccessSync(grade: grade)) return true;
 
-    // Check PDF/Short-note specific unlocked packages
-    if (_unlockedPackages.contains('pdf_all') ||
-        _unlockedPackages.contains('pkg_pdf_all') ||
-        _unlockedPackages.contains('notes_all') ||
-        _unlockedPackages.contains('pkg_notes_all')) {
+    if (_hasAnyActivePackageSync([
+      'pdf_all',
+      'pkg_pdf_all',
+      'notes_all',
+      'pkg_notes_all',
+    ])) {
       return true;
     }
 
-    if (grade != null) {
-      if (_unlockedPackages.contains('pkg_pdf_grade_$grade') ||
-          _unlockedPackages.contains('pdf_grade_$grade') ||
-          _unlockedPackages.contains('notes_grade_$grade') ||
-          _unlockedPackages.contains('pkg_notes_g$grade')) {
-        return true;
-      }
+    if (grade != null &&
+        _hasAnyActivePackageSync([
+          'pkg_pdf_grade_$grade',
+          'pdf_grade_$grade',
+          'notes_grade_$grade',
+          'pkg_notes_g$grade',
+        ])) {
+      return true;
     }
 
     if (grade != null && subject != null && subject.trim().isNotEmpty) {
       final slug = normalizeSubjectSlug(subject);
-      if (_unlockedPackages.contains('pkg_g${grade}_${slug}_pdf') ||
-          _unlockedPackages.contains('${slug}_pdf') ||
-          _unlockedPackages.contains('${slug}_notes')) {
+      if (_hasAnyActivePackageSync([
+        'pkg_g${grade}_${slug}_pdf',
+        '${slug}_pdf',
+        '${slug}_notes',
+      ])) {
+        return true;
+      }
+      if (unitNumber != null &&
+          _hasAnyActivePackageSync([
+            'pkg_unit_g${grade}_${slug}_u${unitNumber}_note',
+            'pkg_unit_g${grade}_${slug}_u$unitNumber',
+          ])) {
         return true;
       }
     }
@@ -977,39 +969,116 @@ static Future<void> revokeSession() async {
     return isGradeUnlockedSync(grade ?? 0, subject: subject);
   }
 
-  /// Check if a video unit is accessible (Unit 1 is free, Unit 2+ requires video or full subscription)
-  static bool isVideoUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
-    if (unitNumber <= 1) return true;
-    return hasVideoAccessSync(grade: grade, subject: subject);
-  }
+  /// Practice & Unit Quiz access (Grade-level, Subject-level, or Unit-level)
+  static bool hasQuizAccessSync(
+      {int? grade, String? subject, int? unitNumber}) {
+    if (hasFullAccessSync(grade: grade)) return true;
 
-  /// Check if a PDF short note / worksheet unit is accessible (Unit 1 is free, Unit 2+ requires PDF or full subscription)
-  static bool isPdfUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
-    if (unitNumber <= 1) return true;
-    return hasPdfAccessSync(grade: grade, subject: subject);
-  }
-
-  /// Async check for video unit accessibility
-  static Future<bool> isVideoUnitAccessible(int grade, int unitNumber, {String? subject}) async {
-    if (unitNumber <= 1) return true;
-    await init();
-    return hasVideoAccessSync(grade: grade, subject: subject);
-  }
-
-  /// Async check for PDF unit accessibility
-  static Future<bool> isPdfUnitAccessible(int grade, int unitNumber, {String? subject}) async {
-    if (unitNumber <= 1) return true;
-    await init();
-    return hasPdfAccessSync(grade: grade, subject: subject);
-  }
-
-  /// Synchronous check if a specific unit is accessible
-  static bool isUnitAccessibleSync(int grade, int unitNumber, {String? subject}) {
-    if (unitNumber <= 1) {
+    if (_hasAnyActivePackageSync([
+      'quiz_all',
+      'pkg_quiz_all',
+      'questions_all',
+      'pkg_questions_all',
+    ])) {
       return true;
     }
-    return isGradeUnlockedSync(grade, subject: subject);
+
+    if (grade != null &&
+        _hasAnyActivePackageSync([
+          'pkg_quiz_grade_$grade',
+          'quiz_grade_$grade',
+          'questions_grade_$grade',
+          'pkg_quiz_g$grade',
+        ])) {
+      return true;
+    }
+
+    if (grade != null && subject != null && subject.trim().isNotEmpty) {
+      final slug = normalizeSubjectSlug(subject);
+      if (_hasAnyActivePackageSync([
+        'pkg_g${grade}_${slug}_quiz',
+        '${slug}_quiz',
+      ])) {
+        return true;
+      }
+      if (unitNumber != null &&
+          _hasAnyActivePackageSync([
+            'pkg_unit_g${grade}_${slug}_u${unitNumber}_quiz',
+            'pkg_unit_g${grade}_${slug}_u$unitNumber',
+          ])) {
+        return true;
+      }
+    }
+
+    return isGradeUnlockedSync(grade ?? 0, subject: subject);
   }
+
+  static bool isVideoUnitAccessibleSync(int grade, int unitNumber,
+      {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return hasVideoAccessSync(grade: grade, subject: subject);
+  }
+
+  static bool isPdfUnitAccessibleSync(int grade, int unitNumber,
+      {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return hasPdfAccessSync(
+        grade: grade, subject: subject, unitNumber: unitNumber);
+  }
+
+  static bool isQuizUnitAccessibleSync(int grade, int unitNumber,
+      {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return hasQuizAccessSync(
+        grade: grade, subject: subject, unitNumber: unitNumber);
+  }
+
+  static Future<bool> isVideoUnitAccessible(int grade, int unitNumber,
+      {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return hasVideoAccessSync(grade: grade, subject: subject);
+  }
+
+  static Future<bool> isPdfUnitAccessible(int grade, int unitNumber,
+      {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return isPdfUnitAccessibleSync(grade, unitNumber, subject: subject);
+  }
+
+  static Future<bool> isQuizUnitAccessible(int grade, int unitNumber,
+      {String? subject}) async {
+    if (unitNumber <= 1) return true;
+    await init();
+    return isQuizUnitAccessibleSync(grade, unitNumber, subject: subject);
+  }
+
+  static bool isUnitAccessibleSync(int grade, int unitNumber,
+      {String? subject}) {
+    if (unitNumber <= 1) return true;
+    return isGradeUnlockedSync(grade, subject: subject) ||
+        hasPdfAccessSync(
+            grade: grade, subject: subject, unitNumber: unitNumber) ||
+        hasQuizAccessSync(
+            grade: grade, subject: subject, unitNumber: unitNumber);
+  }
+  
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+  
 
   /// Syncs subscriptions against Supabase via server-side `validate_student_session` RPC.
   static Future<bool> syncWithSupabase(String phoneNumber) async {
