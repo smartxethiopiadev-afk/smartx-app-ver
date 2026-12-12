@@ -11,6 +11,8 @@ import 'screens/splash_screen.dart';
 import 'services/offline_manager.dart';
 import 'services/analytics_service.dart';
 import 'services/session_guard.dart';
+import 'services/entrance_exam_service.dart';
+import 'services/feedback_service.dart';
 
 void main() {
   runZonedGuarded<Future<void>>(() async {
@@ -255,6 +257,7 @@ class _GlobalCustomErrorWidgetState extends State<GlobalCustomErrorWidget> {
   }
 }
 
+
 Future<void> _initServicesBackground() async {
   // Initialize offline manager locally
   try {
@@ -275,6 +278,17 @@ Future<void> _initServicesBackground() async {
     debugPrint('[Supabase] Background init notice: $e');
   }
 
+  // Start automatic offline-to-online sync listener
+  try {
+    OfflineManager.onOnlineReconnectCallback = () {
+      EntranceExamService.syncPendingScoresOnline();
+      FeedbackService.getSubmittedItems();
+    };
+    OfflineManager.startAutoSyncListener();
+  } catch (e) {
+    debugPrint('[OfflineManager] AutoSync init notice: $e');
+  }
+
   // Start active single-device session monitoring
   try {
     SessionGuard.startPeriodicMonitoring();
@@ -282,6 +296,10 @@ Future<void> _initServicesBackground() async {
     debugPrint('[SessionGuard] Init notice: $e');
   }
 }
+
+
+
+
 
 class AppStateProvider extends InheritedWidget {
   final bool isDarkMode;
