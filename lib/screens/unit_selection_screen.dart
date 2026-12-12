@@ -990,17 +990,18 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
   }
 
   Future<void> _downloadUnit(String unitId) async {
-    final String typeSuffix = widget.isShortNotesMode ? '_notes' : '_quiz';
-    final String downloadKey = 'g${widget.grade}_${unitId}$typeSuffix';
-    final String cleanKey = downloadKey.replaceAll('_notes', '');
-    final bool isExpired = _expiredUnits.contains(downloadKey);
-    if ((_downloadedUnits.contains(cleanKey) || _downloadedUnits.contains(downloadKey)) && !isExpired) return;
-
     final String languageCode = AppStateProvider.of(context).languageCode;
     final allUnits = _getUnits();
     final unitIndex = allUnits.indexWhere((u) => u['id'] == unitId) + 1;
     final int activeUnitNum = unitIndex > 0 ? unitIndex : 1;
 
+    final String downloadKey = widget.isShortNotesMode
+        ? _shortNoteIdForUnit(activeUnitNum)
+        : _quizPackageIdForUnit(activeUnitNum);
+    final bool isExpired = _expiredUnits.contains(downloadKey);
+    if (_activeDownloadedSet.contains(downloadKey) && !isExpired) return;
+
+    
     void performDownload() async {
       // Start download status with 0% progress
       setState(() {
