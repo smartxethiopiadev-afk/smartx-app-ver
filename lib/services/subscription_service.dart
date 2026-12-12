@@ -42,39 +42,6 @@ class SubscriptionService {
   }
 
   /// Helper to convert any subject title to standard deterministic slug
-  static String normalizeSubjectSlug(String subject) {
-    final s = subject.trim().toLowerCase();
-    if (s.contains('math')) return 'mathematics';
-    if (s.contains('phys')) return 'physics';
-    if (s.contains('chem')) return 'chemistry';
-    if (s.contains('bio')) return 'biology';
-    if (s.contains('eng')) return 'english';
-    if (s.contains('civ')) return 'civics';
-    if (s.contains('geo')) return 'geography';
-    if (s.contains('hist')) return 'history';
-    if (s.contains('econ')) return 'economics';
-    if (s.contains('agri') || s.contains('agr')) return 'agriculture';
-    if (s.contains('ict') || s.contains('tech')) return 'ict';
-    return s.replaceAll(RegExp(r'[^a-z0-9]'), '_');
-  }
-
-  /// Get standard unique subject package ID
-  static String getSubjectPackageId(int grade, String subject) {
-    final slug = normalizeSubjectSlug(subject);
-    return 'pkg_g${grade}_$slug';
-  }
-
-  /// Get standard grade package ID
-  static String getGradePackageId(int grade) {
-    return 'pkg_grade_$grade';
-  }
-
-  /// Canonical single package ID resolver used across auth, receipts, UI, and Supabase.
-  /// Canonical IDs:
-  /// - `pkg_all_grades`
-  /// - `pkg_grade_9`, `pkg_grade_10`, `pkg_grade_11`, `pkg_grade_12`
-  /// - `pkg_exam_12`, `pkg_exam_12_natural`, `pkg_exam_12_social`
-  /// - `pkg_g{grade}_{subject}`
   static String normalizePackageId(String raw, {int? fallbackGrade}) {
     final trimmed = raw.trim().toLowerCase();
     if (trimmed.isEmpty) {
@@ -84,7 +51,6 @@ class SubscriptionService {
       return '';
     }
 
-    // 1. All-grades VIP pass
     if (trimmed == 'pkg_all_grades' ||
         trimmed == 'all_grades' ||
         trimmed == 'all_inclusive' ||
@@ -97,7 +63,6 @@ class SubscriptionService {
       return 'pkg_all_grades';
     }
 
-    // 2. Grade 12 Exam Mode (Combined, Natural-only, Social-only)
     final bool looksLikeExam = trimmed.contains('exam') ||
         trimmed.contains('entrance') ||
         trimmed.contains('matric') ||
@@ -109,14 +74,59 @@ class SubscriptionService {
       return 'pkg_exam_12';
     }
 
-    // 3. Video / PDF split packages (preserve as-is lowercased)
-    if (trimmed.contains('video') || trimmed.contains('pdf') || trimmed.contains('notes')) {
+    // One-unit packages: pkg_unit_g9_mathematics_u2(_note / _quiz)
+    final unitMatch = RegExp(
+      r'^(?:pkg_)?unit_g?(9|10|11|12)_([a-z0-9_]+)_u(\d+)(?:_(note|pdf|quiz))?$',
+    ).firstMatch(trimmed);
+    if (unitMatch != null) {
+      final g = unitMatch.group(1)!;
+      final slug = normalizeSubjectSlug(unitMatch.group(2)!);
+      final u = unitMatch.group(3)!;
+      final kind = unitMatch.group(4);
+      if (kind == 'pdf' || kind == 'note') {
+        return 'pkg_unit_g${g}_${slug}_u${u}_note';
+      }
+      if (kind == 'quiz') {
+        return 'pkg_unit_g${g}_${slug}_u${u}_quiz';
+      }
+      return 'pkg_unit_g${g}_${slug}_u$u';
+    }
+
+    // Grade-wide split packages (Notes Only / Questions Only / Video Only)
+    final splitGradeMatch = RegExp(
+      r'^(?:pkg_)?(pdf|notes|quiz|questions|video)_(?:grade_|g)?(9|10|11|12)$',
+    ).firstMatch(trimmed);
+    if (splitGradeMatch != null) {
+      final rawKind = splitGradeMatch.group(1)!;
+      final g = splitGradeMatch.group(2)!;
+      if (rawKind == 'pdf' || rawKind == 'notes') return 'pkg_pdf_grade_$g';
+      if (rawKind == 'quiz' || rawKind == 'questions') return 'pkg_quiz_grade_$g';
+      return 'pkg_video_grade_$g';
+    }
+
+    // Subject-specific split packages (e.g. pkg_g9_mathematics_pdf / pkg_g9_mathematics_quiz)
+    final splitSubjMatch = RegExp(
+      r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)_([a-z0-9_]+)_(pdf|notes|quiz|questions|video)$',
+    ).firstMatch(trimmed);
+    if (splitSubjMatch != null) {
+      final g = splitSubjMatch.group(1)!;
+      final slug = normalizeSubjectSlug(splitSubjMatch.group(2)!);
+      final rawKind = splitSubjMatch.group(3)!;
+      if (rawKind == 'pdf' || rawKind == 'notes') return 'pkg_g${g}_${slug}_pdf';
+      if (rawKind == 'quiz' || rawKind == 'questions') return 'pkg_g${g}_${slug}_quiz';
+      return 'pkg_g${g}_${slug}_video';
+    }
+
+    if (trimmed.contains('video') ||
+        trimmed.contains('pdf') ||
+        trimmed.contains('notes') ||
+        trimmed.contains('quiz')) {
       return trimmed;
     }
 
-    // 4. Subject-specific package (e.g. pkg_g12_mathematics, g9_physics)
-    final subjMatch = RegExp(r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)[_\s-]+([a-z][a-z0-9_]+)$')
-        .firstMatch(trimmed);
+    final subjMatch = RegExp(
+      r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)[_\s-]+([a-z][a-z0-9_]+)$',
+    ).firstMatch(trimmed);
     if (subjMatch != null) {
       final g = int.parse(subjMatch.group(1)!);
       final rawSubj = subjMatch.group(2)!;
@@ -126,13 +136,13 @@ class SubscriptionService {
       }
     }
 
-    // 5. Full Grade package (pkg_grade_9 .. pkg_grade_12)
-    final gradeMatch = RegExp(r'^(?:pkg_)?(?:grade|g)[_\s-]?(9|10|11|12)$').firstMatch(trimmed);
+    final gradeMatch = RegExp(
+      r'^(?:pkg_)?(?:grade|g)[_\s-]?(9|10|11|12)$',
+    ).firstMatch(trimmed);
     if (gradeMatch != null) {
       return 'pkg_grade_${gradeMatch.group(1)}';
     }
 
-    // 6. Generic receipt/grade label fallback
     if (fallbackGrade != null &&
         [9, 10, 11, 12].contains(fallbackGrade) &&
         (trimmed == 'all_subjects' ||
@@ -146,9 +156,9 @@ class SubscriptionService {
     return trimmed;
   }
 
-  /// Completely revokes and clears any active premium package session locally
-  static Future<void> revokeSession() async {
+static Future<void> revokeSession() async {
     _unlockedPackages.clear();
+    _packageExpiries.clear();
     _isAdmin = false;
     _cachedActivatedAt = null;
     _cachedExpiresAt = null;
@@ -157,6 +167,7 @@ class SubscriptionService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_unlockedKey);
+      await prefs.remove(_packageExpiriesKey);
       await prefs.remove(_activatedAtKey);
       await prefs.remove(_expiresAtKey);
       await prefs.remove(_checkpointKey);
@@ -170,7 +181,6 @@ class SubscriptionService {
     _notifyListeners();
   }
 
-  /// Initialize local subscription state from SharedPreferences
   static Future<void> init() async {
     if (_isLoaded) return;
     try {
@@ -180,11 +190,13 @@ class SubscriptionService {
 
       if (!isAuth || sessionToken == null || sessionToken.isEmpty) {
         _unlockedPackages.clear();
+        _packageExpiries.clear();
         _isAdmin = false;
         _cachedActivatedAt = null;
         _cachedExpiresAt = null;
         _cachedCheckpoint = null;
         await prefs.remove(_unlockedKey);
+        await prefs.remove(_packageExpiriesKey);
         await prefs.remove(_isAdminKey);
         _isLoaded = true;
         return;
@@ -194,10 +206,23 @@ class SubscriptionService {
 
       final List<String>? savedList = prefs.getStringList(_unlockedKey);
       if (savedList != null) {
-        _unlockedPackages = savedList.toSet();
+        _unlockedPackages = savedList.map((e) => normalizePackageId(e)).toSet();
       }
 
-      // Check activation and expiration timestamps
+      final String? expMapRaw = prefs.getString(_packageExpiriesKey);
+      if (expMapRaw != null && expMapRaw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(expMapRaw) as Map<String, dynamic>;
+          _packageExpiries.clear();
+          decoded.forEach((k, v) {
+            final dt = DateTime.tryParse(v.toString());
+            if (dt != null) {
+              _packageExpiries[normalizePackageId(k)] = dt.toUtc();
+            }
+          });
+        } catch (_) {}
+      }
+
       final String? actStr = prefs.getString(_activatedAtKey);
       if (actStr != null && actStr.isNotEmpty) {
         _cachedActivatedAt = DateTime.tryParse(actStr);
@@ -210,20 +235,26 @@ class SubscriptionService {
 
       final String? expStr = prefs.getString(_expiresAtKey);
       if (expStr != null && expStr.isNotEmpty) {
-        final expiresAt = DateTime.tryParse(expStr);
-        _cachedExpiresAt = expiresAt;
+        _cachedExpiresAt = DateTime.tryParse(expStr);
+      }
 
-        // Verify offline expiration
-        if (isSubscriptionExpiredSync()) {
-          _unlockedPackages.clear();
-          await prefs.setStringList(_unlockedKey, []);
-          await prefs.setString(_statusKey, 'expired');
-        } else {
-          // Record valid monotonic checkpoint
-          final now = DateTime.now().toUtc();
-          _cachedCheckpoint = now;
-          await prefs.setString(_checkpointKey, now.toIso8601String());
-        }
+      // Prune expired packages only; keep any active per-package entitlements
+      if (_isClockTamperedSync()) {
+        _unlockedPackages.clear();
+        _packageExpiries.clear();
+        await prefs.setStringList(_unlockedKey, []);
+        await prefs.setString(_statusKey, 'expired');
+      } else {
+        final now = DateTime.now().toUtc();
+        _cachedCheckpoint = now;
+        await prefs.setString(_checkpointKey, now.toIso8601String());
+
+        _unlockedPackages.removeWhere((pkg) => !isPackageActiveSync(pkg));
+        await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+        await prefs.setString(
+          _statusKey,
+          _unlockedPackages.isNotEmpty ? 'active' : 'expired',
+        );
       }
 
       _isLoaded = true;
@@ -232,42 +263,78 @@ class SubscriptionService {
     }
   }
 
-  /// Synchronously checks if cached subscription has expired (with offline anti-clock-tampering)
-  /// "የ expired system ከ 5 minutes - 2 3 year's የሚቆይ ሆኖ offline ጨምር expired የሚሆነው
-  /// ከዛም ደሞ የሚቆጥረው active ከሆነበት ጀምሮ ነው"
-  static bool isSubscriptionExpiredSync() {
-    if (_cachedExpiresAt != null) {
-      final now = DateTime.now().toUtc();
-      
-      // 1. Natural expiration: current time is after expiration target
-      if (now.isAfter(_cachedExpiresAt!.toUtc())) {
-        return true;
-      }
-
-      // 2. Anti-tampering check: if user winds device clock back before activation date
-      if (_cachedActivatedAt != null && now.isBefore(_cachedActivatedAt!.toUtc())) {
-        debugPrint('[Subscription] Device clock appears manipulated (before activation). Locking.');
-        return true;
-      }
-
-      // 3. Anti-tampering check: if user winds device clock backwards compared to last checkpoint
-      if (_cachedCheckpoint != null && now.add(const Duration(minutes: 2)).isBefore(_cachedCheckpoint!.toUtc())) {
-        debugPrint('[Subscription] Device clock wound back past last checkpoint. Locking.');
-        return true;
-      }
+  static bool _isClockTamperedSync() {
+    final now = DateTime.now().toUtc();
+    if (_cachedActivatedAt != null &&
+        now.isBefore(_cachedActivatedAt!.toUtc())) {
+      return true;
+    }
+    if (_cachedCheckpoint != null &&
+        now.add(const Duration(minutes: 2)).isBefore(_cachedCheckpoint!.toUtc())) {
+      return true;
     }
     return false;
   }
 
-  /// Checks if the current subscription or package access has expired
+  /// Checks whether a specific package ID is currently unlocked and NOT expired.
+  static bool isPackageActiveSync(String rawPackageId) {
+    final pkgId = normalizePackageId(rawPackageId);
+    if (pkgId.isEmpty || !_unlockedPackages.contains(pkgId)) {
+      return false;
+    }
+    if (_isClockTamperedSync()) {
+      return false;
+    }
+    final now = DateTime.now().toUtc();
+    final perPkgExp = _packageExpiries[pkgId];
+    if (perPkgExp != null) {
+      return !now.isAfter(perPkgExp.toUtc());
+    }
+    if (_cachedExpiresAt != null) {
+      return !now.isAfter(_cachedExpiresAt!.toUtc());
+    }
+    return true;
+  }
+
+  static bool _hasAnyActivePackageSync(Iterable<String> candidates) {
+    for (final id in candidates) {
+      if (isPackageActiveSync(id)) return true;
+    }
+    return false;
+  }
+
+  static DateTime? getPackageExpirySync(String rawPackageId) {
+    final pkgId = normalizePackageId(rawPackageId);
+    return _packageExpiries[pkgId] ?? _cachedExpiresAt;
+  }
+
+  static bool isSubscriptionExpiredSync() {
+    if (_isClockTamperedSync()) return true;
+    if (_unlockedPackages.isNotEmpty) {
+      for (final pkg in _unlockedPackages) {
+        if (isPackageActiveSync(pkg)) return false;
+      }
+      return true;
+    }
+    if (_cachedExpiresAt != null) {
+      return DateTime.now().toUtc().isAfter(_cachedExpiresAt!.toUtc());
+    }
+    return false;
+  }
+
   static Future<bool> isSubscriptionExpired() async {
     await init();
     return isSubscriptionExpiredSync();
   }
 
-  /// Sets an active subscription starting NOW with duration (supports 5 minutes to 3 years).
-  /// Dynamic Package Array Append: appends packages to existing unlocked packages by default.
-  /// Expiration Logic: preserves or extends expiration date so new packages never prematurely expire previously active subjects.
+  static Future<void> _persistExpiries(SharedPreferences prefs) async {
+    final map = <String, String>{};
+    _packageExpiries.forEach((k, v) {
+      map[k] = v.toUtc().toIso8601String();
+    });
+    await prefs.setString(_packageExpiriesKey, jsonEncode(map));
+  }
+
   static Future<void> applyActiveSubscription({
     required List<String> packages,
     Duration duration = const Duration(days: 365),
@@ -282,7 +349,6 @@ class SubscriptionService {
     _cachedActivatedAt ??= now;
     _cachedCheckpoint = now;
 
-    // 1. Dynamic Package Array Append: preserve existing unlocked packages
     final normalizedPackages = packages
         .map((p) => normalizePackageId(p))
         .where((p) => p.isNotEmpty)
@@ -291,9 +357,16 @@ class SubscriptionService {
       _unlockedPackages.addAll(normalizedPackages);
     } else {
       _unlockedPackages = normalizedPackages;
+      _packageExpiries.clear();
     }
 
-    // 2. Expiration Logic: extend or preserve so adding a new package never shortens existing subscription
+    for (final pkg in normalizedPackages) {
+      final currentExp = _packageExpiries[pkg];
+      if (currentExp == null || candidateExpires.isAfter(currentExp)) {
+        _packageExpiries[pkg] = candidateExpires;
+      }
+    }
+
     if (_cachedExpiresAt == null || candidateExpires.isAfter(_cachedExpiresAt!)) {
       _cachedExpiresAt = candidateExpires;
     }
@@ -302,6 +375,7 @@ class SubscriptionService {
     await prefs.setString(_expiresAtKey, _cachedExpiresAt!.toIso8601String());
     await prefs.setString(_checkpointKey, now.toIso8601String());
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    await _persistExpiries(prefs);
     await prefs.setString(_statusKey, 'active');
     if (activationCode != null && activationCode.isNotEmpty) {
       await prefs.setString('smartx_activation_code', activationCode);
@@ -309,6 +383,193 @@ class SubscriptionService {
     _notifyListeners();
   }
 
+  static Future<DateTime?> getSubscriptionExpiresAt() async {
+    await init();
+    try {
+      DateTime? latest;
+      for (final dt in _packageExpiries.values) {
+        if (latest == null || dt.isAfter(latest)) latest = dt;
+      }
+      if (latest != null) return latest;
+      final prefs = await SharedPreferences.getInstance();
+      final String? expStr = prefs.getString(_expiresAtKey);
+      if (expStr != null && expStr.isNotEmpty) {
+        return DateTime.tryParse(expStr);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<int?> getRemainingMinutes() async {
+    final exp = await getSubscriptionExpiresAt();
+    if (exp == null) return null;
+    final diff = exp.difference(DateTime.now().toUtc()).inMinutes;
+    return diff > 0 ? diff : 0;
+  }
+
+  static Future<void> setUnlockedPackages(List<String> packages,
+      {bool mergeExisting = false}) async {
+    await init();
+    final normalized = packages
+        .map((p) => normalizePackageId(p))
+        .where((p) => p.isNotEmpty)
+        .toSet();
+    if (mergeExisting) {
+      _unlockedPackages.addAll(normalized);
+    } else {
+      _unlockedPackages = normalized;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    _notifyListeners();
+  }
+
+  /// Applies unlocked packages & per-package expirations directly from Database (`students` / `entitlements`).
+  static Future<void> applyStudentSubscriptionRecord(
+      Map<String, dynamic> record) async {
+    await init();
+    final prefs = await SharedPreferences.getInstance();
+
+    final List<dynamic>? rawPkgs = record['unlocked_packages'] as List<dynamic>?;
+    List<String> pkgs = [];
+    if (rawPkgs != null) {
+      pkgs = rawPkgs
+          .map((e) => normalizePackageId(e.toString()))
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+    }
+    _unlockedPackages = pkgs.toSet();
+
+    final dynamic rawActivatedAt =
+        record['subscription_activated_at'] ?? record['activated_at'];
+    if (rawActivatedAt != null && rawActivatedAt.toString().trim().isNotEmpty) {
+      final actStr = rawActivatedAt.toString();
+      _cachedActivatedAt = DateTime.tryParse(actStr);
+      await prefs.setString(_activatedAtKey, actStr);
+    } else {
+      _cachedActivatedAt = null;
+      await prefs.remove(_activatedAtKey);
+    }
+
+    // Parse per-package expirations from DB JSONB (`package_expiries`) if present
+    _packageExpiries.clear();
+    dynamic rawPkgExp = record['package_expiries'];
+    if (rawPkgExp is String && rawPkgExp.trim().startsWith('{')) {
+      try {
+        rawPkgExp = jsonDecode(rawPkgExp);
+      } catch (_) {}
+    }
+    if (rawPkgExp is Map) {
+      rawPkgExp.forEach((k, v) {
+        final dt = DateTime.tryParse(v?.toString() ?? '');
+        final normKey = normalizePackageId(k.toString());
+        if (dt != null && normKey.isNotEmpty) {
+          _packageExpiries[normKey] = dt.toUtc();
+          _unlockedPackages.add(normKey);
+        }
+      });
+    }
+
+    // Fallback global expiration (minutes or days from DB)
+    final dynamic rawExpiresAt =
+        record['subscription_expires_at'] ?? record['expires_at'];
+    if (rawExpiresAt != null && rawExpiresAt.toString().trim().isNotEmpty) {
+      final expStr = rawExpiresAt.toString();
+      _cachedExpiresAt = DateTime.tryParse(expStr);
+      await prefs.setString(_expiresAtKey, expStr);
+    } else if (record['duration_minutes'] != null && _cachedActivatedAt != null) {
+      final int mins = (record['duration_minutes'] as num).toInt();
+      final expDate = _cachedActivatedAt!.add(Duration(minutes: mins));
+      _cachedExpiresAt = expDate;
+      await prefs.setString(_expiresAtKey, expDate.toIso8601String());
+    } else if (record['duration_days'] != null && _cachedActivatedAt != null) {
+      final int days = (record['duration_days'] as num).toInt();
+      final expDate = _cachedActivatedAt!.add(Duration(days: days));
+      _cachedExpiresAt = expDate;
+      await prefs.setString(_expiresAtKey, expDate.toIso8601String());
+    } else {
+      _cachedExpiresAt = null;
+      await prefs.remove(_expiresAtKey);
+    }
+
+    if (prefs.getBool('is_demo_reviewer_account') == true) {
+      if (!_unlockedPackages.contains('pkg_all_grades')) {
+        await applyActiveSubscription(
+          packages: CredentialAuthService.demoAllPackages,
+          duration: const Duration(days: 365),
+          mergeExisting: false,
+        );
+      }
+      return;
+    }
+
+    final bool dbAdmin = record['is_admin'] == true;
+    _isAdmin = dbAdmin;
+    await prefs.setBool(_isAdminKey, dbAdmin);
+
+    final now = DateTime.now().toUtc();
+    _cachedCheckpoint = now;
+    await prefs.setString(_checkpointKey, now.toIso8601String());
+
+    _unlockedPackages.removeWhere((pkg) => !isPackageActiveSync(pkg));
+    await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    await _persistExpiries(prefs);
+
+    if (_unlockedPackages.isEmpty && _cachedExpiresAt != null) {
+      await prefs.setString(_statusKey, 'expired');
+    } else if (_unlockedPackages.isNotEmpty) {
+      await prefs.setString(_statusKey, 'active');
+    } else {
+      await prefs.setString(_statusKey, 'free');
+    }
+
+    _notifyListeners();
+  }
+
+  static Future<void> unlockPackage(
+    String packageId, {
+    Duration duration = const Duration(days: 365),
+    String? activationCode,
+  }) async {
+    await init();
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now().toUtc();
+    final candidateExpires = now.add(duration);
+
+    final canonicalId = normalizePackageId(packageId);
+    if (canonicalId.isNotEmpty) {
+      _unlockedPackages.add(canonicalId);
+      final currentPkgExp = _packageExpiries[canonicalId];
+      if (currentPkgExp == null || candidateExpires.isAfter(currentPkgExp)) {
+        _packageExpiries[canonicalId] = candidateExpires;
+      }
+    }
+
+    if (_cachedExpiresAt == null || candidateExpires.isAfter(_cachedExpiresAt!)) {
+      _cachedExpiresAt = candidateExpires;
+      await prefs.setString(_expiresAtKey, candidateExpires.toIso8601String());
+    }
+
+    _cachedActivatedAt ??= now;
+    _cachedCheckpoint = now;
+    await prefs.setString(_activatedAtKey, _cachedActivatedAt!.toIso8601String());
+    await prefs.setString(_checkpointKey, now.toIso8601String());
+    await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
+    await _persistExpiries(prefs);
+    await prefs.setString(_statusKey, 'active');
+    if (activationCode != null && activationCode.isNotEmpty) {
+      await prefs.setString('smartx_activation_code', activationCode);
+    }
+    _notifyListeners();
+  }
+
+
+
+
+
+
+  
   /// Returns the expiration date or null if lifetime
   static Future<DateTime?> getSubscriptionExpiresAt() async {
     await init();
