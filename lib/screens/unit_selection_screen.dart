@@ -53,34 +53,59 @@ class UnitSelectionScreen extends StatefulWidget {
 }
 
 class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
+  
+  
+  
   // Simple in-memory tracker for downloaded units & download progress states
-  final Set<String> _downloadedUnits = {};
+  final Set<String> _downloadedNoteUnits = {};
+  final Set<String> _downloadedQuizUnits = {};
   final Set<String> _expiredUnits = {};
-  final Map<String, double> _downloadProgress = {}; // unitId -> 0.0 to 1.0
+  final Map<String, double> _downloadProgress = {}; // id -> 0.0 to 1.0
 
   bool _isPackageUnlocked = false;
   final Map<int, int> _unitBestScores = {};
 
   bool _showOfflineTipBanner = true;
 
+  String get _resolvedSubject =>
+      widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId;
+
+  String _shortNoteIdForUnit(int unitNum) => OfflineManager.buildShortNoteId(
+        grade: widget.grade,
+        subject: _resolvedSubject,
+        unit: unitNum,
+      );
+
+  String _quizPackageIdForUnit(int unitNum) =>
+      OfflineManager.buildQuestionPackageId(
+        grade: widget.grade,
+        subject: _resolvedSubject,
+        unit: unitNum,
+      );
+
+  Set<String> get _activeDownloadedSet =>
+      widget.isShortNotesMode ? _downloadedNoteUnits : _downloadedQuizUnits;
+
   @override
   void initState() {
     super.initState();
     SubscriptionService.addListener(_onSubscriptionChanged);
-    logScreen(widget.isShortNotesMode ? 'ShortNotesUnitScreen' : 'UnitSelectionScreen');
+    OfflineManager.addListener(_loadOfflineDownloads);
+    logScreen(widget.isShortNotesMode
+        ? 'ShortNotesUnitScreen'
+        : 'UnitSelectionScreen');
     _loadOfflineDownloads();
     _loadBestScores();
     _checkRegistrationStatus();
     _checkOfflineTipBanner();
 
-    // Background warming of memory caches for 0ms loading speed
     ShortNoteService.preFetchSubjectNotes(
       grade: widget.grade,
-      subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+      subject: _resolvedSubject,
     );
     QuizService.preFetchQuestions(
       grade: widget.grade,
-      subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+      subject: _resolvedSubject,
       unit: 1,
     );
   }
@@ -88,8 +113,11 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   @override
   void dispose() {
     SubscriptionService.removeListener(_onSubscriptionChanged);
+    OfflineManager.removeListener(_loadOfflineDownloads);
     super.dispose();
-  }
+  
+
+  
 
   void _onSubscriptionChanged() {
     _checkRegistrationStatus();
