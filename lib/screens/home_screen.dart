@@ -3149,6 +3149,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+
   // Dedicated pages in menu_pages.dart handle About, Privacy Policy, and Terms.
 void _showLogOutConfirmationDialog() {
     showDialog(
@@ -3258,8 +3259,7 @@ void _showLogOutConfirmationDialog() {
       },
     );
 }
-
-
+}
 
 
 class _InteractiveGradeCard extends StatefulWidget {
