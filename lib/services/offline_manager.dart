@@ -1,4 +1,5 @@
 // ignore_for_file: prefer_conditional_assignment
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -894,6 +895,11 @@ final List<String> pkgIds =
     String? questionType,
   }) async {
     await init();
+    if (await isExpired(unitId, mode: 'quiz')) {
+      debugPrint(
+          '[OfflineManager] Offline $mode questions for $unitId expired. Access locked.');
+      return [];
+    }
     final clean = cleanKey(unitId);
     final key = buildQuestionKey(
         unitId: unitId, mode: mode, questionType: questionType);
@@ -1588,41 +1594,46 @@ static Future<void> init() async {
   }
 
 
-
-  
-
-  static Future<bool> isExpired(String unitId) async {
-    final meta = _parseMetadata(unitId);
-    final unitNum = meta['unit'] ?? 1;
+static Future<bool> isExpired(String unitId, {String? mode}) async {
+    final parsed = _parseMetadata(unitId);
+    final unitNum = parsed['unit'] ?? 1;
     // Unit 1 is always 100% free trial (never expires)
     if (unitNum <= 1) return false;
 
-    // Check if subscription or time limit set in database has expired
-    final bool subExpired = await SubscriptionService.isSubscriptionExpired();
-    if (subExpired) {
-      return true;
+    await SubscriptionService.init();
+
+    // Extract subject slug if present in canonical ID (e.g. g9_mathematics_u2_note)
+    String? subject;
+    final subjMatch = RegExp(
+      r'^g\d+_([a-z0-9_]+?)_u\d+',
+      caseSensitive: false,
+    ).firstMatch(unitId.trim());
+    if (subjMatch != null) {
+      subject = subjMatch.group(1);
     }
 
-    return false;
-  }
+    final grade = parsed['grade'] ?? 9;
+    final lower = unitId.toLowerCase();
+    final isNote = mode == 'note' ||
+        lower.endsWith('_note') ||
+        lower.endsWith('_notes') ||
+        lower.endsWith('_pdf');
 
-  static Future<Set<String>> getDownloadedUnitIds() async {
-    await init();
-    return _downloadedUnitIds.map((id) => cleanKey(id)).toSet();
-  }
-
-  static bool isDownloadedSync(String id) {
-    final cleanId = cleanKey(id);
-    return _downloadedUnitIds.contains(cleanId) ||
-        _downloadedUnitIds.contains('${cleanId}_notes');
-  }
-
-  static Future<bool> isDownloaded(String id) async {
-    await init();
-    final cleanId = cleanKey(id);
-    return _downloadedUnitIds.contains(cleanId) ||
-        _downloadedUnitIds.contains('${cleanId}_notes');
-  }
+    if (isNote) {
+      return !SubscriptionService.isPdfUnitAccessibleSync(
+        grade,
+        unitNum,
+        subject: subject,
+      );
+    }
+    return !SubscriptionService.isQuizUnitAccessibleSync(
+      grade,
+      unitNum,
+      subject: subject,
+    );
+}
+  
+  
 
   static Future<void> addDownload(String id) async {
     await init();
@@ -2072,6 +2083,9 @@ static Future<void> init() async {
   // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
   static final Map<String, String> _memoryImageCache = {};
 
+
+
+  
   static Future<String?> getCachedImagePath(String url) async {
     if (url.isEmpty || !url.startsWith('http')) return null;
     if (_memoryImageCache.containsKey(url)) {
