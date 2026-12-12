@@ -110,11 +110,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     );
   }
 
-  @override
+@override
   void dispose() {
     SubscriptionService.removeListener(_onSubscriptionChanged);
     OfflineManager.removeListener(_loadOfflineDownloads);
     super.dispose();
+  }
   
 
   
