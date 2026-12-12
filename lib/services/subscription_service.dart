@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'credential_auth_service.dart';
@@ -5,12 +6,14 @@ import 'device_session_service.dart';
 
 class SubscriptionService {
   static const String _unlockedKey = 'smartx_unlocked_packages';
+  static const String _packageExpiriesKey = 'smartx_package_expiries_v1';
   static const String _activatedAtKey = 'smartx_subscription_activated_at';
   static const String _expiresAtKey = 'smartx_subscription_expires_at';
   static const String _checkpointKey = 'smartx_subscription_last_checkpoint';
   static const String _statusKey = 'smartx_subscription_status';
   static const String _isAdminKey = 'smartx_is_admin_flag';
   static Set<String> _unlockedPackages = {};
+  static Map<String, DateTime> _packageExpiries = {};
   static bool _isLoaded = false;
   static bool _isAdmin = false;
   static DateTime? _cachedActivatedAt;
