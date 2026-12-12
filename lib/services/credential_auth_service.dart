@@ -1070,6 +1070,7 @@ class CredentialAuthService {
     await DeviceService.clearLocalBinding();
     await SessionService.clearSessionToken();
     await SubscriptionService.revokeSession();
+    await OfflineManager.deleteAllDownloads();
   }
 
   /// Returns non-session saved phone hint (e.g. just-registered phone) for pre-filling Login.
