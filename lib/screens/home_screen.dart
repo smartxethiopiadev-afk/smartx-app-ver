@@ -2871,27 +2871,12 @@ class _HomeScreenState extends State<HomeScreen>
                               child: SizedBox(
                                 height: 46,
                                 child: OutlinedButton.icon(
-                                  onPressed: () async {
-                                    await CredentialAuthService.logout();
-                                    await _loadProfileData();
-                                    if (mounted) {
-                                      setState(() {});
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            isAmharic
-                                                ? 'ከመለያዎ በተሳካ ሁኔታ ወጥተዋል።'
-                                                : 'Signed out cleanly from this device.',
-                                          ),
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                    }
-                                  },
+                                  onPressed: _showLogOutConfirmationDialog,
                                   icon: const Icon(Icons.logout_rounded,
                                       size: 18, color: Color(0xFFEF4444)),
-                                  label: Text(
+                                
+                                  
+                                 label: Text(
                                     isAmharic ? 'ውጣ (Logout)' : 'Logout',
                                     style: const TextStyle(
                                       color: Color(0xFFEF4444),
