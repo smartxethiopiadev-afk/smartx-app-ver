@@ -698,13 +698,14 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
       }
 
       await OfflineManager.saveOfflinePdf(
-        unitId: cleanUnitId,
+        unitId: noteId,
         pdfUrl: pdfUrl,
-        title: 'Unit $activeUnitNum: $unitTitle',
+       title: 'Unit $activeUnitNum: $unitTitle',
         summary: summary,
         grade: widget.grade,
         unit: activeUnitNum,
         subject: cleanSubject,
+       
       );
 
       onProgress?.call(1.0);
@@ -716,8 +717,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
           _downloadProgress.remove(cardKey);
           _downloadProgress.remove('g${widget.grade}_${activeUnitNum}_notes');
           _downloadProgress.remove('g${widget.grade}_unit_${activeUnitNum}_notes');
-          _downloadedUnits.add(cardKey);
-          _downloadedUnits.add(cleanUnitId);
+          _downloadedUnits.add(cardKey); 
+          _downloadedNoteUnits.add(noteId); 
           _downloadedUnits.add('g${widget.grade}_${activeUnitNum}_notes');
           _downloadedUnits.add('g${widget.grade}_$activeUnitNum');
           _downloadedUnits.add('g${widget.grade}_unit_$activeUnitNum');
