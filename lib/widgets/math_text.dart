@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../services/offline_manager.dart';
 /// A rich, high-performance mathematics and physics formula parser and renderer.
 /// Converts LaTeX, plain text formulas, Greek letter names, superscripts, subscripts,
 /// square roots, fractions, and physics constants into clean, readable notation.
@@ -489,5 +493,112 @@ class MathText extends StatelessWidget {
     });
 
     return res;
+  }
+}
+
+
+/// Renders a question image with instant local offline cache lookup
+/// and graceful network fallback.
+class QuestionImageBox extends StatefulWidget {
+  final String imageUrl;
+  final bool isDarkMode;
+
+  const QuestionImageBox({
+    super.key,
+    required this.imageUrl,
+    required this.isDarkMode,
+  });
+
+  @override
+  State<QuestionImageBox> createState() => _QuestionImageBoxState();
+}
+
+class _QuestionImageBoxState extends State<QuestionImageBox> {
+  String? _localPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveLocalImage();
+  }
+
+  @override
+  void didUpdateWidget(covariant QuestionImageBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) {
+      _localPath = null;
+      _resolveLocalImage();
+    }
+  }
+
+  Future<void> _resolveLocalImage() async {
+    final url = widget.imageUrl.trim();
+    if (url.isEmpty) return;
+
+    final syncHit = OfflineManager.getCachedImagePathSync(url);
+    if (syncHit != null) {
+      if (mounted) setState(() => _localPath = syncHit);
+      return;
+    }
+
+    final cached = await OfflineManager.getCachedImagePath(url);
+    if (cached != null && mounted) {
+      setState(() => _localPath = cached);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.imageUrl.trim();
+    if (url.isEmpty) return const SizedBox.shrink();
+
+    final borderColor =
+        widget.isDarkMode ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: const BoxConstraints(maxHeight: 240),
+        width: double.infinity,
+        decoration: BoxDecoration(
+          border: Border.all(color: borderColor),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: (!kIsWeb && _localPath != null && File(_localPath!).existsSync())
+            ? Image.file(
+                File(_localPath!),
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => _buildNetworkOrPlaceholder(url),
+              )
+            : _buildNetworkOrPlaceholder(url),
+      ),
+    );
+  }
+
+  Widget _buildNetworkOrPlaceholder(String url) {
+    if (!url.startsWith('http')) return const SizedBox.shrink();
+    return Image.network(
+      url,
+      fit: BoxFit.contain,
+      loadingBuilder: (_, child, progress) {
+        if (progress == null) return child;
+        return const SizedBox(
+          height: 110,
+          child: Center(
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      },
+      errorBuilder: (_, __, ___) => SizedBox(
+        height: 80,
+        child: Center(
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: widget.isDarkMode ? Colors.white38 : Colors.black38,
+            size: 28,
+          ),
+        ),
+      ),
+    );
   }
 }
