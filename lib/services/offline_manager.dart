@@ -1696,7 +1696,10 @@ static Future<void> init() async {
     };
   }
 
-  /// Delete all downloads
+
+  
+  /// Delete ALL offline downloads: PDFs, Question Packages, Videos, Entrance Exams,
+  /// local quiz progress/scores, and physical cached directories.
   static Future<void> deleteAllDownloads() async {
     try {
       final pdfs = await getAllOfflinePdfs();
@@ -1711,17 +1714,81 @@ static Future<void> init() async {
       for (final v in videos) {
         await removeOfflineVideo(v.id);
       }
+
+      // Clear Grade 12 Entrance Exam offline cache & local scores
+      await EntranceExamDb.clearAllOfflineData();
+
+      // Remove physical download/cache folders completely
+      if (!kIsWeb) {
+        try {
+          final baseDir = await getApplicationDocumentsDirectory();
+          for (final sub in [
+            'downloads',
+            'cached_images',
+            'banner_cache',
+          ]) {
+            final dir = Directory('${baseDir.path}/$sub');
+            if (await dir.exists()) {
+              await dir.delete(recursive: true);
+            }
+          }
+        } catch (e) {
+          debugPrint('[OfflineManager] Physical directory cleanup notice: $e');
+        }
+      }
+
+      // Remove all offline SharedPreferences keys (notes, questions, progress, scores, caches)
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('downloaded_unit_ids');
-      await prefs.remove('offline_pdf_catalog_ids');
-      await prefs.remove('offline_pkg_catalog_ids');
-      await prefs.remove('offline_video_ids');
+      const exactKeys = [
+        'downloaded_unit_ids',
+        'downloaded_note_ids',
+        'downloaded_quiz_ids',
+        'offline_pdf_catalog_ids',
+        'offline_pkg_catalog_ids',
+        'offline_video_ids',
+        'last_study_date',
+        'study_streak_days',
+        'cached_tutorial_videos_v2',
+        'download_analytics_local_records_v1',
+      ];
+      for (final k in exactKeys) {
+        await prefs.remove(k);
+      }
+
+      for (final key in prefs.getKeys().toList()) {
+        if (key.startsWith('offline_q_') ||
+            key.startsWith('offline_pkg_') ||
+            key.startsWith('offline_pdf_') ||
+            key.startsWith('offline_questions_') ||
+            key.startsWith('offline_notes_') ||
+            key.startsWith('offline_metadata_') ||
+            key.startsWith('offline_video_') ||
+            key.startsWith('quiz_session_progress_') ||
+            key.startsWith('best_score_') ||
+            key.startsWith('exam_score_') ||
+            key.startsWith('quiz_score_') ||
+            key.startsWith('quiz_attempt_count_') ||
+            key.startsWith('watched_count_') ||
+            key.startsWith('img_cache_') ||
+            key.startsWith('cached_subject_covers_') ||
+            key.startsWith('cached_videos_') ||
+            key.startsWith('cached_subject_videos_') ||
+            key.startsWith('last_progress_sync_')) {
+          await prefs.remove(key);
+        }
+      }
+
       _downloadedUnitIds.clear();
+      _downloadedNoteIds.clear();
+      _downloadedQuizIds.clear();
+      _memoryImageCache.clear();
       _notifyListeners();
     } catch (e) {
       debugPrint('[OfflineManager] deleteAllDownloads error: $e');
     }
   }
+
+  
 
   /// Offline Video Storage and Retrieval with actual file download
   static Future<void> saveOfflineVideo(VideoModel video) async {
