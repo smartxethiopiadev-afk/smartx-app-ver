@@ -76,14 +76,14 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> with SingleTickerProv
       _isNightMode = isDark;
     }
   }
-
-  String get _cleanUnitId {
-    final grade = widget.grade ?? 9;
-    final sub = (widget.subject ?? 'general').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
-    final unit = widget.unitNumber ?? 1;
-    return 'g${grade}_${sub}_u$unit';
-  }
-
+String get _cleanUnitId {
+    return OfflineManager.buildShortNoteId(
+      grade: widget.grade ?? 9,
+      subject: widget.subject ?? 'general',
+      unit: widget.unitNumber ?? 1,
+    );
+}
+  
   Future<void> _checkOfflineStatus() async {
     final hasOffline = await OfflineManager.hasOfflinePdf(_cleanUnitId);
     if (mounted) {
