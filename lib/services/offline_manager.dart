@@ -734,6 +734,7 @@ class OfflineManager {
     return '${clean}_practice_all';
   }
 
+ 
   /// Save questions separated by mode (practice vs exam) and question type
   static Future<void> saveOfflineQuestionsByMode({
     required String unitId,
@@ -756,11 +757,12 @@ class OfflineManager {
       for (final q in questions) {
         uniqueMap[q.uniqueKey] = q;
       }
+      
       final cleanQuestions = uniqueMap.values.toList();
-      final List<String> jsonList =
-          cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();
+unawaited(warmQuestionImages(cleanQuestions));
 
-      await prefs.setStringList('offline_q_$key', jsonList);
+    final List<String> jsonList =
+    cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();    
       await addDownload(key);
       
 
