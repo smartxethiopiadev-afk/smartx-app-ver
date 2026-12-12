@@ -1034,19 +1034,34 @@ String _getUnitId() {
     }
   }
 
+  
   Future<void> _showResults() async {
     _quizTimer?.cancel();
     if (_questions.isEmpty) return;
 
     await QuizService.incrementQuizAttemptCount(_getUnitId());
 
+    final bool isAm = AppStateProvider.of(context).languageCode == 'am';
+    final int score = _computeTotalScore();
+    final int percent = (score / _questions.length * 100).round();
+
+    // Capture full per-question answers + metadata before clearing in-progress draft
+    final List<Map<String, dynamic>> answerRecords = [];
+    for (int i = 0; i < _questions.length; i++) {
+      final q = _questions[i];
+      answerRecords.add({
+        'question_id': q.id,
+        'question_number': q.questionNumber,
+        'question_type': q.questionType.name,
+        'user_answer': _getUserAnswerSummary(i, isAm),
+        'correct_answer': _getCorrectAnswerSummary(q, isAm),
+        'is_correct': _isQuestionCorrect(i),
+      });
+    }
+
     await _clearProgress();
 
-    final int score = _computeTotalScore();
-
     if (!mounted) return;
-
-    final percent = (score / _questions.length * 100).round();
 
     logEvent(
       name: 'quiz_completed',
@@ -1063,13 +1078,38 @@ String _getUnitId() {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final String scoreKey =
-          'best_score_${widget.grade}_${widget.subject ?? ""}_u${widget.unit ?? 1}';
-      final int existingBest = prefs.getInt(scoreKey) ?? 0;
-      if (percent > existingBest) {
-        await prefs.setInt(scoreKey, percent);
+      final String subKey = widget.subject ?? '';
+      final int unitNum = widget.unit ?? 1;
+      if (widget.mode == QuizMode.exam) {
+        final String examKey = 'exam_score_${widget.grade}_${subKey}_u$unitNum';
+        final int prevExam = prefs.getInt(examKey) ?? 0;
+        if (percent > prevExam) {
+          await prefs.setInt(examKey, percent);
+        }
+      } else {
+        final String scoreKey =
+            'best_score_${widget.grade}_${subKey}_u$unitNum';
+        final int existingBest = prefs.getInt(scoreKey) ?? 0;
+        if (percent > existingBest) {
+          await prefs.setInt(scoreKey, percent);
+        }
       }
     } catch (_) {}
+
+    // Queue or immediately sync detailed answers + score to Supabase
+    unawaited(
+      OfflineManager.enqueueOrSyncQuizResult({
+        'grade': widget.grade,
+        'subject': widget.subject ?? 'General',
+        'unit': widget.unit ?? 1,
+        'mode': widget.mode == QuizMode.exam ? 'exam' : 'practice',
+        'score': score,
+        'total_questions': _questions.length,
+        'percent': percent,
+        'completed_at': DateTime.now().toUtc().toIso8601String(),
+        'answers': answerRecords,
+      }),
+    );
 
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final String langCode = AppStateProvider.of(context).languageCode;
@@ -1105,11 +1145,7 @@ String _getUnitId() {
     );
   }
 
-  String _formatTime(int totalSeconds) {
-    final minutes = totalSeconds ~/ 60;
-    final seconds = totalSeconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -1714,7 +1750,19 @@ String _getUnitId() {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    if (q.questionImageUrl != null &&
+                        q.questionImageUrl!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      QuestionImageBox(
+                        imageUrl: q.questionImageUrl!,
+                        isDarkMode: !isLight,
+                      ),
+                    ],
+                    const SizedBox(height: 14),  
+                    
+
+                    
+                    
                     Divider(
                       height: 1,
                       thickness: 1,
@@ -1723,6 +1771,9 @@ String _getUnitId() {
                           : const Color(0xFF334155),
                     ),
                     const SizedBox(height: 14),
+                    
+                    
+                
 
                     // Render based on Question Type
                     if (q.questionType == QuestionType.multipleChoice)
