@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/entrance_exam_models.dart';
@@ -77,12 +78,12 @@ class EntranceExamService {
     if (questions.isEmpty) {
       return 0;
     }
-
     await EntranceExamDb.saveSubjectQuestions(
       subject: subjectMeta.name,
       stream: stream.key,
       questions: questions,
     );
+    unawaited(OfflineManager.warmQuestionImages(questions));
 
     // Log analytics non-blockingly
     DownloadAnalyticsService.logDownload(
