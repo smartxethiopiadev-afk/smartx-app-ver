@@ -810,7 +810,7 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
         setState(() {
           _downloadProgress.remove(cardKey);
           _downloadedUnits.add(cardKey);
-          _downloadedUnits.add(cleanUnitId);
+          _downloadedQuizUnits.add(quizId);
         });
 
         final label = mode == 'exam'
