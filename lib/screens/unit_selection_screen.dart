@@ -719,6 +719,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
           _downloadProgress.remove('g${widget.grade}_unit_${activeUnitNum}_notes');
           _downloadedUnits.add(cardKey); 
           _downloadedNoteUnits.add(noteId); 
+
+          
           _downloadedUnits.add('g${widget.grade}_${activeUnitNum}_notes');
           _downloadedUnits.add('g${widget.grade}_$activeUnitNum');
           _downloadedUnits.add('g${widget.grade}_unit_$activeUnitNum');
@@ -765,7 +767,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
     String? type,
     Function(double)? onProgress,
   }) async {
-    final String cardKey = 'g${widget.grade}_${cleanUnitId.replaceAll("g${widget.grade}_", "")}_quiz';
+    final String quizId = _quizPackageIdForUnit(activeUnitNum);
+    final String cardKey = quizId;
     try {
       setState(() => _downloadProgress[cardKey] = 0.15);
       onProgress?.call(0.15);
