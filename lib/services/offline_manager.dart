@@ -2234,5 +2234,5 @@ static Future<void> clearAll() async {
     _downloadedQuizIds.clear();
     _isLoaded = false;
     _notifyListeners();
+  }
 }
-  
