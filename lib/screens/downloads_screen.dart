@@ -56,10 +56,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   bool _isLoading = true;
   String _searchQuery = '';
   int? _selectedGradeFilter;
-  String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
-
-  int _totalPdfBytes = 0;
-  int _totalQuestionBytes = 0;
+   String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
 
   @override
   void initState() {
