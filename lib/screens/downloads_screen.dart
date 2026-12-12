@@ -94,7 +94,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     final pkgs = await OfflineManager.getAllQuestionPackages();
     final entranceExams = await EntranceExamDb.getDownloadedOfflineExamStatuses();
     final videos = await OfflineManager.getOfflineVideos();
-    final storage = await OfflineManager.getStorageUsageBytes();
 
     if (mounted) {
       setState(() {
@@ -102,14 +101,12 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         _allQuestionPkgs = pkgs;
         _allEntranceExams = entranceExams;
         _allVideos = videos;
-        _totalPdfBytes = storage['pdfBytes'] ?? 0;
-        _totalQuestionBytes = storage['questionBytes'] ?? 0;
         _applyFilters();
         _isLoading = false;
       });
     }
   }
-
+  
   void _applyFilters() {
     final query = _searchQuery.toLowerCase().trim();
 
