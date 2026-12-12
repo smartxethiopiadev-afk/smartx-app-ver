@@ -253,8 +253,8 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     );
   }
 
-  void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, String unitTitle, bool isDownloaded) {
-    // Practice Mode Only (Exam Mode removed for now)
+void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, String unitTitle, bool isDownloaded) {
+    final quizUnitId = _quizPackageIdForUnit(unitNumber);
     QuizSelectionDialogs.showQuestionTypeModal(
       context: context,
       grade: widget.grade,
@@ -265,12 +265,12 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
           MaterialPageRoute(
             builder: (context) => QuizScreen(
               grade: widget.grade,
-              subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+              subject: _resolvedSubject,
               unit: unitNumber,
               mode: QuizMode.practice,
               initialQuestionType: chosenType,
               isOffline: isDownloaded,
-              offlineUnitId: isDownloaded ? 'g${widget.grade}_$unitId' : null,
+              offlineUnitId: isDownloaded ? quizUnitId : null,
             ),
           ),
         ).then((_) {
@@ -291,29 +291,39 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   }
 
   void _loadOfflineDownloads() async {
-    final downloaded = await OfflineManager.getDownloadedUnitIds();
+    final noteIds = await OfflineManager.getDownloadedNoteIds();
+    final quizIds = await OfflineManager.getDownloadedQuizIds();
     final pdfs = await OfflineManager.getAllOfflinePdfs();
     for (final p in pdfs) {
-      downloaded.add(p.unitId);
-      downloaded.add(OfflineManager.cleanKey(p.unitId));
-      downloaded.add('${OfflineManager.cleanKey(p.unitId)}_notes');
+      noteIds.add(OfflineManager.cleanKey(p.unitId));
     }
+    final pkgs = await OfflineManager.getAllQuestionPackages();
+    for (final pkg in pkgs) {
+      quizIds.add(OfflineManager.cleanKey(pkg.unitId));
+    }
+
     final Set<String> expired = {};
-    for (final id in downloaded) {
+    for (final id in {...noteIds, ...quizIds}) {
       if (await OfflineManager.isExpired(id)) {
         expired.add(id);
       }
     }
     if (mounted) {
       setState(() {
-        _downloadedUnits.clear();
-        _downloadedUnits.addAll(downloaded);
-        _expiredUnits.clear();
-        _expiredUnits.addAll(expired);
+        _downloadedNoteUnits
+          ..clear()
+          ..addAll(noteIds);
+        _downloadedQuizUnits
+          ..clear()
+          ..addAll(quizIds);
+        _expiredUnits
+          ..clear()
+          ..addAll(expired);
       });
     }
   }
 
+    
   void _loadBestScores() async {
     try {
       final prefs = await SharedPreferences.getInstance();
