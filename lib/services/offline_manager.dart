@@ -447,6 +447,7 @@ class OfflineManager {
       }
 
       await _addQuizDownloadId(clean);
+      unawaited(warmQuestionImages(cleanQuestions));
       await addDownload(clean);
       
 
@@ -2082,77 +2083,247 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     } catch (_) {}
   }
 
+
+  
   // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
-  static final Map<String, String> _memoryImageCache = {};
+  static String? getCachedImagePathSync(String url) => _memoryImageCache[url];
+
+  static Future<void> warmQuestionImages(List<QuestionModel> questions) async {
+    for (final q in questions) {
+      final url = q.questionImageUrl?.trim() ?? '';
+      if (url.isNotEmpty && url.startsWith('http')) {
+        try {
+          await getCachedImagePath(url);
+        } catch (_) {}
+      }
+    }
+  }
+
+  // ==========================================
+  // Unified Offline Sync Queue & Auto-Sync
+  // ==========================================
+  static const String _syncQueueKey = 'offline_sync_queue_v1';
+  static StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  static bool _isFlushingQueue = false;
+  static VoidCallback? onOnlineReconnectCallback;
+
+  static void startAutoSyncListener() {
+    _connectivitySub?.cancel();
+    _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
+      final online = !results.contains(ConnectivityResult.none);
+      if (online) {
+        unawaited(flushSyncQueue());
+        try {
+          onOnlineReconnectCallback?.call();
+        } catch (_) {}
+      }
+    });
+    // Also flush immediately if currently online
+    unawaited(flushSyncQueue());
+  }
+
+  static Future<void> enqueueSyncTask({
+    required String type,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList(_syncQueueKey) ?? [];
+      final item = {
+        'id': '${type}_${DateTime.now().millisecondsSinceEpoch}_${raw.length}',
+        'type': type,
+        'payload': payload,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      raw.add(jsonEncode(item));
+      if (raw.length > 200) {
+        raw.removeRange(0, raw.length - 200);
+      }
+      await prefs.setStringList(_syncQueueKey, raw);
+    } catch (e) {
+      debugPrint('[OfflineManager] enqueueSyncTask error: $e');
+    }
+  }
+
+  static Future<void> enqueueOrSyncQuizResult(
+      Map<String, dynamic> payload) async {
+    final online = await isNetworkAvailable();
+    if (online) {
+      final ok = await _pushQuizResultToSupabase(payload);
+      if (ok) return;
+    }
+    await enqueueSyncTask(type: 'quiz_result', payload: payload);
+  }
+
+  static Future<bool> enqueueOrSyncQuestionReport(
+      Map<String, dynamic> payload) async {
+    final online = await isNetworkAvailable();
+    if (online) {
+      try {
+        await Supabase.instance.client
+            .from('feedback_reports')
+            .insert(payload)
+            .timeout(const Duration(seconds: 6));
+        return true;
+      } catch (e) {
+        debugPrint('[OfflineManager] question_report online notice: $e');
+      }
+    }
+    await enqueueSyncTask(type: 'question_report', payload: payload);
+    return false;
+  }
+
+  static Future<bool> _pushQuizResultToSupabase(
+      Map<String, dynamic> payload) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final phone = (prefs.getString('user_phoneNumber') ??
+              prefs.getString('phone_number') ??
+              prefs.getString('registered_phone') ??
+              prefs.getString('device_unique_id') ??
+              'guest_student')
+          .trim();
+      final name = (prefs.getString('user_fullName') ??
+              prefs.getString('user_name') ??
+              'Student')
+          .trim();
+
+      final int grade = (payload['grade'] as num?)?.toInt() ?? 9;
+      final String subject = payload['subject']?.toString() ?? 'General';
+      final String mode = payload['mode']?.toString() ?? 'practice';
+      final int percent = (payload['percent'] as num?)?.toInt() ?? 0;
+      final int totalQ = (payload['total_questions'] as num?)?.toInt() ?? 0;
+      final String rowId = '${phone}_g${grade}_${subject.toLowerCase()}';
+      final String nowIso = DateTime.now().toUtc().toIso8601String();
+
+      int prevSolved = 0;
+      int prevExamAttempts = 0;
+      int prevExamAvg = 0;
+      int prevPracticeAcc = 0;
+
+      try {
+        final existing = await Supabase.instance.client
+            .from('student_progress')
+            .select(
+                'practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score')
+            .eq('id', rowId)
+            .eq('record_type', 'progress')
+            .maybeSingle()
+            .timeout(const Duration(seconds: 5));
+        if (existing != null) {
+          prevSolved =
+              (existing['practice_questions_solved'] as num?)?.toInt() ?? 0;
+          prevPracticeAcc =
+              (existing['practice_accuracy'] as num?)?.toInt() ?? 0;
+          prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
+          prevExamAvg = (existing['exam_average_score'] as num?)?.toInt() ?? 0;
+        }
+      } catch (_) {}
+
+      final int nextSolved =
+          mode == 'practice' ? prevSolved + totalQ : prevSolved;
+      final int nextPracticeAcc = mode == 'practice'
+          ? (prevPracticeAcc > 0
+              ? ((prevPracticeAcc + percent) / 2).round()
+              : percent)
+          : prevPracticeAcc;
+      final int nextExamAttempts =
+          mode == 'exam' ? prevExamAttempts + 1 : prevExamAttempts;
+      final int nextExamAvg = mode == 'exam'
+          ? (prevExamAttempts > 0
+              ? (((prevExamAvg * prevExamAttempts) + percent) /
+                      nextExamAttempts)
+                  .round()
+              : percent)
+          : prevExamAvg;
+
+      await Supabase.instance.client.from('student_progress').upsert({
+        'id': rowId,
+        'record_type': 'progress',
+        'student_phone': phone,
+        'student_name': name,
+        'grade': grade,
+        'subject': subject,
+        'practice_questions_solved': nextSolved,
+        'practice_accuracy': nextPracticeAcc,
+        'exam_attempts': nextExamAttempts,
+        'exam_average_score': nextExamAvg,
+        'report': jsonEncode(payload),
+        'last_activity_at': nowIso,
+        'updated_at': nowIso,
+      }).timeout(const Duration(seconds: 6));
+
+      return true;
+    } catch (e) {
+      debugPrint('[OfflineManager] _pushQuizResultToSupabase notice: $e');
+      return false;
+    }
+  }
+
+  static Future<int> flushSyncQueue() async {
+    if (_isFlushingQueue) return 0;
+    final online = await isNetworkAvailable();
+    if (!online) return 0;
+
+    _isFlushingQueue = true;
+    int syncedCount = 0;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList(_syncQueueKey) ?? [];
+      if (raw.isEmpty) return 0;
+
+      final List<String> remaining = [];
+      for (final itemStr in raw) {
+        try {
+          final item = jsonDecode(itemStr) as Map<String, dynamic>;
+          final type = item['type']?.toString() ?? '';
+          final payload =
+              Map<String, dynamic>.from(item['payload'] as Map? ?? {});
+
+          bool ok = false;
+          if (type == 'quiz_result') {
+            ok = await _pushQuizResultToSupabase(payload);
+          } else if (type == 'question_report') {
+            await Supabase.instance.client
+                .from('feedback_reports')
+                .insert(payload)
+                .timeout(const Duration(seconds: 6));
+            ok = true;
+          } else if (type == 'download_event') {
+            await Supabase.instance.client
+                .from('student_progress')
+                .upsert(payload)
+                .timeout(const Duration(seconds: 6));
+            ok = true;
+          } else {
+            ok = true;
+          }
+
+          if (ok) {
+            syncedCount++;
+          } else {
+            remaining.add(itemStr);
+          }
+        } catch (_) {
+          remaining.add(itemStr);
+        }
+      }
+
+      await prefs.setStringList(_syncQueueKey, remaining);
+    } catch (e) {
+      debugPrint('[OfflineManager] flushSyncQueue notice: $e');
+    } finally {
+      _isFlushingQueue = false;
+    }
+    return syncedCount;
+  }
+
+
 
 
 
   
-  static Future<String?> getCachedImagePath(String url) async {
-    if (url.isEmpty || !url.startsWith('http')) return null;
-    if (_memoryImageCache.containsKey(url)) {
-      return _memoryImageCache[url];
-    }
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final local = prefs.getString('img_cache_$url');
-      if (local != null && local.isNotEmpty) {
-        final f = File(local);
-        if (await f.exists()) {
-          _memoryImageCache[url] = local;
-          return local;
-        }
-      }
-      // If connected, cache the image once for permanent offline availability
-      final hasConn = await isNetworkAvailable();
-      if (hasConn) {
-        final resp =
-            await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
-        if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
-          final dir = await getApplicationDocumentsDirectory();
-          final cacheDir = Directory('${dir.path}/cached_images');
-          if (!await cacheDir.exists()) {
-            await cacheDir.create(recursive: true);
-          }
-          final filename = 'cover_${url.hashCode.abs()}.jpg';
-          final savedFile = File('${cacheDir.path}/$filename');
-          await savedFile.writeAsBytes(resp.bodyBytes);
-          await prefs.setString('img_cache_$url', savedFile.path);
-          _memoryImageCache[url] = savedFile.path;
-          return savedFile.path;
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  static Future<void> cacheSubjectCovers(
-      int grade, Map<String, String> covers) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-          'cached_subject_covers_g$grade', jsonEncode(covers));
-      // Cache each image in background for offline viewing
-      for (final url in covers.values) {
-        if (url.isNotEmpty && url.startsWith('http')) {
-          getCachedImagePath(url);
-        }
-      }
-    } catch (_) {}
-  }
-
-  static Future<Map<String, String>> getCachedSubjectCovers(int grade) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final str = prefs.getString('cached_subject_covers_g$grade');
-      if (str != null && str.isNotEmpty) {
-        final decoded = jsonDecode(str) as Map<String, dynamic>;
-        return decoded.map((k, v) => MapEntry(k, v.toString()));
-      }
-    } catch (_) {}
-    return {};
-  }
-
   /// Caches the tutorial and motivation video list from database for instant offline access
   static Future<void> cacheTutorialsList(List<VideoModel> videos) async {
     try {
