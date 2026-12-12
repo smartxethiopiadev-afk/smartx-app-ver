@@ -648,7 +648,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
     required String unitTitle,
     Function(double)? onProgress,
   }) async {
-    final String cardKey = 'g${widget.grade}_${cleanUnitId.replaceAll("g${widget.grade}_", "")}_notes';
+    final String noteId = _shortNoteIdForUnit(activeUnitNum);
+    final String cardKey = noteId;
     try {
       final cleanSubject = widget.enTitle.isNotEmpty
           ? widget.enTitle
