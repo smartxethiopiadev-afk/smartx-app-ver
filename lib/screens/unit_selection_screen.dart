@@ -507,12 +507,12 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           onDownload: () async {
                             setModalState(() => pdfProgress = 0.1);
                             await _downloadUnitPdf(
-                              cleanUnitId: cleanUnitId,
+                              cleanUnitId: noteUnitId,
                               activeUnitNum: activeUnitNum,
                               unitTitle: unitTitle,
                               onProgress: (p) => setModalState(() => pdfProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflinePdf(cleanUnitId);
+                            final updated = await OfflineManager.hasOfflinePdf(noteUnitId);
                             setModalState(() {
                               pdfProgress = null;
                               hasPdf = updated;
@@ -550,13 +550,13 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           onDownload: () async {
                             setModalState(() => mcqProgress = 0.1);
                             await _downloadUnitQuestionsSeparately(
-                              cleanUnitId: cleanUnitId,
+                              cleanUnitId: quizUnitId,
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'multiple_choice',
                               onProgress: (p) => setModalState(() => mcqProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'multiple_choice');
+                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId quizUnitId, mode: 'practice', questionType: 'multiple_choice');
                             setModalState(() {
                               mcqProgress = null;
                               hasPracticeMcq = updated;
@@ -581,13 +581,13 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           onDownload: () async {
                             setModalState(() => tfProgress = 0.1);
                             await _downloadUnitQuestionsSeparately(
-                              cleanUnitId: cleanUnitId,
+                              cleanUnitId: quizUnitId,
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'true_false',
                               onProgress: (p) => setModalState(() => tfProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'true_false');
+                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId:  quizUnitId, mode: 'practice', questionType: 'true_false');
                             setModalState(() {
                               tfProgress = null;
                               hasPracticeTf = updated;
@@ -612,13 +612,13 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           onDownload: () async {
                             setModalState(() => blankProgress = 0.1);
                             await _downloadUnitQuestionsSeparately(
-                              cleanUnitId: cleanUnitId,
+                              cleanUnitId: quizUnitId,
                               activeUnitNum: activeUnitNum,
                               mode: 'practice',
                               type: 'blank_space',
                               onProgress: (p) => setModalState(() => blankProgress = p),
                             );
-                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'blank_space');
+                            final updated = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'blank_space');
                             setModalState(() {
                               blankProgress = null;
                               hasPracticeBlank = updated;
