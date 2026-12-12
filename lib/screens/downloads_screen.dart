@@ -315,6 +315,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       status.subject,
       stream: status.stream,
     );
+    OfflineManager.notifyChanged();
     await _loadAllDownloads();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -325,7 +326,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       );
     }
   }
-
+  
   Future<void> _confirmDeletePdf(OfflinePdfModel item) async {
     final confirmed = await showDialog<bool>(
       context: context,
