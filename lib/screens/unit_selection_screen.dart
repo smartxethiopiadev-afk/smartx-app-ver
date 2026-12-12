@@ -659,11 +659,7 @@ Future<void> _showDownloadOptionsModal({
   }
   
 
-
-
-  
-  
-  Future<void> _downloadUnitPdf({
+Future<void> _downloadUnitPdf({
     required String cleanUnitId,
     required int activeUnitNum,
     required String unitTitle,
@@ -674,7 +670,8 @@ Future<void> _showDownloadOptionsModal({
     try {
       final cleanSubject = widget.enTitle.isNotEmpty
           ? widget.enTitle
-          : widget.subjectId.replaceAll(RegExp(r'^g\d+_', caseSensitive: false), '');
+          : widget.subjectId
+              .replaceAll(RegExp(r'^g\d+_', caseSensitive: false), '');
       String pdfUrl = '';
       String summary = '';
 
@@ -682,14 +679,13 @@ Future<void> _showDownloadOptionsModal({
       onProgress?.call(0.15);
 
       try {
-        // 1. Try ShortNoteService helper (checks cache + normalized matching)
         pdfUrl = await ShortNoteService.getPdfUrl(
-          grade: widget.grade,
-          subject: cleanSubject,
-          unitNumber: activeUnitNum,
-        ) ?? '';
+              grade: widget.grade,
+              subject: cleanSubject,
+              unitNumber: activeUnitNum,
+            ) ??
+            '';
 
-        // 2. Direct database query fallback
         if (pdfUrl.isEmpty) {
           final res = await Supabase.instance.client
               .from('learning_contents')
@@ -702,7 +698,9 @@ Future<void> _showDownloadOptionsModal({
 
           if (res != null) {
             pdfUrl = res['pdf_url']?.toString() ?? '';
-            summary = res['summary']?.toString() ?? res['description']?.toString() ?? '';
+            summary = res['summary']?.toString() ??
+                res['description']?.toString() ??
+                '';
           }
         }
       } catch (e) {
@@ -721,12 +719,11 @@ Future<void> _showDownloadOptionsModal({
       await OfflineManager.saveOfflinePdf(
         unitId: noteId,
         pdfUrl: pdfUrl,
-       title: 'Unit $activeUnitNum: $unitTitle',
+        title: 'Unit $activeUnitNum: $unitTitle',
         summary: summary,
         grade: widget.grade,
         unit: activeUnitNum,
         subject: cleanSubject,
-       
       );
 
       onProgress?.call(1.0);
@@ -736,29 +733,23 @@ Future<void> _showDownloadOptionsModal({
       if (mounted) {
         setState(() {
           _downloadProgress.remove(cardKey);
-          _downloadProgress.remove('g${widget.grade}_${activeUnitNum}_notes');
-          _downloadProgress.remove('g${widget.grade}_unit_${activeUnitNum}_notes');
-          _downloadedUnits.add(cardKey); 
-          _downloadedNoteUnits.add(noteId); 
-
-          
-          _downloadedUnits.add('g${widget.grade}_${activeUnitNum}_notes');
-          _downloadedUnits.add('g${widget.grade}_$activeUnitNum');
-          _downloadedUnits.add('g${widget.grade}_unit_$activeUnitNum');
+          _downloadedNoteUnits.add(noteId);
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.languageCode == 'am'
                         ? 'የ Unit $activeUnitNum ፒዲኤፍ ማስታወሻ በተሟላ ሁኔታ ወርዷል (Completed)!'
                         : 'Unit $activeUnitNum Short Note downloaded completely (Completed)!',
-                    style: GoogleFonts.notoSansEthiopic(fontWeight: FontWeight.bold),
+                    style: GoogleFonts.notoSansEthiopic(
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -773,15 +764,18 @@ Future<void> _showDownloadOptionsModal({
         setState(() => _downloadProgress.remove(cardKey));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('ማውረድ አልተሳካም፡ $e', style: GoogleFonts.notoSansEthiopic()),
+            content: Text('ማውረድ አልተሳካም፡ $e',
+                style: GoogleFonts.notoSansEthiopic()),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
       }
     }
-  }
+}
+  
 
-  Future<void> _downloadUnitQuestionsSeparately({
+
+Future<void> _downloadUnitQuestionsSeparately({
     required String cleanUnitId,
     required int activeUnitNum,
     required String mode,
@@ -813,13 +807,14 @@ Future<void> _showDownloadOptionsModal({
       if (mounted) setState(() => _downloadProgress[cardKey] = 0.6);
 
       await OfflineManager.saveOfflineQuestionsByMode(
-        unitId: cleanUnitId,
+        unitId: quizId,
         mode: mode,
         questionType: type,
         questions: questions,
         grade: widget.grade,
         unit: activeUnitNum,
-        title: 'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+        title:
+            'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
         subject: widget.subjectId,
       );
 
@@ -830,26 +825,31 @@ Future<void> _showDownloadOptionsModal({
       if (mounted) {
         setState(() {
           _downloadProgress.remove(cardKey);
-          _downloadedUnits.add(cardKey);
           _downloadedQuizUnits.add(quizId);
         });
 
         final label = mode == 'exam'
-            ? (widget.languageCode == 'am' ? 'የፈተና ጥያቄዎች (Exam Mode)' : 'Exam Mode Questions')
-            : (widget.languageCode == 'am' ? 'የልምምድ ጥያቄዎች (${(type ?? "all").toUpperCase()})' : 'Practice Questions (${(type ?? "all").toUpperCase()})');
+            ? (widget.languageCode == 'am'
+                ? 'የፈተና ጥያቄዎች (Exam Mode)'
+                : 'Exam Mode Questions')
+            : (widget.languageCode == 'am'
+                ? 'የልምምድ ጥያቄዎች (${(type ?? "all").toUpperCase()})'
+                : 'Practice Questions (${(type ?? "all").toUpperCase()})');
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                const Icon(Icons.check_circle_rounded,
+                    color: Colors.white, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.languageCode == 'am'
                         ? '$label ለ Unit $activeUnitNum በተሟላ ሁኔታ ወርዷል (Completed)!'
                         : '$label for Unit $activeUnitNum downloaded completely (Completed)!',
-                    style: GoogleFonts.notoSansEthiopic(fontWeight: FontWeight.bold),
+                    style: GoogleFonts.notoSansEthiopic(
+                        fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -864,13 +864,20 @@ Future<void> _showDownloadOptionsModal({
         setState(() => _downloadProgress.remove(cardKey));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('ማውረድ አልተሳካም፡ $e', style: GoogleFonts.notoSansEthiopic()),
+            content: Text('ማውረድ አልተሳካም፡ $e',
+                style: GoogleFonts.notoSansEthiopic()),
             backgroundColor: const Color(0xFFEF4444),
           ),
         );
       }
     }
-  }
+}
+  
+
+
+
+
+
 
   Widget _buildDownloadOptionTile({
     required String title,
@@ -1010,7 +1017,7 @@ Future<void> _showDownloadOptionsModal({
     );
   }
 
-  Future<void> _downloadUnit(String unitId) async {
+Future<void> _downloadUnit(String unitId) async {
     final String languageCode = AppStateProvider.of(context).languageCode;
     final allUnits = _getUnits();
     final unitIndex = allUnits.indexWhere((u) => u['id'] == unitId) + 1;
@@ -1022,18 +1029,15 @@ Future<void> _showDownloadOptionsModal({
     final bool isExpired = _expiredUnits.contains(downloadKey);
     if (_activeDownloadedSet.contains(downloadKey) && !isExpired) return;
 
-    
     void performDownload() async {
-      // Start download status with 0% progress
       setState(() {
         _downloadProgress[downloadKey] = 0.0;
       });
 
       double currentProgress = 0.0;
-      // Use a standard Stream.periodic timer to smoothly count progress from 0% to 100%
-      final progressTimer = Stream.periodic(const Duration(milliseconds: 100)).listen((_) {
+      final progressTimer =
+          Stream.periodic(const Duration(milliseconds: 100)).listen((_) {
         if (currentProgress < 0.90) {
-          // Slow down near 90% for realism
           currentProgress += 0.04 + (0.04 * (1.0 - currentProgress));
           if (currentProgress > 0.90) currentProgress = 0.90;
           if (mounted) {
@@ -1048,14 +1052,16 @@ Future<void> _showDownloadOptionsModal({
         int fetchedQuestionsCount = 0;
         if (widget.isShortNotesMode) {
           progressTimer.cancel();
-          final cleanUnitId = 'g${widget.grade}_$unitId';
           final unitItem = allUnits.firstWhere(
             (u) => u['id'] == unitId,
             orElse: () => {'title': 'Unit $activeUnitNum'},
           );
-          final String resolvedTitle = unitItem['title']?.toString() ?? 'Unit $activeUnitNum';
+          final String resolvedTitle =
+              unitItem['enUnit']?.toString() ??
+              unitItem['title']?.toString() ??
+              'Unit $activeUnitNum';
           await _downloadUnitPdf(
-            cleanUnitId: cleanUnitId,
+            cleanUnitId: downloadKey,
             activeUnitNum: activeUnitNum,
             unitTitle: resolvedTitle,
             onProgress: (p) {
@@ -1069,15 +1075,13 @@ Future<void> _showDownloadOptionsModal({
           if (mounted) {
             setState(() {
               _downloadProgress.remove(downloadKey);
-              _downloadedUnits.add(downloadKey);
-              _downloadedUnits.add(cleanKey);
-              _downloadedUnits.add(cleanUnitId);
+              _downloadedNoteUnits.add(downloadKey);
+              _expiredUnits.remove(downloadKey);
             });
           }
           return;
         } else {
-          final subjectToUse = widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId;
-          final cleanUnitId = 'g${widget.grade}_$unitId';
+          final subjectToUse = _resolvedSubject;
           final fetchedQuestions = await QuizService.fetchQuestions(
             grade: widget.grade,
             subject: subjectToUse,
@@ -1092,17 +1096,17 @@ Future<void> _showDownloadOptionsModal({
           fetchedQuestionsCount = fetchedQuestions.length;
 
           await OfflineManager.saveOfflineQuestionsByMode(
-            unitId: cleanUnitId,
+            unitId: downloadKey,
             mode: 'practice',
             questionType: 'all',
             questions: fetchedQuestions,
             grade: widget.grade,
             unit: activeUnitNum,
-            title: 'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+            title:
+                'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
             subject: subjectToUse,
           );
 
-          // Also attempt to fetch and cache exam questions if available
           try {
             final examQuestions = await QuizService.fetchExamQuestions(
               grade: widget.grade,
@@ -1111,12 +1115,13 @@ Future<void> _showDownloadOptionsModal({
             );
             if (examQuestions.isNotEmpty) {
               await OfflineManager.saveOfflineQuestionsByMode(
-                unitId: cleanUnitId,
+                unitId: downloadKey,
                 mode: 'exam',
                 questions: examQuestions,
                 grade: widget.grade,
                 unit: activeUnitNum,
-                title: 'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+                title:
+                    'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
                 subject: subjectToUse,
               );
             }
@@ -1124,7 +1129,6 @@ Future<void> _showDownloadOptionsModal({
         }
         await OfflineManager.addDownload(downloadKey);
 
-        // Log Analytics Event for offline unit download
         AnalyticsService.logOfflineDownload(
           unitTitle: 'Unit $activeUnitNum',
           subject: widget.subjectId,
@@ -1133,20 +1137,18 @@ Future<void> _showDownloadOptionsModal({
 
         progressTimer.cancel();
 
-        // Finish progress smoothly to 100%
         if (mounted) {
           setState(() {
             _downloadProgress[downloadKey] = 1.0;
           });
         }
 
-        // Brief delay so 100% is clearly visible to user
         await Future.delayed(const Duration(milliseconds: 500));
 
         if (mounted) {
           setState(() {
             _downloadProgress.remove(downloadKey);
-            _downloadedUnits.add(downloadKey);
+            _downloadedQuizUnits.add(downloadKey);
             _expiredUnits.remove(downloadKey);
           });
         }
@@ -1156,7 +1158,8 @@ Future<void> _showDownloadOptionsModal({
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                  const Icon(Icons.check_circle_rounded,
+                      color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1167,14 +1170,16 @@ Future<void> _showDownloadOptionsModal({
                           : (languageCode == 'en'
                               ? 'Downloaded completely (Completed)! ${fetchedQuestionsCount} questions available offline.'
                               : 'በተሟላ ሁኔታ ወርዷል (Completed)! ${fetchedQuestionsCount} ጥያቄዎች ከመስመር ውጭ ዝግጁ ናቸው።'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                 ],
               ),
               backgroundColor: const Color(0xFF10B981),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               duration: const Duration(seconds: 4),
             ),
           );
@@ -1189,7 +1194,8 @@ Future<void> _showDownloadOptionsModal({
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(Icons.error_outline_rounded, color: Colors.white, size: 18),
+                  const Icon(Icons.error_outline_rounded,
+                      color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1198,14 +1204,16 @@ Future<void> _showDownloadOptionsModal({
                           : (widget.isShortNotesMode
                               ? 'ማስታወሻዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'
                               : 'ጥያቄዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                 ],
               ),
               backgroundColor: const Color(0xFFEF4444),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               duration: const Duration(seconds: 4),
             ),
           );
@@ -1221,21 +1229,24 @@ Future<void> _showDownloadOptionsModal({
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 18),
+                  const Icon(Icons.wifi_off_rounded,
+                      color: Colors.white, size: 18),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       languageCode == 'en'
                           ? 'No internet connection. Please connect to download.'
                           : 'ምንም የኢንተርኔት ግንኙነት የለም። እባክዎ ለማውረድ ከኢንተርኔት ጋር ይገናኙ።',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                   ),
                 ],
               ),
               backgroundColor: const Color(0xFFEF4444),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               duration: const Duration(seconds: 4),
             ),
           );
@@ -1248,8 +1259,21 @@ Future<void> _showDownloadOptionsModal({
       debugPrint("Error in download logic: $e");
       performDownload();
     }
-  }
+}
+  
 
+  
+              
+      
+      
+
+
+
+
+
+
+
+  
   void _showInfoSheet() {
     final appConfig = AppStateProvider.of(context);
     final isLight = !appConfig.isDarkMode;
