@@ -393,13 +393,16 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
     required String unitTitle,
   }) async {
     final isDark = AppStateProvider.of(context).isDarkMode;
-    final cleanUnitId = 'g${widget.grade}_$unitId';
+    final noteUnitId = _shortNoteIdForUnit(activeUnitNum);
+    final quizUnitId = _quizPackageIdForUnit(activeUnitNum);
 
-    // State trackers for this unit
-    bool hasPdf = await OfflineManager.hasOfflinePdf(cleanUnitId);
-    bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'multiple_choice');
-    bool hasPracticeTf = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'true_false');
-    bool hasPracticeBlank = await OfflineManager.hasOfflineQuestionsByMode(unitId: cleanUnitId, mode: 'practice', questionType: 'blank_space');
+    // State trackers using separate Short Note ID and Question Package ID
+    bool hasPdf = await OfflineManager.hasOfflinePdf(noteUnitId);
+    bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'multiple_choice');
+    bool hasPracticeTf = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'true_false');
+    bool hasPracticeBlank = await OfflineManager.hasOfflineQuestionsByMode(unitId: quizUnitId, mode: 'practice', questionType: 'blank_space');
+
+    
 
     if (!mounted) return;
 
