@@ -1500,8 +1500,7 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       return null;
     }
   }
-
-  static Future<void> init() async {
+static Future<void> init() async {
     if (_isLoaded) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1512,12 +1511,86 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
           _downloadedUnitIds.add(cleanKey(item));
         }
       }
+      final noteList = prefs.getStringList('downloaded_note_ids') ?? [];
+      _downloadedNoteIds
+        ..clear()
+        ..addAll(noteList.map(cleanKey));
+      for (final pid in prefs.getStringList('offline_pdf_catalog_ids') ?? []) {
+        _downloadedNoteIds.add(cleanKey(pid));
+      }
+
+      final quizList = prefs.getStringList('downloaded_quiz_ids') ?? [];
+      _downloadedQuizIds
+        ..clear()
+        ..addAll(quizList.map(cleanKey));
+      for (final qid in prefs.getStringList('offline_pkg_catalog_ids') ?? []) {
+        _downloadedQuizIds.add(cleanKey(qid));
+      }
+
       _isLoaded = true;
       await syncPendingRegistration();
     } catch (e) {
       _isLoaded = true;
     }
   }
+
+  static Future<void> _addNoteDownloadId(String noteId) async {
+    await init();
+    final clean = cleanKey(noteId);
+    _downloadedNoteIds.add(clean);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          'downloaded_note_ids', _downloadedNoteIds.toList());
+    } catch (_) {}
+  }
+
+  static Future<void> _removeNoteDownloadId(String noteId) async {
+    await init();
+    final clean = cleanKey(noteId);
+    _downloadedNoteIds.remove(clean);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          'downloaded_note_ids', _downloadedNoteIds.toList());
+    } catch (_) {}
+  }
+
+  static Future<void> _addQuizDownloadId(String quizId) async {
+    await init();
+    final clean = cleanKey(quizId);
+    _downloadedQuizIds.add(clean);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          'downloaded_quiz_ids', _downloadedQuizIds.toList());
+    } catch (_) {}
+  }
+
+  static Future<void> _removeQuizDownloadId(String quizId) async {
+    await init();
+    final clean = cleanKey(quizId);
+    _downloadedQuizIds.remove(clean);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+          'downloaded_quiz_ids', _downloadedQuizIds.toList());
+    } catch (_) {}
+  }
+
+  static Future<Set<String>> getDownloadedNoteIds() async {
+    await init();
+    return Set<String>.from(_downloadedNoteIds);
+  }
+
+  static Future<Set<String>> getDownloadedQuizIds() async {
+    await init();
+    return Set<String>.from(_downloadedQuizIds);
+  }
+
+
+
+  
 
   static Future<bool> isExpired(String unitId) async {
     final meta = _parseMetadata(unitId);
