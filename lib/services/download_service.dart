@@ -206,7 +206,8 @@ class DownloadService {
     }
   }
 
-  /// Download Short Note PDF in background with progress callbacks
+
+/// Download Short Note PDF once into protected storage with progress callbacks
   static Future<OfflinePdfModel> downloadPdf({
     required String unitId,
     required String pdfUrl,
@@ -216,11 +217,16 @@ class DownloadService {
     required int unit,
     Function(double progress, int receivedBytes, int totalBytes)? onProgress,
   }) async {
-    final cleanId = OfflineManager.cleanKey(unitId);
-    final taskId = 'pdf_$cleanId';
+    final noteId = unitId.trim().endsWith('_note')
+        ? OfflineManager.cleanKey(unitId)
+        : OfflineManager.buildShortNoteId(
+            grade: grade,
+            subject: subject,
+            unit: unit,
+          );
+    final taskId = 'pdf_$noteId';
 
-    // Duplicate check
-    final existing = await OfflineManager.getOfflinePdfModel(cleanId);
+    final existing = await OfflineManager.getOfflinePdfModel(noteId);
     if (existing != null && existing.localPath.isNotEmpty) {
       final file = File(existing.localPath);
       if (await file.exists()) {
@@ -229,14 +235,14 @@ class DownloadService {
       }
     }
 
-    // Resolve valid PDF URL from database if empty
     String validPdfUrl = pdfUrl.trim();
     if (validPdfUrl.isEmpty) {
       validPdfUrl = await ShortNoteService.getPdfUrl(
-        grade: grade,
-        subject: subject,
-        unitNumber: unit,
-      ) ?? '';
+            grade: grade,
+            subject: subject,
+            unitNumber: unit,
+          ) ??
+          '';
     }
 
     if (validPdfUrl.isEmpty || !validPdfUrl.startsWith('http')) {
@@ -257,93 +263,52 @@ class DownloadService {
     ));
 
     try {
-      String localPath = '';
-      int fileSize = 0;
-
-      if (!kIsWeb) {
-        final uri = Uri.parse(validPdfUrl);
-        final client = http.Client();
-        final request = http.Request('GET', uri);
-        final response = await client.send(request).timeout(const Duration(seconds: 50));
-
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          final total = response.contentLength ?? 0;
-          final List<int> bytes = [];
-
-          await for (final chunk in response.stream) {
-            bytes.addAll(chunk);
-            final progress = total > 0 ? (bytes.length / total).clamp(0.0, 0.98) : 0.5;
+      final model = await OfflineManager.downloadAndSavePdfFile(
+        unitId: noteId,
+        pdfUrl: validPdfUrl,
+        title: title,
+        subject: subject,
+        grade: grade,
+        unit: unit,
+        onProgress: (progress, received, total) {
+          if (_activeTasks.containsKey(taskId)) {
             _updateTask(_activeTasks[taskId]!.copyWith(
               progress: progress,
-              bytesReceived: bytes.length,
+              bytesReceived: received,
               totalBytes: total,
             ));
-            if (onProgress != null) {
-              onProgress(progress, bytes.length, total);
-            }
           }
+          onProgress?.call(progress, received, total);
+        },
+      );
 
-          fileSize = bytes.length;
-          final dir = await getApplicationDocumentsDirectory();
-          final downloadsDir = Directory('${dir.path}/downloads/pdfs');
-          if (!await downloadsDir.exists()) {
-            await downloadsDir.create(recursive: true);
-          }
-
-          // Atomic write: write to .tmp file first, then rename
-          final tmpFile = File('${downloadsDir.path}/$cleanId.pdf.tmp');
-          await tmpFile.writeAsBytes(bytes, flush: true);
-
-          final targetFile = File('${downloadsDir.path}/$cleanId.pdf');
-          if (await targetFile.exists()) {
-            await targetFile.delete();
-          }
-          await tmpFile.rename(targetFile.path);
-          localPath = targetFile.path;
-        } else {
-          throw StateError('PDF download failed with HTTP ${response.statusCode}');
-        }
+      if (model == null) {
+        throw StateError('Failed to save PDF offline.');
       }
 
-      final model = OfflinePdfModel(
-        unitId: cleanId,
-        pdfUrl: validPdfUrl,
-        localPath: localPath,
-        title: title,
-        subject: subject,
-        grade: grade,
-        unit: unit,
-        fileSize: fileSize,
-        downloadedAt: DateTime.now().millisecondsSinceEpoch,
-      );
-
-      await OfflineManager.saveOfflinePdf(
-        unitId: cleanId,
-        pdfUrl: validPdfUrl,
-        title: title,
-        subject: subject,
-        grade: grade,
-        unit: unit,
-      );
-
-      _updateTask(_activeTasks[taskId]!.copyWith(
-        progress: 1.0,
-        status: DownloadStatus.completed,
-      ));
+      if (_activeTasks.containsKey(taskId)) {
+        _updateTask(_activeTasks[taskId]!.copyWith(
+          progress: 1.0,
+          status: DownloadStatus.completed,
+        ));
+      }
 
       await Future.delayed(const Duration(milliseconds: 400));
       _removeTask(taskId);
       return model;
     } catch (e) {
-      _updateTask(_activeTasks[taskId]!.copyWith(
-        status: DownloadStatus.failed,
-        errorMessage: e.toString(),
-      ));
+      if (_activeTasks.containsKey(taskId)) {
+        _updateTask(_activeTasks[taskId]!.copyWith(
+          status: DownloadStatus.failed,
+          errorMessage: e.toString(),
+        ));
+      }
       debugPrint('[DownloadService] PDF download error: $e');
       rethrow;
     }
   }
 
+  
   /// Download full Practice and Exam question package for a unit directly from database
   static Future<OfflineQuestionPackage> downloadQuestionPackage({
     required String unitId,
