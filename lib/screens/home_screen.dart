@@ -3258,7 +3258,7 @@ void _showLogOutConfirmationDialog() {
         );
       },
     );
-}
+  }
 }
 
 
