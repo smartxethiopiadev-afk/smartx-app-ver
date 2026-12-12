@@ -3150,62 +3150,91 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   // Dedicated pages in menu_pages.dart handle About, Privacy Policy, and Terms.
-
-  void _showLogOutConfirmationDialog() {
+void _showLogOutConfirmationDialog() {
     showDialog(
       context: context,
-      builder: (context) {
-        final bool isLight = Theme.of(context).brightness == Brightness.light;
+      builder: (dialogCtx) {
+        final bool isLight = Theme.of(dialogCtx).brightness == Brightness.light;
+        final bool isEn = widget.languageCode == 'en';
         return AlertDialog(
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
-          title: Text(
-            widget.languageCode == 'en' ? 'Log Out' : 'መለያ ውጣ',
-            style: const TextStyle(fontWeight: FontWeight.w900),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Color(0xFFEF4444),
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isEn ? 'Log Out & Delete Offline Data?' : 'መለያ ውጣ እና Offline ዳታ አጥፋ?',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16.5,
+                  ),
+                ),
+              ),
+            ],
           ),
           content: Text(
-            widget.languageCode == 'en'
-                ? 'Are you sure you want to log out of your Ethio Concept Center student profile? Your local study stats will remain saved.'
-                : 'ከኢትዮ ኮንሴፕት ሴንተር መለያዎ መውጣት እርግጠኛ ነዎት? የዚህ መሣሪያ የጥናት ሂደትዎ አይጠፋም።',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+            isEn
+                ? 'Warning: Logging out will remove your active session and permanently DELETE all downloaded offline Short Notes (PDFs), Practice/Exam Questions, Videos, and saved local progress from this device.'
+                : 'ማስጠንቀቂያ፡ ከመለያዎ ሲወጡ (Log Out) በስልክዎ ላይ የወረዱት አጫጭር ማስታወሻዎች (PDFs)፣ ጥያቄዎች፣ ቪዲዮዎች፣ Entrance Exam እና የተቀመጡ offline ዳታዎች በሙሉ ከመሣሪያው ይሰረዛሉ። መውጣት ይፈልጋሉ?',
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+              color: isLight ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+            ),
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
+              onPressed: () => Navigator.pop(dialogCtx),
               child: Text(
-                widget.languageCode == 'en' ? 'Cancel' : 'ሰርዝ',
+                isEn ? 'Cancel' : 'ተው / ሰርዝ',
                 style: TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                     color: isLight ? Colors.black54 : Colors.white70),
               ),
             ),
-            TextButton(
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEF4444),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               onPressed: () async {
-                Navigator.pop(context);
+                Navigator.pop(dialogCtx);
                 await CredentialAuthService.logout();
-                await OfflineManager.clearAll();
-                await SubscriptionService.revokeSession();
-
-                // Reload stats and profile defaults dynamically
-                _loadProfileData();
+                await _loadProfileData();
 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        widget.languageCode == 'en'
-                            ? "Successfully logged out!"
-                            : "በስኬት ወጥተዋል!",
+                        isEn
+                            ? 'Logged out and all offline downloads deleted.'
+                            : 'በስኬት ወጥተዋል፤ የወረዱ offline ዳታዎች በሙሉ ተሰርዘዋል።',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
+                      backgroundColor: const Color(0xFF10B981),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
 
-                  // Navigate to SplashScreen and remove all other screens in history
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(
                       builder: (context) => SplashScreen(
@@ -3220,17 +3249,18 @@ class _HomeScreenState extends State<HomeScreen>
                 }
               },
               child: Text(
-                widget.languageCode == 'en' ? 'Confirm Log Out' : 'ውጣ',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w900, color: Colors.blue),
+                isEn ? 'Log Out & Delete' : 'አጥፍተህ ውጣ',
+                style: const TextStyle(fontWeight: FontWeight.w900),
               ),
             ),
           ],
         );
       },
     );
-  }
 }
+
+
+
 
 class _InteractiveGradeCard extends StatefulWidget {
   final String title;
