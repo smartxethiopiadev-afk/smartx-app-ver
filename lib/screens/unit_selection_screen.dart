@@ -1493,9 +1493,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: headerTextColor),
                         ),
                         Text(
-                          languageCode == 'en'
-                              ? '${_downloadedUnits.length} / ${allUnits.length} Offline'
-                              : '${_downloadedUnits.length} / ${allUnits.length} ወርዷል',
+                          ? '${_activeDownloadedSet.where((id) => id.startsWith("g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_")).length} / ${allUnits.length} Offline'
+                              : '${_activeDownloadedSet.where((id) => id.startsWith("g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_")).length} / ${allUnits.length} ወርዷል',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
