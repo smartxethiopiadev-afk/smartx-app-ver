@@ -1762,7 +1762,8 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         'last_study_date',
         'study_streak_days',
         'cached_tutorial_videos_v2',
-        'download_analytics_local_records_v1',
+'download_analytics_local_records_v1',
+'offline_sync_queue_v1',
       ];
       for (final k in exactKeys) {
         await prefs.remove(k);
