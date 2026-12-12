@@ -60,64 +60,18 @@ class _QuizScreenState extends State<QuizScreen> {
   bool _showAnswersAndExplanations =
       false; // Set to true after exam is finished/submitted
 
-  String _getUnitId() {
+  
+String _getUnitId() {
     if (widget.offlineUnitId != null && widget.offlineUnitId!.isNotEmpty) {
-      String clean = widget.offlineUnitId!.trim();
-      while (clean.endsWith('_quiz') ||
-          clean.endsWith('_notes') ||
-          clean.endsWith('_exam') ||
-          clean.endsWith('_pdf')) {
-        if (clean.endsWith('_quiz'))
-          clean = clean.substring(0, clean.length - 5);
-        if (clean.endsWith('_notes'))
-          clean = clean.substring(0, clean.length - 6);
-        if (clean.endsWith('_exam'))
-          clean = clean.substring(0, clean.length - 5);
-        if (clean.endsWith('_pdf'))
-          clean = clean.substring(0, clean.length - 4);
-      }
-      return clean;
+      return OfflineManager.cleanKey(widget.offlineUnitId!);
     }
-    String sub = (widget.subject ?? 'Physics').toLowerCase();
-    String prefix = 'phys_u';
-    if (sub.contains('math')) {
-      prefix = 'math_u';
-    } else if (sub.contains('biol') || sub.contains('bio')) {
-      prefix = 'bio_u';
-    } else if (sub.contains('phys')) {
-      prefix = 'phys_u';
-    } else if (sub.contains('chem')) {
-      prefix = 'chem_u';
-    } else if (sub.contains('eng')) {
-      prefix = 'eng_u';
-    } else if (sub.contains('geog') || sub.contains('geo')) {
-      prefix = 'geo_u';
-    } else if (sub.contains('hist')) {
-      prefix = 'hist_u';
-    } else if (sub.contains('civ')) {
-      prefix = 'civ_u';
-    } else if (sub.contains('econ')) {
-      prefix = 'econ_u';
-    } else if (sub.contains('agri') || sub.contains('agr')) {
-      prefix = 'agri_u';
-    } else if (sub.contains('ict') ||
-        sub.contains('it') ||
-        sub.contains('info') ||
-        sub.contains('comp')) {
-      prefix = 'ict_u';
-    } else if (sub.contains('bus')) {
-      prefix = 'bus_u';
-    } else if (sub.contains('sci')) {
-      prefix = 'sci_u';
-    } else if (sub.contains('amh')) {
-      prefix = 'amh_u';
-    } else {
-      final safe = sub.replaceAll(RegExp(r'[^a-z0-9]'), '_');
-      prefix = '${safe}_u';
-    }
-    return 'g${widget.grade}_$prefix${widget.unit ?? 1}';
-  }
-
+    return OfflineManager.buildQuestionPackageId(
+      grade: widget.grade,
+      subject: widget.subject ?? 'Physics',
+      unit: widget.unit ?? 1,
+    );
+}
+  
   // Timer fields
   Timer? _quizTimer;
   int _timeLeftSeconds = 0;
