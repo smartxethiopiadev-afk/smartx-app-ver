@@ -303,14 +303,62 @@ jobs:
           if [ -f "android/gradlew" ]; then
             chmod +x android/gradlew
           fi
+          
+  - name: Generate XOR-Obfuscated SecretVault (Zero Plaintext Token)
+        env:
+          HF_READ_TOKEN: ${{ secrets.HF_READ_TOKEN }}
+        run: |
+          echo "=== 🔐 Generating XOR-scrambled SecretVault from GitHub Secrets ==="
+          if [ -z "$HF_READ_TOKEN" ]; then
+            echo "::error::Missing HF_READ_TOKEN secret in GitHub Repository Secrets!"
+            exit 1
+          fi
+          mkdir -p build/app/outputs/symbols
+          python3 - << 'EOF'
+          import os, secrets
 
+          token = os.environ["HF_READ_TOKEN"].strip().encode("utf-8")
+          mask = secrets.token_bytes(32)
+          xored = [b ^ mask[i % len(mask)] for i, b in enumerate(token)]
+
+          dart_code = f"""// GENERATED DURING CI RELEASE BUILD - DO NOT EDIT
+          import 'dart:convert';
+
+          class SecretVault {{
+            static const List<int> _k = {list(mask)};
+            static const List<int> _d = {xored};
+
+            static String getHuggingFaceToken() {{
+              if (_d.isEmpty || _k.isEmpty) return '';
+              final bytes = List<int>.generate(
+                _d.length,
+                (i) => _d[i] ^ _k[i % _k.length],
+              );
+              return utf8.decode(bytes);
+            }}
+          }}
+          """
+          with open("lib/services/secret_vault.dart", "w", encoding="utf-8") as f:
+              f.write(dart_code)
+          print(f"✅ SecretVault generated safely ({len(token)} bytes scrambled).")
+          EOF
+          
+   
       - name: 1. Build Selected Release File (${{ inputs.build_target }})
         run: |
           TARGET="${{ inputs.build_target }}"
           echo "=== 🎯 Selected Build Target: $TARGET ==="
           rm -rf release_dist
           mkdir -p release_dist
-
+- name: 1. Build Selected Release File (${{ inputs.build_target }})
+        env:
+          RECEIPT_WORKER_URL: ${{ secrets.RECEIPT_WORKER_URL }}
+        run: |
+          TARGET="${{ inputs.build_target }}"
+          echo "=== 🎯 Selected Build Target: $TARGET ==="
+          rm -rf release_dist
+          mkdir -p release_dist build/app/outputs/symbols
+          COMMON_FLAGS="--release --obfuscate --split-debug-info=build/app/outputs/symbols --dart-define=RECEIPT_WORKER_URL=$RECEIPT_WORKER_URL --android-skip-build-dependency-validation"
           case "$TARGET" in
             all*)
               echo "=== 🚀 Building ALL Ethio Concept Center Deliverables (Split APKs + Universal APK + Play Store AAB) ==="
