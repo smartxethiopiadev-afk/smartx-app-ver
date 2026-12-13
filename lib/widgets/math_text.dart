@@ -1,13 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/offline_manager.dart';
-/// A rich, high-performance mathematics and physics formula parser and renderer.
-/// Converts LaTeX, plain text formulas, Greek letter names, superscripts, subscripts,
-/// square roots, fractions, and physics constants into clean, readable notation.
 class MathText extends StatelessWidget {
   final String text;
   final TextStyle? style;

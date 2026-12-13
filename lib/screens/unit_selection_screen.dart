@@ -62,7 +62,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   final Set<String> _expiredUnits = {};
   final Map<String, double> _downloadProgress = {}; // id -> 0.0 to 1.0
 
-  bool _isPackageUnlocked = false;
+  
   final Map<int, int> _unitBestScores = {};
 
   bool _showOfflineTipBanner = true;
@@ -146,22 +146,10 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
 void _checkRegistrationStatus() async {
     await SubscriptionService.init();
-    final bool isUnlocked = widget.isShortNotesMode
-        ? SubscriptionService.hasPdfAccessSync(
-            grade: widget.grade,
-            subject: _resolvedSubject,
-          )
-        : SubscriptionService.hasQuizAccessSync(
-            grade: widget.grade,
-            subject: _resolvedSubject,
-          );
     if (mounted) {
-      setState(() {
-        _isPackageUnlocked = isUnlocked;
-      });
+      setState(() {});
     }
   }
-
   Future<void> _checkRegistrationAndProceed(int index, int activeUnitNum,
       {required VoidCallback onSuccess}) async {
     if (activeUnitNum <= 1) {

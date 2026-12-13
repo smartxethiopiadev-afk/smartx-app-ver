@@ -266,7 +266,7 @@ class DownloadAnalyticsService {
       }
       await prefs.setStringList(_localRecordsKey, currentList);
 
-  final nowIso = event.downloadedAt.toUtc().toIso8601String();
+      final nowIso = event.downloadedAt.toUtc().toIso8601String();
       final row = {
         'id': event.id,
         'record_type': 'download',
@@ -296,3 +296,8 @@ class DownloadAnalyticsService {
         type: 'download_event',
         payload: row,
       );
+    } catch (e) {
+      debugPrint('[DownloadAnalyticsService] logDownload error: $e');
+    }
+  }
+}
