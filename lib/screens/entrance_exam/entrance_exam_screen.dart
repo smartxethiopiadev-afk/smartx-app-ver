@@ -739,18 +739,17 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                           height: 1.55,
                         ),
                       ),
-                      if (q.questionImageUrl != null &&
+                    if (q.questionImageUrl != null &&
                           q.questionImageUrl!.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            q.questionImageUrl!,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                          ),
+                        QuestionImageBox(
+                          imageUrl: q.questionImageUrl!,
+                          isDarkMode: _isHighContrastDark,
                         ),
-                      ],
+                      ],  
+                      
+        
+                  //
                     ],
                   ),
                 ),

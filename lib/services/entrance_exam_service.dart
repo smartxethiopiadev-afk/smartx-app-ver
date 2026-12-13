@@ -417,19 +417,11 @@ class EntranceExamService {
     }
   }
 
-  /// Sends a question error report to the consolidated `feedback_reports` Supabase table.
-  /// Requires active online connection.
+
+/// Sends a question error report to `feedback_reports`, or queues it offline
+  /// for automatic sync once internet connectivity returns.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
-    final bool hasNet = await OfflineManager.isNetworkAvailable();
-    if (!hasNet) {
-      return (
-        success: false,
-        isOffline: true,
-        message: 'Internet connection is required to submit an error report.',
-      );
-    }
-
     try {
       final prefs = await SharedPreferences.getInstance();
       final phone = prefs.getString('user_phoneNumber') ??
@@ -443,7 +435,7 @@ class EntranceExamService {
           'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
       final nowIso = DateTime.now().toUtc().toIso8601String();
 
-      await _supabase.from('feedback_reports').insert({
+      final row = {
         'id': reportId,
         'type': 'question_report',
         'category': 'Question Error Report',
@@ -463,23 +455,26 @@ class EntranceExamService {
         'status': 'pending',
         'created_at': nowIso,
         'updated_at': nowIso,
-      }).timeout(const Duration(seconds: 6));
+      };
 
+      final sentNow = await OfflineManager.enqueueOrSyncQuestionReport(row);
       return (
         success: true,
-        isOffline: false,
-        message: 'Thank you! Your report has been sent for review.',
+        isOffline: !sentNow,
+        message: sentNow
+            ? 'Thank you! Your report has been sent for review.'
+            : 'Saved offline! Your report will auto-send when internet returns.',
       );
     } catch (e) {
       debugPrint('[EntranceExamService] submitQuestionReport error: $e');
       return (
         success: false,
         isOffline: false,
-        message: 'Could not send report right now. Please try again.',
+        message: 'Could not save report right now. Please try again.',
       );
     }
   }
-
+  
   /// Fetches live Grade 12 Entrance Exam Leaderboard ranked by:
   /// 1. Highest score percentage (`exam_12_score` DESC)
   /// 2. Fastest time (`exam_12_time_seconds` ASC)

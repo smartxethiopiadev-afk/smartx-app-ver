@@ -266,31 +266,33 @@ class DownloadAnalyticsService {
       }
       await prefs.setStringList(_localRecordsKey, currentList);
 
+  final nowIso = event.downloadedAt.toUtc().toIso8601String();
+      final row = {
+        'id': event.id,
+        'record_type': 'download',
+        'student_phone': phone,
+        'student_name': name,
+        'grade': grade,
+        'subject': subject,
+        'unit_number': unitNumber,
+        'content_type': contentType,
+        'item_title': itemTitle,
+        'question_count': questionCount,
+        'downloaded_at': nowIso,
+        'last_activity_at': nowIso,
+        'updated_at': nowIso,
+      };
+
       final hasConn = await OfflineManager.isNetworkAvailable();
       if (hasConn) {
         try {
-          final nowIso = event.downloadedAt.toUtc().toIso8601String();
-          await _supabase.from('student_progress').upsert({
-            'id': event.id,
-            'record_type': 'download',
-            'student_phone': phone,
-            'student_name': name,
-            'grade': grade,
-            'subject': subject,
-            'unit_number': unitNumber,
-            'content_type': contentType,
-            'item_title': itemTitle,
-            'question_count': questionCount,
-            'downloaded_at': nowIso,
-            'last_activity_at': nowIso,
-            'updated_at': nowIso,
-          });
+          await _supabase.from('student_progress').upsert(row);
+          return;
         } catch (e) {
           debugPrint('[DownloadAnalyticsService] cloud insert notice: $e');
         }
       }
-    } catch (e) {
-      debugPrint('[DownloadAnalyticsService] logDownload error: $e');
-    }
-  }
-}
+      await OfflineManager.enqueueSyncTask(
+        type: 'download_event',
+        payload: row,
+      );

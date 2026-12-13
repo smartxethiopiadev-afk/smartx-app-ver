@@ -7,6 +7,7 @@ import '../models/entrance_exam_models.dart';
 import '../models/video_model.dart';
 import '../services/entrance_exam_db.dart';
 import '../services/offline_manager.dart';
+
 import '../services/quiz_service.dart';
 import '../services/session_guard.dart';
 import 'entrance_exam/entrance_exam_screen.dart';
@@ -14,7 +15,8 @@ import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';
 import 'how_to_start_screen.dart';
-
+import '../services/subscription_service.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 class DownloadsHubScreen extends StatefulWidget {
   final int? initialGrade;
   final String? initialSubject;
@@ -233,10 +235,34 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     return Icons.menu_book_rounded;
   }
 
-  void _openPdf(OfflinePdfModel item) async {
+ void _openPdf(OfflinePdfModel item) async {
     final sessionValid = await SessionGuard.validateBeforeAction(context);
     if (!sessionValid || !mounted) return;
 
+    final hasAccess = await SubscriptionService.isPdfUnitAccessible(
+      item.grade,
+      item.unit,
+      subject: item.subject,
+    );
+    if (!hasAccess && mounted) {
+      final appConfig = AppStateProvider.of(context);
+      await LockedUnitPaywallDialog.show(
+        context,
+        grade: item.grade,
+        subject: item.subject,
+        unitNumber: item.unit,
+        customTitle: 'Grade ${item.grade} ${item.subject} - Unit ${item.unit}',
+        customSubtitle: appConfig.languageCode == 'am'
+            ? 'የዚህ ማስታወሻ የአገልግሎት ጊዜ አብቅቷል። ዳግም ሳያወርዱ ለሰዓታት ወይም ለቀናት ለመክፈት ፓኬጅ ይግዙ።'
+            : 'Your access expired. Buy for hours or days to unlock this saved note immediately without re-downloading.',
+        isDarkMode: appConfig.isDarkMode,
+        languageCode: appConfig.languageCode,
+        onUnlocked: _loadAllDownloads,
+      );
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => PdfViewerScreen(
@@ -251,10 +277,35 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     );
   }
 
-  void _startOfflineQuiz(OfflineQuestionPackage pkg, {required QuizMode mode, String initialType = 'all'}) async {
+  void _startOfflineQuiz(OfflineQuestionPackage pkg,
+      {required QuizMode mode, String initialType = 'all'}) async {
     final sessionValid = await SessionGuard.validateBeforeAction(context);
     if (!sessionValid || !mounted) return;
 
+    final hasAccess = await SubscriptionService.isQuizUnitAccessible(
+      pkg.grade,
+      pkg.unit,
+      subject: pkg.subject,
+    );
+    if (!hasAccess && mounted) {
+      final appConfig = AppStateProvider.of(context);
+      await LockedUnitPaywallDialog.show(
+        context,
+        grade: pkg.grade,
+        subject: pkg.subject,
+        unitNumber: pkg.unit,
+        customTitle: 'Grade ${pkg.grade} ${pkg.subject} - Unit ${pkg.unit}',
+        customSubtitle: appConfig.languageCode == 'am'
+            ? 'የዚህ ጥያቄ ስብስብ የአገልግሎት ጊዜ አብቅቷል። ዳግም ሳያወርዱ ለሰዓታት ወይም ለቀናት ለመክፈት ፓኬጅ ይግዙ።'
+            : 'Your access expired. Buy for hours or days to unlock these saved questions without re-downloading.',
+        isDarkMode: appConfig.isDarkMode,
+        languageCode: appConfig.languageCode,
+        onUnlocked: _loadAllDownloads,
+      );
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => QuizScreen(

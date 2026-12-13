@@ -144,33 +144,48 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     }
   }
 
-  void _checkRegistrationStatus() async {
-    final bool isUnlocked = await SubscriptionService.isGradeUnlocked(widget.grade, subject: widget.enTitle);
+void _checkRegistrationStatus() async {
+    await SubscriptionService.init();
+    final bool isUnlocked = widget.isShortNotesMode
+        ? SubscriptionService.hasPdfAccessSync(
+            grade: widget.grade,
+            subject: _resolvedSubject,
+          )
+        : SubscriptionService.hasQuizAccessSync(
+            grade: widget.grade,
+            subject: _resolvedSubject,
+          );
     if (mounted) {
-       setState(() {
-         _isPackageUnlocked = isUnlocked;
-       });
+      setState(() {
+        _isPackageUnlocked = isUnlocked;
+      });
     }
   }
 
-  Future<void> _checkRegistrationAndProceed(int index, int activeUnitNum, {required VoidCallback onSuccess}) async {
-    // Unit 1 is always unlocked and 100% FREE for all subjects and grades
+  Future<void> _checkRegistrationAndProceed(int index, int activeUnitNum,
+      {required VoidCallback onSuccess}) async {
     if (activeUnitNum <= 1) {
       onSuccess();
       return;
     }
 
-    // Fast synchronous local check: proceed immediately if already unlocked
-    if (_isPackageUnlocked || SubscriptionService.isPdfUnitAccessibleSync(widget.grade, activeUnitNum, subject: widget.enTitle)) {
+    final bool accessible = widget.isShortNotesMode
+        ? SubscriptionService.isPdfUnitAccessibleSync(
+            widget.grade, activeUnitNum,
+            subject: _resolvedSubject)
+        : SubscriptionService.isQuizUnitAccessibleSync(
+            widget.grade, activeUnitNum,
+            subject: _resolvedSubject);
+
+    if (accessible) {
       onSuccess();
       return;
     }
 
-    // Show 4-Action Locked Unit Paywall Action Hub
     LockedUnitPaywallDialog.show(
       context,
       grade: widget.grade,
-      subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+      subject: _resolvedSubject,
       unitNumber: activeUnitNum,
       customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
       customSubtitle: widget.languageCode == 'am'
@@ -184,7 +199,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       },
     );
 
-    // Silently verify with Supabase database in background
     SubscriptionService.checkSubscriptionAccess(
       grade: widget.grade,
       subject: widget.enTitle,
@@ -200,13 +214,11 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     scaffoldMessenger.hideCurrentSnackBar();
 
-    // Fast synchronous local check: Unit 1 is free trial; Unit 2+ requires active subscription
     final bool isAccessible = unitNumber <= 1 ||
-        _isPackageUnlocked ||
-        SubscriptionService.isUnitAccessibleSync(
+        SubscriptionService.isPdfUnitAccessibleSync(
           widget.grade,
           unitNumber,
-          subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+          subject: _resolvedSubject,
         );
 
     if (!isAccessible) {
@@ -214,7 +226,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
       LockedUnitPaywallDialog.show(
         context,
         grade: widget.grade,
-        subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
+        subject: _resolvedSubject,
         unitNumber: unitNumber,
         customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $unitNumber',
         customSubtitle: widget.languageCode == 'am'
@@ -227,6 +239,22 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
           _openShortNotePdf(unitNumber);
         },
       );
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => PdfViewerScreen(
+          pdfUrl: '',
+          title: 'Unit $unitNumber Short Note',
+          subject: _resolvedSubject,
+          grade: widget.grade,
+          unitNumber: unitNumber,
+        ),
+      ),
+    );
+  }
+
 
       // Verify in background
       SubscriptionService.isUnitAccessible(
@@ -1719,11 +1747,17 @@ Future<void> _downloadUnit(String unitId) async {
                               ?.toString() ??
                           '';
                       final bool isSelected = _selectedUnitIndex == index;
-
-                      final indexFactor = index * 100;
-                      final bool isLocked =
-                          activeUnitNum > 1 && !_isPackageUnlocked;
-                      return TweenAnimationBuilder<double>(
+                final bool isLocked = activeUnitNum > 1 &&
+    !(widget.isShortNotesMode
+        ? SubscriptionService.isPdfUnitAccessibleSync(
+            widget.grade, activeUnitNum,
+            subject: _resolvedSubject)
+        : SubscriptionService.isQuizUnitAccessibleSync(
+            widget.grade, activeUnitNum,
+            subject: _resolvedSubject));
+          
+                      return
+                      TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0.0, end: 1.0),
                         duration: Duration(milliseconds: 300 + indexFactor),
                         curve: Curves.easeOutCubic,
