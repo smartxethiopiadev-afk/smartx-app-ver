@@ -411,13 +411,29 @@ static Future<void> revokeSession() async {
   }
 
   
+  static Future<DateTime?> getSubscriptionExpiresAt() async {
+    await init();
+    try {
+      DateTime? latest;
+      for (final dt in _packageExpiries.values) {
+        if (latest == null || dt.isAfter(latest)) latest = dt;
+      }
+      if (latest != null) return latest;
+      final prefs = await SharedPreferences.getInstance();
+      final String? expStr = prefs.getString(_expiresAtKey);
+      if (expStr != null && expStr.isNotEmpty) {
+        return DateTime.tryParse(expStr);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static Future<int?> getRemainingMinutes() async {
     final exp = await getSubscriptionExpiresAt();
     if (exp == null) return null;
     final diff = exp.difference(DateTime.now().toUtc()).inMinutes;
     return diff > 0 ? diff : 0;
   }
-
   static Future<void> setUnlockedPackages(List<String> packages,
       {bool mergeExisting = false}) async {
     await init();
