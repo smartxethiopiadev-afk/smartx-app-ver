@@ -10,11 +10,11 @@ class AppConfig {
   /// Primary Supabase URL & Publishable Key (supports GitHub Actions --dart-define or direct edit)
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://hvohweprzfkhqrcrtepw.supabase.co',
+    defaultValue: 'https://gkplltsmqtyzimgzvcys.supabase.co',
   );
   static const String supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_qAC5ooCApchF3Anf2eFzWQ_lzTOQu2B',
+    defaultValue: 'sb_publishable_YRFFBPM1UHjk3kkjH5j_BA_PiTfdp7y',
   );
 
   /// Backward-compatible alias
