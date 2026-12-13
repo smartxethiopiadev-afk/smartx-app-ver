@@ -1,187 +1,130 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'content_support_service.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'device_session_service.dart';
+import 'offline_manager.dart';
+import 'subscription_service.dart';
 
-class SupabaseEndpoint {
-  final String name;
-  final String url;
-  final String publishableKey;
+/// Single-Device Session Enforcer & Guard.
+/// Validates session only on critical gates (App Open/Resume, Download, Play)
+/// with 0 background periodic polling.
+class SessionGuard {
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+  static bool _isLockoutDialogShowing = false;
 
-  const SupabaseEndpoint({
-    required this.name,
-    required this.url,
-    required this.publishableKey,
-  });
-
-  bool get isConfigured =>
-      url.trim().startsWith('https://') &&
-      publishableKey.trim().isNotEmpty &&
-      !url.contains('YOUR_BACKUP');
-}
-
-/// Manages Primary + Backup Supabase databases using `publishableKey`
-/// with automatic failover on network, quota, paused-project, or 5xx errors.
-class SupabaseFailoverService {
-  static int _activeIndex = 0;
-  static final Map<int, SupabaseClient> _backupClients = {};
-
-  static List<SupabaseEndpoint> get endpoints {
-    final list = <SupabaseEndpoint>[
-      SupabaseEndpoint(
-        name: 'primary',
-        url: AppConfig.supabaseUrl,
-        publishableKey: AppConfig.supabasePublishableKey,
-      ),
-    ];
-
-    for (var i = 0; i < AppConfig.backupSupabaseEndpoints.length; i++) {
-      final raw = AppConfig.backupSupabaseEndpoints[i];
-      final ep = SupabaseEndpoint(
-        name: 'backup_${i + 1}',
-        url: (raw['url'] ?? '').trim(),
-        publishableKey: (raw['publishableKey'] ?? '').trim(),
-      );
-      if (ep.isConfigured) {
-        list.add(ep);
-      }
-    }
-    return list;
+  /// No-op in No-Polling architecture (kept for backward-compatibility)
+  static void startPeriodicMonitoring() {
+    // Intentionally no-op to eliminate background server polling.
   }
 
-  static SupabaseEndpoint get activeEndpoint {
-    final all = endpoints;
-    if (_activeIndex >= all.length) _activeIndex = 0;
-    return all[_activeIndex];
+  /// Stops any monitoring if running
+  static void stopMonitoring() {
+    // Intentionally no-op
   }
 
-  /// Initializes the primary Supabase singleton with `publishableKey`.
-  static Future<void> initializePrimary() async {
-    final primary = endpoints.first;
-    if (!Supabase.instance.isInitialized) {
-      await Supabase.initialize(
-        url: primary.url,
-        publishableKey: primary.publishableKey,
-      ).timeout(const Duration(seconds: 5));
-    }
-  }
-
-  /// Returns the currently active SupabaseClient (Primary or active Backup).
-  static SupabaseClient get client {
-    if (_activeIndex == 0 && Supabase.instance.isInitialized) {
-      return Supabase.instance.client;
-    }
-    final ep = activeEndpoint;
-    if (_activeIndex == 0 && !Supabase.instance.isInitialized) {
-      return _backupClients.putIfAbsent(
-        0,
-        () => SupabaseClient(ep.url, ep.publishableKey),
-      );
-    }
-    return _backupClients.putIfAbsent(
-      _activeIndex,
-      () => SupabaseClient(ep.url, ep.publishableKey),
-    );
-  }
-
-  static SupabaseClient _clientAt(int index) {
-    if (index == 0 && Supabase.instance.isInitialized) {
-      return Supabase.instance.client;
-    }
-    final ep = endpoints[index];
-    return _backupClients.putIfAbsent(
-      index,
-      () => SupabaseClient(ep.url, ep.publishableKey),
-    );
-  }
-
-  /// Determines if an error is an infrastructure/quota/network outage
-  /// (meaning we should fail over) vs a business/input error.
-  static bool _shouldFailover(Object error) {
-    if (error is TimeoutException) return true;
-    if (error is PostgrestException) {
-      final code = (error.code ?? '').trim().toUpperCase();
-      final msg = error.message.toLowerCase();
-      // Do NOT fail over on normal SQL constraint/validation codes
-      if (code == '23505' ||
-          code == '23514' ||
-          code == '22P02' ||
-          code == '23502' ||
-          code == 'PGRST202' ||
-          code == '42883') {
+  /// Critical Access Gate: Called before streaming video, opening PDFs,
+  /// or starting downloads in `video_lesson_screen.dart`, `downloads_screen.dart`, etc.
+  /// Returns `true` if access is permitted, `false` if session is revoked/invalid.
+  static Future<bool> verifySessionBeforeAccess({
+    BuildContext? context,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bool isAuth = prefs.getBool('is_authenticated') ?? false;
+      if (!isAuth) {
         return false;
       }
-      if (msg.contains('paused') ||
-          msg.contains('quota') ||
-          msg.contains('exceeded') ||
-          msg.contains('rate limit') ||
-          msg.contains('service unavailable') ||
-          msg.contains('bad gateway') ||
-          msg.contains('gateway timeout') ||
-          code.startsWith('5') ||
-          code == '429' ||
-          code == '402') {
+
+      if (prefs.getBool('is_demo_reviewer_account') == true) {
         return true;
       }
-      return false;
-    }
 
-    final lower = error.toString().toLowerCase();
-    return lower.contains('socketexception') ||
-        lower.contains('failed host lookup') ||
-        lower.contains('connection refused') ||
-        lower.contains('connection reset') ||
-        lower.contains('failed to fetch') ||
-        lower.contains('503') ||
-        lower.contains('502') ||
-        lower.contains('504') ||
-        lower.contains('429') ||
-        lower.contains('402') ||
-        lower.contains('paused');
-  }
-
-  /// Executes a Supabase operation and automatically fails over across
-  /// configured databases if the active database is unreachable or down.
-  static Future<T> runWithFailover<T>(
-    Future<T> Function(SupabaseClient client) action,
-  ) async {
-    final all = endpoints;
-    Object? lastError;
-
-    for (var offset = 0; offset < all.length; offset++) {
-      final idx = (_activeIndex + offset) % all.length;
-      final ep = all[idx];
-      try {
-        final result = await action(_clientAt(idx));
-        if (_activeIndex != idx) {
-          _activeIndex = idx;
-          debugPrint('[SupabaseFailover] Switched active DB to ${ep.name}');
-        }
-        return result;
-      } catch (e) {
-        lastError = e;
-        if (!_shouldFailover(e) || offset == all.length - 1) {
-          rethrow;
-        }
-        debugPrint(
-            '[SupabaseFailover] ${ep.name} failed ($e); failing over to next DB...');
+      final phone = prefs.getString('user_phoneNumber') ??
+          prefs.getString('phone_number') ??
+          '';
+      if (phone.isEmpty) {
+        return false;
       }
+
+      // Check if network is available; if offline, allow cached offline continuous access
+      final hasNet = await OfflineManager.isNetworkAvailable();
+      if (!hasNet) {
+        return true;
+      }
+
+      final validation = await SessionService.validateActiveSession(phone);
+      if (validation.status == SessionValidationStatus.supersededByNewLogin ||
+          validation.status == SessionValidationStatus.accountSuspended) {
+        await triggerSessionRevokedLockout(context: context);
+        return false;
+      }
+
+      if (validation.isValid && validation.studentData != null) {
+        await SubscriptionService.applyStudentSubscriptionRecord(
+            validation.studentData!);
+      }
+
+      return validation.isValid;
+    } catch (e) {
+      debugPrint('[SessionGuard] verifySessionBeforeAccess notice: $e');
+      // On transient network or server errors, do not block student offline access
+      return true;
     }
-    throw lastError ?? StateError('All Supabase endpoints failed.');
   }
 
-  /// Executes an RPC call with automatic database failover.
-  static Future<dynamic> rpc(
-    String fn, {
-    Map<String, dynamic>? params,
-    Duration timeout = const Duration(seconds: 9),
-  }) {
-    return runWithFailover(
-      (c) => c.rpc(fn, params: params).timeout(timeout),
-    );
-  }
+  /// Enforces immediate device lockout if session was superseded by a new login
+  /// on another device, or if the account was suspended.
+  static Future<void> triggerSessionRevokedLockout({
+    BuildContext? context,
+  }) async {
+    if (_isLockoutDialogShowing) return;
+    _isLockoutDialogShowing = true;
 
-  static void resetToPrimary() {
-    _activeIndex = 0;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_authenticated', false);
+      await prefs.remove('smart_learn_session_token');
+      await prefs.remove('session_token');
+      await DeviceService.clearLocalBinding();
+      await SessionService.clearSessionToken();
+      await SubscriptionService.revokeSession();
+    } catch (_) {}
+
+    final targetContext = context ?? navigatorKey.currentContext;
+    if (targetContext != null && targetContext.mounted) {
+      showDialog(
+        context: targetContext,
+        barrierDismissible: false,
+        builder: (ctx) => WillPopScope(
+          onWillPop: () async => false,
+          child: AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
+                SizedBox(width: 8),
+                Text('መለያዎ ተዘግቷል'),
+              ],
+            ),
+            content: const Text(
+              'መለያዎ በሌላ ስልክ ላይ ተከፍቷል ወይም ክፍለ-ጊዜዎ (Session) አብቅቷል።\n\n'
+              'እባክዎ እንደገና ይግቡ። ስልክዎ ከጠፋ ወይም ከተበላሸ የድጋፍ ቡድናችንን ያነጋግሩ።',
+              style: TextStyle(fontSize: 14),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  _isLockoutDialogShowing = false;
+                  Navigator.of(ctx).popUntil((route) => route.isFirst);
+                },
+                child: const Text('እሺ (OK)'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      _isLockoutDialogShowing = false;
+    }
   }
 }
