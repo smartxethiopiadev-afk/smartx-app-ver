@@ -6,7 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
 import 'subscription_service.dart';
 import 'credential_auth_service.dart';
-
+import 'device_session_service.dart';
+import 'supabase_failover_service.dart';
 class PaymentSubmitResult {
   final bool success;
   final String message;
@@ -25,6 +26,7 @@ class PaymentSubmissionModel {
   final String studentName;
   final int grade;
   final String packageType;
+  final int durationMinutes;
   final String paymentMethod;
   final String transactionRef;
   final String? receiptImageUrl;
@@ -40,6 +42,7 @@ class PaymentSubmissionModel {
     required this.studentName,
     required this.grade,
     required this.packageType,
+    this.durationMinutes = 525600,
     required this.paymentMethod,
     required this.transactionRef,
     this.receiptImageUrl,
@@ -56,6 +59,7 @@ class PaymentSubmissionModel {
         'student_name': studentName,
         'grade': grade,
         'package_type': packageType,
+        'duration_minutes': durationMinutes,
         'payment_method': paymentMethod,
         'transaction_ref': transactionRef,
         'receipt_image_url': receiptImageUrl,
@@ -75,6 +79,10 @@ class PaymentSubmissionModel {
             ? json['grade']
             : int.tryParse(json['grade']?.toString() ?? '9') ?? 9,
         packageType: json['package_type']?.toString() ?? 'All Subjects',
+        durationMinutes: json['duration_minutes'] is int
+            ? json['duration_minutes']
+            : int.tryParse(json['duration_minutes']?.toString() ?? '525600') ??
+                525600,
         paymentMethod: json['payment_method']?.toString() ?? 'receipt_upload',
         transactionRef: json['transaction_ref']?.toString() ?? '',
         receiptImageUrl: json['receipt_image_url']?.toString(),
@@ -97,6 +105,7 @@ class PaymentSubmissionModel {
     String? studentName,
     int? grade,
     String? packageType,
+    int? durationMinutes,
     String? paymentMethod,
     String? transactionRef,
     String? receiptImageUrl,
@@ -112,6 +121,7 @@ class PaymentSubmissionModel {
       studentName: studentName ?? this.studentName,
       grade: grade ?? this.grade,
       packageType: packageType ?? this.packageType,
+      durationMinutes: durationMinutes ?? this.durationMinutes,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       transactionRef: transactionRef ?? this.transactionRef,
       receiptImageUrl: receiptImageUrl ?? this.receiptImageUrl,
@@ -126,7 +136,11 @@ class PaymentSubmissionModel {
 
 class PaymentReceiptService {
   static const String _localReceiptsKey = 'payment_receipts_history_v2';
-  static SupabaseClient get _supabase => Supabase.instance.client;
+    
+  
+  
+  
+  
 
   static String resolvePackageId(String packageType, int grade) {
     final safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
@@ -216,9 +230,13 @@ class PaymentReceiptService {
       final storagePath =
           'receipts/${sanitizedDigits}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
+      
+      
       String? uploadedUrl;
       try {
-        await _supabase.storage.from('payment_receipts').uploadBinary(
+        await SupabaseFailoverService.client.storage
+            .from('payment_receipts')
+            .uploadBinary(
               storagePath,
               imageBytes,
               fileOptions: FileOptions(
@@ -226,8 +244,9 @@ class PaymentReceiptService {
                 upsert: true,
               ),
             );
-        uploadedUrl =
-            _supabase.storage.from('payment_receipts').getPublicUrl(storagePath);
+        uploadedUrl = SupabaseFailoverService.client.storage
+            .from('payment_receipts')
+            .getPublicUrl(storagePath);
       } catch (storageError) {
         debugPrint('[PaymentReceiptService] Storage notice: $storageError');
         if (imageBytes.lengthInBytes < 1024 * 1024) {
@@ -260,7 +279,7 @@ class PaymentReceiptService {
       String? lastDbCode;
 
       try {
-        await _supabase
+        await SupabaseFailoverService.client
             .from('payment_submissions')
             .insert(submission.toJson())
             .timeout(const Duration(seconds: 12));
@@ -275,7 +294,7 @@ class PaymentReceiptService {
           try {
             final payloadWithoutId =
                 Map<String, dynamic>.from(submission.toJson())..remove('id');
-            final inserted = await _supabase
+            final inserted = await SupabaseFailoverService.client
                 .from('payment_submissions')
                 .insert(payloadWithoutId)
                 .select()
@@ -295,7 +314,7 @@ class PaymentReceiptService {
 
       if (!insertedToDb) {
         try {
-          final rpcRes = await _supabase.rpc(
+          final rpcRes = await SupabaseFailoverService.rpc(
             'submit_payment_receipt',
             params: {
               'p_id': id,
@@ -307,7 +326,7 @@ class PaymentReceiptService {
               'p_transaction_ref': effectiveTxRef,
               'p_receipt_image_url': uploadedUrl,
               'p_amount_paid': amountPaid,
-            }, 
+            },
           ).timeout(const Duration(seconds: 12));
           if (rpcRes is Map && rpcRes['success'] == true) {
             final serverId = rpcRes['id']?.toString();
@@ -320,6 +339,9 @@ class PaymentReceiptService {
           debugPrint('[PaymentReceiptService] rpc submit notice: $rpcErr');
         }
       }
+      
+      
+      
 
       if (!insertedToDb) {
         final codeTag = lastDbCode != null ? ' ($lastDbCode)' : '';
@@ -383,19 +405,26 @@ class PaymentReceiptService {
         return [];
       }
 
-      List<PaymentSubmissionModel> cloudList = [];
+List<PaymentSubmissionModel> cloudList = [];
       if (await OfflineManager.isNetworkAvailable()) {
         try {
-          final res = await _supabase
-              .from('payment_submissions')
-              .select()
-              .eq('user_phone', phone)
-              .order('submitted_at', ascending: false)
-              .timeout(const Duration(seconds: 6));
+          final sessionToken = await SessionService.getSessionToken();
+          final deviceId = await DeviceService.getPersistentDeviceId();
+          final res = await SupabaseFailoverService.rpc(
+            'get_student_submissions_strict',
+            params: {
+              'p_phone_number': SubscriptionService.sanitizeEthiopianPhone(phone),
+              'p_session_token': sessionToken,
+              'p_device_id': deviceId,
+            },
+          ).timeout(const Duration(seconds: 8));
 
-          if (res.isNotEmpty) {
-            cloudList = res
-                .map((m) => PaymentSubmissionModel.fromJson(m))
+          if (res is Map && res['success'] == true && res['submissions'] is List) {
+            final list = res['submissions'] as List;
+            cloudList = list
+                .whereType<Map>()
+                .map((m) =>
+                    PaymentSubmissionModel.fromJson(Map<String, dynamic>.from(m)))
                 .toList();
           }
         } catch (e) {
@@ -437,16 +466,17 @@ class PaymentReceiptService {
       final combined = merged.values.toList();
       combined.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
 
-      for (final sub in combined) {
-        if (sub.status == 'approved') {
-          final pkgId = resolvePackageId(sub.packageType, sub.grade);
-          try {
-            await SubscriptionService.unlockPackage(pkgId);
-          } catch (_) {}
-        }
+      // Package & expiry source of truth is strictly Supabase `students` table
+      // (`pending_packages`, `unlocked_packages`, `package_expiries`) — NO local 365-day unlock!
+      if (combined.any((sub) => sub.status == 'approved')) {
+        try {
+          await SubscriptionService.syncWithSupabase(phone);
+        } catch (_) {}
       }
 
       return combined;
+      
+      
     } catch (e) {
       debugPrint('[PaymentReceiptService] getStudentSubmissions error: $e');
       return [];
@@ -492,18 +522,11 @@ class PaymentReceiptService {
         );
       }
 
-      if (newStatus == 'approved' && targetItem != null) {
-        final pkgId = resolvePackageId(
-          packageType ?? targetItem.packageType,
-          grade ?? targetItem.grade,
-        );
-        await SubscriptionService.unlockPackage(pkgId);
-      }
-
-      if (await OfflineManager.isNetworkAvailable()) {
+      
+if (await OfflineManager.isNetworkAvailable()) {
         try {
           if (newStatus == 'approved') {
-            await _supabase.rpc(
+            await SupabaseFailoverService.rpc(
               'approve_payment_submission',
               params: {
                 'p_submission_id': submissionId,
@@ -512,7 +535,7 @@ class PaymentReceiptService {
               },
             ).timeout(const Duration(seconds: 8));
           } else if (newStatus == 'rejected') {
-            await _supabase.rpc(
+            await SupabaseFailoverService.rpc(
               'reject_payment_submission',
               params: {
                 'p_submission_id': submissionId,
@@ -521,7 +544,9 @@ class PaymentReceiptService {
               },
             ).timeout(const Duration(seconds: 8));
           } else {
-            await _supabase.from('payment_submissions').update({
+            await SupabaseFailoverService.client
+                .from('payment_submissions')
+                .update({
               'status': newStatus,
               'verified_at': now.toIso8601String(),
               'admin_notes': adminNotes,
@@ -532,11 +557,19 @@ class PaymentReceiptService {
             '[PaymentReceiptService] DB status RPC/update fallback notice: $dbErr',
           );
           try {
-            await _supabase.from('payment_submissions').update({
+            await SupabaseFailoverService.client
+                .from('payment_submissions')
+                .update({
               'status': newStatus,
               'verified_at': now.toIso8601String(),
               'admin_notes': adminNotes,
             }).eq('id', submissionId);
+          } catch (_) {}
+        }
+
+        if (newStatus == 'approved' && targetItem != null) {
+          try {
+            await SubscriptionService.syncWithSupabase(targetItem.userPhone);
           } catch (_) {}
         }
       }
@@ -552,7 +585,8 @@ class PaymentReceiptService {
     String filterStatus = 'all',
   }) async {
     try {
-      var query = _supabase.from('payment_submissions').select();
+      var query =
+          SupabaseFailoverService.client.from('payment_submissions').select();
 
       if (filterStatus != 'all') {
         query = query.eq('status', filterStatus);

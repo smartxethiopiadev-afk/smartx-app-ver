@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'credential_auth_service.dart';
 import 'device_session_service.dart';
+import 'supabase_failover_service.dart';
 
 class SubscriptionService {
   static const String _unlockedKey = 'smartx_unlocked_packages';
   static const String _packageExpiriesKey = 'smartx_package_expiries_v1';
+  static const String _pendingPackagesKey = 'smartx_pending_packages_v1';
   static const String _activatedAtKey = 'smartx_subscription_activated_at';
   static const String _expiresAtKey = 'smartx_subscription_expires_at';
   static const String _checkpointKey = 'smartx_subscription_last_checkpoint';
@@ -14,6 +16,7 @@ class SubscriptionService {
   static const String _isAdminKey = 'smartx_is_admin_flag';
   static Set<String> _unlockedPackages = {};
   static final Map<String, DateTime> _packageExpiries = {};
+  static final Map<String, Map<String, dynamic>> _pendingPackages = {};
   static bool _isLoaded = false;
   static bool _isAdmin = false;
   static DateTime? _cachedActivatedAt;
@@ -101,56 +104,102 @@ class SubscriptionService {
       return 'pkg_exam_12';
     }
 
-    // One-unit packages: pkg_unit_g9_mathematics_u2(_note / _quiz)
+    // One-unit packages: pkg_unit_g9_mathematics_u2_note / _quiz
     final unitMatch = RegExp(
-      r'^(?:pkg_)?unit_g?(9|10|11|12)_([a-z0-9_]+)_u(\d+)(?:_(note|pdf|quiz))?$',
+      r'^(?:pkg_)?unit_g?(9|10|11|12)_([a-z0-9_]+)_u(\d+)(?:_(note|notes|pdf|quiz|questions|video))?$',
     ).firstMatch(trimmed);
     if (unitMatch != null) {
       final g = unitMatch.group(1)!;
       final slug = normalizeSubjectSlug(unitMatch.group(2)!);
       final u = unitMatch.group(3)!;
       final kind = unitMatch.group(4);
-      if (kind == 'pdf' || kind == 'note') {
+      if (kind == 'pdf' || kind == 'note' || kind == 'notes') {
         return 'pkg_unit_g${g}_${slug}_u${u}_note';
       }
-      if (kind == 'quiz') {
+      if (kind == 'quiz' || kind == 'questions') {
         return 'pkg_unit_g${g}_${slug}_u${u}_quiz';
+      }
+      if (kind == 'video') {
+        return 'pkg_unit_g${g}_${slug}_u${u}_video';
       }
       return 'pkg_unit_g${g}_${slug}_u$u';
     }
 
-    // Grade-wide split packages (Notes Only / Questions Only / Video Only)
-    final splitGradeMatch = RegExp(
-      r'^(?:pkg_)?(pdf|notes|quiz|questions|video)_(?:grade_|g)?(9|10|11|12)$',
+    // Global split packages (all grades)
+    if (trimmed == 'pkg_note_all' ||
+        trimmed == 'pkg_notes_all' ||
+        trimmed == 'notes_all' ||
+        trimmed == 'pkg_pdf_all' ||
+        trimmed == 'pdf_all') {
+      return 'pkg_note_all';
+    }
+    if (trimmed == 'pkg_quiz_all' ||
+        trimmed == 'quiz_all' ||
+        trimmed == 'pkg_questions_all' ||
+        trimmed == 'questions_all') {
+      return 'pkg_quiz_all';
+    }
+
+    // Grade-wide split packages (prefix form: pkg_pdf_grade_9, pkg_quiz_grade_9)
+    final splitGradePrefix = RegExp(
+      r'^(?:pkg_)?(pdf|note|notes|quiz|questions|video)_(?:grade_|g)?(9|10|11|12)$',
     ).firstMatch(trimmed);
-    if (splitGradeMatch != null) {
-      final rawKind = splitGradeMatch.group(1)!;
-      final g = splitGradeMatch.group(2)!;
-      if (rawKind == 'pdf' || rawKind == 'notes') return 'pkg_pdf_grade_$g';
-      if (rawKind == 'quiz' || rawKind == 'questions') return 'pkg_quiz_grade_$g';
+    if (splitGradePrefix != null) {
+      final rawKind = splitGradePrefix.group(1)!;
+      final g = splitGradePrefix.group(2)!;
+      if (rawKind == 'pdf' || rawKind == 'note' || rawKind == 'notes') {
+        return 'pkg_grade_${g}_note';
+      }
+      if (rawKind == 'quiz' || rawKind == 'questions') {
+        return 'pkg_grade_${g}_quiz';
+      }
       return 'pkg_video_grade_$g';
     }
 
-    // Subject-specific split packages (e.g. pkg_g9_mathematics_pdf / pkg_g9_mathematics_quiz)
+    // Grade-wide split packages (suffix form: pkg_grade_9_note, pkg_grade_9_quiz)
+    final splitGradeSuffix = RegExp(
+      r'^(?:pkg_)?(?:grade_|g)(9|10|11|12)_(pdf|note|notes|quiz|questions|video)$',
+    ).firstMatch(trimmed);
+    if (splitGradeSuffix != null) {
+      final g = splitGradeSuffix.group(1)!;
+      final rawKind = splitGradeSuffix.group(2)!;
+      if (rawKind == 'pdf' || rawKind == 'note' || rawKind == 'notes') {
+        return 'pkg_grade_${g}_note';
+      }
+      if (rawKind == 'quiz' || rawKind == 'questions') {
+        return 'pkg_grade_${g}_quiz';
+      }
+      return 'pkg_video_grade_$g';
+    }
+
+    // Subject-specific split packages (e.g. pkg_g9_mathematics_note / pkg_g9_mathematics_quiz)
     final splitSubjMatch = RegExp(
-      r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)_([a-z0-9_]+)_(pdf|notes|quiz|questions|video)$',
+      r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)_([a-z0-9_]+)_(pdf|note|notes|quiz|questions|video)$',
     ).firstMatch(trimmed);
     if (splitSubjMatch != null) {
       final g = splitSubjMatch.group(1)!;
       final slug = normalizeSubjectSlug(splitSubjMatch.group(2)!);
       final rawKind = splitSubjMatch.group(3)!;
-      if (rawKind == 'pdf' || rawKind == 'notes') return 'pkg_g${g}_${slug}_pdf';
-      if (rawKind == 'quiz' || rawKind == 'questions') return 'pkg_g${g}_${slug}_quiz';
+      if (rawKind == 'pdf' || rawKind == 'note' || rawKind == 'notes') {
+        return 'pkg_g${g}_${slug}_note';
+      }
+      if (rawKind == 'quiz' || rawKind == 'questions') {
+        return 'pkg_g${g}_${slug}_quiz';
+      }
       return 'pkg_g${g}_${slug}_video';
     }
 
     if (trimmed.contains('video') ||
         trimmed.contains('pdf') ||
-        trimmed.contains('notes') ||
+        trimmed.contains('note') ||
         trimmed.contains('quiz')) {
       return trimmed;
     }
+    
 
+    
+    
+    
     final subjMatch = RegExp(
       r'^(?:pkg_)?(?:grade_|g)?(9|10|11|12)[_\s-]+([a-z][a-z0-9_]+)$',
     ).firstMatch(trimmed);
@@ -182,10 +231,13 @@ class SubscriptionService {
 
     return trimmed;
   }
+    
+    
 
 static Future<void> revokeSession() async {
     _unlockedPackages.clear();
     _packageExpiries.clear();
+    _pendingPackages.clear();
     _isAdmin = false;
     _cachedActivatedAt = null;
     _cachedExpiresAt = null;
@@ -195,6 +247,7 @@ static Future<void> revokeSession() async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_unlockedKey);
       await prefs.remove(_packageExpiriesKey);
+      await prefs.remove(_pendingPackagesKey);
       await prefs.remove(_activatedAtKey);
       await prefs.remove(_expiresAtKey);
       await prefs.remove(_checkpointKey);
@@ -218,12 +271,14 @@ static Future<void> revokeSession() async {
       if (!isAuth || sessionToken == null || sessionToken.isEmpty) {
         _unlockedPackages.clear();
         _packageExpiries.clear();
+        _pendingPackages.clear();
         _isAdmin = false;
         _cachedActivatedAt = null;
         _cachedExpiresAt = null;
         _cachedCheckpoint = null;
         await prefs.remove(_unlockedKey);
         await prefs.remove(_packageExpiriesKey);
+        await prefs.remove(_pendingPackagesKey);
         await prefs.remove(_isAdminKey);
         _isLoaded = true;
         return;
@@ -245,6 +300,20 @@ static Future<void> revokeSession() async {
             final dt = DateTime.tryParse(v.toString());
             if (dt != null) {
               _packageExpiries[normalizePackageId(k)] = dt.toUtc();
+            }
+          });
+        } catch (_) {}
+      }
+
+      final String? pendingRaw = prefs.getString(_pendingPackagesKey);
+      if (pendingRaw != null && pendingRaw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(pendingRaw) as Map<String, dynamic>;
+          _pendingPackages.clear();
+          decoded.forEach((k, v) {
+            if (v is Map) {
+              _pendingPackages[normalizePackageId(k)] =
+                  Map<String, dynamic>.from(v);
             }
           });
         } catch (_) {}
@@ -289,6 +358,11 @@ static Future<void> revokeSession() async {
       debugPrint("[SubscriptionService] Init error: $e");
     }
   }
+  
+  
+  
+  
+  
 
   static bool _isClockTamperedSync() {
     final now = DateTime.now().toUtc();
@@ -434,6 +508,199 @@ static Future<void> revokeSession() async {
     final diff = exp.difference(DateTime.now().toUtc()).inMinutes;
     return diff > 0 ? diff : 0;
   }
+
+  /// Returns all approved packages waiting for student to tap "Start Your Package".
+  static Map<String, Map<String, dynamic>> getPendingPackagesSync() {
+    return Map<String, Map<String, dynamic>>.unmodifiable(_pendingPackages);
+  }
+
+  static Future<Map<String, Map<String, dynamic>>> getPendingPackages() async {
+    await init();
+    return getPendingPackagesSync();
+  }
+
+  static bool isPackagePendingSync(String rawPackageId) {
+    final pkgId = normalizePackageId(rawPackageId);
+    return pkgId.isNotEmpty && _pendingPackages.containsKey(pkgId);
+  }
+
+  static int? getPendingDurationMinutesSync(String rawPackageId) {
+    final pkgId = normalizePackageId(rawPackageId);
+    final entry = _pendingPackages[pkgId];
+    if (entry == null) return null;
+    final rawMins = entry['duration_minutes'];
+    if (rawMins is num) return rawMins.toInt();
+    return int.tryParse(rawMins?.toString() ?? '');
+  }
+
+  /// Exact remaining Duration for a single active package ID.
+  static Duration? getRemainingDurationForPackageSync(String rawPackageId) {
+    final pkgId = normalizePackageId(rawPackageId);
+    if (!isPackageActiveSync(pkgId)) return Duration.zero;
+    final exp = getPackageExpirySync(pkgId);
+    if (exp == null) return null;
+    final diff = exp.toUtc().difference(DateTime.now().toUtc());
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  static int? getRemainingMinutesForPackageSync(String rawPackageId) {
+    final d = getRemainingDurationForPackageSync(rawPackageId);
+    return d?.inMinutes;
+  }
+
+  static String formatDurationMinutes(int totalMinutes,
+      {String languageCode = 'en'}) {
+    final bool isAm = languageCode == 'am';
+    if (totalMinutes <= 0) return isAm ? '0 ደቂቃ' : '0 mins';
+    final int days = totalMinutes ~/ (24 * 60);
+    final int hours = (totalMinutes % (24 * 60)) ~/ 60;
+    final int mins = totalMinutes % 60;
+
+    if (days >= 365) {
+      final int years = days ~/ 365;
+      return isAm ? '$years ዓመት' : '$years year${years > 1 ? 's' : ''}';
+    }
+    if (days > 0) {
+      if (hours > 0) {
+        return isAm ? '$days ቀን $hours ሰዓት' : '${days}d ${hours}h';
+      }
+      return isAm ? '$days ቀን' : '$days day${days > 1 ? 's' : ''}';
+    }
+    if (hours > 0) {
+      if (mins > 0) {
+        return isAm ? '$hours ሰዓት $mins ደቂቃ' : '${hours}h ${mins}m';
+      }
+      return isAm ? '$hours ሰዓት' : '$hours hr${hours > 1 ? 's' : ''}';
+    }
+    return isAm ? '$mins ደቂቃ' : '$mins min${mins > 1 ? 's' : ''}';
+  }
+
+  static String formatPackageRemainingTimeSync(String rawPackageId,
+      {String languageCode = 'en'}) {
+    final bool isAm = languageCode == 'am';
+    final rem = getRemainingDurationForPackageSync(rawPackageId);
+    if (rem == null) return isAm ? 'ንቁ (Active)' : 'Active';
+    if (rem <= Duration.zero) return isAm ? 'ጊዜው አልቋል' : 'Expired';
+
+    final int days = rem.inDays;
+    final int hours = rem.inHours % 24;
+    final int mins = rem.inMinutes % 60;
+
+    if (days > 0) {
+      return isAm
+          ? '$days ቀን ከ $hours ሰዓት ቀርቷል'
+          : '${days}d ${hours}h left';
+    }
+    if (hours > 0) {
+      return isAm
+          ? '$hours ሰዓት ከ $mins ደቂቃ ቀርቷል'
+          : '${hours}h ${mins}m left';
+    }
+    final int safeMins = mins > 0 ? mins : 1;
+    return isAm ? '$safeMins ደቂቃ ቀርቷል' : '${safeMins}m left';
+  }
+
+  /// Starts countdown for an approved pending package via `activate_ready_package` RPC.
+  static Future<PackageActivationResult> activateReadyPackage(
+    String packageId, {
+    String languageCode = 'en',
+  }) async {
+    final bool isAm = languageCode == 'am';
+    await init();
+
+    final bool isAuth = await CredentialAuthService.isAuthenticated();
+    if (!isAuth) {
+      return PackageActivationResult(
+        success: false,
+        packageId: normalizePackageId(packageId),
+        message: isAm
+            ? 'እባክዎ መጀመሪያ በመለያዎ ይግቡ (Login)።'
+            : 'Please log in first to activate your package.',
+      );
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final phone = prefs.getString('user_phoneNumber') ??
+        prefs.getString('phone_number') ??
+        '';
+    final sessionToken = await SessionService.getSessionToken();
+    final deviceId = await DeviceService.getPersistentDeviceId();
+
+    if (phone.isEmpty || sessionToken.isEmpty) {
+      return PackageActivationResult(
+        success: false,
+        packageId: normalizePackageId(packageId),
+        message: isAm
+            ? 'የመለያ መረጃ አልተገኘም። እባክዎ እንደገና ይግቡ።'
+            : 'Session unavailable. Please sign in again.',
+      );
+    }
+
+    final normId = normalizePackageId(packageId);
+    final rawKey = (_pendingPackages[normId]?['raw_package_id']?.toString() ??
+            packageId)
+        .trim()
+        .toLowerCase();
+
+    try {
+      final res = await SupabaseFailoverService.rpc(
+        'activate_ready_package',
+        params: {
+          'p_phone_number': sanitizeEthiopianPhone(phone),
+          'p_session_token': sessionToken,
+          'p_device_id': deviceId,
+          'p_package_id': rawKey,
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      if (res is! Map) {
+        return PackageActivationResult(
+          success: false,
+          packageId: normId,
+          message: isAm
+              ? 'ከሰርቨር ያልተጠበቀ መልስ መጥቷል።'
+              : 'Unexpected response from server.',
+        );
+      }
+
+      final map = Map<String, dynamic>.from(res);
+      if (map['success'] != true) {
+        return PackageActivationResult(
+          success: false,
+          packageId: normId,
+          message: map['message']?.toString() ??
+              (isAm
+                  ? 'ፓኬጁን ማስጀመር አልተቻለም።'
+                  : 'Could not activate this package.'),
+        );
+      }
+
+      _pendingPackages.remove(normId);
+      await applyStudentSubscriptionRecord(map);
+
+      final DateTime? expDt =
+          DateTime.tryParse(map['expires_at']?.toString() ?? '')?.toUtc();
+
+      return PackageActivationResult(
+        success: true,
+        packageId: normId,
+        expiresAt: expDt,
+        message: isAm
+            ? 'ፓኬጅዎ በተሳካ ሁኔታ ተጀምሯል! ሰዓቱ ከአሁን ጀምሮ መቁጠር ጀምሯል።'
+            : 'Package started! Your timer is now running.',
+      );
+    } catch (e) {
+      debugPrint('[SubscriptionService] activateReadyPackage error: $e');
+      return PackageActivationResult(
+        success: false,
+        packageId: normId,
+        message: isAm
+            ? 'ፓኬጁን ለማስጀመር የኢንተርኔት ግንኙነት ያስፈልጋል። እባክዎ እንደገና ይሞክሩ።'
+            : 'Network error while activating package. Please check your connection and try again.',
+      );
+    }
+  }
+  
   static Future<void> setUnlockedPackages(List<String> packages,
       {bool mergeExisting = false}) async {
     await init();
@@ -498,6 +765,30 @@ static Future<void> revokeSession() async {
       });
     }
 
+// Parse pending_packages JSONB from DB (`students.pending_packages`)
+    _pendingPackages.clear();
+    dynamic rawPending = record['pending_packages'];
+    if (rawPending is String && rawPending.trim().startsWith('{')) {
+      try {
+        rawPending = jsonDecode(rawPending);
+      } catch (_) {}
+    }
+    if (rawPending is Map) {
+      rawPending.forEach((k, v) {
+        final rawKey = k.toString().trim();
+        final normKey = normalizePackageId(rawKey);
+        if (normKey.isNotEmpty) {
+          final entry = v is Map
+              ? Map<String, dynamic>.from(v)
+              : <String, dynamic>{};
+          entry['raw_package_id'] = rawKey;
+          entry['package_id'] = normKey;
+          _pendingPackages[normKey] = entry;
+        }
+      });
+    }
+    await prefs.setString(_pendingPackagesKey, jsonEncode(_pendingPackages));
+
     // Fallback global expiration (minutes or days from DB)
     final dynamic rawExpiresAt =
         record['subscription_expires_at'] ?? record['expires_at'];
@@ -531,10 +822,13 @@ static Future<void> revokeSession() async {
       return;
     }
 
-    final bool dbAdmin = record['is_admin'] == true;
-    _isAdmin = dbAdmin;
-    await prefs.setBool(_isAdminKey, dbAdmin);
-
+    if (record.containsKey('is_admin')) {
+      final bool dbAdmin = record['is_admin'] == true;
+      _isAdmin = dbAdmin;
+      await prefs.setBool(_isAdminKey, dbAdmin);
+    }
+        
+    
     final now = DateTime.now().toUtc();
     _cachedCheckpoint = now;
     await prefs.setString(_checkpointKey, now.toIso8601String());
@@ -610,6 +904,7 @@ static Future<void> revokeSession() async {
     try {
       await init();
       final bool isAuth = await CredentialAuthService.isAuthenticated();
+      
       if (!isAuth) {
         if (_unlockedPackages.isNotEmpty) {
           await revokeSession();
@@ -658,6 +953,11 @@ static Future<void> revokeSession() async {
     await init();
     return isGradeUnlockedSync(grade, subject: subject);
   }
+//end 
+
+
+
+
 
   static Future<bool> isUnitAccessible(int grade, int unitNumber,
       {String? subject}) async {
@@ -792,22 +1092,24 @@ static Future<void> revokeSession() async {
     return isGradeUnlockedSync(grade ?? 0, subject: subject);
   }
 
-  /// Notes / PDF access (Grade-level, Subject-level, or Unit-level)
+  /// Notes / Short Note PDF access ONLY (strictly separated from `_quiz` packages)
   static bool hasPdfAccessSync(
       {int? grade, String? subject, int? unitNumber}) {
     if (hasFullAccessSync(grade: grade)) return true;
 
     if (_hasAnyActivePackageSync([
-      'pdf_all',
-      'pkg_pdf_all',
-      'notes_all',
+      'pkg_note_all',
       'pkg_notes_all',
+      'notes_all',
+      'pkg_pdf_all',
+      'pdf_all',
     ])) {
       return true;
     }
 
     if (grade != null &&
         _hasAnyActivePackageSync([
+          'pkg_grade_${grade}_note',
           'pkg_pdf_grade_$grade',
           'pdf_grade_$grade',
           'notes_grade_$grade',
@@ -819,7 +1121,9 @@ static Future<void> revokeSession() async {
     if (grade != null && subject != null && subject.trim().isNotEmpty) {
       final slug = normalizeSubjectSlug(subject);
       if (_hasAnyActivePackageSync([
+        'pkg_g${grade}_${slug}_note',
         'pkg_g${grade}_${slug}_pdf',
+        '${slug}_note',
         '${slug}_pdf',
         '${slug}_notes',
       ])) {
@@ -828,7 +1132,6 @@ static Future<void> revokeSession() async {
       if (unitNumber != null &&
           _hasAnyActivePackageSync([
             'pkg_unit_g${grade}_${slug}_u${unitNumber}_note',
-            'pkg_unit_g${grade}_${slug}_u$unitNumber',
           ])) {
         return true;
       }
@@ -837,14 +1140,14 @@ static Future<void> revokeSession() async {
     return isGradeUnlockedSync(grade ?? 0, subject: subject);
   }
 
-  /// Practice & Unit Quiz access (Grade-level, Subject-level, or Unit-level)
+  /// Practice & Unit Quiz access ONLY (strictly separated from `_note` packages)
   static bool hasQuizAccessSync(
       {int? grade, String? subject, int? unitNumber}) {
     if (hasFullAccessSync(grade: grade)) return true;
 
     if (_hasAnyActivePackageSync([
-      'quiz_all',
       'pkg_quiz_all',
+      'quiz_all',
       'questions_all',
       'pkg_questions_all',
     ])) {
@@ -853,6 +1156,7 @@ static Future<void> revokeSession() async {
 
     if (grade != null &&
         _hasAnyActivePackageSync([
+          'pkg_grade_${grade}_quiz',
           'pkg_quiz_grade_$grade',
           'quiz_grade_$grade',
           'questions_grade_$grade',
@@ -872,7 +1176,6 @@ static Future<void> revokeSession() async {
       if (unitNumber != null &&
           _hasAnyActivePackageSync([
             'pkg_unit_g${grade}_${slug}_u${unitNumber}_quiz',
-            'pkg_unit_g${grade}_${slug}_u$unitNumber',
           ])) {
         return true;
       }
@@ -882,6 +1185,10 @@ static Future<void> revokeSession() async {
   }
 
   static bool isVideoUnitAccessibleSync(int grade, int unitNumber,
+  
+  
+
+  
       {String? subject}) {
     if (unitNumber <= 1) return true;
     return hasVideoAccessSync(grade: grade, subject: subject);
@@ -1180,6 +1487,20 @@ class StudentUpgradeResult {
     this.sessionToken,
     this.boundDeviceId,
     this.rawError,
-    this.authStatus,
+        this.authStatus,
+  });
+}
+
+class PackageActivationResult {
+  final bool success;
+  final String packageId;
+  final String message;
+  final DateTime? expiresAt;
+
+  const PackageActivationResult({
+    required this.success,
+    required this.packageId,
+    required this.message,
+    this.expiresAt,
   });
 }

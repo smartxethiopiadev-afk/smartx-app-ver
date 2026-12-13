@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'device_session_service.dart';
 import 'offline_manager.dart';
 import 'session_guard.dart';
 import 'subscription_service.dart';
+import 'supabase_failover_service.dart';
 
 enum CredentialAuthStatus {
   success,
@@ -67,8 +69,16 @@ class CredentialAuthService {
   static const String _keyFailedAttempts = 'auth_failed_login_attempts';
   static const String _keyLockoutExpiry = 'auth_lockout_expiry_ms';
 
-  static const String deviceBlockedMessage =
-      'Account active on another device. Please log out from your previous device first';
+static const String deviceBlockedMessage =
+      'መለያው በሌላ ስልክ ላይ ክፍት ነው። መጀመሪያ ከቀድሞው ስልክዎ ይውጡ (Log Out)። የቀድሞ ስልክዎ ከጠፋ ወይም ከተበላሸ Support Team-ን ያነጋግሩ';
+
+  static String getDeviceBlockedMessage(String languageCode) {
+    if (languageCode == 'am') {
+      return deviceBlockedMessage;
+    }
+    return 'Account is active on another device. Please log out from your previous device first. If your previous phone is lost or broken, please contact Support Team.';
+  }
+  
 
   static const List<String> demoAllPackages = [
     'pkg_all_grades',
@@ -363,7 +373,7 @@ class CredentialAuthService {
       return false;
     }
     try {
-      final res = await Supabase.instance.client.rpc(
+   final res = await SupabaseFailoverService.rpc(
         'check_phone_registered',
         params: {'p_phone_number': cleanPhone},
       ).timeout(const Duration(seconds: 7));
@@ -558,9 +568,8 @@ class CredentialAuthService {
       );
     }
 
-    try {
-      final supabase = Supabase.instance.client;
-      final rpcRes = await supabase.rpc(
+try {
+      final rpcRes = await SupabaseFailoverService.rpc(
         'login_student_strict',
         params: {
           'p_phone_number': cleanPhone,
@@ -592,11 +601,21 @@ class CredentialAuthService {
 
         switch (errorCode) {
           case 'ACCOUNT_ACTIVE_ON_OTHER_DEVICE':
+            return CredentialAuthResult(
+              status: CredentialAuthStatus.alreadyActiveOnOtherDevice,
+              isDeviceExpired: true,
+              message: getDeviceBlockedMessage(languageCode),
+            );  
+        switch (errorCode) {
+          case 'ACCOUNT_ACTIVE_ON_OTHER_DEVICE':
             return const CredentialAuthResult(
               status: CredentialAuthStatus.alreadyActiveOnOtherDevice,
               isDeviceExpired: true,
               message: deviceBlockedMessage,
             );
+            
+            
+            
           case 'ACCOUNT_NOT_FOUND':
             await recordFailedAttempt();
             return CredentialAuthResult(
@@ -697,9 +716,8 @@ class CredentialAuthService {
       }
       await prefs.setString(_keySessionToken, candidateSessionToken);
 
-      SessionGuard.startPeriodicMonitoring();
-
       final String? lastPkgUpdate = map['last_package_update']?.toString();
+      
       final bool hasPackageUpdate = pkgs.isNotEmpty ||
           (lastPkgUpdate != null && lastPkgUpdate.isNotEmpty);
       final String packageMsg = pkgs.isNotEmpty
@@ -834,8 +852,7 @@ class CredentialAuthService {
     final String deviceId = await DeviceService.getPersistentDeviceId();
     final String sessionToken = SessionService.generateUuidV4();
 
-    try {
-      final supabase = Supabase.instance.client;
+  try {
       final baseParams = <String, dynamic>{
         'p_phone_number': cleanPhone,
         'p_full_name': cleanName,
@@ -848,33 +865,26 @@ class CredentialAuthService {
 
       dynamic rpcRes;
       try {
-        rpcRes = await supabase
-            .rpc(
-              'register_student_strict',
-              params: {
-                ...baseParams,
-                if (cleanLocation.isNotEmpty) 'p_location': cleanLocation,
-              },
-            )
-            .timeout(const Duration(seconds: 10));
+        rpcRes = await SupabaseFailoverService.rpc(
+          'register_student_strict',
+          params: {
+            ...baseParams,
+            if (cleanLocation.isNotEmpty) 'p_location': cleanLocation,
+          },
+        ).timeout(const Duration(seconds: 10));
       } on PostgrestException catch (e) {
-        // Fallback if Supabase RPC doesn't yet declare p_location parameter
         if (cleanLocation.isNotEmpty &&
             (e.code == 'PGRST202' || e.code == '42883')) {
-          rpcRes = await supabase
-              .rpc('register_student_strict', params: baseParams)
-              .timeout(const Duration(seconds: 10));
-          try {
-            await supabase
-                .from('students')
-                .update({'location': cleanLocation})
-                .eq('phone_number', cleanPhone)
-                .timeout(const Duration(seconds: 5));
-          } catch (_) {}
+          rpcRes = await SupabaseFailoverService.rpc(
+            'register_student_strict',
+            params: baseParams,
+          ).timeout(const Duration(seconds: 10));
         } else {
           rethrow;
         }
-      }
+      }      
+      
+      
 
       if (rpcRes is! Map) {
         return CredentialAuthResult(
@@ -974,9 +984,7 @@ class CredentialAuthService {
         await prefs.setString(_keyLocation, cleanLocation);
       }
 
-      SessionGuard.startPeriodicMonitoring();
-
-      return CredentialAuthResult(
+   return CredentialAuthResult(
         status: CredentialAuthStatus.success,
         message: _loc(
           languageCode,
@@ -1026,9 +1034,12 @@ class CredentialAuthService {
     return isAuth && token != null && token.isNotEmpty;
   }
 
-  /// Explicitly logs out Device A, deleting all local & remote session tokens and device locks.
-  static Future<void> logout() async {
-    SessionGuard.stopMonitoring();
+
+static Future<void> logout() async {
+    try {
+      SessionGuard.stopMonitoring();
+    } catch (_) {}
+
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString(_keyPhone) ??
         prefs.getString('phone_number') ??
@@ -1041,11 +1052,15 @@ class CredentialAuthService {
     final isDemo = prefs.getBool(_keyDemoReviewer) == true;
 
     if (phone.isNotEmpty && !isDemo) {
-      await SessionService.clearRemoteSession(
-        phone,
-        sessionToken: token,
-        deviceId: deviceId,
-      );
+      try {
+        await SessionService.clearRemoteSession(
+          phone,
+          sessionToken: token,
+          deviceId: deviceId,
+        );
+      } catch (e) {
+        debugPrint('[Auth] clearRemoteSession notice during logout: $e');
+      }
     }
 
     await prefs.setBool(_keyIsAuth, false);
@@ -1067,11 +1082,24 @@ class CredentialAuthService {
     await prefs.remove('smart_learn_verified_session_token');
     await prefs.remove(_keySessionToken);
     await prefs.remove('session_token');
-    await DeviceService.clearLocalBinding();
-    await SessionService.clearSessionToken();
-    await SubscriptionService.revokeSession();
-    await OfflineManager.deleteAllDownloads();
+
+    try {
+      await DeviceService.clearLocalBinding();
+    } catch (_) {}
+    try {
+      await SessionService.clearSessionToken();
+    } catch (_) {}
+    try {
+      await SubscriptionService.revokeSession();
+    } catch (_) {}
+    try {
+      await OfflineManager.deleteAllDownloads();
+    } catch (e) {
+      debugPrint('[Auth] deleteAllDownloads notice during logout: $e');
+    }
   }
+
+
 
   /// Returns non-session saved phone hint (e.g. just-registered phone) for pre-filling Login.
   static Future<String> getSavedPhoneHint() async {
