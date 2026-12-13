@@ -13,6 +13,7 @@ import 'services/analytics_service.dart';
 import 'services/session_guard.dart';
 import 'services/entrance_exam_service.dart';
 import 'services/feedback_service.dart';
+import 'services/supabase_failover_service.dart';
 
 void main() {
   runZonedGuarded<Future<void>>(() async {
@@ -266,14 +267,9 @@ Future<void> _initServicesBackground() async {
     debugPrint('[OfflineManager] Local init notice: $e');
   }
 
-  // Initialize Supabase client silently in background
+  // Initialize Primary Supabase client (with Failover backup support)
   try {
-    if (!Supabase.instance.isInitialized) {
-      await Supabase.initialize(
-        url: AppConfig.supabaseUrl,
-        publishableKey: AppConfig.supabaseAnonKey,
-      ).timeout(const Duration(seconds: 4));
-    }
+    await SupabaseFailoverService.initializePrimary();
   } catch (e) {
     debugPrint('[Supabase] Background init notice: $e');
   }
@@ -289,16 +285,13 @@ Future<void> _initServicesBackground() async {
     debugPrint('[OfflineManager] AutoSync init notice: $e');
   }
 
-  // Start active single-device session monitoring
+  // Single startup session & package check (Zero Polling!)
   try {
-    SessionGuard.startPeriodicMonitoring();
+    unawaited(SessionGuard.checkActiveSessionSilently());
   } catch (e) {
     debugPrint('[SessionGuard] Init notice: $e');
   }
 }
-
-
-
 
 
 class AppStateProvider extends InheritedWidget {

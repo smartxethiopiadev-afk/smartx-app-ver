@@ -4,8 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'subscription_service.dart';
+import 'supabase_failover_service.dart';
 
 enum DeviceBindingStatus {
   granted,
@@ -113,7 +113,8 @@ class DeviceService {
     } catch (e) {
       debugPrint('[DeviceService] getPersistentDeviceId error: $e');
       final fallbackDigest = sha256
-          .convert(utf8.encode('ecc_persistent_dev::${defaultTargetPlatform.name}'))
+          .convert(
+              utf8.encode('ecc_persistent_dev::${defaultTargetPlatform.name}'))
           .toString();
       final fallback = 'dev_${fallbackDigest.substring(0, 32)}';
       _cachedDeviceId = fallback;
@@ -235,15 +236,15 @@ class SessionService {
         deviceId ?? await DeviceService.getPersistentDeviceId();
 
     try {
-      final supabase = Supabase.instance.client;
-      final res = await supabase.rpc(
+      final res = await SupabaseFailoverService.rpc(
         'logout_student_strict',
         params: {
           'p_phone_number': cleanPhone,
           'p_session_token': effectiveToken,
           'p_device_id': effectiveDeviceId,
         },
-      ).timeout(const Duration(seconds: 7));
+        timeout: const Duration(seconds: 7),
+      );
 
       if (res is Map && res['success'] == true) {
         debugPrint(
@@ -283,7 +284,6 @@ class SessionService {
   }
 
   /// Reads an existing active session token ONLY when authenticated.
-  /// Never mints a phantom session token during registration or while logged out.
   static Future<String> getExistingSessionToken() async {
     if (_cachedSessionToken != null && _cachedSessionToken!.isNotEmpty) {
       return _cachedSessionToken!;
@@ -355,15 +355,15 @@ class SessionService {
     final deviceId = await DeviceService.getPersistentDeviceId();
 
     try {
-      final supabase = Supabase.instance.client;
-      final res = await supabase.rpc(
+      final res = await SupabaseFailoverService.rpc(
         'validate_student_session',
         params: {
           'p_phone_number': cleanPhone,
           'p_session_token': localToken,
           'p_device_id': deviceId,
         },
-      ).timeout(const Duration(seconds: 7));
+        timeout: const Duration(seconds: 7),
+      );
 
       if (res is Map) {
         final map = Map<String, dynamic>.from(res);

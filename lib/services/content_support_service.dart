@@ -4,12 +4,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'offline_manager.dart';
+import 'supabase_failover_service.dart';
 
 class AppConfig {
-  static const String supabaseUrl = 'https://hvohweprzfkhqrcrtepw.supabase.co';
-  static const String supabaseAnonKey =
-      'sb_publishable_qAC5ooCApchF3Anf2eFzWQ_lzTOQu2B';
+  /// Primary Supabase URL & Publishable Key (supports GitHub Actions --dart-define or direct edit)
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://hvohweprzfkhqrcrtepw.supabase.co',
+  );
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_qAC5ooCApchF3Anf2eFzWQ_lzTOQu2B',
+  );
+
+  /// Backward-compatible alias
+  static String get supabaseAnonKey => supabasePublishableKey;
+
+  /// Optional Backup Supabase Databases (Failover list if Primary hits quota or pauses).
+  /// Leave url as 'YOUR_BACKUP_...' until you create a 2nd Supabase project.
+  static const List<Map<String, String>> backupSupabaseEndpoints = [
+    {
+      'url': 'YOUR_BACKUP_SUPABASE_URL_2',
+      'publishableKey': 'YOUR_BACKUP_PUBLISHABLE_KEY_2',
+    },
+  ];
 }
+
 
 class ShortNoteModel {
   final int grade;
@@ -51,7 +71,7 @@ class ShortNoteModel {
 }
 
 class ShortNoteService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static SupabaseClient get _supabase => SupabaseFailoverService.client;
   static final Map<String, String> _pdfUrlCache = {};
   static final Map<String, List<ShortNoteModel>> _notesCache = {};
 
@@ -226,7 +246,8 @@ class PricePlanResult {
 }
 
 class PricePlanService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static SupabaseClient get _supabase => SupabaseFailoverService.client;
+  
   static const String _cacheKeyPrefix = 'cached_price_plan_html_';
 
   static Future<PricePlanResult?> fetchPricePlan({
@@ -527,7 +548,7 @@ class ContactService {
       final online = await OfflineManager.isNetworkAvailable();
       if (!online) return const SupportContactConfig();
 
-      final rows = await Supabase.instance.client
+      final rows = await SupabaseFailoverService.client
           .from('learning_contents')
           .select(
               'title, telegram_admin_url, bank_account_info, link_url, summary')
