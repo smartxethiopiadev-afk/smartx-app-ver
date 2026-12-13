@@ -606,15 +606,7 @@ try {
               isDeviceExpired: true,
               message: getDeviceBlockedMessage(languageCode),
             );  
-        switch (errorCode) {
-          case 'ACCOUNT_ACTIVE_ON_OTHER_DEVICE':
-            return const CredentialAuthResult(
-              status: CredentialAuthStatus.alreadyActiveOnOtherDevice,
-              isDeviceExpired: true,
-              message: deviceBlockedMessage,
-            );
-            
-            
+        
             
           case 'ACCOUNT_NOT_FOUND':
             await recordFailedAttempt();
