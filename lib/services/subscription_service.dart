@@ -13,7 +13,7 @@ class SubscriptionService {
   static const String _statusKey = 'smartx_subscription_status';
   static const String _isAdminKey = 'smartx_is_admin_flag';
   static Set<String> _unlockedPackages = {};
-  static Map<String, DateTime> _packageExpiries = {};
+  static final Map<String, DateTime> _packageExpiries = {};
   static bool _isLoaded = false;
   static bool _isAdmin = false;
   static DateTime? _cachedActivatedAt;
@@ -42,6 +42,33 @@ class SubscriptionService {
   }
 
   /// Helper to convert any subject title to standard deterministic slug
+  static String normalizeSubjectSlug(String subject) {
+    final s = subject.trim().toLowerCase();
+    if (s.contains('math')) return 'mathematics';
+    if (s.contains('phys')) return 'physics';
+    if (s.contains('chem')) return 'chemistry';
+    if (s.contains('bio')) return 'biology';
+    if (s.contains('eng')) return 'english';
+    if (s.contains('civ')) return 'civics';
+    if (s.contains('geo')) return 'geography';
+    if (s.contains('hist')) return 'history';
+    if (s.contains('econ')) return 'economics';
+    if (s.contains('agri') || s.contains('agr')) return 'agriculture';
+    if (s.contains('ict') || s.contains('tech')) return 'ict';
+    return s.replaceAll(RegExp(r'[^a-z0-9]'), '_');
+  }
+
+  /// Get standard unique subject package ID
+  static String getSubjectPackageId(int grade, String subject) {
+    final slug = normalizeSubjectSlug(subject);
+    return 'pkg_g${grade}_$slug';
+  }
+
+  /// Get standard grade package ID
+  static String getGradePackageId(int grade) {
+    return 'pkg_grade_$grade';
+  }
+
   static String normalizePackageId(String raw, {int? fallbackGrade}) {
     final trimmed = raw.trim().toLowerCase();
     if (trimmed.isEmpty) {
@@ -383,23 +410,7 @@ static Future<void> revokeSession() async {
     _notifyListeners();
   }
 
-  static Future<DateTime?> getSubscriptionExpiresAt() async {
-    await init();
-    try {
-      DateTime? latest;
-      for (final dt in _packageExpiries.values) {
-        if (latest == null || dt.isAfter(latest)) latest = dt;
-      }
-      if (latest != null) return latest;
-      final prefs = await SharedPreferences.getInstance();
-      final String? expStr = prefs.getString(_expiresAtKey);
-      if (expStr != null && expStr.isNotEmpty) {
-        return DateTime.tryParse(expStr);
-      }
-    } catch (_) {}
-    return null;
-  }
-
+  
   static Future<int?> getRemainingMinutes() async {
     final exp = await getSubscriptionExpiresAt();
     if (exp == null) return null;

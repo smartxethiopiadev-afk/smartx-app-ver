@@ -242,7 +242,7 @@ void _checkRegistrationStatus() async {
       return;
     }
 
-    Navigator.of(context).push(
+Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => PdfViewerScreen(
           pdfUrl: '',
@@ -253,35 +253,7 @@ void _checkRegistrationStatus() async {
         ),
       ),
     );
-  }
-
-
-      // Verify in background
-      SubscriptionService.isUnitAccessible(
-        widget.grade,
-        unitNumber,
-        subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
-      ).then((_) {
-        if (mounted) _checkRegistrationStatus();
-      });
-
-      return;
-    }
-
-    // Navigate immediately to eliminate button lag, letting PdfViewerScreen resolve the PDF URL asynchronously in its loading state!
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => PdfViewerScreen(
-          pdfUrl: '',
-          title: 'Unit $unitNumber Short Note',
-          subject: widget.enTitle.isNotEmpty ? widget.enTitle : widget.subjectId,
-          grade: widget.grade,
-          unitNumber: unitNumber,
-        ),
-      ),
-    );
-  }
-
+  }  
 void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, String unitTitle, bool isDownloaded) {
     final quizUnitId = _quizPackageIdForUnit(unitNumber);
     QuizSelectionDialogs.showQuestionTypeModal(
@@ -1746,8 +1718,9 @@ Future<void> _downloadUnit(String unitId) async {
                                   : (unit['amDesc'] ?? unit['enDesc']))
                               ?.toString() ??
                           '';
-                      final bool isSelected = _selectedUnitIndex == index;
-                final bool isLocked = activeUnitNum > 1 &&
+                final bool isSelected = _selectedUnitIndex == index;
+                      final int indexFactor = index * 100;
+                      final bool isLocked = activeUnitNum > 1 &&
     !(widget.isShortNotesMode
         ? SubscriptionService.isPdfUnitAccessibleSync(
             widget.grade, activeUnitNum,
