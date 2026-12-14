@@ -7,13 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
 import '../models/video_model.dart';
+import 'analytics_service.dart';
+import 'content_support_service.dart';
 import 'device_session_service.dart';
 import 'entrance_exam_db.dart';
+import 'hugging_face_service.dart';
 import 'subscription_service.dart';
-import 'analytics_service.dart';
+import 'supabase_failover_service.dart';
 
 class OfflinePdfModel {
   final String unitId;
@@ -108,7 +110,7 @@ class OfflineMetadata {
 }
 
 class OfflineQuestionPackage {
-  final String unitId; // Normalized unit ID e.g. "g9_mathematics_u1"
+  final String unitId;
   final String title;
   final String subject;
   final int grade;
@@ -188,9 +190,7 @@ class OfflineQuestionPackage {
   }
 
   int get examQuestionsCount => examCount;
-
   bool get hasPracticeQuestions => practiceQuestionsCount > 0;
-
   bool get hasExamQuestions => examQuestionsCount > 0;
 }
 
@@ -203,7 +203,6 @@ class OfflineManager {
 
   static void notifyChanged() => _notifyListeners();
 
-  /// Canonical base unit ID: e.g. "g9_mathematics_u1"
   static String buildBaseUnitId({
     required int grade,
     required String subject,
@@ -213,7 +212,6 @@ class OfflineManager {
     return 'g${grade}_${slug}_u$unit';
   }
 
-  /// Dedicated Short Note (PDF) ID: e.g. "g9_mathematics_u1_note"
   static String buildShortNoteId({
     required int grade,
     required String subject,
@@ -222,7 +220,6 @@ class OfflineManager {
     return '${buildBaseUnitId(grade: grade, subject: subject, unit: unit)}_note';
   }
 
-  /// Dedicated Question Package ID: e.g. "g9_mathematics_u1_quiz"
   static String buildQuestionPackageId({
     required int grade,
     required String subject,
@@ -231,7 +228,6 @@ class OfflineManager {
     return '${buildBaseUnitId(grade: grade, subject: subject, unit: unit)}_quiz';
   }
 
-  /// Preserves separate '_note' and '_quiz' IDs while normalizing legacy suffixes
   static String cleanKey(String id) {
     String res = id.trim();
     if (res.endsWith('_notes')) {
@@ -244,11 +240,6 @@ class OfflineManager {
     return res;
   }
 
-
-
-
-
-  
   static Map<String, int> _parseMetadata(
     String unitId, {
     int? explicitGrade,
@@ -298,7 +289,6 @@ class OfflineManager {
 
       final Map<String, dynamic> payload =
           jsonDecode(payloadStr) as Map<String, dynamic>;
-      final supabase = Supabase.instance.client;
 
       bool syncSuccess = false;
       final String phone = (payload['phone_number'] ?? '').toString().trim();
@@ -315,15 +305,18 @@ class OfflineManager {
           final String sessionToken = existingToken.isNotEmpty
               ? existingToken
               : SessionService.generateUuidV4();
-          final res = await supabase.rpc('register_student_strict', params: {
-            'p_phone_number': phone,
-            'p_full_name': name,
-            'p_grade': grade,
-            'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
-            'p_password': password,
-            'p_session_token': sessionToken,
-            'p_device_id': deviceId,
-          });
+          final res = await SupabaseFailoverService.rpc(
+            'register_student_strict',
+            params: {
+              'p_phone_number': phone,
+              'p_full_name': name,
+              'p_grade': grade,
+              'p_stream': stream ?? (grade >= 11 ? 'Natural' : 'General'),
+              'p_password': password,
+              'p_session_token': sessionToken,
+              'p_device_id': deviceId,
+            },
+          );
           if (res is Map &&
               (res['success'] == true ||
                   res['error_code'] == 'ALREADY_REGISTERED')) {
@@ -333,26 +326,21 @@ class OfflineManager {
           debugPrint('[OfflineManager] Pending registration RPC notice: $e');
         }
       } else {
-        // Legacy incomplete offline payload without password — discard cleanly
         syncSuccess = true;
       }
 
       if (syncSuccess) {
         await prefs.setBool('has_pending_registration_sync', false);
         await prefs.remove('pending_registration_payload');
-        debugPrint(
-            "[OfflineManager] Pending registration synced successfully to Supabase.");
       }
     } catch (e) {
       debugPrint("[OfflineManager] Pending registration sync error: $e");
     }
   }
-
   // ==========================================
   // Question Package Storage & Retrieval
   // ==========================================
 
-  /// Save a complete question package with metadata cataloging
   static Future<void> saveQuestionPackage({
     required String unitId,
     required String title,
@@ -366,7 +354,6 @@ class OfflineManager {
       final clean = cleanKey(unitId);
       final prefs = await SharedPreferences.getInstance();
 
-      // Filter practice subsets
       final mcqs = practiceQuestions.where((q) => q.isMultipleChoice).toList();
       final tf = practiceQuestions.where((q) => q.isTrueFalse).toList();
       final blanks = practiceQuestions.where((q) => q.isBlankSpace).toList();
@@ -374,7 +361,6 @@ class OfflineManager {
           .where((q) => q.questionType == QuestionType.matching)
           .toList();
 
-      // Combined practice + exam questions
       final allUniqueQuestions = <String, QuestionModel>{};
       for (final q in practiceQuestions) {
         allUniqueQuestions[q.id] = q;
@@ -383,7 +369,6 @@ class OfflineManager {
         allUniqueQuestions[q.id] = q;
       }
 
-      // Encode partitions
       final practiceJson =
           practiceQuestions.map((q) => jsonEncode(q.toJson())).toList();
       final examJson =
@@ -398,21 +383,24 @@ class OfflineManager {
       await prefs.setStringList(
           'offline_q_${clean}_practice_all', practiceJson);
       await prefs.setStringList('offline_q_${clean}_exam', examJson);
-      if (mcqJson.isNotEmpty)
+      if (mcqJson.isNotEmpty) {
         await prefs.setStringList(
             'offline_q_${clean}_practice_multiple_choice', mcqJson);
-      if (tfJson.isNotEmpty)
+      }
+      if (tfJson.isNotEmpty) {
         await prefs.setStringList(
             'offline_q_${clean}_practice_true_false', tfJson);
-      if (blankJson.isNotEmpty)
+      }
+      if (blankJson.isNotEmpty) {
         await prefs.setStringList(
             'offline_q_${clean}_practice_blank_space', blankJson);
-      if (matchingJson.isNotEmpty)
+      }
+      if (matchingJson.isNotEmpty) {
         await prefs.setStringList(
             'offline_q_${clean}_practice_matching', matchingJson);
+      }
       await prefs.setStringList('offline_questions_$clean', allJson);
 
-      // Estimate byte size
       int totalBytes = 0;
       for (final s in allJson) {
         totalBytes += utf8.encode(s).length;
@@ -437,8 +425,6 @@ class OfflineManager {
       await prefs.setString(
           'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
 
- 
-      // Add to package catalog
       final List<String> pkgIds =
           prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       if (!pkgIds.contains(clean)) {
@@ -449,9 +435,7 @@ class OfflineManager {
       await _addQuizDownloadId(clean);
       unawaited(warmQuestionImages(allUniqueQuestions.values.toList()));
       await addDownload(clean);
-      
 
-      // Log download analytics for practice and exam modes
       if (practiceQuestions.isNotEmpty) {
         DownloadAnalyticsService.logDownload(
           contentType: 'practice_questions',
@@ -479,7 +463,6 @@ class OfflineManager {
     }
   }
 
-  /// Retrieve all offline question packages
   static Future<List<OfflineQuestionPackage>> getAllQuestionPackages() async {
     await init();
     try {
@@ -495,7 +478,6 @@ class OfflineManager {
             final pkg = OfflineQuestionPackage.fromJson(
                 jsonDecode(str) as Map<String, dynamic>);
 
-            // Re-verify exact counts from actual storage keys to guarantee separation
             final examList = prefs.getStringList('offline_q_${id}_exam');
             final practiceAll =
                 prefs.getStringList('offline_q_${id}_practice_all') ??
@@ -585,9 +567,11 @@ class OfflineManager {
         }
       }
 
-      // Check legacy downloaded units
+      // Check legacy downloaded units (exclude `_note` / `_pdf` IDs strictly)
       for (final id in _downloadedUnitIds) {
-        if (!pkgIds.contains(id) && !id.endsWith('_pdf')) {
+        if (!pkgIds.contains(id) &&
+            !id.endsWith('_note') &&
+            !id.endsWith('_pdf')) {
           final genericList = prefs.getStringList('offline_questions_$id');
           final examList = prefs.getStringList('offline_q_${id}_exam');
           if ((genericList != null && genericList.isNotEmpty) ||
@@ -633,7 +617,6 @@ class OfflineManager {
     }
   }
 
-  /// Get a single question package metadata
   static Future<OfflineQuestionPackage?> getQuestionPackage(
       String unitId) async {
     await init();
@@ -651,10 +634,6 @@ class OfflineManager {
     }
   }
 
-  
-
-
-  /// Delete a question package without touching Short Note PDFs
   static Future<void> deleteQuestionPackage(String unitId) async {
     try {
       await init();
@@ -667,7 +646,6 @@ class OfflineManager {
       pkgIds.remove(clean);
       await prefs.setStringList('offline_pkg_catalog_ids', pkgIds);
 
-      // Remove specific question arrays & saved quiz progress for this package
       await prefs.remove('offline_questions_$clean');
       await prefs.remove('offline_q_${clean}_exam');
       await prefs.remove('offline_q_${clean}_practice_all');
@@ -686,10 +664,6 @@ class OfflineManager {
     }
   }
 
-
-
-
-  
   static Future<void> saveOfflineQuestions(
     String unitId,
     List<QuestionModel> questions, {
@@ -713,11 +687,11 @@ class OfflineManager {
       );
       await prefs.setString(
           'offline_metadata_$clean', jsonEncode(metadata.toJson()));
+      await _addQuizDownloadId(clean);
       await addDownload(clean);
     } catch (_) {}
   }
 
-  /// Generate an isolated storage key for mode and question type
   static String buildQuestionKey({
     required String unitId,
     required String mode,
@@ -734,9 +708,6 @@ class OfflineManager {
     }
     return '${clean}_practice_all';
   }
-
- 
-  /// Save questions separated by mode (practice vs exam) and question type
   static Future<void> saveOfflineQuestionsByMode({
     required String unitId,
     required String mode,
@@ -753,23 +724,19 @@ class OfflineManager {
           unitId: unitId, mode: mode, questionType: questionType);
       final prefs = await SharedPreferences.getInstance();
 
-      // Deduplicate questions by unique key before saving
       final Map<String, QuestionModel> uniqueMap = {};
       for (final q in questions) {
         uniqueMap[q.uniqueKey] = q;
       }
-      
-    final cleanQuestions = uniqueMap.values.toList();
+
+      final cleanQuestions = uniqueMap.values.toList();
       unawaited(warmQuestionImages(cleanQuestions));
 
       final List<String> jsonList =
           cleanQuestions.map((q) => jsonEncode(q.toJson())).toList();
       await prefs.setStringList('offline_q_$key', jsonList);
       await addDownload(key);
-      
-      
 
-      // Load existing package or initialize metadata
       final parsed =
           _parseMetadata(clean, explicitGrade: grade, explicitUnit: unit);
       final effectiveGrade = grade ?? parsed['grade'] ?? 9;
@@ -778,8 +745,6 @@ class OfflineManager {
       final effectiveSubject = subject ?? 'Curriculum';
 
       if (mode == 'practice') {
-        // Always aggregate into offline_q_${clean}_practice_all and offline_questions_$clean
-        // so that opening Practice Mode with 'all' or default filter works 100% reliably!
         final existingAllJson =
             prefs.getStringList('offline_q_${clean}_practice_all') ?? [];
         final Map<String, QuestionModel> combinedMap = {};
@@ -798,12 +763,9 @@ class OfflineManager {
             combinedList.map((q) => jsonEncode(q.toJson())).toList();
         await prefs.setStringList(
             'offline_q_${clean}_practice_all', combinedJson);
-        // Also keep offline_questions_$clean strictly synced with practice questions
         await prefs.setStringList('offline_questions_$clean', combinedJson);
       }
-      
 
-      // Determine exact counts from stored keys
       final examList = prefs.getStringList('offline_q_${clean}_exam');
       final practiceAll =
           prefs.getStringList('offline_q_${clean}_practice_all');
@@ -876,7 +838,7 @@ class OfflineManager {
 
       await prefs.setString(
           'offline_pkg_$clean', jsonEncode(packageModel.toJson()));
-final List<String> pkgIds =
+      final List<String> pkgIds =
           prefs.getStringList('offline_pkg_catalog_ids') ?? [];
       if (!pkgIds.contains(clean)) {
         pkgIds.add(clean);
@@ -886,14 +848,11 @@ final List<String> pkgIds =
       await _addQuizDownloadId(clean);
       await addDownload(clean);
       _notifyListeners();
-
-      
     } catch (e) {
       debugPrint('[OfflineManager] Error saving questions by mode: $e');
     }
   }
 
-  /// Retrieve questions separated by mode and question type
   static Future<List<QuestionModel>> getOfflineQuestionsByMode({
     required String unitId,
     required String mode,
@@ -911,27 +870,19 @@ final List<String> pkgIds =
     try {
       final prefs = await SharedPreferences.getInstance();
 
-      // =========================================================================
-      // EXAM MODE: Strictly from exam storage only (zero practice fallback)
-      // =========================================================================
       if (mode == 'exam') {
         final examList = prefs.getStringList('offline_q_${clean}_exam');
         if (examList != null && examList.isNotEmpty) {
-          final List<QuestionModel> examQuestions = examList
+          return examList
               .map((str) => QuestionModel.fromJson(
                   jsonDecode(str) as Map<String, dynamic>))
               .toList();
-          return examQuestions;
         }
         return [];
       }
 
-      // =========================================================================
-      // PRACTICE MODE: Strictly practice questions (never exam questions)
-      // =========================================================================
       List<String>? jsonList = prefs.getStringList('offline_q_$key');
 
-      // 1. If looking for a specific type (e.g. multiple_choice, true_false, blank_space)
       if (questionType != null &&
           questionType.isNotEmpty &&
           questionType != 'all') {
@@ -941,7 +892,6 @@ final List<String> pkgIds =
                   jsonDecode(str) as Map<String, dynamic>))
               .toList();
         }
-        // Fall back to filtering from practice_all
         final allPracticeKey = buildQuestionKey(
             unitId: unitId, mode: 'practice', questionType: 'all');
         final allList = prefs.getStringList('offline_q_$allPracticeKey');
@@ -954,22 +904,21 @@ final List<String> pkgIds =
             if (questionType == 'multiple_choice') return q.isMultipleChoice;
             if (questionType == 'true_false') return q.isTrueFalse;
             if (questionType == 'blank_space') return q.isBlankSpace;
-            if (questionType == 'matching')
+            if (questionType == 'matching') {
               return q.questionType == QuestionType.matching;
+            }
             return true;
           }).toList();
           if (filtered.isNotEmpty) return filtered;
         }
       }
 
-      // 2. If looking for 'all' practice questions (or specific type had no results)
       if (jsonList == null || jsonList.isEmpty) {
         final allPracticeKey = buildQuestionKey(
             unitId: unitId, mode: 'practice', questionType: 'all');
         jsonList = prefs.getStringList('offline_q_$allPracticeKey');
       }
 
-      // 3. If practice_all is still empty, aggregate from individual practice sub-keys!
       if (jsonList == null || jsonList.isEmpty) {
         final Map<String, QuestionModel> aggregated = {};
         for (final subType in [
@@ -992,18 +941,15 @@ final List<String> pkgIds =
         }
         if (aggregated.isNotEmpty) {
           final res = aggregated.values.toList();
-          // Cache aggregated back into practice_all for future instant lookup
           await prefs.setStringList('offline_q_${clean}_practice_all',
               res.map((q) => jsonEncode(q.toJson())).toList());
           return res;
         }
       }
 
-      // 4. Fallback to generic offline_questions_$clean, BUT strictly exclude exam questions!
       if (jsonList == null || jsonList.isEmpty) {
         final generic = await getOfflineQuestions(clean);
         if (generic.isNotEmpty) {
-          // Identify any exam question IDs to ensure zero exam questions leak into practice mode
           final examList = prefs.getStringList('offline_q_${clean}_exam') ?? [];
           final examKeys = <String>{};
           for (final eStr in examList) {
@@ -1016,11 +962,13 @@ final List<String> pkgIds =
           }
 
           final practiceOnly = generic.where((q) {
-            if (examKeys.contains(q.uniqueKey) || examKeys.contains(q.id))
+            if (examKeys.contains(q.uniqueKey) || examKeys.contains(q.id)) {
               return false;
+            }
             if (q.year != null && q.year!.isNotEmpty) return false;
-            if (q.examCategory != null && q.examCategory!.isNotEmpty)
+            if (q.examCategory != null && q.examCategory!.isNotEmpty) {
               return false;
+            }
             return true;
           }).toList();
 
@@ -1029,12 +977,14 @@ final List<String> pkgIds =
                 questionType.isNotEmpty &&
                 questionType != 'all') {
               final filtered = practiceOnly.where((q) {
-                if (questionType == 'multiple_choice')
+                if (questionType == 'multiple_choice') {
                   return q.isMultipleChoice;
+                }
                 if (questionType == 'true_false') return q.isTrueFalse;
                 if (questionType == 'blank_space') return q.isBlankSpace;
-                if (questionType == 'matching')
+                if (questionType == 'matching') {
                   return q.questionType == QuestionType.matching;
+                }
                 return true;
               }).toList();
               if (filtered.isNotEmpty) return filtered;
@@ -1057,7 +1007,6 @@ final List<String> pkgIds =
     }
   }
 
-  /// Check if questions for specific mode and type are downloaded
   static Future<bool> hasOfflineQuestionsByMode({
     required String unitId,
     required String mode,
@@ -1074,11 +1023,9 @@ final List<String> pkgIds =
         return examList != null && examList.isNotEmpty;
       }
 
-      // Mode is practice
       final list = prefs.getStringList('offline_q_$key');
       if (list != null && list.isNotEmpty) return true;
 
-      // Check practice_all
       final allPracticeKey = buildQuestionKey(
           unitId: unitId, mode: 'practice', questionType: 'all');
       final allList = prefs.getStringList('offline_q_$allPracticeKey');
@@ -1087,7 +1034,6 @@ final List<String> pkgIds =
         return allList.any((str) => str.contains('"$questionType"'));
       }
 
-      // Check individual practice sub-keys
       for (final subType in [
         'multiple_choice',
         'true_false',
@@ -1099,11 +1045,12 @@ final List<String> pkgIds =
         if (subList != null && subList.isNotEmpty) {
           if (questionType == null ||
               questionType == 'all' ||
-              questionType == subType) return true;
+              questionType == subType) {
+            return true;
+          }
         }
       }
 
-      // Check generic
       final generic = prefs.getStringList('offline_questions_$clean');
       if (generic != null && generic.isNotEmpty) return true;
 
@@ -1112,14 +1059,10 @@ final List<String> pkgIds =
       return false;
     }
   }
-
   // ==========================================
   // Dedicated Sandboxed & Protected Offline Storage
   // ==========================================
 
-  /// Returns an app-specific sandboxed directory ensuring files are private
-  /// and automatically places a .nomedia file inside to hide downloads from
-  /// Android MediaScanner, public galleries, and file managers.
   static Future<Directory> getProtectedDirectory(String subPath) async {
     final baseDir = await getApplicationDocumentsDirectory();
     final targetDir = Directory('${baseDir.path}/$subPath');
@@ -1149,9 +1092,7 @@ final List<String> pkgIds =
     return url;
   }
 
-
-
-static Future<OfflinePdfModel?> downloadAndSavePdfFile({
+  static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     required String unitId,
     required String pdfUrl,
     required String title,
@@ -1178,9 +1119,12 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
           onProgress?.call(1.0, fileSize, fileSize);
         } else {
           final uri = Uri.parse(resolvedUrl);
-          final client = http.Client();
+          final client = HuggingFaceService.createClient(
+            connectionTimeout: const Duration(seconds: 30),
+          );
           try {
             final request = http.Request('GET', uri);
+            HuggingFaceService.applyHeaders(request);
             final response =
                 await client.send(request).timeout(const Duration(seconds: 50));
 
@@ -1206,7 +1150,7 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
               onProgress?.call(1.0, fileSize, fileSize);
             } else {
               throw StateError(
-                  'PDF download failed with HTTP ${response.statusCode}');
+                  'Could not download PDF file (${response.statusCode}).');
             }
           } finally {
             client.close();
@@ -1239,7 +1183,6 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       await _addNoteDownloadId(clean);
       await addDownload(clean);
 
-      // Log download analytics for PDF short note
       DownloadAnalyticsService.logDownload(
         contentType: 'pdf_note',
         grade: grade ?? 9,
@@ -1254,10 +1197,8 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       debugPrint('[OfflineManager] downloadAndSavePdfFile error: $e');
       rethrow;
     }
-}
-  
+  }
 
-  
   static Future<void> saveOfflinePdf({
     required String unitId,
     required String pdfUrl,
@@ -1277,8 +1218,14 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     );
   }
 
-  static Future<OfflinePdfModel?> getOfflinePdfModel(String unitId) async {
+  static Future<OfflinePdfModel?> getOfflinePdfModel(
+    String unitId, {
+    bool checkExpiry = false,
+  }) async {
     await init();
+    if (checkExpiry && await isExpired(unitId, mode: 'note')) {
+      return null;
+    }
     final clean = cleanKey(unitId);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1317,7 +1264,6 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       return [];
     }
   }
-
 
   static Future<void> deleteOfflinePdf(String unitId) async {
     try {
@@ -1364,9 +1310,6 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     }
   }
 
-  
-
-  
   static Future<bool> hasOfflinePdf(String unitId) async {
     await init();
     final clean = cleanKey(unitId);
@@ -1382,9 +1325,9 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     await init();
     final bool tamperOk = await DeviceService.verifyOfflineTamperIntegrity();
     if (!tamperOk) return [];
-    if (await isExpired(unitId)) {
+    if (await isExpired(unitId, mode: 'quiz')) {
       debugPrint(
-          '[OfflineManager] Offline questions for $unitId is expired. Access blocked.');
+          '[OfflineManager] Offline questions for $unitId expired. Access blocked.');
       return [];
     }
     final clean = cleanKey(unitId);
@@ -1425,6 +1368,7 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       );
       await prefs.setString(
           'offline_metadata_$cleanId', jsonEncode(metadata.toJson()));
+      await _addNoteDownloadId(cleanId);
       await addDownload(cleanId);
     } catch (_) {}
   }
@@ -1434,9 +1378,9 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
     await init();
     final bool tamperOk = await DeviceService.verifyOfflineTamperIntegrity();
     if (!tamperOk) return [];
-    if (await isExpired(unitId)) {
+    if (await isExpired(unitId, mode: 'note')) {
       debugPrint(
-          '[OfflineManager] Offline notes for $unitId is expired. Access blocked.');
+          '[OfflineManager] Offline notes for $unitId expired. Access blocked.');
       return [];
     }
     final cleanId = cleanKey(unitId);
@@ -1510,7 +1454,7 @@ static Future<OfflinePdfModel?> downloadAndSavePdfFile({
       return null;
     }
   }
-static Future<void> init() async {
+  static Future<void> init() async {
     if (_isLoaded) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1539,7 +1483,7 @@ static Future<void> init() async {
 
       _isLoaded = true;
       await syncPendingRegistration();
-    } catch (e) {
+    } catch (_) {
       _isLoaded = true;
     }
   }
@@ -1598,16 +1542,13 @@ static Future<void> init() async {
     return Set<String>.from(_downloadedQuizIds);
   }
 
-
-static Future<bool> isExpired(String unitId, {String? mode}) async {
+  static Future<bool> isExpired(String unitId, {String? mode}) async {
     final parsed = _parseMetadata(unitId);
     final unitNum = parsed['unit'] ?? 1;
-    // Unit 1 is always 100% free trial (never expires)
     if (unitNum <= 1) return false;
 
     await SubscriptionService.init();
 
-    // Extract subject slug if present in canonical ID (e.g. g9_mathematics_u2_note)
     String? subject;
     final subjMatch = RegExp(
       r'^g\d+_([a-z0-9_]+?)_u\d+',
@@ -1656,8 +1597,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         _downloadedUnitIds.contains('${cleanId}_notes');
   }
 
-  static Future<void> addDownload(String id) 
-  async {
+  static Future<void> addDownload(String id) async {
     await init();
     final cleanId = cleanKey(id);
     _downloadedUnitIds.remove('${cleanId}_notes');
@@ -1710,7 +1650,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     }
   }
 
-  /// Total storage usage calculation
   static Future<Map<String, int>> getStorageUsageBytes() async {
     final pdfs = await getAllOfflinePdfs();
     final pkgs = await getAllQuestionPackages();
@@ -1728,10 +1667,8 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     };
   }
 
-
-  
   /// Delete ALL offline downloads: PDFs, Question Packages, Videos, Entrance Exams,
-  /// local quiz progress/scores, and physical cached directories.
+  /// cached HF JSONs, local quiz progress/scores, and physical cached directories.
   static Future<void> deleteAllDownloads() async {
     try {
       final pdfs = await getAllOfflinePdfs();
@@ -1747,10 +1684,9 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         await removeOfflineVideo(v.id);
       }
 
-      // Clear Grade 12 Entrance Exam offline cache & local scores
       await EntranceExamDb.clearAllOfflineData();
+      await ContentLinkCache.clearAll();
 
-      // Remove physical download/cache folders completely
       if (!kIsWeb) {
         try {
           final baseDir = await getApplicationDocumentsDirectory();
@@ -1769,7 +1705,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         }
       }
 
-      // Remove all offline SharedPreferences keys (notes, questions, progress, scores, caches)
       final prefs = await SharedPreferences.getInstance();
       const exactKeys = [
         'downloaded_unit_ids',
@@ -1781,8 +1716,8 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         'last_study_date',
         'study_streak_days',
         'cached_tutorial_videos_v2',
-'download_analytics_local_records_v1',
-'offline_sync_queue_v1',
+        'download_analytics_local_records_v1',
+        'offline_sync_queue_v1',
       ];
       for (final k in exactKeys) {
         await prefs.remove(k);
@@ -1806,6 +1741,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
             key.startsWith('cached_subject_covers_') ||
             key.startsWith('cached_videos_') ||
             key.startsWith('cached_subject_videos_') ||
+            key.startsWith('cached_hf_unit_q_json_') ||
             key.startsWith('last_progress_sync_')) {
           await prefs.remove(key);
         }
@@ -1820,10 +1756,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
       debugPrint('[OfflineManager] deleteAllDownloads error: $e');
     }
   }
-
-  
-
-  /// Offline Video Storage and Retrieval with actual file download
   static Future<void> saveOfflineVideo(VideoModel video) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1841,7 +1773,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     }
   }
 
-  /// Downloads video file and 16:9 cover thumbnail to device storage and saves offline metadata
+  /// Downloads video file and 16:9 cover thumbnail (using Hugging Face Token + Proxy Bypass)
   static Future<VideoModel> downloadAndSaveVideo(
     VideoModel video, {
     Function(double progress, int bytesReceived, int totalBytes)? onProgress,
@@ -1851,17 +1783,15 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     String localThumbPath = video.localThumbnailPath ?? '';
     int fileSize = 0;
 
-    // 0. Resolve dedicated download URL (prioritizing download_url, video_url, storage_path, then non-YouTube play_link)
     VideoModel effectiveVideo = video;
     String downloadTargetUrl = effectiveVideo.downloadUrl.trim();
 
     final bool hasConn = await isNetworkAvailable();
     if (hasConn) {
       try {
-        final supabase = Supabase.instance.client;
         Map<String, dynamic>? dbRow;
         try {
-          dbRow = await supabase
+          dbRow = await SupabaseFailoverService.client
               .from('learning_contents')
               .select(
                   'id, video_url, play_link, download_url, youtube_video_id, storage_path')
@@ -1869,7 +1799,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
               .maybeSingle();
         } catch (_) {
           try {
-            dbRow = await supabase
+            dbRow = await SupabaseFailoverService.client
                 .from('learning_contents')
                 .select(
                     'id, video_url, play_link, youtube_video_id, storage_path')
@@ -1943,13 +1873,14 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     final String cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
     if (!kIsWeb) {
-      // 1. Download and cache 16:9 cover image for 100% offline cover display
+      // 1. Download and cache 16:9 cover image with HuggingFace auth headers if applicable
       final String coverUrl = effectiveVideo.effectiveCoverUrl;
       if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
         try {
-          final thumbResponse = await http
-              .get(Uri.parse(coverUrl))
-              .timeout(const Duration(seconds: 20));
+          final thumbResponse = await HuggingFaceService.get(
+            coverUrl,
+            timeout: const Duration(seconds: 20),
+          );
           if (thumbResponse.statusCode >= 200 &&
               thumbResponse.statusCode < 300 &&
               thumbResponse.bodyBytes.isNotEmpty) {
@@ -1964,13 +1895,16 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         }
       }
 
-      // 2. Download video file from resolved downloadUrl (separate from play_link)
+      // 2. Download video file using HuggingFaceService direct client + Bearer token
       if (downloadTargetUrl.isNotEmpty &&
           downloadTargetUrl.startsWith('http')) {
+        final client = HuggingFaceService.createClient(
+          connectionTimeout: const Duration(seconds: 30),
+        );
         try {
           final uri = Uri.parse(downloadTargetUrl);
-          final client = http.Client();
           final request = http.Request('GET', uri);
+          HuggingFaceService.applyHeaders(request);
           final response =
               await client.send(request).timeout(const Duration(seconds: 120));
 
@@ -1999,20 +1933,19 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
             await tmpFile.rename(targetFile.path);
             localPath = targetFile.path;
           } else {
-            client.close();
             throw Exception(
-                'የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (HTTP ${response.statusCode})');
+                'የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (${response.statusCode})');
           }
-          client.close();
         } catch (e) {
           debugPrint('[OfflineManager] Video download error: $e');
-          throw Exception('ቪዲዮውን ማውረድ አልተሳካም። እባክዎ ኢንተርኔት ያረጋግጡ። ($e)');
+          throw Exception('ቪዲዮውን ማውረድ አልተሳካም። እባክዎ ኢንተርኔት ያረጋግጡ።');
+        } finally {
+          client.close();
         }
       } else {
         throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
       }
     } else {
-      // Web environment progress
       if (onProgress != null) {
         onProgress(0.4, 800000, 2000000);
         await Future.delayed(const Duration(milliseconds: 250));
@@ -2023,7 +1956,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
       fileSize = 1024 * 1024 * 3;
     }
 
-    // Verify download integrity: on mobile, if MP4 download was attempted, ensure local file exists
     if (!kIsWeb && localPath.isNotEmpty) {
       final checkFile = File(localPath);
       if (!await checkFile.exists() || await checkFile.length() == 0) {
@@ -2046,12 +1978,28 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     return updatedVideo;
   }
 
-  static Future<VideoModel?> getOfflineVideoById(String videoId) async {
+  static Future<VideoModel?> getOfflineVideoById(
+    String videoId, {
+    bool checkExpiry = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final str = prefs.getString('offline_video_$videoId');
       if (str != null && str.isNotEmpty) {
-        return VideoModel.fromJson(jsonDecode(str) as Map<String, dynamic>);
+        final v = VideoModel.fromJson(jsonDecode(str) as Map<String, dynamic>);
+        if (checkExpiry &&
+            v.grade > 0 &&
+            !v.isHowToStart &&
+            !v.isMotivation &&
+            v.unitNumber > 1) {
+          final allowed = await SubscriptionService.isVideoUnitAccessible(
+            v.grade,
+            v.unitNumber,
+            subject: v.subject,
+          );
+          if (!allowed) return null;
+        }
+        return v;
       }
     } catch (_) {}
     return null;
@@ -2103,10 +2051,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     } catch (_) {}
   }
 
-
-  
-  // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
-  // --- PERSISTENT ONE-TIME IMAGE CACHE (Loads once on data, displays offline anytime) ---
   static final Map<String, String> _memoryImageCache = {};
 
   static Future<String?> getCachedImagePath(String url) async {
@@ -2126,8 +2070,10 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
       }
       final hasConn = await isNetworkAvailable();
       if (hasConn) {
-        final resp =
-            await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+        final resp = await HuggingFaceService.get(
+          url,
+          timeout: const Duration(seconds: 12),
+        );
         if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
           final dir = await getApplicationDocumentsDirectory();
           final cacheDir = Directory('${dir.path}/cached_images');
@@ -2204,7 +2150,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
         } catch (_) {}
       }
     });
-    // Also flush immediately if currently online
     unawaited(flushSyncQueue());
   }
 
@@ -2246,7 +2191,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     final online = await isNetworkAvailable();
     if (online) {
       try {
-        await Supabase.instance.client
+        await SupabaseFailoverService.client
             .from('feedback_reports')
             .insert(payload)
             .timeout(const Duration(seconds: 6));
@@ -2288,7 +2233,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
       int prevPracticeAcc = 0;
 
       try {
-        final existing = await Supabase.instance.client
+        final existing = await SupabaseFailoverService.client
             .from('student_progress')
             .select(
                 'practice_questions_solved, practice_accuracy, exam_attempts, exam_average_score')
@@ -2323,7 +2268,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
               : percent)
           : prevExamAvg;
 
-      await Supabase.instance.client.from('student_progress').upsert({
+      await SupabaseFailoverService.client.from('student_progress').upsert({
         'id': rowId,
         'record_type': 'progress',
         'student_phone': phone,
@@ -2371,13 +2316,13 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
           if (type == 'quiz_result') {
             ok = await _pushQuizResultToSupabase(payload);
           } else if (type == 'question_report') {
-            await Supabase.instance.client
+            await SupabaseFailoverService.client
                 .from('feedback_reports')
                 .insert(payload)
                 .timeout(const Duration(seconds: 6));
             ok = true;
           } else if (type == 'download_event') {
-            await Supabase.instance.client
+            await SupabaseFailoverService.client
                 .from('student_progress')
                 .upsert(payload)
                 .timeout(const Duration(seconds: 6));
@@ -2405,12 +2350,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     return syncedCount;
   }
 
-
-
-
-
-  
-  /// Caches the tutorial and motivation video list from database for instant offline access
   static Future<void> cacheTutorialsList(List<VideoModel> videos) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -2419,7 +2358,6 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     } catch (_) {}
   }
 
-  /// Retrieves cached tutorial and motivation video list, filtered by videoType
   static Future<List<VideoModel>> getCachedTutorialsList(
       {String? videoType}) async {
     try {
@@ -2433,12 +2371,10 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
             .toList();
       }
 
-      // If empty, supply curated Ethiopian curriculum starter tutorials
       if (list.isEmpty) {
         list = _getDefaultStarterTutorials();
       }
 
-      // Sync with downloaded offline videos so localFilePath and localThumbnailPath are preserved
       final offlineVideos = await getOfflineVideos();
       final offlineMap = {for (final v in offlineVideos) v.id: v};
       list = list.map((v) {
@@ -2468,11 +2404,7 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
     }
   }
 
-  /// Returns empty list if no offline tutorials have been downloaded yet.
-  /// All tutorials are dynamically fetched from the database (`app_tutorials` table).
-  static List<VideoModel> _getDefaultStarterTutorials() {
-    return [];
-  }
+  static List<VideoModel> _getDefaultStarterTutorials() => [];
 
   static Future<List<VideoModel>> getOfflineVideos() async {
     try {
@@ -2493,7 +2425,8 @@ static Future<bool> isExpired(String unitId, {String? mode}) async {
       return [];
     }
   }
-static Future<void> clearAll() async {
+
+  static Future<void> clearAll() async {
     final persistentDeviceId = await DeviceService.getPersistentDeviceId();
     await deleteAllDownloads();
     final prefs = await SharedPreferences.getInstance();

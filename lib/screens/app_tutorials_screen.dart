@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/video_model.dart';
 import '../services/download_service.dart';
+import '../services/hugging_face_service.dart';
 import '../services/video_service.dart';
 import '../services/offline_manager.dart';
 import 'how_to_start_screen.dart';
@@ -12,7 +13,7 @@ import 'how_to_start_screen.dart';
 class AppTutorialsScreen extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
-  final String initialFilter; // 'all', 'how_to_start', 'motivation', 'offline'
+  final String initialFilter;
 
   const AppTutorialsScreen({
     super.key,
@@ -49,8 +50,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
   final Map<String, double> _downloadProgress = {};
 
   bool _isLoading = true;
-  String _activeFilter =
-      'all'; // 'all', 'how_to_start', 'motivation', 'offline'
+  String _activeFilter = 'all';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -86,7 +86,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       final offlineVideos = await OfflineManager.getOfflineVideos();
       _downloadedVideoIds = offlineVideos.map((v) => v.id).toSet();
 
-      // Merge online videos and offline videos (ensuring downloaded local paths exist)
       final Map<String, VideoModel> videoMap = {};
       for (final v in videos) {
         videoMap[v.id] = v;
@@ -145,7 +144,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
     final bool isDownloaded = _downloadedVideoIds.contains(video.id);
 
     if (isDownloaded) {
-      // Confirm deletion
       final confirm = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -213,35 +211,26 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       return;
     }
 
-    // Start download with real progress
+    final hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ለማውረድ እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                : 'Please turn on Mobile Data or Wi-Fi to download.',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _downloadProgress[video.id] = 0.05;
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Colors.white),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                isAm
-                    ? '"${video.title}" በማውረድ ላይ ነው...'
-                    : 'Downloading "${video.title}"...',
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF0284C7),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
 
     try {
       final downloadedVideo = await DownloadService.downloadVideo(
@@ -259,7 +248,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         setState(() {
           _downloadProgress.remove(video.id);
           _downloadedVideoIds.add(video.id);
-          // update video in list with local path
           final idx = _allVideos.indexWhere((v) => v.id == video.id);
           if (idx != -1) {
             _allVideos[idx] = downloadedVideo;
@@ -302,7 +290,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                   ? (isAm
                       ? 'ይህ video download እንዳይሆን ተደርጓል'
                       : 'This video is disabled from downloading')
-                  : (isAm ? 'ቪዲዮውን ማውረድ አልተሳካም: $e' : 'Download failed: $e'),
+                  : (isAm ? 'ቪዲዮውን ማውረድ አልተቻለም: $e' : 'Download failed: $e'),
             ),
             backgroundColor:
                 ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
@@ -368,13 +356,11 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
         color: const Color(0xFF0284C7),
         child: Column(
           children: [
-            // Search Bar & Filter Chips
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               color: cardBg,
               child: Column(
                 children: [
-                  // Search box
                   Container(
                     height: 44,
                     decoration: BoxDecoration(
@@ -415,8 +401,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-
-                  // Filter Chips
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -457,8 +441,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                 ],
               ),
             ),
-
-            // Video List
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -624,7 +606,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. PURE 16:9 FULL COVER THUMBNAIL (ZERO INNER SHADOW / ZERO OVERLAY)
               AspectRatio(
                 aspectRatio: 16 / 7.8,
                 child: (!kIsWeb &&
@@ -642,6 +623,8 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                         ? Image.network(
                             thumbUrl,
+                            headers:
+                                HuggingFaceService.headersForUrl(thumbUrl),
                             width: double.infinity,
                             height: double.infinity,
                             fit: BoxFit.cover,
@@ -665,8 +648,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                           )
                         : _buildPlaceholderThumbnail(video)),
               ),
-
-              // 2. Clean Footer with Category Badge, Duration, Download & Continue Button
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                 child: Column(
@@ -700,15 +681,15 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                                   .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Row(
+                            child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.offline_pin_rounded,
+                                Icon(Icons.offline_pin_rounded,
                                     color: Color(0xFF10B981), size: 12),
-                                const SizedBox(width: 3),
+                                SizedBox(width: 3),
                                 Text(
-                                  isAm ? 'ወርዷል' : 'Offline',
-                                  style: const TextStyle(
+                                  'Offline',
+                                  style: TextStyle(
                                     color: Color(0xFF10B981),
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
@@ -763,7 +744,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        // Offline Download Button
                         Expanded(
                           child: isDownloading
                               ? Container(
@@ -839,8 +819,6 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                                 ),
                         ),
                         const SizedBox(width: 10),
-
-                        // Minimal "Continue" text link -> opens player page
                         TextButton(
                           onPressed: () => _playVideo(video),
                           style: TextButton.styleFrom(
@@ -903,7 +881,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
                 color: iconAshColor.withValues(alpha: 0.8),
               ),
               Transform.rotate(
-                angle: -0.785398, // -45 degrees
+                angle: -0.785398,
                 child: Container(
                   width: 38,
                   height: 2.5,

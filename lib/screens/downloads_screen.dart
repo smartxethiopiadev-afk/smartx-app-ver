@@ -5,18 +5,20 @@ import 'package:google_fonts/google_fonts.dart';
 import '../main.dart';
 import '../models/entrance_exam_models.dart';
 import '../models/video_model.dart';
+import '../services/credential_auth_service.dart';
 import '../services/entrance_exam_db.dart';
+import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
-
 import '../services/quiz_service.dart';
 import '../services/session_guard.dart';
+import '../services/subscription_service.dart';
+import '../widgets/locked_unit_paywall_dialog.dart';
 import 'entrance_exam/entrance_exam_screen.dart';
+import 'how_to_start_screen.dart';
 import 'pdf_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_lesson_screen.dart';
-import 'how_to_start_screen.dart';
-import '../services/subscription_service.dart';
-import '../widgets/locked_unit_paywall_dialog.dart';
+
 class DownloadsHubScreen extends StatefulWidget {
   final int? initialGrade;
   final String? initialSubject;
@@ -40,7 +42,8 @@ class DownloadsHubScreen extends StatefulWidget {
 // Keep backward compatibility alias
 typedef DownloadsScreen = DownloadsHubScreen;
 
-class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTickerProviderStateMixin {
+class _DownloadsHubScreenState extends State<DownloadsHubScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   List<OfflinePdfModel> _allPdfs = [];
@@ -58,7 +61,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   bool _isLoading = true;
   String _searchQuery = '';
   int? _selectedGradeFilter;
-   String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
+  String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
 
   @override
   void initState() {
@@ -74,12 +77,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     _selectedGradeFilter = widget.initialGrade;
     _loadAllDownloads();
     OfflineManager.addListener(_onOfflineChanged);
+    SubscriptionService.addListener(_onSubscriptionChanged);
   }
 
   @override
   void dispose() {
     _tabController.dispose();
     OfflineManager.removeListener(_onOfflineChanged);
+    SubscriptionService.removeListener(_onSubscriptionChanged);
     super.dispose();
   }
 
@@ -89,12 +94,20 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     }
   }
 
+  void _onSubscriptionChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _loadAllDownloads() async {
     setState(() => _isLoading = true);
 
+    await SubscriptionService.init();
     final pdfs = await OfflineManager.getAllOfflinePdfs();
     final pkgs = await OfflineManager.getAllQuestionPackages();
-    final entranceExams = await EntranceExamDb.getDownloadedOfflineExamStatuses();
+    final entranceExams =
+        await EntranceExamDb.getDownloadedOfflineExamStatuses();
     final videos = await OfflineManager.getOfflineVideos();
 
     if (mounted) {
@@ -108,14 +121,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       });
     }
   }
-  
+
   void _applyFilters() {
     final query = _searchQuery.toLowerCase().trim();
 
-    // 1. Filter PDFs
     List<OfflinePdfModel> pdfResults = List.from(_allPdfs);
     if (_selectedGradeFilter != null) {
-      pdfResults = pdfResults.where((item) => item.grade == _selectedGradeFilter).toList();
+      pdfResults =
+          pdfResults.where((item) => item.grade == _selectedGradeFilter).toList();
     }
     if (query.isNotEmpty) {
       pdfResults = pdfResults.where((item) {
@@ -126,14 +139,19 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       }).toList();
     }
 
-    // 2. Filter Question Packages
     List<OfflineQuestionPackage> pkgResults = List.from(_allQuestionPkgs);
     if (_selectedGradeFilter != null) {
-      pkgResults = pkgResults.where((item) => item.grade == _selectedGradeFilter).toList();
+      pkgResults =
+          pkgResults.where((item) => item.grade == _selectedGradeFilter).toList();
     }
     if (_selectedQuestionMode == 'practice') {
       pkgResults = pkgResults
-          .where((item) => (item.mcqCount + item.trueFalseCount + item.blankCount + item.matchingCount) > 0)
+          .where((item) =>
+              (item.mcqCount +
+                  item.trueFalseCount +
+                  item.blankCount +
+                  item.matchingCount) >
+              0)
           .toList();
     } else if (_selectedQuestionMode == 'exam') {
       pkgResults = pkgResults.where((item) => item.examCount > 0).toList();
@@ -147,7 +165,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       }).toList();
     }
 
-    // 2b. Filter Grade 12 Entrance Offline Exams
     List<OfflineExamSubjectStatus> entranceResults =
         _selectedQuestionMode == 'practice'
             ? <OfflineExamSubjectStatus>[]
@@ -159,20 +176,21 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
       entranceResults = entranceResults.where((item) {
         final sMatch = item.subject.toLowerCase().contains(query);
         final stMatch = item.stream.toLowerCase().contains(query);
-        return sMatch || stMatch || 'grade 12'.contains(query) || 'entrance'.contains(query);
+        return sMatch ||
+            stMatch ||
+            'grade 12'.contains(query) ||
+            'entrance'.contains(query);
       }).toList();
     }
 
-    // 3. Filter Downloaded Videos
     List<VideoModel> videoResults = List.from(_allVideos);
     if (_selectedGradeFilter != null) {
       if (_selectedGradeFilter == 0) {
-        // Tutorials filter selected
         videoResults = videoResults
-            .where((item) => item.grade == 0 || item.isHowToStart || item.isMotivation)
+            .where((item) =>
+                item.grade == 0 || item.isHowToStart || item.isMotivation)
             .toList();
       } else {
-        // Specific grade filter (e.g. Grade 9, 10, 11, 12) - strictly exclude tutorials!
         videoResults = videoResults
             .where((item) =>
                 item.grade == _selectedGradeFilter &&
@@ -199,6 +217,37 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     });
   }
 
+  bool _isPdfExpired(OfflinePdfModel item) {
+    if (item.unit <= 1) return false;
+    return !SubscriptionService.isPdfUnitAccessibleSync(
+      item.grade,
+      item.unit,
+      subject: item.subject,
+    );
+  }
+
+  bool _isQuestionPkgExpired(OfflineQuestionPackage pkg) {
+    if (pkg.unit <= 1) return false;
+    return !SubscriptionService.isQuizUnitAccessibleSync(
+      pkg.grade,
+      pkg.unit,
+      subject: pkg.subject,
+    );
+  }
+
+  bool _isVideoExpired(VideoModel video) {
+    if (video.grade <= 0 ||
+        video.isHowToStart ||
+        video.isMotivation ||
+        video.unitNumber <= 1) {
+      return false;
+    }
+    return !SubscriptionService.isVideoUnitAccessibleSync(
+      video.grade,
+      video.unitNumber,
+      subject: video.subject,
+    );
+  }
   String _formatBytes(int bytes) {
     if (bytes <= 0) return '0 KB';
     if (bytes < 1024 * 1024) {
@@ -235,8 +284,16 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     return Icons.menu_book_rounded;
   }
 
- void _openPdf(OfflinePdfModel item) async {
-    final sessionValid = await SessionGuard.validateBeforeAction(context);
+  Future<bool> _verifySessionIfAuthenticated() async {
+    if (await CredentialAuthService.isAuthenticated()) {
+      if (!mounted) return false;
+      return await SessionGuard.verifySessionBeforeAccess(context: context);
+    }
+    return true;
+  }
+
+  void _openPdf(OfflinePdfModel item) async {
+    final sessionValid = await _verifySessionIfAuthenticated();
     if (!sessionValid || !mounted) return;
 
     final hasAccess = await SubscriptionService.isPdfUnitAccessible(
@@ -254,7 +311,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         customTitle: 'Grade ${item.grade} ${item.subject} - Unit ${item.unit}',
         customSubtitle: appConfig.languageCode == 'am'
             ? 'የዚህ ማስታወሻ የአገልግሎት ጊዜ አብቅቷል። ዳግም ሳያወርዱ ለሰዓታት ወይም ለቀናት ለመክፈት ፓኬጅ ይግዙ።'
-            : 'Your access expired. Buy for hours or days to unlock this saved note immediately without re-downloading.',
+            : 'Your access expired. Your file is saved safely — renew to unlock immediately without re-downloading.',
         isDarkMode: appConfig.isDarkMode,
         languageCode: appConfig.languageCode,
         onUnlocked: _loadAllDownloads,
@@ -279,7 +336,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
 
   void _startOfflineQuiz(OfflineQuestionPackage pkg,
       {required QuizMode mode, String initialType = 'all'}) async {
-    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    final sessionValid = await _verifySessionIfAuthenticated();
     if (!sessionValid || !mounted) return;
 
     final hasAccess = await SubscriptionService.isQuizUnitAccessible(
@@ -297,7 +354,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         customTitle: 'Grade ${pkg.grade} ${pkg.subject} - Unit ${pkg.unit}',
         customSubtitle: appConfig.languageCode == 'am'
             ? 'የዚህ ጥያቄ ስብስብ የአገልግሎት ጊዜ አብቅቷል። ዳግም ሳያወርዱ ለሰዓታት ወይም ለቀናት ለመክፈት ፓኬጅ ይግዙ።'
-            : 'Your access expired. Buy for hours or days to unlock these saved questions without re-downloading.',
+            : 'Your access expired. Your saved questions are safe — renew to unlock without re-downloading.',
         isDarkMode: appConfig.isDarkMode,
         languageCode: appConfig.languageCode,
         onUnlocked: _loadAllDownloads,
@@ -322,7 +379,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
   }
 
   Future<void> _startOfflineEntranceExam(OfflineExamSubjectStatus status) async {
-    final sessionValid = await SessionGuard.validateBeforeAction(context);
+    final sessionValid = await _verifySessionIfAuthenticated();
     if (!sessionValid || !mounted) return;
     final appConfig = AppStateProvider.of(context);
     final stream = status.stream.toLowerCase() == 'social'
@@ -355,7 +412,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     if (mounted) _loadAllDownloads();
   }
 
-  Future<void> _deleteOfflineEntranceExam(OfflineExamSubjectStatus status) async {
+  Future<void> _deleteOfflineEntranceExam(
+      OfflineExamSubjectStatus status) async {
     await EntranceExamDb.deleteOfflineSubject(
       status.subject,
       stream: status.stream,
@@ -365,13 +423,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${status.subject} (${status.stream}) offline exam removed'),
+          content:
+              Text('${status.subject} (${status.stream}) offline exam removed'),
           behavior: SnackBarBehavior.floating,
         ),
       );
     }
   }
-  
+
   Future<void> _confirmDeletePdf(OfflinePdfModel item) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -390,7 +449,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               'Cancel',
-              style: GoogleFonts.plusJakartaSans(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+              style: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey.shade600, fontWeight: FontWeight.w600),
             ),
           ),
           ElevatedButton(
@@ -398,7 +458,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: Text(
               'Delete',
@@ -440,7 +501,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               'Cancel',
-              style: GoogleFonts.plusJakartaSans(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+              style: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey.shade600, fontWeight: FontWeight.w600),
             ),
           ),
           ElevatedButton(
@@ -448,7 +510,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: Text(
               'Delete',
@@ -479,7 +542,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(Icons.delete_forever_rounded, color: Color(0xFFEF4444), size: 28),
+            const Icon(Icons.delete_forever_rounded,
+                color: Color(0xFFEF4444), size: 28),
             const SizedBox(width: 10),
             Text(
               'Clear All Downloads?',
@@ -487,17 +551,17 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen> with SingleTick
             ),
           ],
         ),
-content: Text(
+        content: Text(
           'This will permanently remove all ${_allPdfs.length} PDF Notes, ${_allQuestionPkgs.length} Question Packages, ${_allEntranceExams.length} Entrance Exams, and ${_allVideos.length} Videos from your device storage.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.4),
         ),
-        
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               'Keep Files',
-              style: GoogleFonts.plusJakartaSans(color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+              style: GoogleFonts.plusJakartaSans(
+                  color: Colors.grey.shade600, fontWeight: FontWeight.w600),
             ),
           ),
           ElevatedButton(
@@ -505,7 +569,8 @@ content: Text(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: Text(
               'Clear All',
@@ -528,7 +593,6 @@ content: Text(
       }
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final appConfig = AppStateProvider.of(context);
@@ -537,8 +601,10 @@ content: Text(
     final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final subColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     final isAm = appConfig.languageCode == 'am';
 
@@ -552,10 +618,13 @@ content: Text(
               iconTheme: IconThemeData(color: textColor),
               title: const SizedBox.shrink(),
               actions: [
-                if (_allPdfs.isNotEmpty || _allQuestionPkgs.isNotEmpty || _allVideos.isNotEmpty)
+                if (_allPdfs.isNotEmpty ||
+                    _allQuestionPkgs.isNotEmpty ||
+                    _allVideos.isNotEmpty)
                   IconButton(
                     tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear All',
-                    icon: const Icon(Icons.delete_sweep_rounded, color: Color(0xFFEF4444)),
+                    icon: const Icon(Icons.delete_sweep_rounded,
+                        color: Color(0xFFEF4444)),
                     onPressed: _confirmClearAllDownloads,
                   ),
                 IconButton(
@@ -569,186 +638,250 @@ content: Text(
         child: Column(
           children: [
             const SizedBox(height: 8),
-            // Top Text Tabs: QUIZ | PDF | VIDEO with animated underline
-            _buildTopTextTabsBar(isDark, isAm, cardBg, textColor, subColor, borderColor),
-
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: TextField(
-              onChanged: (val) {
-                _searchQuery = val;
-                _applyFilters();
-              },
-              style: GoogleFonts.plusJakartaSans(color: textColor, fontSize: 13.5),
-              decoration: InputDecoration(
-                hintText: isAm ? 'ማስታወሻዎችን ወይም የጥያቄ ጥቅሎችን ፈልግ...' : 'Search saved notes, subjects, or units...',
-                hintStyle: GoogleFonts.plusJakartaSans(color: subColor, fontSize: 13),
-                prefixIcon: Icon(Icons.search_rounded, color: subColor, size: 20),
-                filled: true,
-                fillColor: cardBg,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: borderColor),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+            _buildTopTextTabsBar(
+                isDark, isAm, cardBg, textColor, subColor, borderColor),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                onChanged: (val) {
+                  _searchQuery = val;
+                  _applyFilters();
+                },
+                style: GoogleFonts.plusJakartaSans(
+                    color: textColor, fontSize: 13.5),
+                decoration: InputDecoration(
+                  hintText: isAm
+                      ? 'ማስታወሻዎችን ወይም የጥያቄ ጥቅሎችን ፈልግ...'
+                      : 'Search saved notes, subjects, or units...',
+                  hintStyle: GoogleFonts.plusJakartaSans(
+                      color: subColor, fontSize: 13),
+                  prefixIcon:
+                      Icon(Icons.search_rounded, color: subColor, size: 20),
+                  filled: true,
+                  fillColor: cardBg,
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: borderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide:
+                        const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-
-          // Grade Filter Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _buildFilterChip(isAm ? 'ሁሉም ክፍሎች' : 'All Grades', null, cardBg, textColor, subColor),
-                const SizedBox(width: 8),
-                _buildFilterChip('Grade 9', 9, cardBg, textColor, subColor),
-                const SizedBox(width: 8),
-                _buildFilterChip('Grade 10', 10, cardBg, textColor, subColor),
-                const SizedBox(width: 8),
-                _buildFilterChip('Grade 11', 11, cardBg, textColor, subColor),
-                const SizedBox(width: 8),
-                _buildFilterChip('Grade 12', 12, cardBg, textColor, subColor),
-                const SizedBox(width: 8),
-                _buildFilterChip(isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials', 0, cardBg, textColor, subColor),
-              ],
-            ),
-          ),
-
-          // Question Mode Sub-Filter (Visible on QUIZ Tab)
-          if (_tabController.index == 0) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  _buildQuestionModeChip('all', isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions', Icons.layers_rounded, const Color(0xFF9333EA), cardBg, textColor),
+                  _buildFilterChip(isAm ? 'ሁሉም ክፍሎች' : 'All Grades', null,
+                      cardBg, textColor, subColor),
                   const SizedBox(width: 8),
-                  _buildQuestionModeChip('practice', isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode', Icons.track_changes_rounded, const Color(0xFF059669), cardBg, textColor),
+                  _buildFilterChip('Grade 9', 9, cardBg, textColor, subColor),
                   const SizedBox(width: 8),
-                  _buildQuestionModeChip('exam', isAm ? '🎓 የፈተና ጥያቄዎች (Exam Mode)' : '🎓 Exam Mode (G12)', Icons.school_rounded, const Color(0xFF2563EB), cardBg, textColor),
+                  _buildFilterChip('Grade 10', 10, cardBg, textColor, subColor),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Grade 11', 11, cardBg, textColor, subColor),
+                  const SizedBox(width: 8),
+                  _buildFilterChip('Grade 12', 12, cardBg, textColor, subColor),
+                  const SizedBox(width: 8),
+                  _buildFilterChip(isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials',
+                      0, cardBg, textColor, subColor),
                 ],
               ),
             ),
-          ],
-          const SizedBox(height: 10),
-
-          // Tab Views (Order: QUIZ | PDF | VIDEO)
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF9333EA)),
-                    ),
-                  )
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      // Tab 1: Question Packages & Grade 12 Offline Exams List (QUIZ)
-                      (_filteredQuestionPkgs.isEmpty && _filteredEntranceExams.isEmpty)
-                          ? _buildEmptyState(
-                              icon: Icons.quiz_outlined,
-                              title: (_allQuestionPkgs.isEmpty && _allEntranceExams.isEmpty)
-                                  ? 'No Downloaded Question or Exam Sets'
-                                  : 'No Matching Question Sets',
-                              description: (_allQuestionPkgs.isEmpty && _allEntranceExams.isEmpty)
-                                  ? 'Download Grade 12 Entrance Exams or unit question sets to practice 100% offline.'
-                                  : 'Try adjusting your search query or grade filter.',
-                              textColor: textColor,
-                              subColor: subColor,
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _filteredEntranceExams.length + _filteredQuestionPkgs.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
-                              itemBuilder: (context, index) {
-                                if (index < _filteredEntranceExams.length) {
-                                  return _buildEntranceExamOfflineCard(
-                                    _filteredEntranceExams[index],
+            if (_tabController.index == 0) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    _buildQuestionModeChip(
+                        'all',
+                        isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions',
+                        Icons.layers_rounded,
+                        const Color(0xFF9333EA),
+                        cardBg,
+                        textColor),
+                    const SizedBox(width: 8),
+                    _buildQuestionModeChip(
+                        'practice',
+                        isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode',
+                        Icons.track_changes_rounded,
+                        const Color(0xFF059669),
+                        cardBg,
+                        textColor),
+                    const SizedBox(width: 8),
+                    _buildQuestionModeChip(
+                        'exam',
+                        isAm
+                            ? '🎓 የፈተና ጥያቄዎች (Exam Mode)'
+                            : '🎓 Exam Mode (G12)',
+                        Icons.school_rounded,
+                        const Color(0xFF2563EB),
+                        cardBg,
+                        textColor),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Color(0xFF9333EA)),
+                      ),
+                    )
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        (_filteredQuestionPkgs.isEmpty &&
+                                _filteredEntranceExams.isEmpty)
+                            ? _buildEmptyState(
+                                icon: Icons.quiz_outlined,
+                                title: (_allQuestionPkgs.isEmpty &&
+                                        _allEntranceExams.isEmpty)
+                                    ? 'No Downloaded Question or Exam Sets'
+                                    : 'No Matching Question Sets',
+                                description: (_allQuestionPkgs.isEmpty &&
+                                        _allEntranceExams.isEmpty)
+                                    ? 'Download Grade 12 Entrance Exams or unit question sets to practice 100% offline.'
+                                    : 'Try adjusting your search query or grade filter.',
+                                textColor: textColor,
+                                subColor: subColor,
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
+                                itemCount: _filteredEntranceExams.length +
+                                    _filteredQuestionPkgs.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  if (index < _filteredEntranceExams.length) {
+                                    return _buildEntranceExamOfflineCard(
+                                      _filteredEntranceExams[index],
+                                      cardBg,
+                                      textColor,
+                                      subColor,
+                                      borderColor,
+                                    );
+                                  }
+                                  final pkg = _filteredQuestionPkgs[
+                                      index - _filteredEntranceExams.length];
+                                  return _buildQuestionPackageCard(pkg, cardBg,
+                                      textColor, subColor, borderColor);
+                                },
+                              ),
+                        _filteredPdfs.isEmpty
+                            ? _buildEmptyState(
+                                icon: Icons.picture_as_pdf_outlined,
+                                title: _allPdfs.isEmpty
+                                    ? 'No Downloaded PDF Notes'
+                                    : 'No Matching Notes Found',
+                                description: _allPdfs.isEmpty
+                                    ? 'Download curriculum short notes from any unit to read offline without an internet connection.'
+                                    : 'Try adjusting your search query or grade filter.',
+                                textColor: textColor,
+                                subColor: subColor,
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
+                                itemCount: _filteredPdfs.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final item = _filteredPdfs[index];
+                                  return _buildPdfCard(item, cardBg, textColor,
+                                      subColor, borderColor);
+                                },
+                              ),
+                        _filteredVideos.isEmpty
+                            ? _buildEmptyState(
+                                icon: Icons.smart_display_outlined,
+                                title: _allVideos.isEmpty
+                                    ? (isAm
+                                        ? 'ምንም የወረደ ቪዲዮ የለም'
+                                        : 'No Downloaded Videos')
+                                    : (isAm
+                                        ? 'ምንም ተዛማጅ ቪዲዮ አልተገኘም'
+                                        : 'No Matching Videos Found'),
+                                description: _allVideos.isEmpty
+                                    ? (isAm
+                                        ? 'ያለ ኢንተርኔት ለመመልከት ከቪዲዮ ገጽ ላይ የሚፈልጉትን ትምህርት ያውርዱ።'
+                                        : 'Download curriculum video lessons or tutorials from the Video Page to watch 100% offline.')
+                                    : 'Try adjusting your search query or grade filter.',
+                                textColor: textColor,
+                                subColor: subColor,
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 8),
+                                itemCount: _filteredVideos.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 14),
+                                itemBuilder: (context, index) {
+                                  final video = _filteredVideos[index];
+                                  return _buildOfflineVideoCard(
+                                    video,
+                                    isDark,
+                                    isAm,
                                     cardBg,
                                     textColor,
                                     subColor,
                                     borderColor,
                                   );
-                                }
-                                final pkg = _filteredQuestionPkgs[index - _filteredEntranceExams.length];
-                                return _buildQuestionPackageCard(pkg, cardBg, textColor, subColor, borderColor);
-                              },
-                            ),
-
-                      // Tab 2: PDF Notes List (PDF)
-                      _filteredPdfs.isEmpty
-                          ? _buildEmptyState(
-                              icon: Icons.picture_as_pdf_outlined,
-                              title: _allPdfs.isEmpty ? 'No Downloaded PDF Notes' : 'No Matching Notes Found',
-                              description: _allPdfs.isEmpty
-                                  ? 'Download curriculum short notes from any unit to read offline without an internet connection.'
-                                  : 'Try adjusting your search query or grade filter.',
-                              textColor: textColor,
-                              subColor: subColor,
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _filteredPdfs.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
-                              itemBuilder: (context, index) {
-                                final item = _filteredPdfs[index];
-                                return _buildPdfCard(item, cardBg, textColor, subColor, borderColor);
-                              },
-                            ),
-
-                      // Tab 3: Downloaded Videos List (16:9 Zero-Shadow Cover Cards)
-                      _filteredVideos.isEmpty
-                          ? _buildEmptyState(
-                              icon: Icons.smart_display_outlined,
-                              title: _allVideos.isEmpty
-                                  ? (isAm ? 'ምንም የወረደ ቪዲዮ የለም' : 'No Downloaded Videos')
-                                  : (isAm ? 'ምንም ተዛማጅ ቪዲዮ አልተገኘም' : 'No Matching Videos Found'),
-                              description: _allVideos.isEmpty
-                                  ? (isAm
-                                      ? 'ያለ ኢንተርኔት ለመመልከት ከቪዲዮ ገጽ ላይ የሚፈልጉትን ትምህርት ያውርዱ።'
-                                      : 'Download curriculum video lessons or tutorials from the Video Page to watch 100% offline.')
-                                  : 'Try adjusting your search query or grade filter.',
-                              textColor: textColor,
-                              subColor: subColor,
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              itemCount: _filteredVideos.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 14),
-                              itemBuilder: (context, index) {
-                                final video = _filteredVideos[index];
-                                return _buildOfflineVideoCard(
-                                  video,
-                                  isDark,
-                                  isAm,
-                                  cardBg,
-                                  textColor,
-                                  subColor,
-                                  borderColor,
-                                );
-                              },
-                            ),
-                    ],
-                  ),
+                                },
+                              ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  Widget _buildExpiredBadge(bool isAm) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_clock_rounded,
+              size: 11, color: Color(0xFFD97706)),
+          const SizedBox(width: 4),
+          Text(
+            isAm ? 'ጊዜው አልቋል (Locked)' : 'Expired (Locked)',
+            style: const TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFFD97706),
+            ),
           ),
         ],
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildOfflineVideoCard(
     VideoModel video,
@@ -761,11 +894,39 @@ content: Text(
   ) {
     final Color themeColor = _getSubjectColor(video.subject);
     final String coverUrl = video.effectiveCoverUrl;
+    final bool isExpired = _isVideoExpired(video);
 
     void openVideoWatchPage() async {
-      final sessionValid = await SessionGuard.validateBeforeAction(context);
+      final sessionValid = await _verifySessionIfAuthenticated();
       if (!sessionValid || !mounted) return;
 
+      if (isExpired) {
+        final hasAccess = await SubscriptionService.isVideoUnitAccessible(
+          video.grade,
+          video.unitNumber,
+          subject: video.subject,
+        );
+        if (!hasAccess && mounted) {
+          await LockedUnitPaywallDialog.show(
+            context,
+            grade: video.grade,
+            subject: video.subject,
+            unitNumber: video.unitNumber,
+            video: video,
+            customTitle:
+                'Grade ${video.grade} ${video.subject} - Unit ${video.unitNumber}',
+            customSubtitle: isAm
+                ? 'የዚህ ቪዲዮ የአገልግሎት ጊዜ አብቅቷል። የወረደው ፋይል አልጠፋም — ፓኬጅዎን ሲያድሱ ወዲያውኑ ይከፈታል።'
+                : 'Your video access expired. Your saved file is safe — renew to play immediately without re-downloading.',
+            isDarkMode: isDark,
+            languageCode: isAm ? 'am' : 'en',
+            onUnlocked: _loadAllDownloads,
+          );
+          return;
+        }
+      }
+
+      if (!mounted) return;
       if (video.isHowToStart || video.isMotivation) {
         HowToStartScreen.open(
           context,
@@ -788,7 +949,12 @@ content: Text(
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1.0),
+        border: Border.all(
+          color: isExpired
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
+              : borderColor,
+          width: isExpired ? 1.3 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
@@ -807,13 +973,14 @@ content: Text(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. LEFT THUMBNAIL (Horizontal card with duration & play overlay)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     width: 120,
                     height: 88,
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF1E293B)
+                        : const Color(0xFFF1F5F9),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -826,29 +993,36 @@ content: Text(
                                 width: 120,
                                 height: 88,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
+                                errorBuilder: (_, __, ___) =>
+                                    _buildOfflineVideoCoverBanner(
+                                        video, themeColor, isAm, isDark),
                               )
-                            : (coverUrl.isNotEmpty && coverUrl.startsWith('http'))
+                            : (coverUrl.isNotEmpty &&
+                                    coverUrl.startsWith('http'))
                                 ? Image.network(
                                     coverUrl,
+                                    headers: HuggingFaceService.headersForUrl(
+                                        coverUrl),
                                     width: 120,
                                     height: 88,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
+                                    errorBuilder: (_, __, ___) =>
+                                        _buildOfflineVideoCoverBanner(
+                                            video, themeColor, isAm, isDark),
                                     loadingBuilder: (context, child, progress) {
                                       if (progress == null) return child;
-                                      return _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark);
+                                      return _buildOfflineVideoCoverBanner(
+                                          video, themeColor, isAm, isDark);
                                     },
                                   )
-                                : _buildOfflineVideoCoverBanner(video, themeColor, isAm, isDark),
-
-                        // Center Play Button Overlay
+                                : _buildOfflineVideoCoverBanner(
+                                    video, themeColor, isAm, isDark),
                         Center(
                           child: Container(
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: Colors.white.withValues(alpha: 0.88),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
@@ -857,28 +1031,32 @@ content: Text(
                                 ),
                               ],
                             ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 20,
-                              color: Color(0xFF2563EB),
+                            child: Icon(
+                              isExpired
+                                  ? Icons.lock_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 19,
+                              color: isExpired
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF2563EB),
                             ),
                           ),
                         ),
-
-                        // Bottom-Right Duration Badge (e.g. 28:45)
                         Positioned(
                           bottom: 4,
                           right: 4,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 2),
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.78),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              (video.durationText != null && video.durationText!.isNotEmpty)
+                              (video.durationText != null &&
+                                      video.durationText!.isNotEmpty)
                                   ? video.durationText!
-                                  : '28:45',
+                                  : '15:00',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 9,
@@ -891,28 +1069,26 @@ content: Text(
                     ),
                   ),
                 ),
-
                 const SizedBox(width: 12),
-
-                // 2. RIGHT CONTENT AREA
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Badges Row: [Grade 9] [Unit 1 • Part 1] [Offline]
                       Wrap(
                         spacing: 5,
                         runSpacing: 4,
                         children: [
-                          // Grade Badge
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2.5),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              video.grade > 0 ? 'Grade ${video.grade}' : video.subject,
+                              video.grade > 0
+                                  ? 'Grade ${video.grade}'
+                                  : video.subject,
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
@@ -920,9 +1096,9 @@ content: Text(
                               ),
                             ),
                           ),
-                          // Unit & Part Badge
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2.5),
                             decoration: BoxDecoration(
                               color: const Color(0xFFECFDF5),
                               borderRadius: BorderRadius.circular(6),
@@ -936,41 +1112,49 @@ content: Text(
                               ),
                             ),
                           ),
-                          // Offline Badge with crossed wifi
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white12 : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.wifi_off_rounded,
-                                  size: 11,
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  isAm ? 'ኦፍላይን' : 'Offline',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          if (isExpired)
+                            _buildExpiredBadge(isAm)
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white12
+                                    : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.wifi_off_rounded,
+                                    size: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    isAm ? 'ኦፍላይን' : 'Offline',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
                         ],
                       ),
-
                       const SizedBox(height: 6),
-
-                      // Title
                       Text(
-                        video.title.isNotEmpty ? video.title : 'Unit ${video.unitNumber}: ${video.subject}',
+                        video.title.isNotEmpty
+                            ? video.title
+                            : 'Unit ${video.unitNumber}: ${video.subject}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
@@ -980,27 +1164,20 @@ content: Text(
                           height: 1.25,
                         ),
                       ),
-
                       const SizedBox(height: 4),
-
-                      // File Size (e.g. 28.4 MB)
                       Text(
                         (video.fileSize != null && video.fileSize! > 0)
                             ? _formatBytes(video.fileSize!)
-                            : '28.4 MB',
+                            : 'Offline Saved',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: subColor,
                         ),
                       ),
-
                       const SizedBox(height: 8),
-
-                      // Actions Row: [🗑 Delete] [⬇ Download / Play]
                       Row(
                         children: [
-                          // Delete Button
                           InkWell(
                             onTap: () async {
                               await OfflineManager.removeOfflineVideo(video.id);
@@ -1008,7 +1185,9 @@ content: Text(
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      isAm ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል' : 'Removed from offline storage',
+                                      isAm
+                                          ? 'ቪዲዮው ከመስመር ውጭ ተሰርዟል'
+                                          : 'Removed from offline storage',
                                     ),
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -1017,12 +1196,16 @@ content: Text(
                             },
                             borderRadius: BorderRadius.circular(8),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                color: isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFFEF4444).withValues(alpha: 0.35),
+                                  color: const Color(0xFFEF4444)
+                                      .withValues(alpha: 0.35),
                                   width: 1.0,
                                 ),
                               ),
@@ -1047,36 +1230,46 @@ content: Text(
                               ),
                             ),
                           ),
-
                           const SizedBox(width: 8),
-
-                          // Download / Play Action Button
                           Expanded(
                             child: InkWell(
                               onTap: openVideoWatchPage,
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 6.5),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6.5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB),
+                                  color: isExpired
+                                      ? const Color(0xFFF59E0B)
+                                      : const Color(0xFF2563EB),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 alignment: Alignment.center,
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(
-                                      Icons.download_rounded,
+                                    Icon(
+                                      isExpired
+                                          ? Icons.lock_open_rounded
+                                          : Icons.play_arrow_rounded,
                                       size: 15,
-                                      color: Colors.white,
+                                      color: isExpired
+                                          ? Colors.black
+                                          : Colors.white,
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      isAm ? 'አውርድ / ይመልከቱ' : 'Download',
+                                      isExpired
+                                          ? (isAm ? 'ክፈት / አድስ' : 'Unlock')
+                                          : (isAm
+                                              ? 'አጫውት (Offline)'
+                                              : 'Play Offline'),
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
-                                        color: Colors.white,
+                                        color: isExpired
+                                            ? Colors.black
+                                            : Colors.white,
                                       ),
                                     ),
                                   ],
@@ -1096,10 +1289,8 @@ content: Text(
       ),
     );
   }
-
-  /// White box fallback when database image is missing or loading fails
-  /// Displays clean white background, subject title, play icon badge, and status
-  Widget _buildOfflineVideoCoverBanner(VideoModel video, Color themeColor, bool isAm, bool isDark) {
+  Widget _buildOfflineVideoCoverBanner(
+      VideoModel video, Color themeColor, bool isAm, bool isDark) {
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -1131,15 +1322,6 @@ content: Text(
               fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            isAm ? 'ምስሉ አልተገኘም' : 'Image Loading Failed',
-            style: const TextStyle(
-              color: Color(0xFF94A3B8),
-              fontSize: 7.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ],
       ),
     );
@@ -1160,19 +1342,16 @@ content: Text(
         'title': 'QUIZ',
         'count': _allQuestionPkgs.length + _allEntranceExams.length,
         'icon': Icons.offline_bolt_rounded,
-        'color': const Color(0xFF9333EA),
       },
       {
         'title': 'PDF',
         'count': _allPdfs.length,
         'icon': Icons.picture_as_pdf_rounded,
-        'color': const Color(0xFF2563EB),
       },
       {
         'title': 'VIDEO',
         'count': _allVideos.length,
         'icon': Icons.smart_display_rounded,
-        'color': const Color(0xFF0284C7),
       },
     ];
 
@@ -1197,10 +1376,13 @@ content: Text(
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF))
+                        ? (isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                            : const Color(0xFFEFF6FF))
                         : cardBg,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
@@ -1230,7 +1412,9 @@ content: Text(
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12.5,
-                                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                                fontWeight: isSelected
+                                    ? FontWeight.w900
+                                    : FontWeight.w700,
                                 letterSpacing: 0.5,
                                 color: isSelected ? tabColor : textColor,
                               ),
@@ -1238,11 +1422,14 @@ content: Text(
                           ),
                           const SizedBox(width: 4),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? const Color(0xFFDBEAFE)
-                                  : (isDark ? Colors.white10 : const Color(0xFFF1F5F9)),
+                                  : (isDark
+                                      ? Colors.white10
+                                      : const Color(0xFFF1F5F9)),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
@@ -1348,7 +1535,8 @@ content: Text(
           color: isSelected ? const Color(0xFF2563EB) : cardBg,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+            color:
+                isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
             width: 1,
           ),
         ),
@@ -1424,7 +1612,8 @@ content: Text(
               icon: const Icon(Icons.menu_book_rounded, size: 16),
               label: Text(
                 isAm ? 'የትምህርት ምዕራፎችን ይመልከቱ' : 'Browse Curriculum Units',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13),
+                style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w700, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
@@ -1432,8 +1621,10 @@ content: Text(
                 overlayColor: Colors.white.withValues(alpha: 0.15),
                 shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.35),
                 elevation: 2,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ],
@@ -1449,11 +1640,19 @@ content: Text(
     Color subColor,
     Color borderColor,
   ) {
+    final isAm = AppStateProvider.of(context).languageCode == 'am';
+    final bool isExpired = _isPdfExpired(item);
+
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
+        border: Border.all(
+          color: isExpired
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
+              : borderColor,
+          width: isExpired ? 1.3 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1473,35 +1672,44 @@ content: Text(
             padding: const EdgeInsets.all(14.0),
             child: Row(
               children: [
-                // PDF Icon
                 Container(
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    color: (isExpired
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFFEF4444))
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
-                      Icons.picture_as_pdf_rounded,
-                      color: Color(0xFFEF4444),
+                      isExpired
+                          ? Icons.lock_clock_rounded
+                          : Icons.picture_as_pdf_rounded,
+                      color: isExpired
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFFEF4444),
                       size: 24,
                     ),
                   ),
                 ),
                 const SizedBox(width: 14),
-
-                // Details
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: const Color(0xFF2563EB)
+                                  .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1513,7 +1721,7 @@ content: Text(
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          if (isExpired) _buildExpiredBadge(isAm),
                           if (item.fileSize > 0)
                             Text(
                               _formatBytes(item.fileSize),
@@ -1548,16 +1756,18 @@ content: Text(
                     ],
                   ),
                 ),
-
-                // Actions: Read & Delete
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: 'Read Offline',
-                      icon: const Icon(
-                        Icons.menu_book_rounded,
-                        color: Color(0xFF2563EB),
+                      tooltip: isExpired ? 'Unlock / Renew' : 'Read Offline',
+                      icon: Icon(
+                        isExpired
+                            ? Icons.lock_open_rounded
+                            : Icons.menu_book_rounded,
+                        color: isExpired
+                            ? const Color(0xFFD97706)
+                            : const Color(0xFF2563EB),
                         size: 22,
                       ),
                       onPressed: () => _openPdf(item),
@@ -1611,19 +1821,32 @@ content: Text(
     final isAm = AppStateProvider.of(context).languageCode == 'am';
     final themeColor = _getSubjectColor(pkg.subject);
     final subjectIcon = _getSubjectIcon(pkg.subject);
+    final bool isExpired = _isQuestionPkgExpired(pkg);
 
-    final bool hasPracticeExplicit = (pkg.mcqCount + pkg.trueFalseCount + pkg.blankCount + pkg.matchingCount) > 0;
+    final bool hasPracticeExplicit = (pkg.mcqCount +
+            pkg.trueFalseCount +
+            pkg.blankCount +
+            pkg.matchingCount) >
+        0;
     final bool hasPractice = hasPracticeExplicit || pkg.totalQuestions > 0;
 
     final int practiceTotal = hasPracticeExplicit
-        ? (pkg.mcqCount + pkg.trueFalseCount + pkg.blankCount + pkg.matchingCount)
+        ? (pkg.mcqCount +
+            pkg.trueFalseCount +
+            pkg.blankCount +
+            pkg.matchingCount)
         : pkg.totalQuestions;
 
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor),
+        border: Border.all(
+          color: isExpired
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
+              : borderColor,
+          width: isExpired ? 1.3 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
@@ -1637,7 +1860,6 @@ content: Text(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Subject icon, Grade badge, Title, Size & Delete
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1650,8 +1872,8 @@ content: Text(
                   ),
                   child: Center(
                     child: Icon(
-                      subjectIcon,
-                      color: themeColor,
+                      isExpired ? Icons.lock_clock_rounded : subjectIcon,
+                      color: isExpired ? const Color(0xFFD97706) : themeColor,
                       size: 22,
                     ),
                   ),
@@ -1664,7 +1886,8 @@ content: Text(
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2.5),
                             decoration: BoxDecoration(
                               color: themeColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
@@ -1678,13 +1901,16 @@ content: Text(
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            pkg.subject,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: subColor,
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              pkg.subject,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: subColor,
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -1701,11 +1927,16 @@ content: Text(
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             tooltip: isAm ? 'ጥቅሉን ሰርዝ' : 'Delete Package',
-                            icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 19),
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                color: Color(0xFFEF4444), size: 19),
                             onPressed: () => _confirmDeleteQuestionPackage(pkg),
                           ),
                         ],
                       ),
+                      if (isExpired) ...[
+                        const SizedBox(height: 5),
+                        _buildExpiredBadge(isAm),
+                      ],
                       const SizedBox(height: 5),
                       Text(
                         pkg.title,
@@ -1723,16 +1954,16 @@ content: Text(
               ],
             ),
             const SizedBox(height: 14),
-
-            // 1. Practice Mode Questions Box (Distinct Green / Emerald Styling)
             if (hasPractice) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF059669).withValues(alpha: isDark ? 0.15 : 0.08),
+                  color: const Color(0xFF059669)
+                      .withValues(alpha: isDark ? 0.15 : 0.08),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: const Color(0xFF059669).withValues(alpha: isDark ? 0.35 : 0.25),
+                    color: const Color(0xFF059669)
+                        .withValues(alpha: isDark ? 0.35 : 0.25),
                   ),
                 ),
                 child: Column(
@@ -1743,23 +1974,29 @@ content: Text(
                         Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF059669).withValues(alpha: 0.2),
+                            color:
+                                const Color(0xFF059669).withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.track_changes_rounded, size: 14, color: Color(0xFF059669)),
+                          child: const Icon(Icons.track_changes_rounded,
+                              size: 14, color: Color(0xFF059669)),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          isAm ? 'የልምምድ ጥያቄዎች (Practice Mode)' : 'Practice Mode Questions',
-                          style: GoogleFonts.notoSansEthiopic(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF059669),
+                        Expanded(
+                          child: Text(
+                            isAm
+                                ? 'የልምምድ ጥያቄዎች (Practice Mode)'
+                                : 'Practice Mode Questions',
+                            style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF059669),
+                            ),
                           ),
                         ),
-                        const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: const Color(0xFF059669),
                             borderRadius: BorderRadius.circular(10),
@@ -1782,48 +2019,83 @@ content: Text(
                       children: [
                         if (pkg.mcqCount > 0)
                           InkWell(
-                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'multiple_choice'),
+                            onTap: () => _startOfflineQuiz(pkg,
+                                mode: QuizMode.practice,
+                                initialType: 'multiple_choice'),
                             borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('ምርጫ (MCQ)', '${pkg.mcqCount}', const Color(0xFF059669)),
+                            child: _buildModeTypeBadge('ምርጫ (MCQ)',
+                                '${pkg.mcqCount}', const Color(0xFF059669)),
                           ),
                         if (pkg.trueFalseCount > 0)
                           InkWell(
-                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'true_false'),
+                            onTap: () => _startOfflineQuiz(pkg,
+                                mode: QuizMode.practice,
+                                initialType: 'true_false'),
                             borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('እውነት/ሐሰት', '${pkg.trueFalseCount}', const Color(0xFF059669)),
+                            child: _buildModeTypeBadge(
+                                'እውነት/ሐሰት',
+                                '${pkg.trueFalseCount}',
+                                const Color(0xFF059669)),
                           ),
                         if (pkg.blankCount > 0)
                           InkWell(
-                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'blank_space'),
+                            onTap: () => _startOfflineQuiz(pkg,
+                                mode: QuizMode.practice,
+                                initialType: 'blank_space'),
                             borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('ባዶ ቦታ', '${pkg.blankCount}', const Color(0xFF059669)),
+                            child: _buildModeTypeBadge('ባዶ ቦታ',
+                                '${pkg.blankCount}', const Color(0xFF059669)),
                           ),
                         if (pkg.matchingCount > 0)
                           InkWell(
-                            onTap: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'matching'),
+                            onTap: () => _startOfflineQuiz(pkg,
+                                mode: QuizMode.practice,
+                                initialType: 'matching'),
                             borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('አዛምድ', '${pkg.matchingCount}', const Color(0xFF059669)),
+                            child: _buildModeTypeBadge(
+                                'አዛምድ',
+                                '${pkg.matchingCount}',
+                                const Color(0xFF059669)),
                           ),
-                        if (pkg.mcqCount == 0 && pkg.trueFalseCount == 0 && pkg.blankCount == 0 && pkg.matchingCount == 0)
-                          _buildModeTypeBadge('ጥያቄዎች', '$practiceTotal', const Color(0xFF059669)),
+                        if (pkg.mcqCount == 0 &&
+                            pkg.trueFalseCount == 0 &&
+                            pkg.blankCount == 0 &&
+                            pkg.matchingCount == 0)
+                          _buildModeTypeBadge('ጥያቄዎች', '$practiceTotal',
+                              const Color(0xFF059669)),
                       ],
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.practice, initialType: 'all'),
-                        icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
+                        onPressed: () => _startOfflineQuiz(pkg,
+                            mode: QuizMode.practice, initialType: 'all'),
+                        icon: Icon(
+                          isExpired
+                              ? Icons.lock_open_rounded
+                              : Icons.play_circle_fill_rounded,
+                          size: 16,
+                        ),
                         label: Text(
-                          isAm ? 'ልምምድ ጀምር (Start Practice)' : 'Start Practice Mode',
-                          style: GoogleFonts.notoSansEthiopic(fontSize: 12, fontWeight: FontWeight.w800),
+                          isExpired
+                              ? (isAm ? 'ክፈት / አድስ (Unlock)' : 'Unlock / Renew')
+                              : (isAm
+                                  ? 'ልምምድ ጀምር (Start Practice)'
+                                  : 'Start Practice Mode'),
+                          style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12, fontWeight: FontWeight.w800),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF059669),
-                          foregroundColor: Colors.white,
+                          backgroundColor: isExpired
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF059669),
+                          foregroundColor:
+                              isExpired ? Colors.black : Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ),
@@ -1831,16 +2103,17 @@ content: Text(
                 ),
               ),
             ],
-            // 2. Unit Exam Mode Box (when unit package contains Exam Mode questions)
             if (pkg.examCount > 0) ...[
               if (hasPractice) const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.16 : 0.08),
+                  color: const Color(0xFF2563EB)
+                      .withValues(alpha: isDark ? 0.16 : 0.08),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.35 : 0.25),
+                    color: const Color(0xFF2563EB)
+                        .withValues(alpha: isDark ? 0.35 : 0.25),
                   ),
                 ),
                 child: Column(
@@ -1851,23 +2124,29 @@ content: Text(
                         Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                            color:
+                                const Color(0xFF2563EB).withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.school_rounded, size: 14, color: Color(0xFF2563EB)),
+                          child: const Icon(Icons.school_rounded,
+                              size: 14, color: Color(0xFF2563EB)),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          isAm ? 'የፈተና ጥያቄዎች (Exam Mode)' : 'Exam Mode Questions',
-                          style: GoogleFonts.notoSansEthiopic(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF2563EB),
+                        Expanded(
+                          child: Text(
+                            isAm
+                                ? 'የፈተና ጥያቄዎች (Exam Mode)'
+                                : 'Exam Mode Questions',
+                            style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF2563EB),
+                            ),
                           ),
                         ),
-                        const Spacer(),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: const Color(0xFF2563EB),
                             borderRadius: BorderRadius.circular(10),
@@ -1887,18 +2166,33 @@ content: Text(
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg, mode: QuizMode.exam, initialType: 'all'),
-                        icon: const Icon(Icons.timer_rounded, size: 16),
+                        onPressed: () => _startOfflineQuiz(pkg,
+                            mode: QuizMode.exam, initialType: 'all'),
+                        icon: Icon(
+                          isExpired
+                              ? Icons.lock_open_rounded
+                              : Icons.timer_rounded,
+                          size: 16,
+                        ),
                         label: Text(
-                          isAm ? 'ፈተና ጀምር (Start Exam)' : 'Start Exam Mode',
-                          style: GoogleFonts.notoSansEthiopic(fontSize: 12, fontWeight: FontWeight.w800),
+                          isExpired
+                              ? (isAm ? 'ክፈት / አድስ (Unlock)' : 'Unlock / Renew')
+                              : (isAm
+                                  ? 'ፈተና ጀምር (Start Exam)'
+                                  : 'Start Exam Mode'),
+                          style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 12, fontWeight: FontWeight.w800),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
-                          foregroundColor: Colors.white,
+                          backgroundColor: isExpired
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF2563EB),
+                          foregroundColor:
+                              isExpired ? Colors.black : Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ),
@@ -1922,8 +2216,11 @@ content: Text(
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAm = AppStateProvider.of(context).languageCode == 'am';
     final isSocial = item.stream.toLowerCase() == 'social';
-    final streamColor = isSocial ? const Color(0xFFD97706) : const Color(0xFF0284C7);
+    final streamColor =
+        isSocial ? const Color(0xFFD97706) : const Color(0xFF0284C7);
     final subjectColor = _getSubjectColor(item.subject);
+    final bool hasFullPass =
+        SubscriptionService.hasExamMode12AccessSync(stream: item.stream);
 
     return Container(
       decoration: BoxDecoration(
@@ -1955,7 +2252,8 @@ content: Text(
                     color: subjectColor.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(_getSubjectIcon(item.subject), color: subjectColor, size: 22),
+                  child: Icon(_getSubjectIcon(item.subject),
+                      color: subjectColor, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1968,9 +2266,11 @@ content: Text(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: streamColor.withValues(alpha: isDark ? 0.25 : 0.12),
+                              color: streamColor.withValues(
+                                  alpha: isDark ? 0.25 : 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1983,9 +2283,11 @@ content: Text(
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1997,6 +2299,24 @@ content: Text(
                               ),
                             ),
                           ),
+                          if (!hasFullPass)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B)
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                isAm ? 'Q1–10 ነጻ' : 'Q1–10 Free',
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFD97706),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 5),
@@ -2013,7 +2333,8 @@ content: Text(
                 ),
                 IconButton(
                   tooltip: isAm ? 'ሰርዝ' : 'Delete Offline Exam',
-                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 20),
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      color: Color(0xFFEF4444), size: 20),
                   onPressed: () => _deleteOfflineEntranceExam(item),
                 ),
               ],
@@ -2036,15 +2357,19 @@ content: Text(
                 onPressed: () => _startOfflineEntranceExam(item),
                 icon: const Icon(Icons.offline_pin_rounded, size: 17),
                 label: Text(
-                  isAm ? 'ኦፍላይን ፈተና ጀምር (Start Offline Exam)' : 'Start Offline Entrance Exam',
-                  style: GoogleFonts.notoSansEthiopic(fontSize: 12.5, fontWeight: FontWeight.w800),
+                  isAm
+                      ? 'ኦፍላይን ፈተና ጀምር (Start Offline Exam)'
+                      : 'Start Offline Entrance Exam',
+                  style: GoogleFonts.notoSansEthiopic(
+                      fontSize: 12.5, fontWeight: FontWeight.w800),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: streamColor,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ),

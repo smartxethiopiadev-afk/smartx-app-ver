@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/video_model.dart';
-import '../services/video_service.dart';
 import '../services/cache_services.dart';
+import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
+import '../services/video_service.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/unit_video_playlist_screen.dart';
@@ -201,7 +202,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       ),
     );
   }
-
   Widget _buildGradeSwitcher(Color textColor, bool isAmharic) {
     final grades = [0, 9, 10, 11, 12];
     final bool isLight = widget.isLight;
@@ -515,7 +515,6 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       ),
     );
   }
-
   Widget _buildTutorialsAndGuidesSection(
       Color textColor, Color subColor, bool isAmharic) {
     final items = _tutorialVideos;
@@ -879,6 +878,7 @@ class _AutoCachingThumbnailState extends State<_AutoCachingThumbnail> {
         (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
       return Image.network(
         thumbUrl,
+        headers: HuggingFaceService.headersForUrl(thumbUrl),
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => _buildFallbackCover(),
         loadingBuilder: (context, child, loadingProgress) {

@@ -11,12 +11,14 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/video_model.dart';
+import '../services/cache_services.dart';
+import '../services/credential_auth_service.dart';
 import '../services/download_service.dart';
+import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
+import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
-import '../services/cache_services.dart';
-import '../services/session_guard.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/youtube_embed_player.dart';
 import 'feedback_report_screen.dart';
@@ -135,10 +137,18 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       });
     }
 
-    unawaited(SessionGuard.checkActiveSessionSilently());
+    unawaited(_verifySessionIfAuthenticated());
     _checkSubscription();
     _loadBookmarks();
     _loadVideos();
+  }
+
+  Future<bool> _verifySessionIfAuthenticated() async {
+    if (await CredentialAuthService.isAuthenticated()) {
+      if (!mounted) return false;
+      return await SessionGuard.verifySessionBeforeAccess(context: context);
+    }
+    return true;
   }
 
   @override
@@ -219,7 +229,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       }
     });
   }
-
   Future<void> _checkSubscription() async {
     final unlocked = await SubscriptionService.isGradeUnlocked(
       widget.grade,
@@ -408,7 +417,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           'Grade ${widget.grade} ${widget.subject} • Unit ${video.unitNumber}',
       customSubtitle: widget.languageCode == 'am'
           ? 'ይህ የቪዲዮ ትምህርት የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
-          : 'This video lesson is locked. Enroll to unlock the full course and study without limits:',
+          : 'This video lesson is locked. Renew or subscribe to unlock and continue:',
       isDarkMode: widget.isDarkMode,
       languageCode: widget.languageCode,
       onUnlocked: () {
@@ -456,12 +465,15 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       ),
       placeholder: Container(color: Colors.black),
       errorBuilder: (context, errorMessage) {
+        final bool isAm = widget.languageCode == 'am';
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              errorMessage,
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              isAm
+                  ? 'ቪዲዮውን ማጫወት አልተቻለም። እባክዎ ግንኙነትዎን ያረጋግጡ።'
+                  : 'Unable to play video. Please check your connection.',
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
               textAlign: TextAlign.center,
             ),
           ),
@@ -476,6 +488,9 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       _openLockedUnitPaywall(video);
       return;
     }
+
+    final sessionOk = await _verifySessionIfAuthenticated();
+    if (!sessionOk || !mounted) return;
 
     _disposeActivePlayer();
     setState(() {
@@ -528,11 +543,26 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       if (streamUrl.isNotEmpty &&
           streamUrl.startsWith('http') &&
           !_isYoutubeUrl(streamUrl)) {
-        pendingController =
-            VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+        final bool hasNet = await OfflineManager.isNetworkAvailable();
+        if (!hasNet) {
+          if (mounted) {
+            setState(() {
+              _isPlayerInitializing = false;
+              _playerErrorMessage = widget.languageCode == 'am'
+                  ? 'የኢንተርኔት ግንኙነት የለም። እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                  : 'No internet connection. Turn on Mobile Data or Wi-Fi to stream.';
+            });
+          }
+          return;
+        }
+
+        pendingController = VideoPlayerController.networkUrl(
+          Uri.parse(streamUrl),
+          httpHeaders: HuggingFaceService.headersForUrl(streamUrl),
+        );
         await pendingController
             .initialize()
-            .timeout(const Duration(seconds: 12));
+            .timeout(const Duration(seconds: 15));
         if (!mounted) {
           await pendingController.dispose();
           return;
@@ -552,8 +582,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           _isPlayerInitializing = false;
           if (streamUrl.isEmpty) {
             _playerErrorMessage = widget.languageCode == 'am'
-                ? 'የቪዲዮ ማጫወቻ አድራሻ አልተገኘም።'
-                : 'No playback link available for this lesson.';
+                ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል (Coming Soon)።'
+                : 'This video lesson will be available soon.';
           }
         });
       }
@@ -562,22 +592,29 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       try {
         await pendingController?.dispose();
       } catch (_) {}
+      final hasNet = await OfflineManager.isNetworkAvailable();
       if (mounted) {
         setState(() {
           _isPlayerInitializing = false;
-          _playerErrorMessage = widget.languageCode == 'am'
-              ? 'ቪዲዮውን መጫን አልተቻለም። የኢንተርኔት ግንኙነትዎን ያረጋግጡ ወይም እንደገና ይሞክሩ።'
-              : 'Video took too long to load. Check your connection and tap Retry.';
+          _playerErrorMessage = !hasNet
+              ? (widget.languageCode == 'am'
+                  ? 'የኢንተርኔት ግንኙነት የለም። እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                  : 'No internet connection. Please turn on data or Wi-Fi.')
+              : (widget.languageCode == 'am'
+                  ? 'ቪዲዮውን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
+                  : 'Video took too long to load. Check your connection and tap Retry.');
         });
       }
     }
   }
-
   Future<void> _startDownload(VideoModel video) async {
     if (!_isVideoUnlocked(video)) {
       _openLockedUnitPaywall(video);
       return;
     }
+
+    final sessionOk = await _verifySessionIfAuthenticated();
+    if (!sessionOk || !mounted) return;
 
     if (video.isDownloadBlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -654,8 +691,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       ? 'ይህ video download እንዳይሆን ተደርጓል'
                       : 'This video is disabled from downloading')
                   : (widget.languageCode == 'am'
-                      ? 'ቪዲዮውን ማውረድ አልተቻለም'
-                      : 'Could not download video'),
+                      ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
+                      : 'Could not download video. Please check your connection.'),
             ),
             backgroundColor:
                 ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
@@ -832,8 +869,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
               ),
             )
           : (_videos.isEmpty
-              ? _buildOfflineNoVideosBox(isAm, textColor, subColor, cardBg,
-                  borderColor)
+              ? _buildOfflineNoVideosBox(
+                  isAm, textColor, subColor, cardBg, borderColor)
               : Column(
                   children: [
                     _buildPlayerStage(isAm),
@@ -893,7 +930,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                 )),
     );
   }
-
   Widget _buildPlayerStage(bool isAm, {bool isFullscreen = false}) {
     final chewie = _chewieController;
     final ctrl = _videoController;
@@ -969,6 +1005,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         : (video.youtubeId.isNotEmpty
             ? 'https://www.youtube.com/watch?v=${video.youtubeId}'
             : '');
+    final bool showExternal =
+        extUrl.isNotEmpty && !HuggingFaceService.isHuggingFaceUrl(extUrl);
 
     return Container(
       decoration: const BoxDecoration(
@@ -1020,7 +1058,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       ),
                     ),
                   ),
-                  if (extUrl.isNotEmpty)
+                  if (showExternal)
                     OutlinedButton.icon(
                       onPressed: () => _openExternalVideoUrl(extUrl),
                       icon: const Icon(Icons.open_in_new_rounded,
@@ -1057,6 +1095,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         children: [
           Image.network(
             v.effectiveCoverUrl,
+            headers: HuggingFaceService.headersForUrl(v.effectiveCoverUrl),
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => _buildPlaceholderFallback(isAm),
           ),
@@ -1151,8 +1190,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     final bool isSaved = _bookmarkedIds.contains(video.id);
     final int currentIdx = _currentPlaylistIndex();
     final bool hasPrev = currentIdx > 0;
-    final bool hasNext =
-        currentIdx >= 0 && currentIdx < _videos.length - 1;
+    final bool hasNext = currentIdx >= 0 && currentIdx < _videos.length - 1;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
@@ -1672,11 +1710,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                                         const Icon(Icons.offline_pin_rounded,
                                             size: 13, color: Color(0xFF10B981)),
                                         const SizedBox(width: 3),
-                                        Text(
+                                        const Text(
                                           'Offline',
                                           style: TextStyle(
                                             fontSize: 10.5,
-                                            color: const Color(0xFF10B981),
+                                            color: Color(0xFF10B981),
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),

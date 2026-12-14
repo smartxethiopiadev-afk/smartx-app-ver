@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../models/video_model.dart';
 import '../services/download_service.dart';
+import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
 import '../services/video_service.dart';
 import '../widgets/youtube_embed_player.dart';
@@ -63,6 +64,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   bool _isPlayerLoading = false;
   bool _isLandscape = false;
   bool _isAutoReplay = false;
+  String? _friendlyPlayerMessage;
 
   bool _isDownloaded = false;
   double _downloadProgress = 0.0;
@@ -214,11 +216,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     if (video.isMotivation) return const Color(0xFF7C3AED);
     return const Color(0xFF0284C7);
   }
-
   Future<void> _initPlayerForVideo(VideoModel video) async {
     setState(() {
       _activeYoutubeId = null;
       _isPlayerLoading = true;
+      _friendlyPlayerMessage = null;
     });
 
     final accentColor = _resolveAccentColor(video);
@@ -272,13 +274,28 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     if (targetStream.isNotEmpty &&
         (targetStream.startsWith('http://') ||
             targetStream.startsWith('https://'))) {
+      final hasNet = await OfflineManager.isNetworkAvailable();
+      if (!hasNet) {
+        if (mounted) {
+          setState(() {
+            _isPlayerLoading = false;
+            _friendlyPlayerMessage = widget.languageCode == 'am'
+                ? 'የኢንተርኔት ግንኙነት የለም። እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                : 'No internet connection. Turn on Mobile Data or Wi-Fi.';
+          });
+        }
+        return;
+      }
+
       VideoPlayerController? pendingController;
       try {
-        pendingController =
-            VideoPlayerController.networkUrl(Uri.parse(targetStream));
+        pendingController = VideoPlayerController.networkUrl(
+          Uri.parse(targetStream),
+          httpHeaders: HuggingFaceService.headersForUrl(targetStream),
+        );
         await pendingController
             .initialize()
-            .timeout(const Duration(seconds: 12));
+            .timeout(const Duration(seconds: 15));
         if (!mounted) {
           await pendingController.dispose();
           return;
@@ -296,7 +313,12 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
           await pendingController?.dispose();
         } catch (_) {}
         if (mounted) {
-          setState(() => _isPlayerLoading = false);
+          setState(() {
+            _isPlayerLoading = false;
+            _friendlyPlayerMessage = widget.languageCode == 'am'
+                ? 'ቪዲዮውን መክፈት አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
+                : 'Unable to load this video guide. Tap Retry.';
+          });
         }
       }
     } else {
@@ -404,6 +426,23 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       return;
     }
 
+    final hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ለማውረድ እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                : 'Please turn on Mobile Data or Wi-Fi to download.',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isDownloading = true;
       _downloadProgress = 0.05;
@@ -455,7 +494,9 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                   ? (isAm
                       ? 'ይህ video download እንዳይሆን ተደርጓል'
                       : 'This video is disabled from downloading')
-                  : (isAm ? 'ማውረድ አልተቻለም: $e' : 'Download failed: $e'),
+                  : (isAm
+                      ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔትዎን አረጋግጡ።'
+                      : 'Download failed. Please check your connection.'),
             ),
             backgroundColor:
                 ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
@@ -465,7 +506,6 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       }
     }
   }
-
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -648,15 +688,15 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                                         .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Row(
+                                  child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.offline_pin_rounded,
+                                      Icon(Icons.offline_pin_rounded,
                                           color: Color(0xFF10B981), size: 12),
-                                      const SizedBox(width: 4),
+                                      SizedBox(width: 4),
                                       Text(
                                         'Offline',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: Color(0xFF10B981),
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w800,
@@ -738,8 +778,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                                     : const Color(0xFFF8FAFC),
                                 borderColor: borderColor,
                                 textSecondary: textSecondary,
-                                tooltip:
-                                    isAm ? 'ድጋሚ አጫውት' : 'Auto Replay',
+                                tooltip: isAm ? 'ድጋሚ አጫውት' : 'Auto Replay',
                                 onTap: () {
                                   setState(() {
                                     _isAutoReplay = !_isAutoReplay;
@@ -980,7 +1019,6 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       ),
     );
   }
-
   Widget _buildActionIconBtn({
     required IconData icon,
     required bool active,
@@ -1076,6 +1114,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
               _currentVideo.thumbnailUrl.startsWith('http'))
             Image.network(
               _currentVideo.thumbnailUrl,
+              headers:
+                  HuggingFaceService.headersForUrl(_currentVideo.thumbnailUrl),
               fit: BoxFit.cover,
               width: double.infinity,
               height: double.infinity,
@@ -1119,9 +1159,11 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isAm
-                      ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል'
-                      : 'This video guide will be available shortly',
+                  _friendlyPlayerMessage ??
+                      (isAm
+                          ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል'
+                          : 'This video guide will be available shortly'),
+                  textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 11.5),
                 ),
                 const SizedBox(height: 12),
@@ -1194,6 +1236,8 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
                         : (thumbUrl.isNotEmpty && thumbUrl.startsWith('http')
                             ? Image.network(
                                 thumbUrl,
+                                headers:
+                                    HuggingFaceService.headersForUrl(thumbUrl),
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) =>
                                     _buildFallbackThumbnail(
