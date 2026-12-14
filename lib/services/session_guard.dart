@@ -23,25 +23,25 @@ class SessionGuard {
     // Intentionally no-op
   }
 
-  /// Called by main.dart and video_lesson_screen.dart to check session status
-  static Future<bool> checkActiveSessionSilently({
+  /// Called by main.dart and video_lesson_screen.dart (accepts positional or named context)
+  static Future<bool> checkActiveSessionSilently([
     BuildContext? context,
-  }) async {
-    return verifySessionBeforeAccess(context: context);
+  ]) async {
+    return verifySessionBeforeAccess(context);
   }
 
-  /// Called by downloads_screen.dart before downloading/viewing content
-  static Future<bool> validateBeforeAction({
+  /// Called by downloads_screen.dart (accepts positional argument: context)
+  static Future<bool> validateBeforeAction([
     BuildContext? context,
-  }) async {
-    return verifySessionBeforeAccess(context: context);
+  ]) async {
+    return verifySessionBeforeAccess(context);
   }
 
   /// Critical Access Gate: Called before streaming video, opening PDFs,
   /// or starting downloads. Returns `true` if access is permitted.
-  static Future<bool> verifySessionBeforeAccess({
+  static Future<bool> verifySessionBeforeAccess([
     BuildContext? context,
-  }) async {
+  ]) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final bool isAuth = prefs.getBool('is_authenticated') ?? false;
@@ -69,7 +69,7 @@ class SessionGuard {
       final validation = await SessionService.validateActiveSession(phone);
       if (validation.status == SessionValidationStatus.supersededByNewLogin ||
           validation.status == SessionValidationStatus.accountSuspended) {
-        await triggerSessionRevokedLockout(context: context);
+        await triggerSessionRevokedLockout(context);
         return false;
       }
 
@@ -87,9 +87,9 @@ class SessionGuard {
 
   /// Enforces immediate device lockout if session was superseded by a new login
   /// on another device, or if the account was suspended.
-  static Future<void> triggerSessionRevokedLockout({
+  static Future<void> triggerSessionRevokedLockout([
     BuildContext? context,
-  }) async {
+  ]) async {
     if (_isLockoutDialogShowing) return;
     _isLockoutDialogShowing = true;
 
