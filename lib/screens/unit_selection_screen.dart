@@ -5,17 +5,19 @@ import 'dart:async';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'pdf_viewer_screen.dart';
 import 'downloads_screen.dart';
+import '../services/content_support_service.dart';
+import '../services/credential_auth_service.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
-import '../services/content_support_service.dart';
+import '../services/session_guard.dart';
+import '../services/subscription_service.dart';
+import '../services/supabase_failover_service.dart';
 import '../main.dart';
 import 'quiz_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
-import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_dialogs.dart';
 import '../data/curriculum_units.dart';
@@ -53,18 +55,12 @@ class UnitSelectionScreen extends StatefulWidget {
 }
 
 class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
-  
-  
-  
-  // Simple in-memory tracker for downloaded units & download progress states
   final Set<String> _downloadedNoteUnits = {};
   final Set<String> _downloadedQuizUnits = {};
   final Set<String> _expiredUnits = {};
-  final Map<String, double> _downloadProgress = {}; // id -> 0.0 to 1.0
+  final Map<String, double> _downloadProgress = {};
 
-  
   final Map<int, int> _unitBestScores = {};
-
   bool _showOfflineTipBanner = true;
 
   String get _resolvedSubject =>
@@ -110,20 +106,16 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     );
   }
 
-@override
+  @override
   void dispose() {
     SubscriptionService.removeListener(_onSubscriptionChanged);
     OfflineManager.removeListener(_loadOfflineDownloads);
     super.dispose();
   }
-  
-
-  
 
   void _onSubscriptionChanged() {
     _checkRegistrationStatus();
   }
-
   void _checkOfflineTipBanner() async {
     final prefs = await SharedPreferences.getInstance();
     final seen = prefs.getBool('seen_offline_info_tip') ?? false;
@@ -144,17 +136,24 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
     }
   }
 
-void _checkRegistrationStatus() async {
+  void _checkRegistrationStatus() async {
     await SubscriptionService.init();
     if (mounted) {
       setState(() {});
     }
   }
+
   Future<void> _checkRegistrationAndProceed(int index, int activeUnitNum,
       {required VoidCallback onSuccess}) async {
     if (activeUnitNum <= 1) {
       onSuccess();
       return;
+    }
+
+    if (await CredentialAuthService.isAuthenticated()) {
+      final sessionOk =
+          await SessionGuard.verifySessionBeforeAccess(context: context);
+      if (!sessionOk) return;
     }
 
     final bool accessible = widget.isShortNotesMode
@@ -175,7 +174,8 @@ void _checkRegistrationStatus() async {
       grade: widget.grade,
       subject: _resolvedSubject,
       unitNumber: activeUnitNum,
-      customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
+      customTitle:
+          'Grade ${widget.grade} ${widget.enTitle} - Unit $activeUnitNum',
       customSubtitle: widget.languageCode == 'am'
           ? 'ይህ ምዕራፍ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
           : 'This unit is locked. Select one of the options below to unlock and continue:',
@@ -216,7 +216,8 @@ void _checkRegistrationStatus() async {
         grade: widget.grade,
         subject: _resolvedSubject,
         unitNumber: unitNumber,
-        customTitle: 'Grade ${widget.grade} ${widget.enTitle} - Unit $unitNumber',
+        customTitle:
+            'Grade ${widget.grade} ${widget.enTitle} - Unit $unitNumber',
         customSubtitle: widget.languageCode == 'am'
             ? 'ይህ አጭር ማስታወሻ የተቆለፈ ነው። ለመክፈት ከታች ካሉት አማራጮች አንዱን ይምረጡ፡'
             : 'This short note is locked. Select one of the options below to unlock and continue:',
@@ -230,7 +231,7 @@ void _checkRegistrationStatus() async {
       return;
     }
 
-Navigator.of(context).push(
+    Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => PdfViewerScreen(
           pdfUrl: '',
@@ -241,8 +242,10 @@ Navigator.of(context).push(
         ),
       ),
     );
-  }  
-void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, String unitTitle, bool isDownloaded) {
+  }
+
+  void _showUnitOptionsSheet(BuildContext context, int unitNumber,
+      String unitId, String unitTitle, bool isDownloaded) {
     final quizUnitId = _quizPackageIdForUnit(unitNumber);
     QuizSelectionDialogs.showQuestionTypeModal(
       context: context,
@@ -250,7 +253,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
       subject: widget.languageCode == 'am' ? widget.amTitle : widget.enTitle,
       unitNumber: unitNumber,
       onTypeSelected: (chosenType) {
-        Navigator.of(context).push(
+        Navigator.of(context)
+            .push(
           MaterialPageRoute(
             builder: (context) => QuizScreen(
               grade: widget.grade,
@@ -262,23 +266,13 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
               offlineUnitId: isDownloaded ? quizUnitId : null,
             ),
           ),
-        ).then((_) {
+        )
+            .then((_) {
           _loadBestScores();
         });
       },
     );
   }
-
-  Future<bool> _hasInternet() async {
-    if (kIsWeb) return true;
-    try {
-      final result = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 3));
-      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-    } catch (_) {
-      return false;
-    }
-  }
-
   void _loadOfflineDownloads() async {
     final noteIds = await OfflineManager.getDownloadedNoteIds();
     final quizIds = await OfflineManager.getDownloadedQuizIds();
@@ -312,7 +306,6 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
     }
   }
 
-    
   void _loadBestScores() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -320,7 +313,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
       final Map<int, int> loadedScores = {};
       for (int i = 0; i < allUnits.length; i++) {
         final int unitNum = i + 1;
-        final String scoreKey = 'best_score_${widget.grade}_${widget.subjectId}_u$unitNum';
+        final String scoreKey =
+            'best_score_${widget.grade}_${widget.subjectId}_u$unitNum';
         final int? score = prefs.getInt(scoreKey);
         if (score != null) {
           loadedScores[unitNum] = score;
@@ -335,9 +329,7 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
     } catch (_) {}
   }
 
-  // Bilingual translation helper
   String _local(String key) {
-    // Dynamic retrieval from AppStateProvider context
     final String languageCode = AppStateProvider.of(context).languageCode;
     final Map<String, Map<String, String>> localized = {
       'en': {
@@ -352,7 +344,8 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
         'progress_label': 'My Learning Progress',
         'bytes_info': 'Size: ~100 KB • Complete offline questions database',
         'info_sheet': 'Unit Questions Package',
-        'info_desc': 'Downloading saves unit-specific exam questions directly to your device for complete offline practice.',
+        'info_desc':
+            'Downloading saves unit-specific exam questions directly to your device for complete offline practice.',
       },
       'am': {
         'back': 'ተመለስ',
@@ -376,7 +369,7 @@ void _showUnitOptionsSheet(BuildContext context, int unitNumber, String unitId, 
 
   int _selectedUnitIndex = 0;
 
-Future<void> _showDownloadOptionsModal({
+  Future<void> _showDownloadOptionsModal({
     required String unitId,
     required int activeUnitNum,
     required String unitTitle,
@@ -385,7 +378,6 @@ Future<void> _showDownloadOptionsModal({
     final noteUnitId = _shortNoteIdForUnit(activeUnitNum);
     final quizUnitId = _quizPackageIdForUnit(activeUnitNum);
 
-    // State trackers using separate Short Note ID and Question Package ID
     bool hasPdf = await OfflineManager.hasOfflinePdf(noteUnitId);
     bool hasPracticeMcq = await OfflineManager.hasOfflineQuestionsByMode(
         unitId: quizUnitId, mode: 'practice', questionType: 'multiple_choice');
@@ -490,7 +482,7 @@ Future<void> _showDownloadOptionsModal({
                         _buildDownloadOptionTile(
                           title: 'Short Note PDF',
                           subtitle:
-                              'Official Ethiopian curriculum syllabus notes in PDF',
+                              'Official curriculum syllabus notes in high-res PDF',
                           icon: Icons.picture_as_pdf_rounded,
                           iconColor: const Color(0xFFEF4444),
                           isDownloaded: hasPdf,
@@ -645,9 +637,7 @@ Future<void> _showDownloadOptionsModal({
       },
     );
   }
-  
-
-Future<void> _downloadUnitPdf({
+  Future<void> _downloadUnitPdf({
     required String cleanUnitId,
     required int activeUnitNum,
     required String unitTitle,
@@ -655,44 +645,57 @@ Future<void> _downloadUnitPdf({
   }) async {
     final String noteId = _shortNoteIdForUnit(activeUnitNum);
     final String cardKey = noteId;
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+
+    if (!hasNet) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.languageCode == 'am'
+                ? 'ምንም የኢንተርኔት ግንኙነት የለም። እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                : 'No internet connection. Please turn on data to download.',
+            style: GoogleFonts.notoSansEthiopic(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
       final cleanSubject = widget.enTitle.isNotEmpty
           ? widget.enTitle
           : widget.subjectId
               .replaceAll(RegExp(r'^g\d+_', caseSensitive: false), '');
       String pdfUrl = '';
-      String summary = '';
 
       setState(() => _downloadProgress[cardKey] = 0.15);
       onProgress?.call(0.15);
 
-      try {
-        pdfUrl = await ShortNoteService.getPdfUrl(
-              grade: widget.grade,
-              subject: cleanSubject,
-              unitNumber: activeUnitNum,
-            ) ??
-            '';
+      pdfUrl = await ShortNoteService.getPdfUrl(
+            grade: widget.grade,
+            subject: cleanSubject,
+            unitNumber: activeUnitNum,
+          ) ??
+          '';
 
-        if (pdfUrl.isEmpty) {
-          final res = await Supabase.instance.client
-              .from('learning_contents')
-              .select()
-              .eq('content_type', 'short_note')
-              .eq('grade', widget.grade)
-              .eq('unit_number', activeUnitNum)
-              .ilike('subject', '%$cleanSubject%')
-              .maybeSingle();
+      if (pdfUrl.isEmpty) {
+        final res = await SupabaseFailoverService.client
+            .from('learning_contents')
+            .select()
+            .eq('content_type', 'short_note')
+            .eq('grade', widget.grade)
+            .eq('unit_number', activeUnitNum)
+            .ilike('subject', '%$cleanSubject%')
+            .maybeSingle();
 
-          if (res != null) {
-            pdfUrl = res['pdf_url']?.toString() ?? '';
-            summary = res['summary']?.toString() ??
-                res['description']?.toString() ??
-                '';
-          }
+        if (res != null) {
+          pdfUrl = res['pdf_url']?.toString() ??
+              res['file_url']?.toString() ??
+              '';
         }
-      } catch (e) {
-        debugPrint('[Download PDF] query note: $e');
       }
 
       onProgress?.call(0.55);
@@ -700,15 +703,14 @@ Future<void> _downloadUnitPdf({
 
       if (pdfUrl.isEmpty) {
         throw Exception(widget.languageCode == 'am'
-            ? 'ይህ ፒዲኤፍ ማስታወሻ ገና በዳታቤዙ ውስጥ አልተጫነም / This PDF note is not yet uploaded to the database.'
-            : 'This PDF note is not yet available in the database.');
+            ? 'ይህ ፒዲኤፍ ማስታወሻ ገና በዳታቤዙ ውስጥ አልተጫነም (Coming Soon)።'
+            : 'This PDF note is not yet uploaded to the database.');
       }
 
       await OfflineManager.saveOfflinePdf(
         unitId: noteId,
         pdfUrl: pdfUrl,
         title: 'Unit $activeUnitNum: $unitTitle',
-        summary: summary,
         grade: widget.grade,
         unit: activeUnitNum,
         subject: cleanSubject,
@@ -759,11 +761,9 @@ Future<void> _downloadUnitPdf({
         );
       }
     }
-}
-  
+  }
 
-
-Future<void> _downloadUnitQuestionsSeparately({
+  Future<void> _downloadUnitQuestionsSeparately({
     required String cleanUnitId,
     required int activeUnitNum,
     required String mode,
@@ -772,6 +772,25 @@ Future<void> _downloadUnitQuestionsSeparately({
   }) async {
     final String quizId = _quizPackageIdForUnit(activeUnitNum);
     final String cardKey = quizId;
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+
+    if (!hasNet) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.languageCode == 'am'
+                ? 'ምንም የኢንተርኔት ግንኙነት የለም። እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+                : 'No internet connection. Please turn on data to download.',
+            style: GoogleFonts.notoSansEthiopic(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
       setState(() => _downloadProgress[cardKey] = 0.15);
       onProgress?.call(0.15);
@@ -787,7 +806,7 @@ Future<void> _downloadUnitQuestionsSeparately({
 
       if (questions.isEmpty) {
         throw Exception(widget.languageCode == 'am'
-            ? 'እነዚህ ጥያቄዎች ገና በዳታቤዙ ውስጥ አልተጫኑም / These questions are not yet available in the database.'
+            ? 'እነዚህ ጥያቄዎች ገና በዳታቤዙ ውስጥ አልተጫኑም (Coming Soon)።'
             : 'These questions are not yet available in the database.');
       }
 
@@ -859,13 +878,7 @@ Future<void> _downloadUnitQuestionsSeparately({
         );
       }
     }
-}
-  
-
-
-
-
-
+  }
 
   Widget _buildDownloadOptionTile({
     required String title,
@@ -889,7 +902,9 @@ Future<void> _downloadUnitQuestionsSeparately({
         border: Border.all(
           color: isDownloaded
               ? const Color(0xFF10B981).withValues(alpha: 0.4)
-              : (cardBg == Colors.white ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
+              : (cardBg == Colors.white
+                  ? const Color(0xFFE2E8F0)
+                  : const Color(0xFF334155)),
         ),
       ),
       child: Column(
@@ -935,21 +950,29 @@ Future<void> _downloadUnitQuestionsSeparately({
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isDownloaded
                       ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                      : (isDownloading ? const Color(0xFF3B82F6) : const Color(0xFF2563EB)),
-                  foregroundColor: isDownloaded ? const Color(0xFF10B981) : Colors.white,
+                      : (isDownloading
+                          ? const Color(0xFF3B82F6)
+                          : const Color(0xFF2563EB)),
+                  foregroundColor:
+                      isDownloaded ? const Color(0xFF10B981) : Colors.white,
                   elevation: 0,
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 icon: isDownloading
                     ? const SizedBox(
                         width: 13,
                         height: 13,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
                     : Icon(
-                        isDownloaded ? Icons.check_circle_rounded : Icons.download_rounded,
+                        isDownloaded
+                            ? Icons.check_circle_rounded
+                            : Icons.download_rounded,
                         size: 15,
                       ),
                 label: Text(
@@ -1004,8 +1027,7 @@ Future<void> _downloadUnitQuestionsSeparately({
       ),
     );
   }
-
-Future<void> _downloadUnit(String unitId) async {
+  Future<void> _downloadUnit(String unitId) async {
     final String languageCode = AppStateProvider.of(context).languageCode;
     final allUnits = _getUnits();
     final unitIndex = allUnits.indexWhere((u) => u['id'] == unitId) + 1;
@@ -1017,104 +1039,100 @@ Future<void> _downloadUnit(String unitId) async {
     final bool isExpired = _expiredUnits.contains(downloadKey);
     if (_activeDownloadedSet.contains(downloadKey) && !isExpired) return;
 
-    void performDownload() async {
-      setState(() {
-        _downloadProgress[downloadKey] = 0.0;
-      });
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (!hasNet) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              languageCode == 'en'
+                  ? 'No internet connection. Please connect to download.'
+                  : 'ምንም የኢንተርኔት ግንኙነት የለም። እባክዎ ለማውረድ ከኢንተርኔት ጋር ይገናኙ።',
+              style: GoogleFonts.notoSansEthiopic(fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
 
-      double currentProgress = 0.0;
-      final progressTimer =
-          Stream.periodic(const Duration(milliseconds: 100)).listen((_) {
-        if (currentProgress < 0.90) {
-          currentProgress += 0.04 + (0.04 * (1.0 - currentProgress));
-          if (currentProgress > 0.90) currentProgress = 0.90;
-          if (mounted) {
-            setState(() {
-              _downloadProgress[downloadKey] = currentProgress;
-            });
-          }
+    setState(() {
+      _downloadProgress[downloadKey] = 0.0;
+    });
+
+    try {
+      if (widget.isShortNotesMode) {
+        final unitItem = allUnits.firstWhere(
+          (u) => u['id'] == unitId,
+          orElse: () => {'title': 'Unit $activeUnitNum'},
+        );
+        final String resolvedTitle = unitItem['enUnit']?.toString() ??
+            unitItem['title']?.toString() ??
+            'Unit $activeUnitNum';
+        await _downloadUnitPdf(
+          cleanUnitId: downloadKey,
+          activeUnitNum: activeUnitNum,
+          unitTitle: resolvedTitle,
+          onProgress: (p) {
+            if (mounted) setState(() => _downloadProgress[downloadKey] = p);
+          },
+        );
+        if (mounted) {
+          setState(() {
+            _downloadProgress.remove(downloadKey);
+            _downloadedNoteUnits.add(downloadKey);
+            _expiredUnits.remove(downloadKey);
+          });
         }
-      });
+        return;
+      } else {
+        final subjectToUse = _resolvedSubject;
+        final fetchedQuestions = await QuizService.fetchQuestions(
+          grade: widget.grade,
+          subject: subjectToUse,
+          unit: activeUnitNum,
+          mode: QuizMode.practice,
+          questionType: 'all',
+        );
 
-      try {
-        int fetchedQuestionsCount = 0;
-        if (widget.isShortNotesMode) {
-          progressTimer.cancel();
-          final unitItem = allUnits.firstWhere(
-            (u) => u['id'] == unitId,
-            orElse: () => {'title': 'Unit $activeUnitNum'},
-          );
-          final String resolvedTitle =
-              unitItem['enUnit']?.toString() ??
-              unitItem['title']?.toString() ??
-              'Unit $activeUnitNum';
-          await _downloadUnitPdf(
-            cleanUnitId: downloadKey,
-            activeUnitNum: activeUnitNum,
-            unitTitle: resolvedTitle,
-            onProgress: (p) {
-              if (mounted) {
-                setState(() {
-                  _downloadProgress[downloadKey] = p;
-                });
-              }
-            },
-          );
-          if (mounted) {
-            setState(() {
-              _downloadProgress.remove(downloadKey);
-              _downloadedNoteUnits.add(downloadKey);
-              _expiredUnits.remove(downloadKey);
-            });
-          }
-          return;
-        } else {
-          final subjectToUse = _resolvedSubject;
-          final fetchedQuestions = await QuizService.fetchQuestions(
+        if (fetchedQuestions.isEmpty) {
+          throw Exception("No questions available in database yet.");
+        }
+
+        await OfflineManager.saveOfflineQuestionsByMode(
+          unitId: downloadKey,
+          mode: 'practice',
+          questionType: 'all',
+          questions: fetchedQuestions,
+          grade: widget.grade,
+          unit: activeUnitNum,
+          title:
+              'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+          subject: subjectToUse,
+        );
+
+        try {
+          final examQuestions = await QuizService.fetchExamQuestions(
             grade: widget.grade,
             subject: subjectToUse,
             unit: activeUnitNum,
-            mode: QuizMode.practice,
-            questionType: 'all',
           );
-
-          if (fetchedQuestions.isEmpty) {
-            throw Exception("No questions available on developer server.");
-          }
-          fetchedQuestionsCount = fetchedQuestions.length;
-
-          await OfflineManager.saveOfflineQuestionsByMode(
-            unitId: downloadKey,
-            mode: 'practice',
-            questionType: 'all',
-            questions: fetchedQuestions,
-            grade: widget.grade,
-            unit: activeUnitNum,
-            title:
-                'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
-            subject: subjectToUse,
-          );
-
-          try {
-            final examQuestions = await QuizService.fetchExamQuestions(
+          if (examQuestions.isNotEmpty) {
+            await OfflineManager.saveOfflineQuestionsByMode(
+              unitId: downloadKey,
+              mode: 'exam',
+              questions: examQuestions,
               grade: widget.grade,
-              subject: subjectToUse,
               unit: activeUnitNum,
+              title:
+                  'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
+              subject: subjectToUse,
             );
-            if (examQuestions.isNotEmpty) {
-              await OfflineManager.saveOfflineQuestionsByMode(
-                unitId: downloadKey,
-                mode: 'exam',
-                questions: examQuestions,
-                grade: widget.grade,
-                unit: activeUnitNum,
-                title:
-                    'Unit $activeUnitNum: ${widget.languageCode == "am" ? widget.amTitle : widget.enTitle}',
-                subject: subjectToUse,
-              );
-            }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
+
         await OfflineManager.addDownload(downloadKey);
 
         AnalyticsService.logOfflineDownload(
@@ -1123,145 +1141,48 @@ Future<void> _downloadUnit(String unitId) async {
           grade: widget.grade,
         );
 
-        progressTimer.cancel();
-
-        if (mounted) {
-          setState(() {
-            _downloadProgress[downloadKey] = 1.0;
-          });
-        }
-
-        await Future.delayed(const Duration(milliseconds: 500));
-
         if (mounted) {
           setState(() {
             _downloadProgress.remove(downloadKey);
             _downloadedQuizUnits.add(downloadKey);
             _expiredUnits.remove(downloadKey);
           });
-        }
 
-        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.check_circle_rounded,
-                      color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.isShortNotesMode
-                          ? (languageCode == 'en'
-                              ? 'Downloaded completely (Completed)! Short note is available offline.'
-                              : 'በተሟላ ሁኔታ ወርዷል (Completed)! አጭር ማስታወሻ ከመስመር ውጭ ዝግጁ ነው።')
-                          : (languageCode == 'en'
-                              ? 'Downloaded completely (Completed)! ${fetchedQuestionsCount} questions available offline.'
-                              : 'በተሟላ ሁኔታ ወርዷል (Completed)! ${fetchedQuestionsCount} ጥያቄዎች ከመስመር ውጭ ዝግጁ ናቸው።'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ),
-                ],
+              content: Text(
+                languageCode == 'en'
+                    ? 'Downloaded completely! ${fetchedQuestions.length} questions available offline.'
+                    : 'በተሟላ ሁኔታ ወርዷል! ${fetchedQuestions.length} ጥያቄዎች ከመስመር ውጭ ዝግጁ ናቸው።',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               backgroundColor: const Color(0xFF10B981),
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-      } catch (e) {
-        progressTimer.cancel();
-        if (mounted) {
-          setState(() {
-            _downloadProgress.remove(downloadKey);
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.error_outline_rounded,
-                      color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      languageCode == 'en'
-                          ? 'Download failed. Check network connection.'
-                          : (widget.isShortNotesMode
-                              ? 'ማስታወሻዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'
-                              : 'ጥያቄዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: const Color(0xFFEF4444),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              duration: const Duration(seconds: 4),
             ),
           );
         }
       }
-    }
-
-    try {
-      final bool hasConn = await _hasInternet();
-      if (!hasConn) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.wifi_off_rounded,
-                      color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      languageCode == 'en'
-                          ? 'No internet connection. Please connect to download.'
-                          : 'ምንም የኢንተርኔት ግንኙነት የለም። እባክዎ ለማውረድ ከኢንተርኔት ጋር ይገናኙ።',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: const Color(0xFFEF4444),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-        return;
-      }
-
-      performDownload();
     } catch (e) {
-      debugPrint("Error in download logic: $e");
-      performDownload();
+      if (mounted) {
+        setState(() => _downloadProgress.remove(downloadKey));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              languageCode == 'en'
+                  ? 'Download failed. Check network connection.'
+                  : (widget.isShortNotesMode
+                      ? 'ማስታወሻዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'
+                      : 'ጥያቄዎችን ማውረድ አልተቻለም፡ በይነመረብዎን ያረጋግጡ።'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
-}
-  
+  }
 
-  
-              
-      
-      
-
-
-
-
-
-
-
-  
   void _showInfoSheet() {
     final appConfig = AppStateProvider.of(context);
     final isLight = !appConfig.isDarkMode;
@@ -1289,7 +1210,8 @@ Future<void> _downloadUnit(String unitId) async {
                       color: widget.color.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.download_for_offline_rounded, color: widget.color, size: 24),
+                    child: Icon(Icons.download_for_offline_rounded,
+                        color: widget.color, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -1308,7 +1230,9 @@ Future<void> _downloadUnit(String unitId) async {
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.5,
-                  color: isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                  color: isLight
+                      ? const Color(0xFF475569)
+                      : const Color(0xFF94A3B8),
                 ),
               ),
               const SizedBox(height: 24),
@@ -1328,11 +1252,13 @@ Future<void> _downloadUnit(String unitId) async {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: widget.color,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     elevation: 0,
                   ),
-                  child: const Text('OK', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text('OK',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -1341,12 +1267,8 @@ Future<void> _downloadUnit(String unitId) async {
       },
     );
   }
-  
-     
-
   @override
   Widget build(BuildContext context) {
-    // Live query from AppStateProvider for absolute zero delay updates
     final appConfig = AppStateProvider.of(context);
     final bool isDarkMode = appConfig.isDarkMode;
     final String languageCode = appConfig.languageCode;
@@ -1436,7 +1358,6 @@ Future<void> _downloadUnit(String unitId) async {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Hero section with Subject Card presentation
                 Container(
                   decoration: BoxDecoration(
                     color: isLight ? Colors.white : const Color(0xFF1E293B),
@@ -1484,7 +1405,8 @@ Future<void> _downloadUnit(String unitId) async {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: widget.color.withValues(alpha: 0.15),
+                                    color:
+                                        widget.color.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
@@ -1530,7 +1452,6 @@ Future<void> _downloadUnit(String unitId) async {
                       const SizedBox(height: 8),
                       const Divider(height: 1, thickness: 1),
                       const SizedBox(height: 8),
-                      // Progress metric section (Short Notes vs Questions separated)
                       Builder(builder: (_) {
                         final prefix =
                             'g${widget.grade}_${SubscriptionService.normalizeSubjectSlug(_resolvedSubject)}_';
@@ -1572,8 +1493,8 @@ Future<void> _downloadUnit(String unitId) async {
                                 minHeight: 6.0,
                                 backgroundColor:
                                     widget.color.withValues(alpha: 0.12),
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(widget.color),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                    widget.color),
                               ),
                             ),
                           ],
@@ -1582,7 +1503,6 @@ Future<void> _downloadUnit(String unitId) async {
                     ],
                   ),
                 ),
-
                 if (_showOfflineTipBanner)
                   Container(
                     margin: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -1593,7 +1513,8 @@ Future<void> _downloadUnit(String unitId) async {
                           .withValues(alpha: isLight ? 0.08 : 0.15),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: const Color(0xFF00BFFF).withValues(alpha: 0.3),
+                        color:
+                            const Color(0xFF00BFFF).withValues(alpha: 0.3),
                         width: 1,
                       ),
                     ),
@@ -1605,8 +1526,10 @@ Future<void> _downloadUnit(String unitId) async {
                             color: Color(0xFF00BFFF),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.download_for_offline_rounded,
-                              color: Colors.white, size: 20),
+                          child: const Icon(
+                              Icons.download_for_offline_rounded,
+                              color: Colors.white,
+                              size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1653,7 +1576,6 @@ Future<void> _downloadUnit(String unitId) async {
                       ],
                     ),
                   ),
-
                 if (filteredUnits.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1706,19 +1628,18 @@ Future<void> _downloadUnit(String unitId) async {
                                   : (unit['amDesc'] ?? unit['enDesc']))
                               ?.toString() ??
                           '';
-                final bool isSelected = _selectedUnitIndex == index;
+                      final bool isSelected = _selectedUnitIndex == index;
                       final int indexFactor = index * 100;
                       final bool isLocked = activeUnitNum > 1 &&
-    !(widget.isShortNotesMode
-        ? SubscriptionService.isPdfUnitAccessibleSync(
-            widget.grade, activeUnitNum,
-            subject: _resolvedSubject)
-        : SubscriptionService.isQuizUnitAccessibleSync(
-            widget.grade, activeUnitNum,
-            subject: _resolvedSubject));
-          
-                      return
-                      TweenAnimationBuilder<double>(
+                          !(widget.isShortNotesMode
+                              ? SubscriptionService.isPdfUnitAccessibleSync(
+                                  widget.grade, activeUnitNum,
+                                  subject: _resolvedSubject)
+                              : SubscriptionService.isQuizUnitAccessibleSync(
+                                  widget.grade, activeUnitNum,
+                                  subject: _resolvedSubject));
+
+                      return TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0.0, end: 1.0),
                         duration: Duration(milliseconds: 300 + indexFactor),
                         curve: Curves.easeOutCubic,
@@ -1859,10 +1780,11 @@ Future<void> _downloadUnit(String unitId) async {
                                                     if (isLocked) ...[
                                                       const SizedBox(height: 4),
                                                       Container(
-                                                        padding: const EdgeInsets
-                                                            .symmetric(
-                                                            horizontal: 7,
-                                                            vertical: 2.5),
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 7,
+                                                                vertical: 2.5),
                                                         decoration:
                                                             BoxDecoration(
                                                           color: const Color(
