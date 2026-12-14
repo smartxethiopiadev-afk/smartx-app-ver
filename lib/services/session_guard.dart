@@ -23,9 +23,22 @@ class SessionGuard {
     // Intentionally no-op
   }
 
+  /// Called by main.dart and video_lesson_screen.dart to check session status
+  static Future<bool> checkActiveSessionSilently({
+    BuildContext? context,
+  }) async {
+    return verifySessionBeforeAccess(context: context);
+  }
+
+  /// Called by downloads_screen.dart before downloading/viewing content
+  static Future<bool> validateBeforeAction({
+    BuildContext? context,
+  }) async {
+    return verifySessionBeforeAccess(context: context);
+  }
+
   /// Critical Access Gate: Called before streaming video, opening PDFs,
-  /// or starting downloads in `video_lesson_screen.dart`, `downloads_screen.dart`, etc.
-  /// Returns `true` if access is permitted, `false` if session is revoked/invalid.
+  /// or starting downloads. Returns `true` if access is permitted.
   static Future<bool> verifySessionBeforeAccess({
     BuildContext? context,
   }) async {
@@ -68,7 +81,6 @@ class SessionGuard {
       return validation.isValid;
     } catch (e) {
       debugPrint('[SessionGuard] verifySessionBeforeAccess notice: $e');
-      // On transient network or server errors, do not block student offline access
       return true;
     }
   }
@@ -96,8 +108,8 @@ class SessionGuard {
       showDialog(
         context: targetContext,
         barrierDismissible: false,
-        builder: (ctx) => WillPopScope(
-          onWillPop: () async => false,
+        builder: (ctx) => PopScope(
+          canPop: false,
           child: AlertDialog(
             title: const Row(
               children: [
