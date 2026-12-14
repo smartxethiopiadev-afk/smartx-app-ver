@@ -14,23 +14,19 @@ class SessionGuard {
   static bool _isLockoutDialogShowing = false;
 
   /// No-op in No-Polling architecture (kept for backward-compatibility)
-  static void startPeriodicMonitoring() {
-    // Intentionally no-op to eliminate background server polling.
-  }
+  static void startPeriodicMonitoring() {}
 
   /// Stops any monitoring if running
-  static void stopMonitoring() {
-    // Intentionally no-op
-  }
+  static void stopMonitoring() {}
 
-  /// Called by main.dart and video_lesson_screen.dart (accepts positional or named context)
+  /// Called by main.dart and video_lesson_screen.dart
   static Future<bool> checkActiveSessionSilently([
     BuildContext? context,
   ]) async {
     return verifySessionBeforeAccess(context);
   }
 
-  /// Called by downloads_screen.dart (accepts positional argument: context)
+  /// Called by downloads_screen.dart
   static Future<bool> validateBeforeAction([
     BuildContext? context,
   ]) async {
@@ -60,7 +56,6 @@ class SessionGuard {
         return false;
       }
 
-      // Check if network is available; if offline, allow cached offline continuous access
       final hasNet = await OfflineManager.isNetworkAvailable();
       if (!hasNet) {
         return true;
@@ -85,8 +80,7 @@ class SessionGuard {
     }
   }
 
-  /// Enforces immediate device lockout if session was superseded by a new login
-  /// on another device, or if the account was suspended.
+  /// Enforces immediate device lockout if session was superseded by a new login.
   static Future<void> triggerSessionRevokedLockout([
     BuildContext? context,
   ]) async {
@@ -103,10 +97,10 @@ class SessionGuard {
       await SubscriptionService.revokeSession();
     } catch (_) {}
 
-    final targetContext = context ?? navigatorKey.currentContext;
-    if (targetContext != null && targetContext.mounted) {
+    final nav = navigatorKey.currentState;
+    if (nav != null && nav.mounted) {
       showDialog(
-        context: targetContext,
+        context: nav.context,
         barrierDismissible: false,
         builder: (ctx) => PopScope(
           canPop: false,
