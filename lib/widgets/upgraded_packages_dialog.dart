@@ -5,8 +5,8 @@ import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
 import 'payment_receipt_dialog.dart';
 
-/// Displays all upgraded/unlocked packages for the authenticated student
-/// and lets them continue seamlessly or upgrade further.
+/// Displays pending ready-to-start packages & active upgraded packages
+/// with real-time remaining duration and Short Note vs Quiz badges.
 class UpgradedPackagesDialog extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -58,9 +58,11 @@ class UpgradedPackagesDialog extends StatefulWidget {
 
 class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
   List<String> _packages = [];
+  Map<String, Map<String, dynamic>> _pendingPackages = {};
   DateTime? _expiresAt;
   PaymentSubmissionModel? _pendingSubmission;
   bool _isSyncing = false;
+  String? _activatingPackageId;
   String? _syncNote;
 
   @override
@@ -73,10 +75,12 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
     await SubscriptionService.init();
     final initial = SubscriptionService.getUnlockedPackagesSync().toList()
       ..sort();
+    final pendingInitial = SubscriptionService.getPendingPackagesSync();
     final exp = await SubscriptionService.getSubscriptionExpiresAt();
     if (mounted) {
       setState(() {
         _packages = initial;
+        _pendingPackages = Map<String, Map<String, dynamic>>.from(pendingInitial);
         _expiresAt = exp;
       });
     }
@@ -99,9 +103,10 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
       }
       final updated = (await SubscriptionService.getUnlockedPackages()).toList()
         ..sort();
+      final pendingUpdated = await SubscriptionService.getPendingPackages();
       final exp = await SubscriptionService.getSubscriptionExpiresAt();
 
-      PaymentSubmissionModel? pending;
+      PaymentSubmissionModel? pendingSub;
       if (widget.studentPhone.trim().isNotEmpty) {
         try {
           final submissions = await PaymentReceiptService.getStudentSubmissions(
@@ -109,7 +114,7 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
           );
           for (final s in submissions) {
             if (s.status == 'pending') {
-              pending = s;
+              pendingSub = s;
               break;
             }
           }
@@ -119,8 +124,10 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
       if (mounted) {
         setState(() {
           _packages = updated;
+          _pendingPackages =
+              Map<String, Map<String, dynamic>>.from(pendingUpdated);
           _expiresAt = exp;
-          _pendingSubmission = pending;
+          _pendingSubmission = pendingSub;
           _isSyncing = false;
           _syncNote =
               synced ? (isAm ? 'ከሰርቨር ጋር ታድሷል' : 'Synced with server') : null;
@@ -136,15 +143,82 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
     }
   }
 
+  Future<void> _activatePackage(String pkgId) async {
+    if (_activatingPackageId != null) return;
+    setState(() => _activatingPackageId = pkgId);
+
+    final res = await SubscriptionService.activateReadyPackage(
+      pkgId,
+      languageCode: widget.languageCode,
+    );
+
+    if (!mounted) return;
+
+    final updated = (await SubscriptionService.getUnlockedPackages()).toList()
+      ..sort();
+    final pendingUpdated = await SubscriptionService.getPendingPackages();
+    final exp = await SubscriptionService.getSubscriptionExpiresAt();
+
+    if (!mounted) return;
+    setState(() {
+      _activatingPackageId = null;
+      _packages = updated;
+      _pendingPackages =
+          Map<String, Map<String, dynamic>>.from(pendingUpdated);
+      _expiresAt = exp;
+    });
+
+    widget.onStatusChanged?.call();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              res.success ? Icons.rocket_launch_rounded : Icons.error_outline_rounded,
+              color: Colors.white,
+              size: 19,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                res.message,
+                style: GoogleFonts.notoSansEthiopic(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor:
+            res.success ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+  String _titleCase(String raw) {
+    return raw
+        .replaceAll('_', ' ')
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+        .join(' ');
+  }
+
   _PackageMeta _describePackage(String rawId, bool isAm) {
     final pkg = SubscriptionService.normalizePackageId(rawId);
 
     if (pkg == 'pkg_all_grades') {
       return _PackageMeta(
-        title: isAm ? 'ሁሉም ክፍሎች VIP (9ኛ–12ኛ)' : 'All Grades VIP (Grades 9–12)',
+        title: isAm
+            ? 'ሁሉም ክፍሎች VIP (9ኛ–12ኛ)'
+            : 'All Grades VIP (Grades 9–12)',
         subtitle: isAm
-            ? 'ሁሉንም የትምህርት ዓይነቶች፣ ቪዲዮዎች እና ፈተናዎች ይከፍታል'
-            : 'Full access to all grades, video lessons, notes & quizzes',
+            ? 'ሁሉንም የትምህርት ዓይነቶች፣ ማስታወሻዎች እና ፈተናዎች ይከፍታል'
+            : 'Full access to all grades, notes, videos & quizzes',
+        badge: 'VIP ALL',
         icon: Icons.workspace_premium_rounded,
         color: const Color(0xFF8B5CF6),
       );
@@ -158,6 +232,7 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
         subtitle: isAm
             ? 'የብሔራዊ ፈተና ልምምድ እና ማብራሪያዎች'
             : 'Complete Ethiopian Entrance Exam bank & explanations',
+        badge: isAm ? 'ማትሪክ' : 'EXAM 12',
         icon: Icons.school_rounded,
         color: const Color(0xFF0284C7),
       );
@@ -165,11 +240,13 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
 
     if (pkg == 'pkg_exam_12_natural') {
       return _PackageMeta(
-        title:
-            isAm ? '12ኛ ክፍል ማትሪክ (Natural Science)' : 'Grade 12 Exam (Natural)',
+        title: isAm
+            ? '12ኛ ክፍል ማትሪክ (Natural Science)'
+            : 'Grade 12 Exam (Natural)',
         subtitle: isAm
             ? 'የተፈጥሮ ሳይንስ ብሔራዊ ፈተና ጥያቄዎች'
             : 'Natural Science entrance exam questions & solutions',
+        badge: 'NATURAL',
         icon: Icons.science_rounded,
         color: const Color(0xFF0EA5E9),
       );
@@ -182,8 +259,162 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
         subtitle: isAm
             ? 'የማህበራዊ ሳይንስ ብሔራዊ ፈተና ጥያቄዎች'
             : 'Social Science entrance exam questions & solutions',
+        badge: 'SOCIAL',
         icon: Icons.public_rounded,
         color: const Color(0xFF0EA5E9),
+      );
+    }
+
+    // One-unit packages: pkg_unit_g9_mathematics_u2_note / _quiz / _video
+    final unitMatch = RegExp(
+      r'^pkg_unit_g(9|10|11|12)_([a-z0-9_]+)_u(\d+)(?:_(note|quiz|video))?$',
+    ).firstMatch(pkg);
+    if (unitMatch != null) {
+      final g = unitMatch.group(1)!;
+      final subjTitle = _titleCase(unitMatch.group(2)!);
+      final u = unitMatch.group(3)!;
+      final kind = unitMatch.group(4);
+
+      if (kind == 'note') {
+        return _PackageMeta(
+          title: isAm
+              ? '$gኛ ክፍል • $subjTitle (Unit $u)'
+              : 'Grade $g • $subjTitle (Unit $u)',
+          subtitle: isAm ? 'የአንድ ምዕራፍ Short Note PDF' : 'Single Unit Short Note',
+          badge: isAm ? 'SHORT NOTE' : 'SHORT NOTE',
+          icon: Icons.picture_as_pdf_rounded,
+          color: const Color(0xFFF59E0B),
+        );
+      }
+      if (kind == 'quiz') {
+        return _PackageMeta(
+          title: isAm
+              ? '$gኛ ክፍል • $subjTitle (Unit $u)'
+              : 'Grade $g • $subjTitle (Unit $u)',
+          subtitle: isAm ? 'የአንድ ምዕራፍ ጥያቄዎችና ልምምድ' : 'Single Unit Quiz & Practice',
+          badge: 'QUIZ',
+          icon: Icons.quiz_rounded,
+          color: const Color(0xFF6366F1),
+        );
+      }
+      if (kind == 'video') {
+        return _PackageMeta(
+          title: isAm
+              ? '$gኛ ክፍል • $subjTitle (Unit $u)'
+              : 'Grade $g • $subjTitle (Unit $u)',
+          subtitle: isAm ? 'የአንድ ምዕራፍ ቪዲዮ ትምህርት' : 'Single Unit Video Lesson',
+          badge: 'VIDEO',
+          icon: Icons.play_circle_filled_rounded,
+          color: const Color(0xFFE11D48),
+        );
+      }
+      return _PackageMeta(
+        title: isAm
+            ? '$gኛ ክፍል • $subjTitle (Unit $u)'
+            : 'Grade $g • $subjTitle (Unit $u)',
+        subtitle: isAm ? 'የአንድ ምዕራፍ ሙሉ ፓኬጅ' : 'Single Unit Full Package',
+        badge: 'UNIT $u',
+        icon: Icons.menu_book_rounded,
+        color: const Color(0xFF10B981),
+      );
+    }
+
+    // Global Short Note / Quiz packages
+    if (pkg == 'pkg_note_all') {
+      return _PackageMeta(
+        title: isAm ? 'ሁሉም ክፍሎች Short Notes' : 'All Grades Short Notes',
+        subtitle: isAm
+            ? 'የ9ኛ–12ኛ ክፍል PDF ማስታወሻዎች'
+            : 'All Grade 9–12 PDF short notes',
+        badge: 'SHORT NOTE',
+        icon: Icons.picture_as_pdf_rounded,
+        color: const Color(0xFFF59E0B),
+      );
+    }
+    if (pkg == 'pkg_quiz_all') {
+      return _PackageMeta(
+        title: isAm ? 'ሁሉም ክፍሎች Quiz & Exams' : 'All Grades Quiz Bank',
+        subtitle: isAm
+            ? 'የ9ኛ–12ኛ ክፍል ልምምድ እና ፈተናዎች'
+            : 'All Grade 9–12 quizzes & unit exams',
+        badge: 'QUIZ',
+        icon: Icons.quiz_rounded,
+        color: const Color(0xFF6366F1),
+      );
+    }
+
+    // Grade-wide Short Note / Quiz / Video packages
+    final gradeSplit = RegExp(
+      r'^pkg_(?:grade_(9|10|11|12)_(note|quiz)|video_grade_(9|10|11|12))$',
+    ).firstMatch(pkg);
+    if (gradeSplit != null) {
+      final g = gradeSplit.group(1) ?? gradeSplit.group(3)!;
+      final kind = gradeSplit.group(2) ?? 'video';
+      if (kind == 'note') {
+        return _PackageMeta(
+          title: isAm ? '$gኛ ክፍል Short Notes' : 'Grade $g Short Notes',
+          subtitle: isAm
+              ? 'የ$gኛ ክፍል ሁሉም PDF ማስታወሻዎች'
+              : 'All Grade $g PDF short notes',
+          badge: 'SHORT NOTE',
+          icon: Icons.picture_as_pdf_rounded,
+          color: const Color(0xFFF59E0B),
+        );
+      }
+      if (kind == 'quiz') {
+        return _PackageMeta(
+          title: isAm ? '$gኛ ክፍል Quiz & Exams' : 'Grade $g Quiz Bank',
+          subtitle: isAm
+              ? 'የ$gኛ ክፍል ሁሉም ጥያቄዎችና ፈተናዎች'
+              : 'All Grade $g quizzes & unit exams',
+          badge: 'QUIZ',
+          icon: Icons.quiz_rounded,
+          color: const Color(0xFF6366F1),
+        );
+      }
+      return _PackageMeta(
+        title: isAm ? '$gኛ ክፍል ቪዲዮ ትምህርቶች' : 'Grade $g Video Lessons',
+        subtitle: isAm
+            ? 'የ$gኛ ክፍል ሁሉም ቪዲዮዎች'
+            : 'All Grade $g video lessons',
+        badge: 'VIDEO',
+        icon: Icons.play_circle_filled_rounded,
+        color: const Color(0xFFE11D48),
+      );
+    }
+
+    // Subject-specific Short Note / Quiz / Video
+    final subjSplit = RegExp(
+      r'^pkg_g(9|10|11|12)_([a-z0-9_]+)_(note|quiz|video)$',
+    ).firstMatch(pkg);
+    if (subjSplit != null) {
+      final g = subjSplit.group(1)!;
+      final subjTitle = _titleCase(subjSplit.group(2)!);
+      final kind = subjSplit.group(3)!;
+      if (kind == 'note') {
+        return _PackageMeta(
+          title: isAm ? '$gኛ ክፍል • $subjTitle' : 'Grade $g • $subjTitle',
+          subtitle: isAm ? 'Short Note PDF ማስታወሻ' : 'Subject Short Note PDF',
+          badge: 'SHORT NOTE',
+          icon: Icons.picture_as_pdf_rounded,
+          color: const Color(0xFFF59E0B),
+        );
+      }
+      if (kind == 'quiz') {
+        return _PackageMeta(
+          title: isAm ? '$gኛ ክፍል • $subjTitle' : 'Grade $g • $subjTitle',
+          subtitle: isAm ? 'ጥያቄዎች እና የምዕራፍ ፈተና' : 'Subject Quiz & Practice Bank',
+          badge: 'QUIZ',
+          icon: Icons.quiz_rounded,
+          color: const Color(0xFF6366F1),
+        );
+      }
+      return _PackageMeta(
+        title: isAm ? '$gኛ ክፍል • $subjTitle' : 'Grade $g • $subjTitle',
+        subtitle: isAm ? 'የቪዲዮ ትምህርት ፓኬጅ' : 'Subject Video Lessons',
+        badge: 'VIDEO',
+        icon: Icons.play_circle_filled_rounded,
+        color: const Color(0xFFE11D48),
       );
     }
 
@@ -193,8 +424,9 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
       return _PackageMeta(
         title: isAm ? '$gኛ ክፍል ሙሉ ፓኬጅ' : 'Grade $g Full Package',
         subtitle: isAm
-            ? 'የ$gኛ ክፍል ሁሉም ምዕራፎች፣ ቪዲዮዎች እና ጥያቄዎች'
-            : 'All Grade $g subjects, units, video lessons & exams',
+            ? 'የ$gኛ ክፍል ሁሉም ምዕራፎች፣ ማስታወሻዎች እና ጥያቄዎች'
+            : 'All Grade $g subjects, notes, videos & exams',
+        badge: 'FULL GRADE',
         icon: Icons.auto_stories_rounded,
         color: const Color(0xFF10B981),
       );
@@ -204,17 +436,13 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
         RegExp(r'^pkg_g(9|10|11|12)_([a-z0-9_]+)$').firstMatch(pkg);
     if (subjMatch != null) {
       final g = subjMatch.group(1)!;
-      final subjRaw = subjMatch.group(2)!.replaceAll('_', ' ');
-      final subjTitle = subjRaw
-          .split(' ')
-          .where((w) => w.isNotEmpty)
-          .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
-          .join(' ');
+      final subjTitle = _titleCase(subjMatch.group(2)!);
       return _PackageMeta(
         title: isAm ? '$gኛ ክፍል • $subjTitle' : 'Grade $g • $subjTitle',
         subtitle: isAm
-            ? 'የትምህርት ዓይነት የተከፈተ ፓኬጅ'
-            : 'Unlocked subject lessons & practice bank',
+            ? 'ሙሉ የትምህርት ዓይነት (Note + Quiz)'
+            : 'Unlocked subject notes & practice bank',
+        badge: 'SUBJECT',
         icon: Icons.menu_book_rounded,
         color: const Color(0xFF2563EB),
       );
@@ -224,15 +452,27 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
       return _PackageMeta(
         title: isAm ? 'የቪዲዮ ትምህርት ፓኬጅ' : 'Video Lessons Package',
         subtitle: rawId,
+        badge: 'VIDEO',
         icon: Icons.play_circle_filled_rounded,
         color: const Color(0xFFE11D48),
       );
     }
 
-    if (pkg.contains('pdf') || pkg.contains('notes')) {
+    if (pkg.contains('quiz')) {
       return _PackageMeta(
-        title: isAm ? 'የማስታወሻ እና PDF ፓኬጅ' : 'PDF & Short Notes Package',
+        title: isAm ? 'የጥያቄዎች (Quiz) ፓኬጅ' : 'Quiz & Practice Package',
         subtitle: rawId,
+        badge: 'QUIZ',
+        icon: Icons.quiz_rounded,
+        color: const Color(0xFF6366F1),
+      );
+    }
+
+    if (pkg.contains('pdf') || pkg.contains('note')) {
+      return _PackageMeta(
+        title: isAm ? 'የማስታወሻ (Short Note) ፓኬጅ' : 'Short Notes Package',
+        subtitle: rawId,
+        badge: 'SHORT NOTE',
         icon: Icons.picture_as_pdf_rounded,
         color: const Color(0xFFF59E0B),
       );
@@ -241,6 +481,7 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
     return _PackageMeta(
       title: rawId.replaceAll('_', ' ').toUpperCase(),
       subtitle: isAm ? 'የተከፈተ ፓኬጅ' : 'Active unlocked package',
+      badge: isAm ? 'ንቁ' : 'ACTIVE',
       icon: Icons.verified_rounded,
       color: const Color(0xFF10B981),
     );
@@ -282,7 +523,6 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
     widget.onContinue?.call();
     Navigator.of(context).pop(true);
   }
-
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -298,12 +538,13 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
     final bool hasUpgrades = _packages.isNotEmpty;
+    final bool hasPending = _pendingPackages.isNotEmpty;
 
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 490, maxHeight: 650),
+        constraints: const BoxConstraints(maxWidth: 500, maxHeight: 680),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(24),
@@ -442,9 +683,13 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                                       ? (isAm
                                           ? '${_packages.length} የተከፈቱ ፓኬጆች አሉዎት'
                                           : '${_packages.length} Upgraded Package(s) Active')
-                                      : (isAm
-                                          ? 'መለያዎ ንቁ ነው (Free Unit 1)'
-                                          : 'Account Active (Free Trial Tier)'),
+                                      : hasPending
+                                          ? (isAm
+                                              ? '${_pendingPackages.length} ለመጀመር ዝግጁ የሆነ ፓኬጅ አለዎት'
+                                              : '${_pendingPackages.length} Approved Package(s) Ready')
+                                          : (isAm
+                                              ? 'መለያዎ ንቁ ነው (Free Unit 1)'
+                                              : 'Account Active (Free Trial Tier)'),
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w800,
@@ -456,14 +701,18 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                                   hasUpgrades
                                       ? (_expiresAt != null
                                           ? (isAm
-                                              ? 'አገልግሎቱ የሚያበቃበት ቀን፦ ${_formatDate(_expiresAt!)}'
-                                              : 'Active until ${_formatDate(_expiresAt!)}')
+                                              ? 'የመጨረሻው አገልግሎት የሚያበቃበት ቀን፦ ${_formatDate(_expiresAt!)}'
+                                              : 'Latest active until ${_formatDate(_expiresAt!)}')
                                           : (isAm
                                               ? 'ሙሉ መዳረሻ ተከፍቷል — ትምህርትዎን መቀጠል ይችላሉ'
                                               : 'Ready for study — tap Continue to proceed'))
-                                      : (isAm
-                                          ? 'ገና የተከፈተ ፓኬጅ የለም። ደረሰኝ በመላክ ወይም ፓኬጅ በመምረጥ ማሻሻል ይችላሉ።'
-                                          : 'No paid packages unlocked yet. Upload a receipt or choose a plan to upgrade.'),
+                                      : hasPending
+                                          ? (isAm
+                                              ? 'ከታች ያለውን "Start Your Package" ቁልፍ ሲጫኑ ሰዓቱ መቁጠር ይጀምራል።'
+                                              : 'Tap "Start Your Package" below when ready to begin your timer.')
+                                          : (isAm
+                                              ? 'ገና የተከፈተ ፓኬጅ የለም። ደረሰኝ በመላክ ወይም ፓኬጅ በመምረጥ ማሻሻል ይችላሉ።'
+                                              : 'No paid packages unlocked yet. Upload a receipt or choose a plan to upgrade.'),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     color: subColor,
@@ -498,9 +747,251 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                         ],
                       ),
                     ],
+                    // Ready-to-Start Approved Packages (Countdown begins on tap)
+                    if (hasPending) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isDark
+                                ? [
+                                    const Color(0xFF065F46)
+                                        .withValues(alpha: 0.45),
+                                    const Color(0xFF0369A1)
+                                        .withValues(alpha: 0.35),
+                                  ]
+                                : [
+                                    const Color(0xFFECFDF5),
+                                    const Color(0xFFE0F2FE),
+                                  ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.55),
+                            width: 1.4,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.celebration_rounded,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    isAm
+                                        ? '🎉 ፓኬጅዎ ዝግጁ ነው!'
+                                        : '🎉 Your Package is Ready!',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ..._pendingPackages.entries.map((entry) {
+                              final pkgId = entry.key;
+                              final data = entry.value;
+                              final meta = _describePackage(pkgId, isAm);
+                              final int mins =
+                                  (data['duration_minutes'] is num)
+                                      ? (data['duration_minutes'] as num).toInt()
+                                      : int.tryParse(data['duration_minutes']
+                                                  ?.toString() ??
+                                              '') ??
+                                          525600;
+                              final durationLabel =
+                                  SubscriptionService.formatDurationMinutes(
+                                mins,
+                                languageCode: widget.languageCode,
+                              );
+                              final bool isStarting =
+                                  _activatingPackageId == pkgId;
 
+                              return Container(
+                                margin: const EdgeInsets.only(top: 8),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: bgColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: meta.color.withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: meta.color
+                                                .withValues(alpha: 0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Icon(
+                                            meta.icon,
+                                            color: meta.color,
+                                            size: 19,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                meta.title,
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: textColor,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: meta.color
+                                                          .withValues(
+                                                              alpha: 0.14),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
+                                                    ),
+                                                    child: Text(
+                                                      meta.badge,
+                                                      style: TextStyle(
+                                                        fontSize: 9.5,
+                                                        fontWeight:
+                                                            FontWeight.w900,
+                                                        color: meta.color,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                              0xFF0284C7)
+                                                          .withValues(
+                                                              alpha: 0.12),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              6),
+                                                    ),
+                                                    child: Text(
+                                                      isAm
+                                                          ? 'ቆይታ: $durationLabel'
+                                                          : 'Duration: $durationLabel',
+                                                      style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        color:
+                                                            Color(0xFF0284C7),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 44,
+                                      child: ElevatedButton.icon(
+                                        onPressed: _activatingPackageId != null
+                                            ? null
+                                            : () => _activatePackage(pkgId),
+                                        icon: isStarting
+                                            ? const SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.rocket_launch_rounded,
+                                                size: 18,
+                                              ),
+                                        label: Text(
+                                          isStarting
+                                              ? (isAm
+                                                  ? 'በመጀመር ላይ...'
+                                                  : 'Starting...')
+                                              : '🚀 Start Your Package',
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // Active Packages with Short Note / Quiz Badge & Remaining Time
                     if (hasUpgrades) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       Text(
                         isAm ? 'የተከፈቱ ፓኬጆች ዝርዝር' : 'Your Upgraded Packages',
                         style: TextStyle(
@@ -512,76 +1003,124 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                       const SizedBox(height: 8),
                       ..._packages.map((rawId) {
                         final meta = _describePackage(rawId, isAm);
+                        final timeLeft =
+                            SubscriptionService.formatPackageRemainingTimeSync(
+                          rawId,
+                          languageCode: widget.languageCode,
+                        );
+
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
+                          margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: surfaceBg,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(15),
                             border: Border.all(
-                              color: meta.color.withValues(alpha: 0.35),
+                              color: meta.color.withValues(alpha: 0.38),
                             ),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: meta.color.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: Icon(meta.icon,
-                                    color: meta.color, size: 20),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      meta.title,
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: textColor,
-                                      ),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(9),
+                                    decoration: BoxDecoration(
+                                      color: meta.color.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(11),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      meta.subtitle,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: subColor,
-                                      ),
+                                    child: Icon(
+                                      meta.icon,
+                                      color: meta.color,
+                                      size: 20,
                                     ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981)
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  isAm ? 'ተከፍቷል' : 'ACTIVE',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF10B981),
                                   ),
-                                ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          meta.title,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: textColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          meta.subtitle,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: subColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: meta.color.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      meta.badge,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: meta.color,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF10B981)
+                                          .withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.timer_outlined,
+                                          size: 13,
+                                          color: Color(0xFF10B981),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          timeLeft,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF10B981),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         );
                       }),
                     ],
-
                     if (_pendingSubmission != null) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -735,12 +1274,14 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
 class _PackageMeta {
   final String title;
   final String subtitle;
+  final String badge;
   final IconData icon;
   final Color color;
 
   const _PackageMeta({
     required this.title,
     required this.subtitle,
+    required this.badge,
     required this.icon,
     required this.color,
   });

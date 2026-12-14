@@ -114,7 +114,7 @@ void main() {
     test('device lock message matches exact prompt wording', () {
       expect(
         CredentialAuthService.deviceBlockedMessage,
-        'Account active on another device. Please log out from your previous device first',
+        'መለያው በሌላ ስልክ ላይ ክፍት ነው። መጀመሪያ ከቀድሞው ስልክዎ ይውጡ (Log Out)። የቀድሞ ስልክዎ ከጠፋ ወይም ከተበላሸ Support Team-ን ያነጋግሩ',
       );
     });
   });
