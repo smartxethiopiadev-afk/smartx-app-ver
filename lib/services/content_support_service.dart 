@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,6 @@ class AppConfig {
   static String get supabaseAnonKey => supabasePublishableKey;
 
   /// Optional Backup Supabase Databases (Failover list if Primary hits quota or pauses).
-  /// Leave url as 'YOUR_BACKUP_...' until you create a 2nd Supabase project.
   static const List<Map<String, String>> backupSupabaseEndpoints = [
     {
       'url': 'YOUR_BACKUP_SUPABASE_URL_2',
@@ -30,7 +30,184 @@ class AppConfig {
   ];
 }
 
+/// Caches all Hugging Face links from the single common `learning_contents` table
+/// (like banner caching) so repeated opens of PDFs, Questions, and Videos use 0 DB egress.
+class ContentLinkCache {
+  static const String _cachePrefix = 'cached_common_links_v1_g';
+  static const String _cacheTimePrefix = 'cached_common_links_ts_v1_g';
+  static const Duration _cacheTtl = Duration(hours: 6);
 
+  static final Map<int, List<Map<String, dynamic>>> _memoryRows = {};
+
+  static String _normSubj(String raw) {
+    final s = raw.toLowerCase().trim();
+    if (s.contains('econ')) return 'economics';
+    if (s.contains('math')) return 'mathematics';
+    if (s.contains('phys')) return 'physics';
+    if (s.contains('chem')) return 'chemistry';
+    if (s.contains('bio')) return 'biology';
+    if (s.contains('civ')) return 'civics';
+    if (s.contains('eng')) return 'english';
+    if (s.contains('geog') || s.contains('geo')) return 'geography';
+    if (s.contains('hist')) return 'history';
+    if (s.contains('agri') || s.contains('agr')) return 'agriculture';
+    if (s.contains('ict') || s.contains('info') || s.contains('comp')) {
+      return 'ict';
+    }
+    if (s.contains('sat') || s.contains('apt')) return 'sat';
+    return s;
+  }
+
+  static String extractBestFileUrl(Map<String, dynamic> row) {
+    for (final key in [
+      'questions_url',
+      'file_url',
+      'pdf_url',
+      'download_url',
+      'video_url',
+      'play_link',
+    ]) {
+      final val = (row[key] ?? '').toString().trim();
+      if (val.isNotEmpty && val.toLowerCase() != 'null') {
+        return val;
+      }
+    }
+    return '';
+  }
+
+  /// Fetches and caches all active `learning_contents` link rows for [grade] once.
+  static Future<List<Map<String, dynamic>>> getRowsForGrade(
+    int grade, {
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _memoryRows.containsKey(grade) &&
+        _memoryRows[grade]!.isNotEmpty) {
+      return _memoryRows[grade]!;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = '$_cachePrefix$grade';
+    final tsKey = '$_cacheTimePrefix$grade';
+
+    final cachedStr = prefs.getString(cacheKey);
+    final cachedTs = prefs.getInt(tsKey) ?? 0;
+    final bool isFresh = DateTime.now().millisecondsSinceEpoch - cachedTs <
+        _cacheTtl.inMilliseconds;
+
+    if (!forceRefresh && cachedStr != null && cachedStr.isNotEmpty && isFresh) {
+      try {
+        final list = (jsonDecode(cachedStr) as List<dynamic>)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList();
+        _memoryRows[grade] = list;
+        return list;
+      } catch (_) {}
+    }
+
+    final bool hasNet = await OfflineManager.isNetworkAvailable();
+    if (hasNet) {
+      try {
+        final rows = await SupabaseFailoverService.runWithFailover(
+          (c) => c
+              .from('learning_contents')
+              .select(
+                'id, content_type, video_type, grade, stream, subject, unit_number, '
+                'part_number, title, pdf_url, file_url, questions_url, download_url, '
+                'video_url, play_link, thumbnail_url, cover_image_url, order_index',
+              )
+              .eq('is_active', true)
+              .eq('grade', grade)
+              .order('order_index', ascending: true)
+              .timeout(const Duration(seconds: 6)),
+        );
+
+        final parsed = rows
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList();
+
+        if (parsed.isNotEmpty) {
+          _memoryRows[grade] = parsed;
+          await prefs.setString(cacheKey, jsonEncode(parsed));
+          await prefs.setInt(tsKey, DateTime.now().millisecondsSinceEpoch);
+          return parsed;
+        }
+      } catch (e) {
+        debugPrint('[ContentLinkCache] Fetch notice for grade $grade: $e');
+      }
+    }
+
+    if (cachedStr != null && cachedStr.isNotEmpty) {
+      try {
+        final list = (jsonDecode(cachedStr) as List<dynamic>)
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList();
+        _memoryRows[grade] = list;
+        return list;
+      } catch (_) {}
+    }
+
+    return const [];
+  }
+
+  static Future<String?> resolveUrl({
+    required String contentType,
+    required int grade,
+    required String subject,
+    int? unitNumber,
+    String? stream,
+  }) async {
+    final rows = await getRowsForGrade(grade);
+    final normTargetSubj = _normSubj(subject);
+    final normTargetType = contentType.trim().toLowerCase();
+    final normTargetStream = (stream ?? '').trim().toLowerCase();
+
+    for (final row in rows) {
+      final rowType = (row['content_type'] ?? '').toString().trim().toLowerCase();
+      if (rowType != normTargetType) continue;
+
+      final rowSubj = _normSubj((row['subject'] ?? '').toString());
+      if (rowSubj != normTargetSubj &&
+          !rowSubj.contains(normTargetSubj) &&
+          !normTargetSubj.contains(rowSubj)) {
+        continue;
+      }
+
+      if (unitNumber != null) {
+        final rowUnit = (row['unit_number'] as num?)?.toInt() ?? 1;
+        if (rowUnit != unitNumber) continue;
+      }
+
+      if (normTargetStream.isNotEmpty && normTargetStream != 'general') {
+        final rowStream = (row['stream'] ?? '').toString().trim().toLowerCase();
+        if (rowStream.isNotEmpty &&
+            rowStream != 'general' &&
+            rowStream != normTargetStream) {
+          continue;
+        }
+      }
+
+      final url = extractBestFileUrl(row);
+      if (url.isNotEmpty) return url;
+    }
+    return null;
+  }
+
+  static Future<void> clearAll() async {
+    _memoryRows.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final k in prefs.getKeys().toList()) {
+        if (k.startsWith(_cachePrefix) || k.startsWith(_cacheTimePrefix)) {
+          await prefs.remove(k);
+        }
+      }
+    } catch (_) {}
+  }
+}
 class ShortNoteModel {
   final int grade;
   final String subject;
@@ -101,6 +278,7 @@ class ShortNoteService {
     required String subject,
   }) async {
     try {
+      await ContentLinkCache.getRowsForGrade(grade);
       final notes = await fetchShortNotes(grade: grade, subject: subject);
       for (final note in notes) {
         if (note.pdfUrl.isNotEmpty) {
@@ -123,13 +301,26 @@ class ShortNoteService {
       return _pdfUrlCache[cacheKey];
     }
 
+    // 1. Check cached `learning_contents` links first (0 extra DB queries)
+    final cachedFromCommon = await ContentLinkCache.resolveUrl(
+      contentType: 'short_note',
+      grade: grade,
+      subject: subject,
+      unitNumber: unitNumber,
+    );
+    if (cachedFromCommon != null && cachedFromCommon.isNotEmpty) {
+      _pdfUrlCache[cacheKey] = cachedFromCommon;
+      return cachedFromCommon;
+    }
+
+    // 2. Fallback direct query
     try {
       final cleanSubject = subject.trim();
       final normalized = _normalizeSubject(cleanSubject);
 
       var response = await _supabase
           .from('learning_contents')
-          .select('pdf_url')
+          .select('pdf_url, file_url')
           .eq('content_type', 'short_note')
           .eq('grade', grade)
           .ilike('subject', cleanSubject)
@@ -140,7 +331,7 @@ class ShortNoteService {
       if (response.isEmpty && normalized != cleanSubject.toLowerCase()) {
         response = await _supabase
             .from('learning_contents')
-            .select('pdf_url')
+            .select('pdf_url, file_url')
             .eq('content_type', 'short_note')
             .eq('grade', grade)
             .ilike('subject', normalized)
@@ -149,20 +340,12 @@ class ShortNoteService {
             .timeout(const Duration(seconds: 5));
       }
 
-      if (response.isEmpty) {
-        response = await _supabase
-            .from('learning_contents')
-            .select('pdf_url')
-            .eq('content_type', 'short_note')
-            .eq('grade', grade)
-            .ilike('subject', '%$cleanSubject%')
-            .eq('unit_number', unitNumber)
-            .limit(1)
-            .timeout(const Duration(seconds: 5));
-      }
-
       if (response.isNotEmpty) {
-        final rawUrl = (response.first['pdf_url'] ?? '').toString().trim();
+        final rawUrl = (response.first['pdf_url'] ??
+                response.first['file_url'] ??
+                '')
+            .toString()
+            .trim();
         if (rawUrl.isNotEmpty) {
           _pdfUrlCache[cacheKey] = rawUrl;
           return rawUrl;
@@ -188,11 +371,30 @@ class ShortNoteService {
       return _notesCache[cacheKey]!;
     }
 
+    // Check cached common links table first
+    final cachedRows = await ContentLinkCache.getRowsForGrade(grade);
+    final normTarget = _normalizeSubject(subject);
+    final fromCommon = cachedRows
+        .where((r) =>
+            (r['content_type'] ?? '').toString().trim().toLowerCase() ==
+                'short_note' &&
+            _normalizeSubject((r['subject'] ?? '').toString()) == normTarget &&
+            (unitNumber == null ||
+                ((r['unit_number'] as num?)?.toInt() ?? 1) == unitNumber))
+        .map((r) => ShortNoteModel.fromJson(r))
+        .where((m) => m.pdfUrl.isNotEmpty)
+        .toList();
+
+    if (fromCommon.isNotEmpty) {
+      _notesCache[cacheKey] = fromCommon;
+      return fromCommon;
+    }
+
     try {
       final cleanSubject = subject.trim();
       var query = _supabase
           .from('learning_contents')
-          .select('grade, subject, unit_number, pdf_url')
+          .select('grade, subject, unit_number, pdf_url, file_url')
           .eq('content_type', 'short_note')
           .eq('grade', grade)
           .ilike('subject', cleanSubject);
@@ -247,7 +449,6 @@ class PricePlanResult {
 
 class PricePlanService {
   static SupabaseClient get _supabase => SupabaseFailoverService.client;
-  
   static const String _cacheKeyPrefix = 'cached_price_plan_html_';
 
   static Future<PricePlanResult?> fetchPricePlan({
@@ -367,7 +568,6 @@ class PricePlanService {
       return null;
     }
   }
-
   static String getDefaultWhitePricingHtml({int? grade}) {
     final gradeLabel = grade != null ? 'Grade $grade' : 'Grade 9 - 12';
     return '''
@@ -563,7 +763,7 @@ class ContactService {
       String telegramHandle = '';
       String email = '';
       String phone = '';
-      String name = 'Student Support Team';
+      const String name = 'Student Support Team';
 
       for (final r in rows) {
         final tg = (r['telegram_admin_url'] ?? '').toString().trim();
