@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/video_model.dart';
+import 'content_support_service.dart';
 import 'offline_manager.dart';
+import 'supabase_failover_service.dart';
 
 class VideoService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static SupabaseClient get _supabase => SupabaseFailoverService.client;
 
-  /// Normalizes subject names for querying
   static String _normalizeSubject(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
     if (s.contains('math')) return 'Mathematics';
@@ -28,7 +29,6 @@ class VideoService {
     return rawSubject;
   }
 
-  /// App Overview Tutorial Video (Default stream fallback if database has no entry yet)
   static VideoModel getAppOverviewVideo() {
     return VideoModel(
       id: 'app_overview_video',
@@ -47,7 +47,6 @@ class VideoService {
 
   static const Duration _networkTimeout = Duration(seconds: 6);
 
-  /// Fetches the latest onboarding & tutorial video strictly from Supabase `learning_contents` table.
   static Future<VideoModel> fetchAppTutorialVideo() async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
     if (hasConn) {
@@ -90,7 +89,6 @@ class VideoService {
       }
     }
 
-    // If not found in the database, return a model with empty videoUrl so the UI displays "Coming Soon" screen!
     return VideoModel(
       id: 'app_overview_video',
       grade: 0,
@@ -98,7 +96,7 @@ class VideoService {
       unitNumber: 1,
       partNumber: 1,
       title: 'እንዴት እንደሚጀመር (በቅርቡ ይለቀቃል)',
-      videoUrl: '', // Empty means coming soon!
+      videoUrl: '',
       storagePath: '',
       customThumbnailUrl: '',
       durationText: 'Coming Soon',
@@ -106,7 +104,6 @@ class VideoService {
     );
   }
 
-  /// Fetches price plan info and payment details from consolidated `learning_contents` table.
   static Future<Map<String, dynamic>> fetchPricePlanInfo() async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
     if (hasConn) {
@@ -131,26 +128,6 @@ class VideoService {
       } catch (e) {
         debugPrint('[VideoService] fetchPricePlanInfo specific query: $e');
       }
-
-      try {
-        final resp = await _supabase
-            .from('learning_contents')
-            .select('*')
-            .inFilter('content_type', ['how_to_start', 'app_tutorial'])
-            .limit(1)
-            .maybeSingle()
-            .timeout(_networkTimeout);
-
-        if (resp != null) {
-          return {
-            'html': resp['price_plan_html']?.toString() ?? '',
-            'bank_info': resp['bank_account_info']?.toString() ?? '',
-            'telegram_url': resp['telegram_admin_url']?.toString() ?? '',
-          };
-        }
-      } catch (e) {
-        debugPrint('[VideoService] fetchPricePlanInfo fallback query: $e');
-      }
     }
 
     return {
@@ -159,9 +136,8 @@ class VideoService {
       'telegram_url': '',
     };
   }
-
-  /// Fetches list of tutorial and motivation videos from `learning_contents`.
-  /// Supports filtering by `videoType` ('how_to_start', 'motivation', or null for all).
+  
+  
   static Future<List<VideoModel>> fetchTutorialVideosList(
       {String? videoType}) async {
     final bool hasConn = await OfflineManager.isNetworkAvailable();
@@ -197,41 +173,20 @@ class VideoService {
           final list = (resp as List<dynamic>)
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
-          // Cache full combined list so filtered queries don't erase other categories
           await OfflineManager.cacheTutorialsList(list);
           return filterByType(list);
         }
       } catch (e) {
         debugPrint('[VideoService] learning_contents tutorial query note: $e');
-        try {
-          final resp = await _supabase
-              .from('learning_contents')
-              .select('*')
-              .inFilter('content_type',
-                  ['how_to_start', 'motivation', 'app_tutorial'])
-              .order('id', ascending: true)
-              .limit(200)
-              .timeout(_networkTimeout);
-          if (resp.isNotEmpty) {
-            final list = (resp as List<dynamic>)
-                .map(
-                    (item) => VideoModel.fromJson(item as Map<String, dynamic>))
-                .toList();
-            await OfflineManager.cacheTutorialsList(list);
-            return filterByType(list);
-          }
-        } catch (_) {}
       }
     }
 
-    // When offline or on query failure, retrieve cached tutorials seamlessly
     final cached =
         await OfflineManager.getCachedTutorialsList(videoType: videoType);
     if (cached.isNotEmpty) {
       return cached;
     }
 
-    // Secondary fallback: check downloaded offline videos
     final offlineVideos = await OfflineManager.getOfflineVideos();
     if (offlineVideos.isNotEmpty) {
       return filterByType(offlineVideos);
@@ -240,12 +195,10 @@ class VideoService {
     return [];
   }
 
-  /// Strictly fetches How to Start tutorials
   static Future<List<VideoModel>> getHowToStartVideos() async {
     return fetchTutorialVideosList(videoType: 'how_to_start');
   }
 
-  /// Strictly fetches all Motivation videos
   static Future<List<VideoModel>> getMotivationVideos() async {
     return fetchTutorialVideosList(videoType: 'motivation');
   }
@@ -283,7 +236,6 @@ class VideoService {
     }
   }
 
-  /// Fetches subject cover banners from the `learning_contents` table (`cover_image_url`) for the 16:9 Subject Cover Page.
   static Future<Map<String, String>> fetchSubjectCoverUrls(
       {required int grade}) async {
     final Map<String, String> covers = {};
@@ -330,7 +282,6 @@ class VideoService {
               covers[normSubj] = coverUrl;
             }
           }
-          // Catch and persist cover images in local cache once online, displaying offline at any time!
           await OfflineManager.cacheSubjectCovers(grade, covers);
         }
       } catch (e) {
@@ -338,7 +289,6 @@ class VideoService {
       }
     }
 
-    // When offline or if online fetch didn't return some covers, read from cached covers
     final cached = await OfflineManager.getCachedSubjectCovers(grade);
     for (final entry in cached.entries) {
       if (entry.value.isNotEmpty &&
@@ -350,7 +300,7 @@ class VideoService {
     return covers;
   }
 
-  /// Fetches video lessons from database. Returns offline downloads if database is unreachable or empty.
+  /// Fetches video lessons (warming `ContentLinkCache` for the grade too).
   static Future<List<VideoModel>> fetchVideos({
     required int grade,
     String? subject,
@@ -361,8 +311,10 @@ class VideoService {
     final offlineVideos = await OfflineManager.getOfflineVideos();
 
     if (hasConn) {
-      // Query `learning_contents` strictly for academic curriculum video lessons (Grade 9-12)
       try {
+        // Warm common link cache once for this grade
+        await ContentLinkCache.getRowsForGrade(grade);
+
         var query = _supabase
             .from('learning_contents')
             .select('*')
@@ -393,7 +345,6 @@ class VideoService {
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
 
-          // Sync with any local offline downloads (both video file & local thumbnail)
           return dbVideos.map((v) {
             final matching =
                 offlineVideos.where((o) => o.id == v.id).firstOrNull;
@@ -413,24 +364,21 @@ class VideoService {
       }
     }
 
-    // If offline or DB has no rows, check if student has downloaded offline videos for this grade/subject
-    final matchingOffline = offlineVideos.where((v) {
+    return offlineVideos.where((v) {
       if (v.grade != grade) return false;
       if (subject != null &&
           subject.trim().isNotEmpty &&
           subject.toLowerCase() != 'all') {
-        if (_normalizeSubject(v.subject) != _normalizeSubject(subject))
+        if (_normalizeSubject(v.subject) != _normalizeSubject(subject)) {
           return false;
+        }
       }
       if (unit != null && unit > 0 && v.unitNumber != unit) return false;
       if (part != null && part > 0 && v.partNumber != part) return false;
       return true;
     }).toList();
-
-    return matchingOffline;
   }
 
-  /// Fallback videos helper - returns empty list so all video lessons are loaded strictly from the database
   static List<VideoModel> getCurriculumFallbackVideos({
     required int grade,
     String? subject,
@@ -440,7 +388,6 @@ class VideoService {
     return [];
   }
 
-  /// Downloads a video lesson and its 16:9 cover thumbnail for offline playback
   static Future<VideoModel> downloadVideo({
     required VideoModel video,
     Function(double progress, int bytesReceived, int totalBytes)? onProgress,
@@ -451,8 +398,9 @@ class VideoService {
     );
   }
 
-  /// Deletes a downloaded offline video copy and its cached thumbnail
   static Future<void> deleteDownloadedVideo(VideoModel video) {
     return OfflineManager.removeOfflineVideo(video.id);
   }
 }
+
+

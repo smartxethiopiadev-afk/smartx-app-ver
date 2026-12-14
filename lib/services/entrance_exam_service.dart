@@ -1,16 +1,20 @@
-import 'package:flutter/foundation.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/entrance_exam_models.dart';
 import '../models/question_model.dart';
 import 'analytics_service.dart';
+import 'content_support_service.dart';
 import 'entrance_exam_db.dart';
+import 'hugging_face_service.dart';
 import 'offline_manager.dart';
 import 'subscription_service.dart';
+import 'supabase_failover_service.dart';
 
 class EntranceExamService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
+  static SupabaseClient get _supabase => SupabaseFailoverService.client;
   static const int freeQuestionLimit = 10;
   static const int secondsPerQuestion = 60; // 1 minute per question
 
@@ -26,7 +30,6 @@ class EntranceExamService {
   }
 
   /// Fetches full-subject Grade 12 Entrance Exam questions strictly scoped by stream.
-  /// When online, fetches from Supabase `questions`; when offline (or if online empty & cached), loads from SharedPreferences.
   static Future<({List<QuestionModel> questions, bool fromOfflineCache})>
       loadSubjectExamQuestions({
     required EntranceSubjectMeta subjectMeta,
@@ -61,7 +64,7 @@ class EntranceExamService {
     );
   }
 
-  /// Downloads all Grade 12 Entrance Exam questions for a stream + subject and persists them in SharedPreferences.
+  /// Downloads all Grade 12 Entrance Exam questions for a stream + subject and persists them locally.
   static Future<int> downloadSubjectForOffline({
     required EntranceSubjectMeta subjectMeta,
     required EntranceStream stream,
@@ -85,7 +88,6 @@ class EntranceExamService {
     );
     unawaited(OfflineManager.warmQuestionImages(questions));
 
-    // Log analytics non-blockingly
     DownloadAnalyticsService.logDownload(
       contentType: 'exam_mode',
       grade: 12,
@@ -126,7 +128,8 @@ class EntranceExamService {
           totalQuestions += count;
         }
       } catch (e) {
-        debugPrint('[EntranceExamService] Batch download skipped ${meta.name}: $e');
+        debugPrint(
+            '[EntranceExamService] Batch download skipped ${meta.name}: $e');
       }
     }
     onProgress?.call(subjects.length, subjects.length, '');
@@ -143,7 +146,8 @@ class EntranceExamService {
     if (digits.startsWith('251') && digits.length == 12) {
       return '0${digits.substring(3)}';
     }
-    if (digits.length == 9 && (digits.startsWith('9') || digits.startsWith('7'))) {
+    if (digits.length == 9 &&
+        (digits.startsWith('9') || digits.startsWith('7'))) {
       return '0$digits';
     }
     if (digits.length >= 10 && digits.startsWith('09')) {
@@ -169,7 +173,29 @@ class EntranceExamService {
     return keys;
   }
 
-  /// Queries Supabase `questions` for Grade 12 questions strictly matching stream & subject.
+  static List<Map<String, dynamic>> _parseEntranceJsonRows(
+    String rawJson, {
+    required String subjectName,
+  }) {
+    final decoded = jsonDecode(rawJson);
+    final List<dynamic> list = decoded is List
+        ? decoded
+        : (decoded is Map && decoded['questions'] is List
+            ? decoded['questions'] as List
+            : const []);
+
+    return list.whereType<Map>().map((item) {
+      final m = Map<String, dynamic>.from(item);
+      m['grade'] ??= 12;
+      m['subject'] ??= subjectName;
+      m['question_category'] ??= 'entrance_12';
+      return m;
+    }).toList();
+  }
+
+  /// Fetches Grade 12 Entrance Exam questions:
+  /// 1) Hugging Face JSON via cached `learning_contents` (`content_type = 'entrance_json'`)
+  /// 2) Fallback to Supabase `questions` table (via Failover)
   static Future<List<QuestionModel>> _fetchRemoteSubjectQuestions(
     EntranceSubjectMeta subjectMeta, {
     required EntranceStream stream,
@@ -179,69 +205,80 @@ class EntranceExamService {
         stream == EntranceStream.natural ? 'social' : 'natural';
     final List<Map<String, dynamic>> rawRows = [];
 
-    for (final stem in subjectMeta.queryStems) {
-      if (rawRows.isNotEmpty) break;
-      try {
-        // 1) Try exact stream match first so Natural & Social Mathematics/SAT stay isolated
-        final streamResponse = await _supabase
-            .from('questions')
-            .select('*')
-            .inFilter('question_category', ['entrance_12', 'exam'])
-            .eq('grade', 12)
-            .ilike('subject', '%$stem%')
-            .ilike('stream', '%$streamKey%')
-            .order('order_index', ascending: true)
-            .order('question_number', ascending: true)
-            .timeout(const Duration(seconds: 8));
-
-        if (streamResponse.isNotEmpty) {
-          for (final item in streamResponse) {
-            rawRows.add(Map<String, dynamic>.from(item));
-          }
-          break;
+    // 1. Try Hugging Face JSON first (0 Supabase question rows transferred!)
+    try {
+      final jsonUrl = await ContentLinkCache.resolveUrl(
+        contentType: 'entrance_json',
+        grade: 12,
+        subject: subjectMeta.name,
+        stream: stream.key,
+      );
+      if (jsonUrl != null && jsonUrl.isNotEmpty) {
+        final resolved = OfflineManager.resolveDirectMediaUrl(jsonUrl);
+        final resp = await HuggingFaceService.get(
+          resolved,
+          timeout: const Duration(seconds: 25),
+        );
+        if (resp.statusCode >= 200 &&
+            resp.statusCode < 300 &&
+            resp.body.trim().isNotEmpty) {
+          rawRows.addAll(
+            _parseEntranceJsonRows(resp.body, subjectName: subjectMeta.name),
+          );
         }
+      }
+    } catch (e) {
+      debugPrint('[EntranceExamService] HF JSON notice: $e');
+    }
 
-        // 2) Fallback: fetch Grade 12 subject rows, then exclude the opposite stream client-side
-        final allResponse = await _supabase
-            .from('questions')
-            .select('*')
-            .inFilter('question_category', ['entrance_12', 'exam'])
-            .eq('grade', 12)
-            .ilike('subject', '%$stem%')
-            .order('order_index', ascending: true)
-            .order('question_number', ascending: true)
-            .timeout(const Duration(seconds: 8));
-
-        for (final item in allResponse) {
-          final map = Map<String, dynamic>.from(item);
-          final rowStream = (map['stream'] ?? '').toString().trim().toLowerCase();
-          if (rowStream.contains(oppositeStream)) continue;
-          rawRows.add(map);
-        }
+    // 2. Fallback to Supabase `questions` table if HF JSON is not configured yet
+    if (rawRows.isEmpty) {
+      for (final stem in subjectMeta.queryStems) {
         if (rawRows.isNotEmpty) break;
-      } catch (e) {
-        debugPrint('[EntranceExamService] Query fallback for $stem ($streamKey): $e');
         try {
-          final response = await _supabase
+          final streamResponse = await _supabase
               .from('questions')
               .select('*')
               .inFilter('question_category', ['entrance_12', 'exam'])
               .eq('grade', 12)
               .ilike('subject', '%$stem%')
+              .ilike('stream', '%$streamKey%')
+              .order('order_index', ascending: true)
               .order('question_number', ascending: true)
               .timeout(const Duration(seconds: 8));
-          for (final item in response) {
+
+          if (streamResponse.isNotEmpty) {
+            for (final item in streamResponse) {
+              rawRows.add(Map<String, dynamic>.from(item));
+            }
+            break;
+          }
+
+          final allResponse = await _supabase
+              .from('questions')
+              .select('*')
+              .inFilter('question_category', ['entrance_12', 'exam'])
+              .eq('grade', 12)
+              .ilike('subject', '%$stem%')
+              .order('order_index', ascending: true)
+              .order('question_number', ascending: true)
+              .timeout(const Duration(seconds: 8));
+
+          for (final item in allResponse) {
             final map = Map<String, dynamic>.from(item);
-            final rowStream = (map['stream'] ?? '').toString().trim().toLowerCase();
+            final rowStream =
+                (map['stream'] ?? '').toString().trim().toLowerCase();
             if (rowStream.contains(oppositeStream)) continue;
             rawRows.add(map);
           }
           if (rawRows.isNotEmpty) break;
-        } catch (_) {}
+        } catch (e) {
+          debugPrint(
+              '[EntranceExamService] Query fallback for $stem ($streamKey): $e');
+        }
       }
     }
 
-    // Deduplicate by ID and normalized text while keeping full subject order
     final seenIds = <String>{};
     final seenTexts = <String>{};
     final List<QuestionModel> cleaned = [];
@@ -260,7 +297,9 @@ class EntranceExamService {
     }
 
     cleaned.sort((a, b) {
-      if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
+      if (a.orderIndex != b.orderIndex) {
+        return a.orderIndex.compareTo(b.orderIndex);
+      }
       if (a.questionNumber != b.questionNumber) {
         return a.questionNumber.compareTo(b.questionNumber);
       }
@@ -269,9 +308,10 @@ class EntranceExamService {
 
     return cleaned;
   }
-
+  
+  
+  
   /// Submits Grade 12 Entrance Exam score to Supabase (`student_progress.exam_12_score`).
-  /// Requires an active internet connection; if offline, stores locally as pending sync.
   static Future<EntranceExamSubmission> submitExamScore({
     required EntranceSubjectMeta subjectMeta,
     required EntranceStream stream,
@@ -360,7 +400,6 @@ class EntranceExamService {
       final rowId =
           '${phone}_g12_${sub.stream.trim().toLowerCase()}_${sub.subject.toLowerCase()}';
 
-      // Preserve higher score / faster tie-breaker if an existing record exists
       int bestScore = sub.scorePercent;
       int bestTime = sub.timeSpentSeconds;
       int bestCorrect = sub.correctCount;
@@ -380,13 +419,18 @@ class EntranceExamService {
         if (existing != null) {
           prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
           final prevScore = (existing['exam_12_score'] as num?)?.toInt() ?? 0;
-          final prevTime = (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
+          final prevTime =
+              (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
           if (prevScore > bestScore ||
               (prevScore == bestScore && prevTime > 0 && prevTime < bestTime)) {
             bestScore = prevScore;
             bestTime = prevTime;
-            bestCorrect = (existing['exam_12_correct_count'] as num?)?.toInt() ?? bestCorrect;
-            bestTotal = (existing['exam_12_total_questions'] as num?)?.toInt() ?? bestTotal;
+            bestCorrect =
+                (existing['exam_12_correct_count'] as num?)?.toInt() ??
+                    bestCorrect;
+            bestTotal =
+                (existing['exam_12_total_questions'] as num?)?.toInt() ??
+                    bestTotal;
           }
         }
       } catch (_) {}
@@ -417,9 +461,7 @@ class EntranceExamService {
     }
   }
 
-
-/// Sends a question error report to `feedback_reports`, or queues it offline
-  /// for automatic sync once internet connectivity returns.
+  /// Sends a question error report to `feedback_reports`, or queues it offline.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
     try {
@@ -474,11 +516,8 @@ class EntranceExamService {
       );
     }
   }
-  
-  /// Fetches live Grade 12 Entrance Exam Leaderboard ranked by:
-  /// 1. Highest score percentage (`exam_12_score` DESC)
-  /// 2. Fastest time (`exam_12_time_seconds` ASC)
-  /// Always resolves the full ranking list AND locates the current user's exact rank & score.
+
+  /// Fetches live Grade 12 Entrance Exam Leaderboard.
   static Future<EntranceLeaderboardResult> fetchLiveLeaderboard({
     required String subject,
     String? streamFilter,
@@ -515,7 +554,6 @@ class EntranceExamService {
         query = query.ilike('exam_12_stream', '%$streamFilter%');
       }
 
-      // Fetch up to 500 ranked rows so we accurately compute rank + see all participants
       final response = await query
           .order('exam_12_score', ascending: false)
           .order('exam_12_time_seconds', ascending: true)
@@ -542,8 +580,10 @@ class EntranceExamService {
           scorePercent: (row['exam_12_score'] as num?)?.toInt() ?? 0,
           timeSpentSeconds: (row['exam_12_time_seconds'] as num?)?.toInt() ?? 0,
           correctCount: (row['exam_12_correct_count'] as num?)?.toInt() ?? 0,
-          totalQuestions: (row['exam_12_total_questions'] as num?)?.toInt() ?? 0,
-          updatedAt: DateTime.tryParse(row['exam_12_updated_at']?.toString() ?? ''),
+          totalQuestions:
+              (row['exam_12_total_questions'] as num?)?.toInt() ?? 0,
+          updatedAt:
+              DateTime.tryParse(row['exam_12_updated_at']?.toString() ?? ''),
           isCurrentUser: isMe,
         );
         allRanked.add(entry);
@@ -552,8 +592,6 @@ class EntranceExamService {
         }
       }
 
-      // If current user took an exam locally that is pending sync (or not yet on server),
-      // surface their local pending result in their personal summary banner.
       if (currentUserEntry == null) {
         final localBest = await EntranceExamDb.getBestLocalSubmission(
           subject: subject,
@@ -604,3 +642,5 @@ class EntranceExamService {
     }
   }
 }
+
+

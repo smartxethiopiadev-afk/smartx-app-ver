@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/question_model.dart';
+import 'content_support_service.dart';
+import 'hugging_face_service.dart';
 import 'offline_manager.dart';
+import 'supabase_failover_service.dart';
 
 enum QuizMode {
   practice,
@@ -9,25 +13,22 @@ enum QuizMode {
 }
 
 class QuizService {
-  static final SupabaseClient _supabase = Supabase.instance.client;
-
-  // In-memory static caches for ultra-fast (0ms) question retrieval
   static final Map<String, List<QuestionModel>> _practiceQuestionCache = {};
   static final Map<String, List<QuestionModel>> _examQuestionCache = {};
+  static const String _hfJsonCachePrefix = 'cached_hf_unit_q_json_v1_';
 
-  /// Pre-fetch questions in background to warm memory cache
+  /// Pre-fetch questions in background to warm link & memory cache
   static Future<void> preFetchQuestions({
     required int grade,
     required String subject,
     required int unit,
   }) async {
     try {
-      fetchPracticeQuestions(grade: grade, subject: subject, unit: unit);
-      fetchExamQuestions(grade: grade, subject: subject, unit: unit);
+      await ContentLinkCache.getRowsForGrade(grade);
+      await fetchPracticeQuestions(grade: grade, subject: subject, unit: unit);
     } catch (_) {}
   }
 
-  /// Standardizes subject name for querying
   static String _normalizeSubject(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
     if (s.contains('math')) return 'Mathematics';
@@ -40,13 +41,15 @@ class QuizService {
     if (s.contains('geog') || s.contains('geo')) return 'Geography';
     if (s.contains('hist')) return 'History';
     if (s.contains('agri') || s.contains('agr')) return 'Agriculture';
-    if (s.contains('ict') || s.contains('it') || s.contains('info') || s.contains('comp')) {
+    if (s.contains('ict') ||
+        s.contains('it') ||
+        s.contains('info') ||
+        s.contains('comp')) {
       return 'ICT';
     }
     return rawSubject;
   }
 
-  /// Returns root search stems for subject querying
   static List<String> _getSubjectSearchTerms(String rawSubject) {
     final s = rawSubject.toLowerCase().trim();
     if (s.contains('math')) return ['math', 'mathematics'];
@@ -59,7 +62,10 @@ class QuizService {
     if (s.contains('geog') || s.contains('geo')) return ['geo', 'geography'];
     if (s.contains('hist')) return ['hist', 'history'];
     if (s.contains('agri') || s.contains('agr')) return ['agr', 'agriculture'];
-    if (s.contains('ict') || s.contains('it') || s.contains('info') || s.contains('comp')) {
+    if (s.contains('ict') ||
+        s.contains('it') ||
+        s.contains('info') ||
+        s.contains('comp')) {
       return ['ict', 'it', 'computer'];
     }
     if (s.contains('bus')) return ['bus', 'business'];
@@ -68,8 +74,127 @@ class QuizService {
     return [s];
   }
 
+  /// Parses Hugging Face JSON in any of 3 shapes:
+  /// 1) Array `[ {...}, ... ]`
+  /// 2) Object `{"questions": [...]}`
+  /// 3) Object `{"practice": [...], "exam": [...]}`
+  static List<QuestionModel> _parseQuestionsJson(
+    String rawJson, {
+    required String desiredCategory,
+    required int grade,
+    required String subject,
+    required int unit,
+  }) {
+    final decoded = jsonDecode(rawJson);
+    final List<dynamic> rawItems = [];
+
+    if (decoded is List) {
+      for (final item in decoded) {
+        if (item is Map) {
+          final m = Map<String, dynamic>.from(item);
+          final cat = (m['question_category'] ?? 'practice')
+              .toString()
+              .trim()
+              .toLowerCase();
+          if (desiredCategory == 'exam') {
+            if (cat == 'exam' || cat == 'entrance_12') rawItems.add(m);
+          } else {
+            if (cat != 'exam' && cat != 'entrance_12') rawItems.add(m);
+          }
+        }
+      }
+    } else if (decoded is Map) {
+      if (desiredCategory == 'exam' && decoded['exam'] is List) {
+        rawItems.addAll(decoded['exam'] as List);
+      } else if (desiredCategory != 'exam' && decoded['practice'] is List) {
+        rawItems.addAll(decoded['practice'] as List);
+      } else if (decoded['questions'] is List) {
+        for (final item in (decoded['questions'] as List)) {
+          if (item is Map) {
+            final m = Map<String, dynamic>.from(item);
+            final cat = (m['question_category'] ?? 'practice')
+                .toString()
+                .trim()
+                .toLowerCase();
+            if (desiredCategory == 'exam') {
+              if (cat == 'exam' || cat == 'entrance_12') rawItems.add(m);
+            } else {
+              if (cat != 'exam' && cat != 'entrance_12') rawItems.add(m);
+            }
+          }
+        }
+      }
+    }
+
+    return rawItems.whereType<Map>().map((raw) {
+      final map = Map<String, dynamic>.from(raw);
+      map['grade'] ??= grade;
+      map['subject'] ??= _normalizeSubject(subject);
+      map['unit_number'] ??= unit;
+      return QuestionModel.fromJson(map);
+    }).toList();
+  }
+
+  /// Fetches unit questions JSON from Hugging Face using cached `learning_contents` link.
+  static Future<List<QuestionModel>> _fetchFromHuggingFaceJson({
+    required int grade,
+    required String subject,
+    required int unit,
+    required String desiredCategory,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final normSubj = _normalizeSubject(subject).toLowerCase();
+    final localJsonKey = '$_hfJsonCachePrefix${grade}_${normSubj}_u$unit';
+
+    try {
+      final jsonUrl = await ContentLinkCache.resolveUrl(
+        contentType: 'question_json',
+        grade: grade,
+        subject: subject,
+        unitNumber: unit,
+      );
+
+      if (jsonUrl != null && jsonUrl.isNotEmpty && await OfflineManager.isNetworkAvailable()) {
+        final resolved = OfflineManager.resolveDirectMediaUrl(jsonUrl);
+        final resp = await HuggingFaceService.get(
+          resolved,
+          timeout: const Duration(seconds: 25),
+        );
+        if (resp.statusCode >= 200 &&
+            resp.statusCode < 300 &&
+            resp.body.trim().isNotEmpty) {
+          await prefs.setString(localJsonKey, resp.body);
+          return _parseQuestionsJson(
+            resp.body,
+            desiredCategory: desiredCategory,
+            grade: grade,
+            subject: subject,
+            unit: unit,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[QuizService] HF JSON fetch notice: $e');
+    }
+
+    // Fallback to previously cached HF JSON on device
+    final cachedJson = prefs.getString(localJsonKey);
+    if (cachedJson != null && cachedJson.isNotEmpty) {
+      try {
+        return _parseQuestionsJson(
+          cachedJson,
+          desiredCategory: desiredCategory,
+          grade: grade,
+          subject: subject,
+          unit: unit,
+        );
+      } catch (_) {}
+    }
+    return [];
+  }
+  
+  
   /// Strict grade and unit validation and duplicate removal logic
-  /// to ensure no cross-grade leakage and no repeated questions.
   static List<QuestionModel> deduplicateAndValidate({
     required List<QuestionModel> questions,
     required int expectedGrade,
@@ -80,25 +205,21 @@ class QuizService {
     final List<QuestionModel> filtered = [];
 
     for (final q in questions) {
-      // 1. Strict Grade Validation to prevent cross-grade leaking
       if (q.grade != null && q.grade != expectedGrade) {
         continue;
       }
-      // 2. Strict Unit Validation
-      if (expectedUnit != null && q.unitNumber != null && q.unitNumber != expectedUnit) {
+      if (expectedUnit != null &&
+          q.unitNumber != null &&
+          q.unitNumber != expectedUnit) {
         continue;
       }
 
-      // 3. Deduplication by ID & Normalized Question Text
       final String idKey = q.id.trim();
-      final String textKey = q.questionText.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      final String textKey =
+          q.questionText.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
-      if (idKey.isNotEmpty && seenIds.contains(idKey)) {
-        continue;
-      }
-      if (textKey.isNotEmpty && seenTexts.contains(textKey)) {
-        continue;
-      }
+      if (idKey.isNotEmpty && seenIds.contains(idKey)) continue;
+      if (textKey.isNotEmpty && seenTexts.contains(textKey)) continue;
 
       if (idKey.isNotEmpty) seenIds.add(idKey);
       if (textKey.isNotEmpty) seenTexts.add(textKey);
@@ -108,10 +229,9 @@ class QuizService {
     return filtered;
   }
 
-  /// Fetches questions for Practice Mode directly from `practice_questions` table.
-  /// Supports: 'multiple_choice', 'true_false', 'blank_space', 'matching'.
-  /// Enforces sequential order and removes duplicates.
-  /// If database has no questions, returns empty list (no fake mock data).
+  /// Fetches Practice Mode questions:
+  /// 1) Hugging Face JSON via cached `learning_contents` link (Zero DB Egress)
+  /// 2) Fallback to Supabase `questions` table (via Failover) if no JSON link exists
   static Future<List<QuestionModel>> fetchPracticeQuestions({
     required int grade,
     required String subject,
@@ -121,22 +241,26 @@ class QuizService {
     final normSubject = _normalizeSubject(subject);
     final cacheKey = 'g${grade}_${normSubject}_u${unit}_${questionType ?? 'all'}';
 
-    if (_practiceQuestionCache.containsKey(cacheKey) && _practiceQuestionCache[cacheKey]!.isNotEmpty) {
+    if (_practiceQuestionCache.containsKey(cacheKey) &&
+        _practiceQuestionCache[cacheKey]!.isNotEmpty) {
       return _practiceQuestionCache[cacheKey]!;
     }
 
-    final bool hasConn = await OfflineManager.isNetworkAvailable();
-    List<QuestionModel> results = [];
+    List<QuestionModel> results = await _fetchFromHuggingFaceJson(
+      grade: grade,
+      subject: subject,
+      unit: unit,
+      desiredCategory: 'practice',
+    );
 
-    if (hasConn) {
+    if (results.isEmpty && await OfflineManager.isNetworkAvailable()) {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
-      // Query unified `questions` table for practice questions
       for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
         if (results.isNotEmpty) break;
         try {
-          final response = await _supabase
+          final response = await SupabaseFailoverService.client
               .from('questions')
               .select('*')
               .eq('question_category', 'practice')
@@ -148,7 +272,8 @@ class QuizService {
 
           if (response.isNotEmpty) {
             results = (response as List<dynamic>)
-                .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                .map((json) =>
+                    QuestionModel.fromJson(json as Map<String, dynamic>))
                 .toList();
             break;
           }
@@ -156,28 +281,33 @@ class QuizService {
       }
     }
 
-    // Filter by questionType if specified
-    if (questionType != null && questionType.isNotEmpty && questionType != 'all') {
+    if (questionType != null &&
+        questionType.isNotEmpty &&
+        questionType != 'all') {
       results = results.where((q) {
         if (questionType == 'multiple_choice') return q.isMultipleChoice;
         if (questionType == 'true_false') return q.isTrueFalse;
         if (questionType == 'blank_space') return q.isBlankSpace;
-        if (questionType == 'matching') return q.questionType == QuestionType.matching;
+        if (questionType == 'matching') {
+          return q.questionType == QuestionType.matching;
+        }
         return true;
       }).toList();
     }
 
-    // Strict validation & deduplication
     final validated = deduplicateAndValidate(
       questions: results,
       expectedGrade: grade,
       expectedUnit: unit,
     );
 
-    // Practice Mode: Sequential ordering by orderIndex or questionNumber
     validated.sort((a, b) {
-      if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
-      if (a.questionNumber != b.questionNumber) return a.questionNumber.compareTo(b.questionNumber);
+      if (a.orderIndex != b.orderIndex) {
+        return a.orderIndex.compareTo(b.orderIndex);
+      }
+      if (a.questionNumber != b.questionNumber) {
+        return a.questionNumber.compareTo(b.questionNumber);
+      }
       return a.id.compareTo(b.id);
     });
 
@@ -188,10 +318,7 @@ class QuizService {
     return validated;
   }
 
-  /// Fetches questions for Exam Mode from consolidated `questions` table (`question_category` in exam/entrance_12).
-  /// Strictly multiple choice questions with clean deduplication.
-  /// Sequential by default so QuizScreen can control randomization based on attempt count.
-  /// If database has no exam questions, returns empty list (no fake mock data or cross-table fallback).
+  /// Fetches Exam Mode questions (Hugging Face JSON first, Supabase fallback)
   static Future<List<QuestionModel>> fetchExamQuestions({
     required int grade,
     required String subject,
@@ -202,21 +329,29 @@ class QuizService {
     final normSubject = _normalizeSubject(subject);
     final cacheKey = 'g${grade}_${normSubject}_u${unit ?? 1}_y${year ?? 'all'}';
 
-    if (_examQuestionCache.containsKey(cacheKey) && _examQuestionCache[cacheKey]!.isNotEmpty) {
+    if (_examQuestionCache.containsKey(cacheKey) &&
+        _examQuestionCache[cacheKey]!.isNotEmpty) {
       return _examQuestionCache[cacheKey]!;
     }
 
-    final bool hasConn = await OfflineManager.isNetworkAvailable();
     List<QuestionModel> results = [];
+    if (unit != null && unit > 0) {
+      results = await _fetchFromHuggingFaceJson(
+        grade: grade,
+        subject: subject,
+        unit: unit,
+        desiredCategory: 'exam',
+      );
+    }
 
-    if (hasConn) {
+    if (results.isEmpty && await OfflineManager.isNetworkAvailable()) {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
       for (final stem in [primaryStem, if (stems.length > 1) stems.last]) {
         if (results.isNotEmpty) break;
         try {
-          var query = _supabase
+          var query = SupabaseFailoverService.client
               .from('questions')
               .select('*')
               .inFilter('question_category', ['exam', 'entrance_12'])
@@ -238,7 +373,8 @@ class QuizService {
 
           if (response.isNotEmpty) {
             results = (response as List<dynamic>)
-                .map((json) => QuestionModel.fromJson(json as Map<String, dynamic>))
+                .map((json) =>
+                    QuestionModel.fromJson(json as Map<String, dynamic>))
                 .toList();
             break;
           }
@@ -246,17 +382,19 @@ class QuizService {
       }
     }
 
-    // Strict validation & deduplication (guarantees no repeated questions)
     final validated = deduplicateAndValidate(
       questions: results,
       expectedGrade: grade,
       expectedUnit: unit,
     );
 
-    // Sort sequentially by default
     validated.sort((a, b) {
-      if (a.orderIndex != b.orderIndex) return a.orderIndex.compareTo(b.orderIndex);
-      if (a.questionNumber != b.questionNumber) return a.questionNumber.compareTo(b.questionNumber);
+      if (a.orderIndex != b.orderIndex) {
+        return a.orderIndex.compareTo(b.orderIndex);
+      }
+      if (a.questionNumber != b.questionNumber) {
+        return a.questionNumber.compareTo(b.questionNumber);
+      }
       return a.id.compareTo(b.id);
     });
 
@@ -268,7 +406,6 @@ class QuizService {
     return finalResult;
   }
 
-  /// General router for QuizScreen
   static Future<List<QuestionModel>> fetchQuestions({
     required int grade,
     required String subject,
@@ -288,7 +425,6 @@ class QuizService {
     }
   }
 
-  /// Gets the number of completed attempts for a unit quiz
   static Future<int> getQuizAttemptCount(String unitId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -298,7 +434,6 @@ class QuizService {
     }
   }
 
-  /// Increments the completed attempts counter for a unit quiz
   static Future<int> incrementQuizAttemptCount(String unitId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
