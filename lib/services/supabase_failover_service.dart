@@ -26,15 +26,17 @@ class SupabaseFailoverService {
   static int _activeIndex = 0;
   static final Map<int, SupabaseClient> _backupClients = {};
 
+  
   static List<SupabaseEndpoint> get endpoints {
     final list = <SupabaseEndpoint>[
-      SupabaseEndpoint(
+      const SupabaseEndpoint(
         name: 'primary',
         url: AppConfig.supabaseUrl,
         publishableKey: AppConfig.supabasePublishableKey,
       ),
-    ];
-
+    ];  
+    
+    
     for (var i = 0; i < AppConfig.backupSupabaseEndpoints.length; i++) {
       final raw = AppConfig.backupSupabaseEndpoints[i];
       final ep = SupabaseEndpoint(
@@ -184,4 +186,3 @@ class SupabaseFailoverService {
   static void resetToPrimary() {
     _activeIndex = 0;
   }
-}

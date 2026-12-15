@@ -1,8 +1,7 @@
 // ignore_for_file: prefer_function_declarations_over_variables, use_build_context_synchronously, unnecessary_brace_in_string_interps
-import 'package:flutter/foundation.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'dart:async';
-import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'pdf_viewer_screen.dart';
