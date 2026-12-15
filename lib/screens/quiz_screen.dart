@@ -391,18 +391,16 @@ String _getUnitId() {
   
   
   void _onOptionSelected(int optionIndex) {
-  if (_questions.isEmpty ||
-      _currentIndex >= _questions.length ||
-      _currentIndex < 0) {
-    return;
-  }
-  if (_showAnswersAndExplanations) return;
-  if (widget.mode == QuizMode.practice &&
-      _submittedQuestions.contains(_currentIndex)) {
-    return;
-  }
-
-        
+    if (_questions.isEmpty ||
+        _currentIndex >= _questions.length ||
+        _currentIndex < 0) {
+      return;
+    }
+    if (_showAnswersAndExplanations) return;
+    if (widget.mode == QuizMode.practice &&
+        _submittedQuestions.contains(_currentIndex)) {
+      return;
+    }
 
     setState(() {
       _selectedAnswers[_currentIndex] = optionIndex;
@@ -422,19 +420,12 @@ String _getUnitId() {
     if (q.isBlankSpace) {
       final text = _blankInputAnswers[_currentIndex]?.trim() ?? '';
       if (text.isEmpty) return;
-      
-    
     } else if (q.questionType == QuestionType.matching) {
-    final userPairs = _matchingAnswers[_currentIndex];
-    if (userPairs == null || userPairs.length < q.matchingPairs.length) {
-      return;
-    }
-  
-    else 
-    
-    
-    
-      {
+      final userPairs = _matchingAnswers[_currentIndex];
+      if (userPairs == null || userPairs.length < q.matchingPairs.length) {
+        return;
+      }
+    } else {
       final selectedIdx = _selectedAnswers[_currentIndex];
       if (selectedIdx == null) return;
     }
@@ -445,7 +436,10 @@ String _getUnitId() {
 
     _saveProgress();
     _scrollToExplanation();
-  }
+  } 
+
+
+
 
   bool _hasUserAnswered(int index) {
     if (index >= _questions.length || index < 0) return false;

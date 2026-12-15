@@ -1203,7 +1203,7 @@ class _HomeScreenState extends State<HomeScreen>
       },
     );
   }
-
+  
   Color _getSubjectColor(String subjectId) {
     final sub = subjectId.toLowerCase();
     if (sub.contains('math')) return const Color(0xFF2563EB);
@@ -1214,12 +1214,15 @@ class _HomeScreenState extends State<HomeScreen>
     if (sub.contains('civ')) return const Color(0xFF0D9488);
     if (sub.contains('geo')) return const Color(0xFF059669);
     if (sub.contains('hist')) return const Color(0xFFD97706);
-    
     if (sub.contains('econ')) return const Color(0xFF0F766E);
-  if (sub.contains('ict') || sub.contains('tech')) {
-    return const Color(0xFF4F46E5);
-  }
+    if (sub.contains('ict') || sub.contains('tech')) {
+      return const Color(0xFF4F46E5);
+    }
+    return const Color(0xFF2563EB);
+  }  
   
+  
+
 
   void _openSubjectUnits(String subjectId, Color subjectColor, int grade) {
     Navigator.of(context).push(
