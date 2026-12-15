@@ -369,6 +369,7 @@ class ShortNoteService {
       debugPrint('[ShortNoteService] Fast query note for pdf_url: $e');
     }
     return null;
+  }
   
   static Future<List<ShortNoteModel>> fetchShortNotes({
     required int grade,
