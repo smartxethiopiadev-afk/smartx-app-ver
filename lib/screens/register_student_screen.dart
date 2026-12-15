@@ -374,15 +374,14 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
 
     final double progress = (_currentStep + 1) / _totalSteps;
 
-    return WillPopScope(
-      onWillPop: () async {
-        if (_currentStep > 0) {
-          _goBackStep();
-          return false;
-        }
-        return true;
-      },
-      child: Scaffold(
+    return PopScope(
+  canPop: _currentStep == 0,
+  onPopInvokedWithResult: (didPop, result) {
+    if (!didPop && _currentStep > 0) {
+      _goBackStep();
+    }
+  },
+  child: Scaffold(
         backgroundColor: scaffoldBg,
         body: Stack(
           children: [
@@ -1007,7 +1006,7 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedRegion,
+              initialValue: _selectedRegion,
               dropdownColor: cardBg,
               isExpanded: true,
               style: TextStyle(
