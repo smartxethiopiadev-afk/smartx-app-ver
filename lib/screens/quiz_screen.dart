@@ -193,14 +193,20 @@ String _getUnitId() {
       // Local type filtering if needed for Practice Mode
       List<QuestionModel> typeFiltered = fetched;
       if (_selectedTypeFilter != 'all' && widget.mode == QuizMode.practice) {
-        final matches = fetched.where((q) {
-          if (_selectedTypeFilter == 'multiple_choice')
-            return q.isMultipleChoice;
-          if (_selectedTypeFilter == 'true_false') return q.isTrueFalse;
-          if (_selectedTypeFilter == 'blank_space') return q.isBlankSpace;
-          if (_selectedTypeFilter == 'matching')
-            return q.questionType == QuestionType.matching;
-          return true;
+        
+        
+          final matches = fetched.where((q) {
+        if (_selectedTypeFilter == 'multiple_choice') {
+          return q.isMultipleChoice;
+        }
+        if (_selectedTypeFilter == 'true_false') return q.isTrueFalse;
+        if (_selectedTypeFilter == 'blank_space') return q.isBlankSpace;
+        if (_selectedTypeFilter == 'matching') {
+          return q.questionType == QuestionType.matching;
+        }
+        return true;
+          
+          
         }).toList();
 
         if (matches.isNotEmpty) {
@@ -383,13 +389,20 @@ String _getUnitId() {
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
   
+  
   void _onOptionSelected(int optionIndex) {
-    if (_questions.isEmpty ||
-        _currentIndex >= _questions.length ||
-        _currentIndex < 0) return;
-    if (_showAnswersAndExplanations) return;
-    if (widget.mode == QuizMode.practice &&
-        _submittedQuestions.contains(_currentIndex)) return;
+  if (_questions.isEmpty ||
+      _currentIndex >= _questions.length ||
+      _currentIndex < 0) {
+    return;
+  }
+  if (_showAnswersAndExplanations) return;
+  if (widget.mode == QuizMode.practice &&
+      _submittedQuestions.contains(_currentIndex)) {
+    return;
+  }
+
+        
 
     setState(() {
       _selectedAnswers[_currentIndex] = optionIndex;
@@ -409,11 +422,19 @@ String _getUnitId() {
     if (q.isBlankSpace) {
       final text = _blankInputAnswers[_currentIndex]?.trim() ?? '';
       if (text.isEmpty) return;
+      
+    
     } else if (q.questionType == QuestionType.matching) {
-      final userPairs = _matchingAnswers[_currentIndex];
-      if (userPairs == null || userPairs.length < q.matchingPairs.length)
-        return;
-    } else {
+    final userPairs = _matchingAnswers[_currentIndex];
+    if (userPairs == null || userPairs.length < q.matchingPairs.length) {
+      return;
+    }
+  
+    else 
+    
+    
+    
+      {
       final selectedIdx = _selectedAnswers[_currentIndex];
       if (selectedIdx == null) return;
     }

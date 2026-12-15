@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'device_session_service.dart';
 import 'offline_manager.dart';
@@ -23,21 +23,21 @@ class SessionGuard {
   static Future<bool> checkActiveSessionSilently([
     BuildContext? context,
   ]) async {
-    return verifySessionBeforeAccess(context);
+    return verifySessionBeforeAccess(context: context);
   }
 
   /// Called by downloads_screen.dart
   static Future<bool> validateBeforeAction([
     BuildContext? context,
   ]) async {
-    return verifySessionBeforeAccess(context);
+    return verifySessionBeforeAccess(context: context);
   }
 
   /// Critical Access Gate: Called before streaming video, opening PDFs,
   /// or starting downloads. Returns `true` if access is permitted.
-  static Future<bool> verifySessionBeforeAccess([
+  static Future<bool> verifySessionBeforeAccess({
     BuildContext? context,
-  ]) async {
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final bool isAuth = prefs.getBool('is_authenticated') ?? false;
@@ -64,7 +64,11 @@ class SessionGuard {
       final validation = await SessionService.validateActiveSession(phone);
       if (validation.status == SessionValidationStatus.supersededByNewLogin ||
           validation.status == SessionValidationStatus.accountSuspended) {
-        await triggerSessionRevokedLockout(context);
+        if (context != null && !context.mounted) {
+          await triggerSessionRevokedLockout();
+          return false;
+        }
+        await triggerSessionRevokedLockout(context: context);
         return false;
       }
 
@@ -81,9 +85,9 @@ class SessionGuard {
   }
 
   /// Enforces immediate device lockout if session was superseded by a new login.
-  static Future<void> triggerSessionRevokedLockout([
+  static Future<void> triggerSessionRevokedLockout({
     BuildContext? context,
-  ]) async {
+  }) async {
     if (_isLockoutDialogShowing) return;
     _isLockoutDialogShowing = true;
 

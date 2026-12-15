@@ -189,15 +189,15 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       final int unitNum = widget.unitNumber ?? 1;
       final int gradeNum = widget.grade ?? 9;
 
-      // 1. Validate active session (only when authenticated)
-      if (await CredentialAuthService.isAuthenticated()) {
-        final sessionOk =
-            await SessionGuard.verifySessionBeforeAccess(context: context);
-        if (!sessionOk) {
-          _setFriendlyError(_PdfErrorType.lockedOrExpired);
-          return;
-        }
-      }
+     
+// 1. Validate active session (only when authenticated)
+    if (await CredentialAuthService.isAuthenticated()) {
+      if (!mounted) return;
+      final sessionOk =
+          await SessionGuard.verifySessionBeforeAccess(context: context);
+      if (!sessionOk) {
+        _setFriendlyError(_PdfErrorType.lockedOrExpired);
+
 
       // 2. Enforce Unit 2+ access & expiry lock (without deleting saved file!)
       if (unitNum > 1) {
