@@ -186,3 +186,5 @@ class SupabaseFailoverService {
   static void resetToPrimary() {
     _activeIndex = 0;
   }
+}
+  
