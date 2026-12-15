@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -9,7 +7,7 @@ import '../services/content_support_service.dart';
 import '../services/offline_manager.dart';
 import 'feedback_report_screen.dart';
 
-/// Standalone Full-Screen Page for Viewing Pricing Plans & Packages HTML/CSS edge-to-edge.
+/// Standalone Full-Screen Page for Viewing Pricing Plans & Packages via direct Web Link.
 class PricePlansScreen extends StatefulWidget {
   final int? grade;
   final String? subject;
@@ -59,16 +57,33 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   bool _isLoading = true;
   bool _isWebViewReady = false;
   bool _isOffline = false;
-  String _htmlContent = '';
-  String _telegramUrl = '';
-  bool _isFromCache = false;
+  bool _hasLoadError = false;
   WebViewController? _webViewController;
+  Uri? _targetUri;
 
   @override
   void initState() {
     super.initState();
+    _targetUri = _buildTargetUri();
     _initWebViewIfNeeded();
-    _fetchPricingData();
+    _loadPricingWebPage();
+  }
+
+  Uri? _buildTargetUri() {
+    final raw = AppConfig.pricePlanWebUrl.trim();
+    final base = Uri.tryParse(raw);
+    if (base == null || !(base.scheme == 'http' || base.scheme == 'https')) {
+      return null;
+    }
+
+    final params = Map<String, String>.from(base.queryParameters);
+    if (widget.grade != null) {
+      params.putIfAbsent('grade', () => '${widget.grade}');
+    }
+    params.putIfAbsent('lang', () => widget.languageCode);
+    params.putIfAbsent('theme', () => widget.isLight ? 'light' : 'dark');
+
+    return base.replace(queryParameters: params);
   }
 
   void _initWebViewIfNeeded() {
@@ -77,12 +92,33 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     }
     _webViewController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
+      ..setBackgroundColor(
+        widget.isLight ? Colors.white : const Color(0xFF0B132B),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) {
+              setState(() {
+                _isLoading = true;
+                _hasLoadError = false;
+              });
+            }
+          },
           onPageFinished: (_) {
             if (mounted) {
-              setState(() => _isWebViewReady = true);
+              setState(() {
+                _isLoading = false;
+                _isWebViewReady = true;
+              });
+            }
+          },
+          onWebResourceError: (WebResourceError error) {
+            if ((error.isForMainFrame ?? true) && mounted) {
+              setState(() {
+                _isLoading = false;
+                _hasLoadError = true;
+              });
             }
           },
           onNavigationRequest: (NavigationRequest request) async {
@@ -92,169 +128,120 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
                 url.startsWith('about:')) {
               return NavigationDecision.navigate;
             }
+
             final uri = Uri.tryParse(url);
-            if (uri != null &&
-                (uri.scheme == 'http' ||
-                    uri.scheme == 'https' ||
-                    uri.scheme == 'tel' ||
-                    uri.scheme == 'mailto' ||
-                    uri.scheme == 'tg')) {
+            if (uri == null) {
+              return NavigationDecision.navigate;
+            }
+
+            // Keep navigation inside the WebView if it stays on our Price Plan host
+            if (_targetUri != null &&
+                (uri.scheme == 'http' || uri.scheme == 'https') &&
+                uri.host.toLowerCase() == _targetUri!.host.toLowerCase()) {
+              return NavigationDecision.navigate;
+            }
+
+            // Launch Telegram, phone, email, or external URLs outside the app
+            if (uri.scheme == 'http' ||
+                uri.scheme == 'https' ||
+                uri.scheme == 'tel' ||
+                uri.scheme == 'mailto' ||
+                uri.scheme == 'tg') {
               try {
                 await launchUrl(uri, mode: LaunchMode.externalApplication);
               } catch (_) {}
               return NavigationDecision.prevent;
             }
+
             return NavigationDecision.navigate;
           },
         ),
       );
   }
-
-  /// Ensures any database HTML/CSS snippet expands full-screen edge-to-edge cleanly.
-  String _wrapFullScreenHtml(String rawHtml) {
-    final trimmed = rawHtml.trim();
-    if (trimmed.isEmpty) {
-      return '';
-    }
-
-    final lower = trimmed.toLowerCase();
-    const String fullBleedResetCss = '''
-<style>
-  html, body {
-    width: 100% !important;
-    min-height: 100vh !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box !important;
-    overflow-x: hidden !important;
-  }
-  *, *::before, *::after {
-    box-sizing: border-box;
-  }
-</style>
-''';
-
-    // If admin saved a full HTML document, ensure viewport + edge-to-edge CSS are present
-    if (lower.contains('<html') || lower.contains('<!doctype')) {
-      String doc = trimmed;
-      if (!lower.contains('name="viewport"') &&
-          !lower.contains("name='viewport'")) {
-        doc = doc.replaceFirst(
-          RegExp(r'<head[^>]*>', caseSensitive: false),
-          '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">',
-        );
-      }
-      if (lower.contains('</head>')) {
-        doc = doc.replaceFirst(
-          RegExp(r'</head>', caseSensitive: false),
-          '$fullBleedResetCss</head>',
-        );
-      }
-      return doc;
-    }
-
-    // Wrap HTML snippet in full-viewport responsive HTML5 shell
-    return '''
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  $fullBleedResetCss
-  <style>
-    body {
-      background-color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Ethiopic', sans-serif;
-      color: #0f172a;
-      line-height: 1.5;
-    }
-    body > div:first-child {
-      width: 100% !important;
-      min-height: 100vh !important;
-      border-radius: 0 !important;
-    }
-  </style>
-</head>
-<body>
-$trimmed
-</body>
-</html>
-''';
-  }
-
-  void _loadHtmlIntoWebView(String html) {
-    if (kIsWeb || _webViewController == null || html.trim().isEmpty) {
-      return;
-    }
-    setState(() => _isWebViewReady = false);
-    _webViewController!.loadHtmlString(_wrapFullScreenHtml(html));
-  }
-
-  /// Fetches price plan HTML/CSS from database
-  Future<void> _fetchPricingData() async {
+  
+  
+  Future<void> _loadPricingWebPage() async {
     if (!mounted) {
       return;
     }
-    setState(() => _isLoading = true);
+
+    setState(() {
+      _isLoading = true;
+      _hasLoadError = false;
+      _isOffline = false;
+    });
 
     final bool hasConn = await OfflineManager.isNetworkAvailable();
+    if (!mounted) {
+      return;
+    }
 
     if (!hasConn) {
-      final cached =
-          await PricePlanService.getCachedPricePlan(grade: widget.grade);
-      if (mounted) {
-        final resolvedHtml =
-            (cached != null && cached.trim().isNotEmpty) ? cached : '';
-        setState(() {
-          _isLoading = false;
-          _isOffline = true;
-          _htmlContent = resolvedHtml;
-          _isFromCache = resolvedHtml.isNotEmpty;
-        });
-        if (resolvedHtml.isNotEmpty) {
-          _loadHtmlIntoWebView(resolvedHtml);
-        }
-      }
+      setState(() {
+        _isLoading = false;
+        _isOffline = true;
+      });
+      return;
+    }
+
+    final uri = _targetUri;
+    if (uri == null) {
+      setState(() {
+        _isLoading = false;
+        _hasLoadError = true;
+      });
+      return;
+    }
+
+    if (kIsWeb || _webViewController == null) {
+      setState(() {
+        _isLoading = false;
+        _isWebViewReady = true;
+      });
       return;
     }
 
     try {
-      final plan = await PricePlanService.fetchPricePlan(
-        grade: widget.grade,
-        subject: widget.subject,
-      );
-
-      if (mounted) {
-        final String resolvedHtml =
-            (plan != null && plan.htmlContent.trim().isNotEmpty)
-                ? plan.htmlContent
-                : '';
-        setState(() {
-          _isLoading = false;
-          _isOffline = false;
-          _htmlContent = resolvedHtml;
-          _telegramUrl = plan?.telegramUrl ?? '';
-          _isFromCache = plan?.isFromCache ?? false;
-        });
-        if (resolvedHtml.isNotEmpty) {
-          _loadHtmlIntoWebView(resolvedHtml);
-        }
-      }
+      setState(() => _isWebViewReady = false);
+      await _webViewController!.loadRequest(uri);
     } catch (_) {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _htmlContent = '';
+          _hasLoadError = true;
         });
       }
     }
   }
 
+  Future<void> _openInExternalBrowser() async {
+    final uri = _targetUri;
+    if (uri == null) {
+      return;
+    }
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      final isAm = widget.languageCode == 'am';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isAm
+                ? 'ገጹን በ Browser መክፈት አልተቻለም።'
+                : 'Could not open link in external browser.',
+          ),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   Future<void> _openSupportAction() async {
-    final targetUrl = _telegramUrl.trim().startsWith('http')
-        ? _telegramUrl.trim()
-        : _supportTelegramUrl;
-    final Uri uri = Uri.parse(targetUrl);
+    final Uri uri = Uri.parse(_supportTelegramUrl);
     try {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -345,6 +332,12 @@ $trimmed
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.open_in_new_rounded, size: 20),
+            color: textColor,
+            tooltip: isAm ? 'በ Browser ክፈት' : 'Open in Browser',
+            onPressed: _openInExternalBrowser,
+          ),
+          IconButton(
             icon: const Icon(Icons.support_agent_rounded, size: 22),
             color: const Color(0xFF10B981),
             tooltip: isAm ? 'እርዳታ' : 'Support',
@@ -354,118 +347,137 @@ $trimmed
             icon: const Icon(Icons.refresh_rounded, size: 22),
             color: const Color(0xFF0284C7),
             tooltip: isAm ? 'አድስ' : 'Refresh',
-            onPressed: _fetchPricingData,
+            onPressed: _loadPricingWebPage,
           ),
         ],
       ),
       body: SafeArea(
         bottom: false,
-        child: _isLoading
-            ? const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Color(0xFF0284C7),
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      'Loading pricing plans...',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-              )
-            : _htmlContent.trim().isEmpty
-                ? (_isOffline
-                    ? _buildOfflineNoDataView(isAm)
-                    : _buildNoPricingConfiguredView(isAm))
-                : _buildFullScreenHtmlView(isAm),
+        child: _isOffline
+            ? _buildOfflineNoDataView(isAm)
+            : _hasLoadError
+                ? _buildLoadErrorView(isAm)
+                : _buildWebContentView(isAm),
       ),
     );
   }
+  
+  
+  Widget _buildWebContentView(bool isAm) {
+    if (kIsWeb || _webViewController == null) {
+      return _buildWebPlatformView(isAm);
+    }
 
-  /// Renders HTML/CSS across the full screen width and height edge-to-edge.
-  Widget _buildFullScreenHtmlView(bool isAm) {
-    return Column(
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        if (_isFromCache)
+        WebViewWidget(controller: _webViewController!),
+        if (_isLoading || !_isWebViewReady)
           Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            color: const Color(0xFFFEF3C7),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
-                  size: 16,
-                  color: Color(0xFFD97706),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
+            color: (widget.isLight ? Colors.white : const Color(0xFF0B132B))
+                .withValues(alpha: 0.92),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Color(0xFF0284C7),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
                     isAm
-                        ? 'ከዚህ ቀደም የተቀመጠ የዋጋ ዝርዝር (Offline Cached)'
-                        : 'Displaying offline cached pricing plans',
+                        ? 'የዋጋ ዝርዝር ገጹን በመጫን ላይ...'
+                        : 'Loading pricing plans...',
                     style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFB45309),
+                      fontSize: 13,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        Expanded(
-          child: (!kIsWeb && _webViewController != null)
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    WebViewWidget(controller: _webViewController!),
-                    if (!_isWebViewReady)
-                      const Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Color(0xFF0284C7),
-                        ),
-                      ),
-                  ],
-                )
-              : Container(
-                  width: double.infinity,
-                  height: double.infinity,
-                  color: Colors.white,
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: HtmlWidget(
-                        _htmlContent,
-                        textStyle: GoogleFonts.plusJakartaSans(
-                          color: const Color(0xFF0F172A),
-                          fontSize: 13.5,
-                        ),
-                        onTapUrl: (url) async {
-                          final uri = Uri.tryParse(url);
-                          if (uri != null && await canLaunchUrl(uri)) {
-                            await launchUrl(uri,
-                                mode: LaunchMode.externalApplication);
-                            return true;
-                          }
-                          return false;
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-        ),
       ],
     );
   }
 
-  /// Full offline view when no internet is active and no cached prices exist
+  Widget _buildWebPlatformView(bool isAm) {
+    final Color textColor =
+        widget.isLight ? const Color(0xFF0F172A) : Colors.white;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 82,
+              height: 82,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.language_rounded,
+                size: 42,
+                color: Color(0xFF0284C7),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              isAm ? 'የዋጋ ዝርዝር እና ፓኬጆች' : 'Pricing Plans & Packages',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isAm
+                  ? 'ወቅታዊ የፓኬጅ ዝርዝር እና የክፍያ መመሪያዎችን በቀጥታ በድረ-ገጹ ላይ ይመልከቱ።'
+                  : 'Open the official pricing and payment guide page in your browser.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                color: const Color(0xFF64748B),
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _openInExternalBrowser,
+              icon: const Icon(Icons.open_in_new_rounded, size: 19),
+              label: Text(
+                isAm ? 'የዋጋ ዝርዝሩን ክፈት' : 'Open Pricing Page',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0284C7),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                elevation: 0,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildOfflineNoDataView(bool isAm) {
     return Center(
       child: Padding(
@@ -498,8 +510,8 @@ $trimmed
             const SizedBox(height: 10),
             Text(
               isAm
-                  ? 'የዋጋ ዝርዝሩንና የፓኬጅ መረጃዎችን ከዳታቤዝ ለማየት እባክዎን የሞባይል ዳታዎን ወይም ዋይፋይ ያብሩ።'
-                  : 'To view latest price plans and package details from the database, please turn on your mobile data or Wi-Fi connection.',
+                  ? 'የዋጋ ዝርዝሩንና የፓኬጅ መረጃዎችን ለማየት እባክዎን የሞባይል ዳታዎን ወይም ዋይፋይ ያብሩ።'
+                  : 'To view latest price plans and package details, please turn on your mobile data or Wi-Fi connection.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
@@ -509,7 +521,7 @@ $trimmed
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: _fetchPricingData,
+              onPressed: _loadPricingWebPage,
               icon: const Icon(Icons.refresh_rounded, size: 20),
               label: Text(
                 isAm ? 'ዳታ አብርቻለሁ • ድጋሚ ሞክር' : 'Data is On • Retry',
@@ -534,9 +546,9 @@ $trimmed
       ),
     );
   }
-
-  /// Shown online when admin has not published any active pricing plan in the database yet
-  Widget _buildNoPricingConfiguredView(bool isAm) {
+  
+  
+Widget _buildLoadErrorView(bool isAm) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -558,7 +570,9 @@ $trimmed
             ),
             const SizedBox(height: 20),
             Text(
-              isAm ? 'የዋጋ ዝርዝር ገና አልተለቀቀም' : 'Pricing Plans Not Published Yet',
+              isAm
+                  ? 'የዋጋ ዝርዝር ገጹን መክፈት አልተቻለም'
+                  : 'Unable to Load Pricing Page',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 18,
@@ -569,8 +583,8 @@ $trimmed
             const SizedBox(height: 10),
             Text(
               isAm
-                  ? 'ወቅታዊ የፓኬጅ እና የዋጋ መረጃዎች በአድሚኑ ሲጫኑ እዚህ በቀጥታ ይታያሉ። ለበለጠ መረጃ በቴሌግራም @Ethioconcept_centerteam ያነጋግሩ።'
-                  : 'Official package pricing will appear here once published by the administrator. Contact support on Telegram @Ethioconcept_centerteam.',
+                  ? 'እባክዎ ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ ወይም በ Browser ይክፈቱ። ለእርዳታ @Ethioconcept_centerteam ያውሩን።'
+                  : 'Please check your internet connection and retry, or open the page in your browser.',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
@@ -579,14 +593,16 @@ $trimmed
               ),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
               children: [
                 ElevatedButton.icon(
-                  onPressed: _fetchPricingData,
+                  onPressed: _loadPricingWebPage,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: Text(
-                    isAm ? 'አድስ (Refresh)' : 'Refresh',
+                    isAm ? 'እንደገና ሞክር' : 'Retry',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
@@ -596,30 +612,36 @@ $trimmed
                     backgroundColor: const Color(0xFF0284C7),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 12),
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                     elevation: 0,
                   ),
                 ),
-                const SizedBox(width: 12),
                 OutlinedButton.icon(
-                  onPressed: _openSupportAction,
-                  icon: const Icon(Icons.support_agent_rounded,
-                      size: 18, color: Color(0xFF10B981)),
+                  onPressed: _openInExternalBrowser,
+                  icon: const Icon(
+                    Icons.open_in_new_rounded,
+                    size: 18,
+                    color: Color(0xFF0284C7),
+                  ),
                   label: Text(
-                    isAm ? 'እርዳታ' : 'Support',
+                    isAm ? 'በ Browser ክፈት' : 'Open Browser',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                      color: const Color(0xFF10B981),
+                      color: const Color(0xFF0284C7),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF10B981)),
+                    side: const BorderSide(color: Color(0xFF0284C7)),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 12),
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -633,3 +655,4 @@ $trimmed
     );
   }
 }
+

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
+import '../services/subscription_service.dart';
 import 'account_upgrade_dialog.dart';
 
 class PaymentReceiptDialog extends StatefulWidget {
@@ -103,7 +104,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       'https://t.me/Ethioconcept_centerteam';
 
   static const String _amharicReviewExplanation =
-      'ደረሰኝዎ ወደ ዳታቤዝ ከገባ በኋላ የድጋፍ ቡድናችን መረጃውን በጥንቃቄ አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ መለያዎን ያጸድቃል (Approve ያደርጋል)። ትምህርቶቹም ወዲያውኑ ይከፈቱልዎታል። ነገር ግን ከ12 ሰዓት በላይ ቆይቶ ካልተከፈተልዎት፣ የተመዘገቡበትን ስልክ ቁጥር እና የደረሰኝ ፎቶ በመያዝ በቴሌግራም @Ethioconcept_centerteam ላይ መልዕክት ይላኩልን።';
+      'ደረሰኝዎ በቀጥታ ወደ Telegram የድጋፍ ቡድናችን ይላካል። ቡድናችን ደረሰኝዎን አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ ያጸድቀዋል (Approve ያደርጋል)። ከጸደቀ በኋላ "Upgraded Packages" ውስጥ "🚀 Start Your Package" የሚለውን ቁልፍ ሲጫኑ ሰዓቱ መቁጠር ይጀምራል። ከ12 ሰዓት በላይ ከቆየ በቴሌግራም @Ethioconcept_centerteam ያውሩን።';
+
+  static const String _englishReviewExplanation =
+      'Your receipt is sent straight to our Telegram support team. Once verified (usually 3–12 hours), open "Upgraded Packages" and tap "🚀 Start Your Package" whenever you are ready to begin your timer. Contact @Ethioconcept_centerteam if it takes longer than 12 hours.';
 
   @override
   void initState() {
@@ -119,7 +123,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
         [9, 10, 11, 12].contains(widget.defaultGrade) ? widget.defaultGrade : 9;
     _selectedPackage = (widget.defaultPackage != null &&
             widget.defaultPackage!.trim().isNotEmpty)
-        ? widget.defaultPackage!.trim()
+        ? SubscriptionService.normalizePackageId(
+            widget.defaultPackage!.trim(),
+            fallbackGrade: _selectedGrade,
+          )
         : 'pkg_grade_$_selectedGrade';
     _loadSavedUserData();
     _loadStudentHistory();
@@ -188,7 +195,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       });
     }
   }
-
+  
   @override
   void dispose() {
     _tabController.dispose();
@@ -213,8 +220,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       }
     } catch (e) {
       if (mounted) {
+        final isAm = widget.languageCode == 'am';
         setState(() {
-          _errorMessage = 'ስክሪንሾት መምረጥ አልተቻለም፡ $e';
+          _errorMessage = isAm
+              ? 'ስክሪንሾት መምረጥ አልተቻለም፡ $e'
+              : 'Could not pick screenshot: $e';
         });
       }
     }
@@ -253,9 +263,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       return;
     }
 
+    final isAm = widget.languageCode == 'am';
     if (_selectedImageBytes == null) {
       setState(() {
-        _errorMessage = 'እባክዎ የደረሰኝ ስክሪንሾት ፎቶ ይጫኑ (Upload screenshot)';
+        _errorMessage = isAm
+            ? 'እባክዎ የደረሰኝ ስክሪንሾት ፎቶ ይጫኑ (Upload screenshot)'
+            : 'Please select a receipt screenshot image';
       });
       return;
     }
@@ -277,7 +290,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       studentName: name.isNotEmpty ? name : 'Student ($phone)',
       grade: _selectedGrade,
       packageType: _selectedPackage,
-      paymentMethod: 'receipt_upload',
+      paymentMethod: 'telegram_receipt',
       transactionRef: 'REC_${DateTime.now().millisecondsSinceEpoch}',
       amountPaid: 0.0,
       imageBytes: _selectedImageBytes,
@@ -301,6 +314,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   }
 
   void _showSuccessDialog(PaymentSubmissionModel submission) {
+    final isAm = widget.languageCode == 'am';
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -325,7 +339,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             ),
             const SizedBox(height: 16),
             Text(
-              'ደረሰኝዎ በተሳካ ሁኔታ ወደ ዳታቤዝ ገብቷል!',
+              isAm
+                  ? 'ደረሰኝዎ በተሳካ ሁኔታ ወደ Telegram ተልኳል!'
+                  : 'Receipt Sent to Support Successfully!',
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16.5,
@@ -354,7 +370,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'በመጠባበቅ ላይ (ከ3–12 ሰዓት • ክፍል ${submission.grade})',
+                    isAm
+                        ? 'በመጠባበቅ ላይ (ከ3–12 ሰዓት • ክፍል ${submission.grade})'
+                        : 'Pending Review (3–12 hrs • Grade ${submission.grade})',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -366,7 +384,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             ),
             const SizedBox(height: 12),
             Text(
-              _amharicReviewExplanation,
+              isAm ? _amharicReviewExplanation : _englishReviewExplanation,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -384,9 +402,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 size: 16,
                 color: Color(0xFF0284C7),
               ),
-              label: const Text(
-                'በቴሌግራም ያውሩን: $supportTelegramUsername',
-                style: TextStyle(
+              label: Text(
+                isAm
+                    ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                    : 'Chat on Telegram: $supportTelegramUsername',
+                style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF0284C7),
@@ -406,9 +426,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'እሺ (ገባኝ)',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                child: Text(
+                  isAm ? 'እሺ (ገባኝ)' : 'OK, Got It',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
@@ -418,20 +438,44 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     );
   }
 
-  String _formatPackageTitle(String packageType, int grade) {
-    final p = packageType.trim().toLowerCase();
-    if (p == 'pkg_all_grades' || p.contains('all_grades')) {
-      return 'ሁሉም ክፍሎች VIP (9–12)';
+  String _formatPackageTitle(String packageType, int grade, bool isAm) {
+    final p = SubscriptionService.normalizePackageId(
+      packageType,
+      fallbackGrade: grade,
+    );
+    if (p == 'pkg_all_grades') {
+      return isAm ? 'ሁሉም ክፍሎች VIP (9–12)' : 'All Grades VIP (9–12)';
     }
-    if (p == 'pkg_exam_12' || p.contains('exam')) {
-      return '12ኛ ክፍል ኢንትራንስ ፈተና';
+    if (p == 'pkg_exam_12') {
+      return isAm ? '12ኛ ክፍል ኢንትራንስ (ሁሉም)' : 'Grade 12 Entrance Exam (All)';
+    }
+    if (p == 'pkg_exam_12_natural') {
+      return isAm
+          ? '12ኛ ክፍል ኢንትራንስ (Natural)'
+          : 'Grade 12 Exam (Natural)';
+    }
+    if (p == 'pkg_exam_12_social') {
+      return isAm ? '12ኛ ክፍል ኢንትራንስ (Social)' : 'Grade 12 Exam (Social)';
+    }
+    if (p == 'pkg_grade_${grade}_note') {
+      return isAm ? '$gradeኛ ክፍል Short Notes' : 'Grade $grade Short Notes';
+    }
+    if (p == 'pkg_grade_${grade}_quiz') {
+      return isAm ? '$gradeኛ ክፍል Quiz & Exams' : 'Grade $grade Quiz Bank';
     }
     if (p.startsWith('pkg_grade_')) {
-      return '$gradeኛ ክፍል ሙሉ ፓኬጅ';
+      return isAm ? '$gradeኛ ክፍል ሙሉ ፓኬጅ' : 'Grade $grade Full Package';
+    }
+    if (p.endsWith('_note')) {
+      return isAm ? 'Short Note ፓኬጅ ($p)' : 'Short Note ($p)';
+    }
+    if (p.endsWith('_quiz')) {
+      return isAm ? 'Quiz ፓኬጅ ($p)' : 'Quiz Bank ($p)';
     }
     return packageType;
   }
-
+  
+  
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -448,7 +492,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 780),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 790),
         child: Column(
           children: [
             Padding(
@@ -491,12 +535,18 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                               ),
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              'ዳታቤዝ ተገናኝቷል • ከ3–12 ሰዓት ማረጋገጫ',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: subColor,
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'Telegram & ዳታቤዝ ተገናኝቷል • ከ3–12 ሰዓት ማረጋገጫ'
+                                    : 'Connected via Telegram • 3–12 hr verification',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: subColor,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -565,12 +615,14 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 children: [
                   _buildUploadForm(
                     isDark,
+                    isAm,
                     textColor,
                     subColor,
                     borderColor,
                   ),
                   _buildHistoryView(
                     isDark,
+                    isAm,
                     textColor,
                     subColor,
                     borderColor,
@@ -583,9 +635,13 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       ),
     );
   }
-
+  
+  
+  
+  
   Widget _buildUploadForm(
     bool isDark,
+    bool isAm,
     Color textColor,
     Color subColor,
     Color borderColor,
@@ -593,11 +649,34 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     final List<Map<String, String>> packageChoices = [
       {
         'id': 'pkg_grade_$_selectedGrade',
-        'label': '$_selectedGradeኛ ክፍል ሙሉ',
+        'label': isAm ? '$_selectedGradeኛ ክፍል ሙሉ' : 'Grade $_selectedGrade Full',
       },
-      if (_selectedGrade == 12)
-        {'id': 'pkg_exam_12', 'label': '12ኛ ክፍል ኢንትራንስ'},
-      {'id': 'pkg_all_grades', 'label': 'ሁሉም ክፍሎች VIP (9–12)'},
+      {
+        'id': 'pkg_grade_${_selectedGrade}_note',
+        'label': isAm ? '$_selectedGradeኛ Short Notes' : 'G$_selectedGrade Short Notes',
+      },
+      {
+        'id': 'pkg_grade_${_selectedGrade}_quiz',
+        'label': isAm ? '$_selectedGradeኛ Quiz' : 'G$_selectedGrade Quiz',
+      },
+      if (_selectedGrade == 12) ...[
+        {
+          'id': 'pkg_exam_12',
+          'label': isAm ? '12ኛ ኢንትራንስ (ሁሉም)' : 'G12 Exam (All)',
+        },
+        {
+          'id': 'pkg_exam_12_natural',
+          'label': isAm ? '12ኛ ኢንትራንስ (Natural)' : 'G12 Exam (Natural)',
+        },
+        {
+          'id': 'pkg_exam_12_social',
+          'label': isAm ? '12ኛ ኢንትራንስ (Social)' : 'G12 Exam (Social)',
+        },
+      ],
+      {
+        'id': 'pkg_all_grades',
+        'label': isAm ? 'ሁሉም ክፍሎች VIP (9–12)' : 'All Grades VIP (9–12)',
+      },
     ];
 
     return SingleChildScrollView(
@@ -652,7 +731,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'የተማሪ መረጃ እና የክፍል ምርጫ',
+                    isAm
+                        ? 'የተማሪ መረጃ እና የፓኬጅ ምርጫ'
+                        : 'Student Info & Package Selection',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
@@ -668,7 +749,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       color: textColor,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'የተማሪ ሙሉ ስም *',
+                      labelText: isAm ? 'የተማሪ ሙሉ ስም *' : 'Student Full Name *',
                       prefixIcon: const Icon(
                         Icons.person_rounded,
                         size: 18,
@@ -686,12 +767,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'የተማሪ ስም ያስፈልጋል'
+                        ? (isAm ? 'የተማሪ ስም ያስፈልጋል' : 'Student name is required')
                         : null,
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'የሚከፈተው ክፍል (Grade)',
+                    isAm ? 'የሚከፈተው ክፍል (Grade)' : 'Select Grade',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -710,7 +791,13 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                               setState(() {
                                 _selectedGrade = g;
                                 if (_selectedPackage != 'pkg_all_grades') {
-                                  _selectedPackage = 'pkg_grade_$g';
+                                  if (_selectedPackage.endsWith('_note')) {
+                                    _selectedPackage = 'pkg_grade_${g}_note';
+                                  } else if (_selectedPackage.endsWith('_quiz')) {
+                                    _selectedPackage = 'pkg_grade_${g}_quiz';
+                                  } else {
+                                    _selectedPackage = 'pkg_grade_$g';
+                                  }
                                 }
                               });
                             },
@@ -732,7 +819,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                                 ),
                               ),
                               child: Text(
-                                '$gኛ',
+                                isAm ? '$gኛ' : 'G$g',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
@@ -795,7 +882,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'የደረሰኝ ማረጋገጫ ሂደት (ከ3–12 ሰዓት)',
+                          isAm
+                              ? 'የደረሰኝ ማረጋገጫ ሂደት (ከ3–12 ሰዓት)'
+                              : 'Telegram Receipt Review (3–12 Hours)',
                           style: GoogleFonts.notoSansEthiopic(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w900,
@@ -807,7 +896,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _amharicReviewExplanation,
+                    isAm
+                        ? _amharicReviewExplanation
+                        : _englishReviewExplanation,
                     style: TextStyle(
                       fontSize: 11.8,
                       color: textColor,
@@ -818,9 +909,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   const SizedBox(height: 8),
                   InkWell(
                     onTap: _openTelegramSupport,
-                    child: const Text(
-                      '👉 በቴሌግራም ያውሩን: $supportTelegramUsername',
-                      style: TextStyle(
+                    child: Text(
+                      isAm
+                          ? '👉 በቴሌግራም ያውሩን: $supportTelegramUsername'
+                          : '👉 Chat on Telegram: $supportTelegramUsername',
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFF0284C7),
@@ -832,7 +925,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             ),
             const SizedBox(height: 16),
             Text(
-              'የደረሰኝ ፎቶ / ስክሪንሾት (Screenshot) *',
+              isAm
+                  ? 'የደረሰኝ ፎቶ / ስክሪንሾት (Screenshot) *'
+                  : 'Receipt Screenshot *',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
@@ -887,9 +982,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
-                                const Text(
-                                  'ፎቶው ተመርጧል (ለመቀየር ይንኩ)',
-                                  style: TextStyle(
+                                Text(
+                                  isAm
+                                      ? 'ፎቶው ተመርጧል (ለመቀየር ይንኩ)'
+                                      : 'Image selected (tap to change)',
+                                  style: const TextStyle(
                                     color: Color(0xFF10B981),
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
@@ -914,7 +1011,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'የደረሰኝ ፎቶ እዚህ ይጫኑ',
+                            isAm
+                                ? 'የደረሰኝ ፎቶ እዚህ ይጫኑ'
+                                : 'Tap to Upload Receipt Screenshot',
                             style: GoogleFonts.plusJakartaSans(
                               fontWeight: FontWeight.w800,
                               fontSize: 12.5,
@@ -922,7 +1021,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                             ),
                           ),
                           Text(
-                            'ከጋለሪ (Gallery) ወይም ካሜራ',
+                            isAm
+                                ? 'ከጋለሪ (Gallery) ወይም ካሜራ'
+                                : 'From Gallery or Camera',
                             style: TextStyle(fontSize: 10.5, color: subColor),
                           ),
                         ],
@@ -944,10 +1045,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   elevation: 0,
                 ),
                 child: _isUploading
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
@@ -955,10 +1056,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                               strokeWidth: 2,
                             ),
                           ),
-                          SizedBox(width: 10),
+                          const SizedBox(width: 10),
                           Text(
-                            'በመላክ ላይ...',
-                            style: TextStyle(
+                            isAm ? 'በመላክ ላይ...' : 'Sending...',
+                            style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 13,
                             ),
@@ -966,7 +1067,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         ],
                       )
                     : Text(
-                        'ደረሰኙን ላክ',
+                        isAm ? 'ደረሰኙን ላክ' : 'Submit Receipt',
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
@@ -979,9 +1080,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       ),
     );
   }
-
+  
+  
+  
   Widget _buildHistoryView(
     bool isDark,
+    bool isAm,
     Color textColor,
     Color subColor,
     Color borderColor,
@@ -1005,7 +1109,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               Icon(Icons.receipt_long_outlined, size: 48, color: subColor),
               const SizedBox(height: 10),
               Text(
-                'እስካሁን የተላከ ደረሰኝ የለም',
+                isAm ? 'እስካሁን የተላከ ደረሰኝ የለም' : 'No Receipts Submitted Yet',
                 style: GoogleFonts.plusJakartaSans(
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
@@ -1014,7 +1118,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               ),
               const SizedBox(height: 6),
               Text(
-                'ደረሰኝዎን በመጀመሪያው ታብ ላይ በመላክ ከ3–12 ሰዓት ባለው ጊዜ ውስጥ ማረጋገጫ ያግኙ።',
+                isAm
+                    ? 'ደረሰኝዎን በመጀመሪያው ታብ ላይ በመላክ ከ3–12 ሰዓት ባለው ጊዜ ውስጥ ማረጋገጫ ያግኙ።'
+                    : 'Upload your payment receipt in the first tab for fast verification.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: subColor, height: 1.4),
               ),
@@ -1022,7 +1128,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               ElevatedButton.icon(
                 onPressed: () => _tabController.animateTo(0),
                 icon: const Icon(Icons.cloud_upload_rounded, size: 16),
-                label: const Text('ደረሰኝ ጫን'),
+                label: Text(isAm ? 'ደረሰኝ ጫን' : 'Upload Receipt'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2563EB),
                   foregroundColor: Colors.white,
@@ -1052,19 +1158,25 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               DateTime.now().difference(item.submittedAt).inHours >= 12;
 
           Color statusColor = const Color(0xFFF59E0B);
-          String statusLabel =
-              isOverdue12h ? 'ከ12 ሰዓት አልፏል ⏳' : 'በመጠባበቅ ላይ (ከ3–12 ሰዓት) ⏳';
+          String statusLabel = isOverdue12h
+              ? (isAm ? 'ከ12 ሰዓት አልፏል ⏳' : 'Over 12 hrs ⏳')
+              : (isAm ? 'በመጠባበቅ ላይ (ከ3–12 ሰዓት) ⏳' : 'Pending (3–12 hrs) ⏳');
           IconData statusIcon = Icons.hourglass_top_rounded;
 
           if (isApproved) {
             statusColor = const Color(0xFF10B981);
-            statusLabel = 'የተፈቀደ/አክቲቭ ✅';
+            statusLabel = isAm ? 'ጸድቋል ✅' : 'Approved ✅';
             statusIcon = Icons.check_circle_rounded;
           } else if (isRejected) {
             statusColor = const Color(0xFFEF4444);
-            statusLabel = 'ውድቅ ተደርጓል ❌';
+            statusLabel = isAm ? 'ውድቅ ተደርጓል ❌' : 'Rejected ❌';
             statusIcon = Icons.cancel_rounded;
           }
+
+          final durationLabel = SubscriptionService.formatDurationMinutes(
+            item.durationMinutes,
+            languageCode: widget.languageCode,
+          );
 
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -1100,7 +1212,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         Icon(statusIcon, color: statusColor, size: 17),
                         const SizedBox(width: 6),
                         Text(
-                          'የተላከ ደረሰኝ',
+                          isAm ? 'የተላከ ደረሰኝ' : 'Submitted Receipt',
                           style: GoogleFonts.plusJakartaSans(
                             fontWeight: FontWeight.w900,
                             fontSize: 13.5,
@@ -1150,7 +1262,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
-                          '${_formatPackageTitle(item.packageType, item.grade)} (ክፍል ${item.grade})',
+                          '${_formatPackageTitle(item.packageType, item.grade, isAm)} • $durationLabel',
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -1165,7 +1277,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'መለያ: ${item.transactionRef}',
+                  '${isAm ? "መለያ" : "Ref"}: ${item.transactionRef}',
                   style: TextStyle(
                     fontSize: 11,
                     fontFamily: 'monospace',
@@ -1173,7 +1285,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   ),
                 ),
                 Text(
-                  'የተላከበት ቀን: ${item.submittedAt.toString().split('.').first}',
+                  '${isAm ? "የተላከበት ቀን" : "Date"}: ${item.submittedAt.toString().split('.').first}',
                   style: TextStyle(fontSize: 10.5, color: subColor),
                 ),
                 if (isApproved) ...[
@@ -1198,7 +1310,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         Expanded(
                           child: Text(
                             item.adminNotes ??
-                                'ደረሰኝዎ በዳታቤዝ ተረጋግጦ የመረጡት የትምህርት ፓኬጅ ተከፍቷል!',
+                                (isAm
+                                    ? 'ደረሰኝዎ ጸድቋል! በ "Upgraded Packages" ውስጥ "🚀 Start Your Package" ን ይጫኑ።'
+                                    : 'Approved! Open "Upgraded Packages" and tap "🚀 Start Your Package".'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -1223,17 +1337,17 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.error_outline_rounded,
                               color: Color(0xFFEF4444),
                               size: 16,
                             ),
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
                             Text(
-                              'ውድቅ የተደረገበት ምክንያት፡',
-                              style: TextStyle(
+                              isAm ? 'ውድቅ የተደረገበት ምክንያት፡' : 'Rejection Reason:',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFFDC2626),
@@ -1244,7 +1358,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         const SizedBox(height: 3),
                         Text(
                           item.adminNotes ??
-                              'ደረሰኙ ግልጽ አይደለም። እባክዎ እንደገና ይላኩ ወይም በቴሌግራም $supportTelegramUsername ያውሩን።',
+                              (isAm
+                                  ? 'ደረሰኙ ግልጽ አይደለም። እባክዎ እንደገና ይላኩ ወይም በቴሌግራም $supportTelegramUsername ያውሩን።'
+                                  : 'Receipt unclear. Please re-upload or contact $supportTelegramUsername.'),
                           style: const TextStyle(
                             fontSize: 11,
                             color: Color(0xFFDC2626),
@@ -1269,9 +1385,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         size: 16,
                         color: Color(0xFFEF4444),
                       ),
-                      label: const Text(
-                        'እንደገና ደረሰኝ ላክ',
-                        style: TextStyle(
+                      label: Text(
+                        isAm ? 'እንደገና ደረሰኝ ላክ' : 'Re-upload Receipt',
+                        style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFFEF4444),
@@ -1314,8 +1430,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                             Expanded(
                               child: Text(
                                 isOverdue12h
-                                    ? 'ደረሰኝዎ ከ12 ሰዓት በላይ ሆኖታል። እባክዎ የተመዘገቡበትን ስልክ ቁጥርና ደረሰኝ ይዘው አሁኑኑ በቴሌግራም $supportTelegramUsername ያውሩን።'
-                                    : _amharicReviewExplanation,
+                                    ? (isAm
+                                        ? 'ደረሰኝዎ ከ12 ሰዓት በላይ ሆኖታል። እባክዎ የተመዘገቡበትን ስልክ ቁጥርና ደረሰኝ ይዘው አሁኑኑ በቴሌግራም $supportTelegramUsername ያውሩን።'
+                                        : 'Over 12 hours elapsed. Please contact $supportTelegramUsername with your phone number & receipt.')
+                                    : (isAm
+                                        ? _amharicReviewExplanation
+                                        : _englishReviewExplanation),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: Color(0xFFB45309),
@@ -1329,9 +1449,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: _openTelegramSupport,
-                          child: const Text(
-                            'በቴሌግራም ያውሩን: $supportTelegramUsername',
-                            style: TextStyle(
+                          child: Text(
+                            isAm
+                                ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                                : 'Chat on Telegram: $supportTelegramUsername',
+                            style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                               color: Color(0xFF0284C7),
@@ -1351,6 +1473,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   }
 
   void _showImageSourcePicker() {
+    final isAm = widget.languageCode == 'am';
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1364,9 +1487,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 Icons.photo_library_rounded,
                 color: Color(0xFF2563EB),
               ),
-              title: const Text(
-                'ከጋለሪ ምረጥ (Gallery)',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              title: Text(
+                isAm ? 'ከጋለሪ ምረጥ (Gallery)' : 'Choose from Gallery',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -1378,9 +1501,9 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                 Icons.camera_alt_rounded,
                 color: Color(0xFF10B981),
               ),
-              title: const Text(
-                'በካሜራ አንሳ (Camera)',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              title: Text(
+                isAm ? 'በካሜራ አንሳ (Camera)' : 'Take Photo with Camera',
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -1393,3 +1516,11 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     );
   }
 }
+
+
+
+
+
+  
+  
+  

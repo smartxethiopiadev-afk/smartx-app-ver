@@ -21,6 +21,18 @@ class AppConfig {
   /// Backward-compatible alias
   static String get supabaseAnonKey => supabasePublishableKey;
 
+  /// Cloudflare Worker URL for Telegram Receipt Uploads (replace defaultValue with your deployed worker URL)
+  static const String paymentWorkerBaseUrl = String.fromEnvironment(
+    'PAYMENT_WORKER_URL',
+    defaultValue: 'https://ethio-concept-payment-bot.YOUR-SUBDOMAIN.workers.dev',
+  );
+
+  /// Direct Web Link for Price Plans & Packages page (replaces DB HTML)
+  static const String pricePlanWebUrl = String.fromEnvironment(
+    'PRICE_PLAN_WEB_URL',
+    defaultValue: 'https://ethio-concept-center.pages.dev/pricing',
+  );
+
   /// Optional Backup Supabase Databases (Failover list if Primary hits quota or pauses).
   static const List<Map<String, String>> backupSupabaseEndpoints = [
     {
@@ -152,7 +164,7 @@ class ContentLinkCache {
 
     return const [];
   }
-
+  
   static Future<String?> resolveUrl({
     required String contentType,
     required int grade,
@@ -166,7 +178,8 @@ class ContentLinkCache {
     final normTargetStream = (stream ?? '').trim().toLowerCase();
 
     for (final row in rows) {
-      final rowType = (row['content_type'] ?? '').toString().trim().toLowerCase();
+      final rowType =
+          (row['content_type'] ?? '').toString().trim().toLowerCase();
       if (rowType != normTargetType) continue;
 
       final rowSubj = _normSubj((row['subject'] ?? '').toString());
@@ -208,6 +221,7 @@ class ContentLinkCache {
     } catch (_) {}
   }
 }
+
 class ShortNoteModel {
   final int grade;
   final String subject;
@@ -355,8 +369,7 @@ class ShortNoteService {
       debugPrint('[ShortNoteService] Fast query note for pdf_url: $e');
     }
     return null;
-  }
-
+  
   static Future<List<ShortNoteModel>> fetchShortNotes({
     required int grade,
     required String subject,
@@ -568,6 +581,7 @@ class PricePlanService {
       return null;
     }
   }
+  
   static String getDefaultWhitePricingHtml({int? grade}) {
     final gradeLabel = grade != null ? 'Grade $grade' : 'Grade 9 - 12';
     return '''

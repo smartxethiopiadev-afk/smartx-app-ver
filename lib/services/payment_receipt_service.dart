@@ -1,19 +1,21 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'offline_manager.dart';
-import 'subscription_service.dart';
+import 'content_support_service.dart';
 import 'credential_auth_service.dart';
 import 'device_session_service.dart';
+import 'offline_manager.dart';
+import 'subscription_service.dart';
 import 'supabase_failover_service.dart';
+
 class PaymentSubmitResult {
   final bool success;
   final String message;
   final PaymentSubmissionModel? submission;
 
-  PaymentSubmitResult({
+  const PaymentSubmitResult({
     required this.success,
     required this.message,
     this.submission,
@@ -29,6 +31,8 @@ class PaymentSubmissionModel {
   final int durationMinutes;
   final String paymentMethod;
   final String transactionRef;
+  final String? telegramFileId;
+  final int? telegramMessageId;
   final String? receiptImageUrl;
   final double amountPaid;
   final String status;
@@ -36,7 +40,7 @@ class PaymentSubmissionModel {
   final DateTime? verifiedAt;
   final String? adminNotes;
 
-  PaymentSubmissionModel({
+  const PaymentSubmissionModel({
     required this.id,
     required this.userPhone,
     required this.studentName,
@@ -45,6 +49,8 @@ class PaymentSubmissionModel {
     this.durationMinutes = 525600,
     required this.paymentMethod,
     required this.transactionRef,
+    this.telegramFileId,
+    this.telegramMessageId,
     this.receiptImageUrl,
     this.amountPaid = 0.0,
     this.status = 'pending',
@@ -62,6 +68,9 @@ class PaymentSubmissionModel {
         'duration_minutes': durationMinutes,
         'payment_method': paymentMethod,
         'transaction_ref': transactionRef,
+        if (telegramFileId != null) 'telegram_file_id': telegramFileId,
+        if (telegramMessageId != null)
+          'telegram_message_id': telegramMessageId,
         'receipt_image_url': receiptImageUrl,
         'amount_paid': amountPaid,
         'status': status,
@@ -76,22 +85,27 @@ class PaymentSubmissionModel {
         userPhone: json['user_phone']?.toString() ?? '',
         studentName: json['student_name']?.toString() ?? '',
         grade: json['grade'] is int
-            ? json['grade']
+            ? json['grade'] as int
             : int.tryParse(json['grade']?.toString() ?? '9') ?? 9,
         packageType: json['package_type']?.toString() ?? 'All Subjects',
         durationMinutes: json['duration_minutes'] is int
-            ? json['duration_minutes']
+            ? json['duration_minutes'] as int
             : int.tryParse(json['duration_minutes']?.toString() ?? '525600') ??
                 525600,
-        paymentMethod: json['payment_method']?.toString() ?? 'receipt_upload',
+        paymentMethod: json['payment_method']?.toString() ?? 'telegram_receipt',
         transactionRef: json['transaction_ref']?.toString() ?? '',
+        telegramFileId: json['telegram_file_id']?.toString(),
+        telegramMessageId: json['telegram_message_id'] is int
+            ? json['telegram_message_id'] as int
+            : int.tryParse(json['telegram_message_id']?.toString() ?? ''),
         receiptImageUrl: json['receipt_image_url']?.toString(),
         amountPaid: json['amount_paid'] is num
             ? (json['amount_paid'] as num).toDouble()
             : double.tryParse(json['amount_paid']?.toString() ?? '0') ?? 0.0,
         status: json['status']?.toString() ?? 'pending',
         submittedAt: json['submitted_at'] != null
-            ? DateTime.tryParse(json['submitted_at'].toString()) ?? DateTime.now()
+            ? DateTime.tryParse(json['submitted_at'].toString()) ??
+                DateTime.now()
             : DateTime.now(),
         verifiedAt: json['verified_at'] != null
             ? DateTime.tryParse(json['verified_at'].toString())
@@ -108,6 +122,8 @@ class PaymentSubmissionModel {
     int? durationMinutes,
     String? paymentMethod,
     String? transactionRef,
+    String? telegramFileId,
+    int? telegramMessageId,
     String? receiptImageUrl,
     double? amountPaid,
     String? status,
@@ -124,6 +140,8 @@ class PaymentSubmissionModel {
       durationMinutes: durationMinutes ?? this.durationMinutes,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       transactionRef: transactionRef ?? this.transactionRef,
+      telegramFileId: telegramFileId ?? this.telegramFileId,
+      telegramMessageId: telegramMessageId ?? this.telegramMessageId,
       receiptImageUrl: receiptImageUrl ?? this.receiptImageUrl,
       amountPaid: amountPaid ?? this.amountPaid,
       status: status ?? this.status,
@@ -134,13 +152,10 @@ class PaymentSubmissionModel {
   }
 }
 
+
+
 class PaymentReceiptService {
   static const String _localReceiptsKey = 'payment_receipts_history_v2';
-    
-  
-  
-  
-  
 
   static String resolvePackageId(String packageType, int grade) {
     final safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
@@ -168,12 +183,15 @@ class PaymentReceiptService {
     }
   }
 
+  /// Sends receipt photo + package metadata to Cloudflare Worker -> Admin Telegram Bot,
+  /// which stores only `telegram_file_id` & `telegram_message_id` in Supabase `payment_submissions`.
   static Future<PaymentSubmitResult> submitPaymentReceipt({
     required String userPhone,
     String studentName = '',
     int grade = 9,
     String packageType = 'Receipt Submission',
-    String paymentMethod = 'receipt_upload',
+    int durationMinutes = 525600,
+    String paymentMethod = 'telegram_receipt',
     String transactionRef = '',
     double amountPaid = 0.0,
     Uint8List? imageBytes,
@@ -182,24 +200,24 @@ class PaymentReceiptService {
     try {
       final bool isAuth = await CredentialAuthService.isAuthenticated();
       if (!isAuth) {
-        return PaymentSubmitResult(
+        return const PaymentSubmitResult(
           success: false,
           message: 'እባክዎ ደረሰኝ ከመላክዎ በፊት መጀመሪያ በመለያዎ ይግቡ (Login)።',
         );
       }
 
-      final cleanPhone = userPhone.trim();
+      final cleanPhone = SubscriptionService.sanitizeEthiopianPhone(userPhone);
       if (cleanPhone.isEmpty ||
-          cleanPhone.toLowerCase() == 'guest' ||
-          cleanPhone == 'ያልተመዘገበ') {
-        return PaymentSubmitResult(
+          cleanPhone.length < 9 ||
+          userPhone.toLowerCase().contains('guest')) {
+        return const PaymentSubmitResult(
           success: false,
           message: 'እባክዎ ትክክለኛ ስልክ ቁጥር ያስገቡ።',
         );
       }
 
       if (imageBytes == null || imageBytes.isEmpty) {
-        return PaymentSubmitResult(
+        return const PaymentSubmitResult(
           success: false,
           message: 'እባክዎ የደረሰኝ ፎቶ ይምረጡ።',
         );
@@ -207,9 +225,27 @@ class PaymentReceiptService {
 
       final hasConn = await OfflineManager.isNetworkAvailable();
       if (!hasConn) {
-        return PaymentSubmitResult(
+        return const PaymentSubmitResult(
           success: false,
           message: 'ኢንተርኔት የለም። ደረሰኙን ለመላክ እባክዎ ዳታ ወይም ዋይፋይ ያብሩ።',
+        );
+      }
+
+      final baseWorkerUrl = AppConfig.paymentWorkerBaseUrl.trim();
+      if (baseWorkerUrl.isEmpty || baseWorkerUrl.contains('YOUR-SUBDOMAIN')) {
+        return const PaymentSubmitResult(
+          success: false,
+          message:
+              'የደረሰኝ መላኪያ ሰርቨር (Worker URL) ገና አልተገናኘም። እባክዎ በቴሌግራም @Ethioconcept_centerteam ያውሩን።',
+        );
+      }
+
+      final sessionToken = await SessionService.getSessionToken();
+      final deviceId = await DeviceService.getPersistentDeviceId();
+      if (sessionToken.isEmpty || deviceId.isEmpty) {
+        return const PaymentSubmitResult(
+          success: false,
+          message: 'የመለያ ጊዜዎ (Session) አልተገኘም። እባክዎ እንደገና በመለያዎ ይግቡ።',
         );
       }
 
@@ -219,136 +255,78 @@ class PaymentReceiptService {
       final effectiveName = studentName.trim().isNotEmpty
           ? studentName.trim()
           : 'Student ($cleanPhone)';
-      final sanitizedDigits = cleanPhone.replaceAll(RegExp(r'\D'), '');
-      final String id =
-          'pay_${DateTime.now().millisecondsSinceEpoch}_$sanitizedDigits';
+      final resolvedPkg = resolvePackageId(packageType, grade);
 
       final rawExt = (fileExtension ?? 'jpg').replaceAll('.', '').toLowerCase();
       final ext =
           ['jpg', 'jpeg', 'png', 'webp'].contains(rawExt) ? rawExt : 'jpg';
-      final contentMime = ext == 'jpg' ? 'image/jpeg' : 'image/$ext';
-      final storagePath =
-          'receipts/${sanitizedDigits}_${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-      
-      
-      String? uploadedUrl;
-      try {
-        await SupabaseFailoverService.client.storage
-            .from('payment_receipts')
-            .uploadBinary(
-              storagePath,
-              imageBytes,
-              fileOptions: FileOptions(
-                contentType: contentMime,
-                upsert: true,
-              ),
-            );
-        uploadedUrl = SupabaseFailoverService.client.storage
-            .from('payment_receipts')
-            .getPublicUrl(storagePath);
-      } catch (storageError) {
-        debugPrint('[PaymentReceiptService] Storage notice: $storageError');
-        if (imageBytes.lengthInBytes < 1024 * 1024) {
-          final base64Str = base64Encode(imageBytes);
-          uploadedUrl = 'data:$contentMime;base64,$base64Str';
-        } else {
-          return PaymentSubmitResult(
-            success: false,
-            message:
-                'የደረሰኝ ፎቶውን ወደ Storage መጫን አልተቻለም። እባክዎ አነስ ያለ ፎቶ ይሞክሩ ወይም በቴሌግራም @Ethioconcept_centerteam ያውሩን።',
-          );
-        }
-      }
+      final cleanBase = baseWorkerUrl.endsWith('/')
+          ? baseWorkerUrl.substring(0, baseWorkerUrl.length - 1)
+          : baseWorkerUrl;
+      final endpoint = Uri.parse('$cleanBase/submit-receipt');
 
-      var submission = PaymentSubmissionModel(
-        id: id,
-        userPhone: cleanPhone,
-        studentName: effectiveName,
-        grade: grade,
-        packageType: packageType,
-        paymentMethod: paymentMethod,
-        transactionRef: effectiveTxRef,
-        receiptImageUrl: uploadedUrl,
-        amountPaid: amountPaid,
-        status: 'pending',
-        submittedAt: DateTime.now(),
+      final req = http.MultipartRequest('POST', endpoint);
+      req.fields['user_phone'] = cleanPhone;
+      req.fields['student_name'] = effectiveName;
+      req.fields['grade'] = '$grade';
+      req.fields['package_type'] = resolvedPkg;
+      req.fields['duration_minutes'] = '$durationMinutes';
+      req.fields['payment_method'] = paymentMethod;
+      req.fields['transaction_ref'] = effectiveTxRef;
+      req.fields['amount_paid'] = '$amountPaid';
+      req.fields['session_token'] = sessionToken;
+      req.fields['device_id'] = deviceId;
+
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'receipt',
+          imageBytes,
+          filename: 'receipt_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        ),
       );
+      final streamedResp =
+          await req.send().timeout(const Duration(seconds: 35));
+      final resp = await http.Response.fromStream(streamedResp);
 
-      bool insertedToDb = false;
-      String? lastDbCode;
-
+      Map<String, dynamic> decoded = {};
       try {
-        await SupabaseFailoverService.client
-            .from('payment_submissions')
-            .insert(submission.toJson())
-            .timeout(const Duration(seconds: 12));
-        insertedToDb = true;
-      } on PostgrestException catch (dbErr) {
-        lastDbCode = dbErr.code;
-        debugPrint(
-          '[PaymentReceiptService] insert error (${dbErr.code}): ${dbErr.message}',
-        );
-        if (dbErr.code == '22P02' ||
-            dbErr.message.toLowerCase().contains('uuid')) {
-          try {
-            final payloadWithoutId =
-                Map<String, dynamic>.from(submission.toJson())..remove('id');
-            final inserted = await SupabaseFailoverService.client
-                .from('payment_submissions')
-                .insert(payloadWithoutId)
-                .select()
-                .maybeSingle()
-                .timeout(const Duration(seconds: 12));
-            if (inserted != null) {
-              submission = PaymentSubmissionModel.fromJson(inserted);
-            }
-            insertedToDb = true;
-          } catch (retryErr) {
-            debugPrint('[PaymentReceiptService] uuid retry notice: $retryErr');
-          }
+        final rawDecoded = jsonDecode(resp.body);
+        if (rawDecoded is Map) {
+          decoded = Map<String, dynamic>.from(rawDecoded);
         }
-      } catch (dbErr) {
-        debugPrint('[PaymentReceiptService] insert notice: $dbErr');
-      }
+      } catch (_) {}
 
-      if (!insertedToDb) {
-        try {
-          final rpcRes = await SupabaseFailoverService.rpc(
-            'submit_payment_receipt',
-            params: {
-              'p_id': id,
-              'p_user_phone': cleanPhone,
-              'p_student_name': effectiveName,
-              'p_grade': grade,
-              'p_package_type': packageType,
-              'p_payment_method': paymentMethod,
-              'p_transaction_ref': effectiveTxRef,
-              'p_receipt_image_url': uploadedUrl,
-              'p_amount_paid': amountPaid,
-            },
-          ).timeout(const Duration(seconds: 12));
-          if (rpcRes is Map && rpcRes['success'] == true) {
-            final serverId = rpcRes['id']?.toString();
-            if (serverId != null && serverId.isNotEmpty) {
-              submission = submission.copyWith(id: serverId);
-            }
-            insertedToDb = true;
-          }
-        } catch (rpcErr) {
-          debugPrint('[PaymentReceiptService] rpc submit notice: $rpcErr');
-        }
-      }
-      
-      
-      
-
-      if (!insertedToDb) {
-        final codeTag = lastDbCode != null ? ' ($lastDbCode)' : '';
+      if (resp.statusCode < 200 ||
+          resp.statusCode >= 300 ||
+          decoded['success'] != true) {
+        final serverMsg = decoded['message']?.toString().trim() ?? '';
         return PaymentSubmitResult(
           success: false,
-          message:
-              'ደረሰኙን ወደ ዳታቤዝ ማስገባት አልተቻለም$codeTag። እባክዎ ቆይተው ይሞክሩ ወይም በቴሌግራም @Ethioconcept_centerteam ያውሩን።',
+          message: serverMsg.isNotEmpty
+              ? serverMsg
+              : 'ደረሰኙን ወደ Telegram መላክ አልተቻለም (${resp.statusCode})። እባክዎ እንደገና ይሞክሩ።',
+        );
+      }
+
+      PaymentSubmissionModel submission;
+      if (decoded['submission'] is Map) {
+        submission = PaymentSubmissionModel.fromJson(
+          Map<String, dynamic>.from(decoded['submission'] as Map),
+        );
+      } else {
+        submission = PaymentSubmissionModel(
+          id: 'pay_${DateTime.now().millisecondsSinceEpoch}',
+          userPhone: cleanPhone,
+          studentName: effectiveName,
+          grade: grade,
+          packageType: resolvedPkg,
+          durationMinutes: durationMinutes,
+          paymentMethod: paymentMethod,
+          transactionRef: effectiveTxRef,
+          amountPaid: amountPaid,
+          status: 'pending',
+          submittedAt: DateTime.now(),
         );
       }
 
@@ -370,14 +348,14 @@ class PaymentReceiptService {
       return PaymentSubmitResult(
         success: true,
         message:
-            'ደረሰኝዎ በተሳካ ሁኔታ ወደ ዳታቤዝ ገብቷል። የድጋፍ ቡድናችን ደረሰኝዎን አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ መለያዎን ያጸድቃል (Approve ያደርጋል)። ከ12 ሰዓት በላይ ከቆየ በቴሌግራም @Ethioconcept_centerteam ያውሩን።',
+            'ደረሰኝዎ በተሳካ ሁኔታ ወደ Telegram ድጋፍ ቡድናችን ተልኳል! አድሚኑ እንዳጸደቀው በ "Upgraded Packages" ውስጥ "🚀 Start Your Package" የሚል ቁልፍ ይመጣልዎታል።',
         submission: submission,
       );
     } catch (e) {
       debugPrint('[PaymentReceiptService] submitPaymentReceipt error: $e');
-      return PaymentSubmitResult(
+      return const PaymentSubmitResult(
         success: false,
-        message: 'የደረሰኝ መላክ ስህተት አጋጥሟል፡ $e',
+        message: 'የደረሰኝ መላክ ችግር አጋጥሟል። እባክዎ ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።',
       );
     }
   }
@@ -405,7 +383,7 @@ class PaymentReceiptService {
         return [];
       }
 
-List<PaymentSubmissionModel> cloudList = [];
+      List<PaymentSubmissionModel> cloudList = [];
       if (await OfflineManager.isNetworkAvailable()) {
         try {
           final sessionToken = await SessionService.getSessionToken();
@@ -413,28 +391,32 @@ List<PaymentSubmissionModel> cloudList = [];
           final res = await SupabaseFailoverService.rpc(
             'get_student_submissions_strict',
             params: {
-              'p_phone_number': SubscriptionService.sanitizeEthiopianPhone(phone),
+              'p_phone_number':
+                  SubscriptionService.sanitizeEthiopianPhone(phone),
               'p_session_token': sessionToken,
               'p_device_id': deviceId,
             },
           ).timeout(const Duration(seconds: 8));
 
-          if (res is Map && res['success'] == true && res['submissions'] is List) {
+          if (res is Map &&
+              res['success'] == true &&
+              res['submissions'] is List) {
             final list = res['submissions'] as List;
             cloudList = list
                 .whereType<Map>()
-                .map((m) =>
-                    PaymentSubmissionModel.fromJson(Map<String, dynamic>.from(m)))
+                .map((m) => PaymentSubmissionModel.fromJson(
+                    Map<String, dynamic>.from(m)))
                 .toList();
           }
         } catch (e) {
           debugPrint('[PaymentReceiptService] fetch submissions notice: $e');
         }
       }
-
+      
       final raw = prefs.getStringList(_localReceiptsKey) ?? [];
       final List<PaymentSubmissionModel> localList = [];
-      final cleanTargetPhone = SubscriptionService.sanitizeEthiopianPhone(phone);
+      final cleanTargetPhone =
+          SubscriptionService.sanitizeEthiopianPhone(phone);
       for (final s in raw) {
         try {
           final item = PaymentSubmissionModel.fromJson(
@@ -466,8 +448,6 @@ List<PaymentSubmissionModel> cloudList = [];
       final combined = merged.values.toList();
       combined.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
 
-      // Package & expiry source of truth is strictly Supabase `students` table
-      // (`pending_packages`, `unlocked_packages`, `package_expiries`) — NO local 365-day unlock!
       if (combined.any((sub) => sub.status == 'approved')) {
         try {
           await SubscriptionService.syncWithSupabase(phone);
@@ -475,8 +455,6 @@ List<PaymentSubmissionModel> cloudList = [];
       }
 
       return combined;
-      
-      
     } catch (e) {
       debugPrint('[PaymentReceiptService] getStudentSubmissions error: $e');
       return [];
@@ -522,8 +500,7 @@ List<PaymentSubmissionModel> cloudList = [];
         );
       }
 
-      
-if (await OfflineManager.isNetworkAvailable()) {
+      if (await OfflineManager.isNetworkAvailable()) {
         try {
           if (newStatus == 'approved') {
             await SupabaseFailoverService.rpc(
@@ -556,15 +533,6 @@ if (await OfflineManager.isNetworkAvailable()) {
           debugPrint(
             '[PaymentReceiptService] DB status RPC/update fallback notice: $dbErr',
           );
-          try {
-            await SupabaseFailoverService.client
-                .from('payment_submissions')
-                .update({
-              'status': newStatus,
-              'verified_at': now.toIso8601String(),
-              'admin_notes': adminNotes,
-            }).eq('id', submissionId);
-          } catch (_) {}
         }
 
         if (newStatus == 'approved' && targetItem != null) {
@@ -610,3 +578,5 @@ if (await OfflineManager.isNetworkAvailable()) {
     return [];
   }
 }
+
+
