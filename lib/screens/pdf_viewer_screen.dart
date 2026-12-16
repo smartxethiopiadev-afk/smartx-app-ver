@@ -64,13 +64,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
   int _currentPage = 0;
   bool _isReady = false;
   bool _isNightMode = false;
-  bool _nightModeExplicitlySet = true;
+  bool _nightModeExplicitlySet = false;
   bool _isSavingOffline = false;
   bool _isDownloaded = false;
   bool _showControls = true;
 
   final PdfViewerController _pdfViewerController = PdfViewerController();
-
 
 @override
   void initState() {
@@ -85,12 +84,19 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
   void dispose() {
     ScreenSecurityService.disable();
     super.dispose();
-  } 
-  
+  }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_nightModeExplicitlySet) {
+      _isNightMode = AppStateProvider.of(context).isDarkMode;
+    }
+  }
 
   String get _cleanUnitId {
-    return OfflineManager.buildShortNoteId(
+    return OfflineManager
+ .buildShortNoteId(
       grade: widget.grade ?? 9,
       subject: widget.subject ?? 'general',
       unit: widget.unitNumber ?? 1,
