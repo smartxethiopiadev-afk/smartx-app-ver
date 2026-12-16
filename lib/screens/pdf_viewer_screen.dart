@@ -11,6 +11,7 @@ import '../services/credential_auth_service.dart';
 import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
 import '../services/session_guard.dart';
+import '../services/screen_security_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import 'feedback_report_screen.dart';
@@ -70,21 +71,23 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
 
   final PdfViewerController _pdfViewerController = PdfViewerController();
 
-  @override
+
+@override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable();
     _effectivePdfUrl = widget.pdfUrl;
     _checkOfflineStatus();
     _loadPdf();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_nightModeExplicitlySet) {
-      _isNightMode = AppStateProvider.of(context).isDarkMode;
-    }
-  }
+  void dispose() {
+    ScreenSecurityService.disable();
+    super.dispose();
+  } 
+  
+
 
   String get _cleanUnitId {
     return OfflineManager.buildShortNoteId(

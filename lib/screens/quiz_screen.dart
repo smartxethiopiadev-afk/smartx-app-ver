@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/question_model.dart';
 import '../services/quiz_service.dart';
 import '../services/offline_manager.dart';
+import '../services/screen_security_service.dart';
 import '../main.dart';
 import '../widgets/quiz_dialogs.dart';
 import '../widgets/math_text.dart';
@@ -79,9 +80,12 @@ String _getUnitId() {
   final ScrollController _scrollController = ScrollController();
   List<GlobalKey> _questionKeys = [];
 
-  @override
+
+
+@override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable();
     _selectedTypeFilter = widget.initialQuestionType;
     logScreen('QuizScreen');
     _checkAndRestoreProgress();
@@ -89,6 +93,7 @@ String _getUnitId() {
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     _quizTimer?.cancel();
     _scrollController.dispose();
     for (final controller in _blankControllers.values) {
