@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -128,7 +127,7 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
   }
 
   Future<void> _handleAddReceiptTap({int initialTabIndex = 0}) async {
-    final bool isAm = widget.languageCode == 'am';
+    
     final bool isAuth = await CredentialAuthService.isAuthenticated();
 
     if (!isAuth || !widget.isRegistered) {
