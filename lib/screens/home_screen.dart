@@ -2820,26 +2820,18 @@ class _HomeScreenState extends State<HomeScreen>
                                 height: 46,
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
-                                    final res =
-                                        await UpgradedPackagesDialog.show(
-                                      context,
-                                      isDarkMode: widget.isDarkMode,
-                                      languageCode: widget.languageCode,
-                                      studentName: _userName,
-                                      studentPhone: _userPhoneNumber,
-                                      defaultGrade: _selectedGradeForLibraryTab,
-                                      onContinue: () {
-                                        if (mounted) {
-                                          setState(() {
-                                            _currentIndex = 2;
-                                          });
-                                        }
-                                      },
-                                      onStatusChanged: () async {
-                                        await _loadProfileData();
-                                        if (mounted) setState(() {});
-                                      },
-                                    );
+                                    
+                       await PaymentReceiptControlScreen.open(
+  context,
+  isDarkMode: widget.isDarkMode,
+  languageCode: widget.languageCode,
+  defaultGrade: _selectedGradeForLibraryTab,
+);
+await _loadProfileData();
+if (mounted) setState(() {});             
+                                    
+                                                                
+                                    
                                     if (res == true) {
                                       await _loadProfileData();
                                       if (mounted) setState(() {});
@@ -2952,7 +2944,11 @@ class _HomeScreenState extends State<HomeScreen>
                                 height: 46,
                                 child: OutlinedButton.icon(
                                   onPressed: () async {
-                                    final res = await AccountUpgradeDialog.show(
+                    
+                    
+                    
+                    
+                            final res = await AccountUpgradeDialog.show(
                                       context,
                                       isDarkMode: widget.isDarkMode,
                                       languageCode: widget.languageCode,
