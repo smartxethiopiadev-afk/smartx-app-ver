@@ -12,6 +12,7 @@ import '../widgets/account_payment_status_card.dart';
 import '../widgets/student_progress_summary_card.dart';
 import '../services/offline_manager.dart';
 import 'menu_pages.dart';
+import 'payment_receipt_control_screen.dart';
 import 'ai_chat_coming_soon_screen.dart';
 import 'how_to_start_screen.dart';
 import 'price_plans_screen.dart';
@@ -2819,20 +2820,20 @@ class _HomeScreenState extends State<HomeScreen>
                               child: SizedBox(
                                 height: 46,
                                 child: ElevatedButton.icon(
-                                  onPressed: () async {
-                                    
-                       await PaymentReceiptControlScreen.open(
-  context,
-  isDarkMode: widget.isDarkMode,
-  languageCode: widget.languageCode,
-  defaultGrade: _selectedGradeForLibraryTab,
-);
-await _loadProfileData();
-if (mounted) setState(() {});             
-                                    
-                                                                
-                                    
-                                    if (res == true) {
+            
+          onPressed: () async {
+                                await PaymentReceiptControlScreen.open(
+                                  context,
+                                  isDarkMode: widget.isDarkMode,
+                                  languageCode: widget.languageCode,
+                                  defaultGrade: _selectedGradeForLibraryTab,
+                                );
+                                await _loadProfileData();
+                                if (mounted) setState(() {});
+                              },  
+
+
+                     if (res == true) {
                                       await _loadProfileData();
                                       if (mounted) setState(() {});
                                     }
