@@ -64,7 +64,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
   int _currentPage = 0;
   bool _isReady = false;
   bool _isNightMode = false;
-  bool _nightModeExplicitlySet = false;
+  bool _nightModeExplicitlySet = true;
   bool _isSavingOffline = false;
   bool _isDownloaded = false;
   bool _showControls = true;
