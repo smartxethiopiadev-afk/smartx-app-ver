@@ -24,13 +24,13 @@ class AppConfig {
   /// Cloudflare Worker URL for Telegram Receipt Uploads (replace defaultValue with your deployed worker URL)
   static const String paymentWorkerBaseUrl = String.fromEnvironment(
     'PAYMENT_WORKER_URL',
-    defaultValue: 'https://ethio-concept-payment-bot.YOUR-SUBDOMAIN.workers.dev',
+    defaultValue: 'https://ethio-concept-payment-bot.smartx-ethiopia-dev.workers.dev/',
   );
 
   /// Direct Web Link for Price Plans & Packages page (replaces DB HTML)
   static const String pricePlanWebUrl = String.fromEnvironment(
     'PRICE_PLAN_WEB_URL',
-    defaultValue: 'https://ethio-concept-center.pages.dev/pricing',
+    defaultValue: 'https://smartxethiopiadev-afk.github.io/Price-/',
   );
 
   /// Optional Backup Supabase Databases (Failover list if Primary hits quota or pauses).
