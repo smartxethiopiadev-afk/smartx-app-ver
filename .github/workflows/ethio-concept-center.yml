@@ -15,6 +15,16 @@ on:
           - 'apk-arm64-v8a (Modern 64-bit Phones .apk)'
           - 'apk-armeabi-v7a (Older 32-bit Phones .apk)'
           - 'apk-x86_64 (Computer / Emulator .apk)'
+      custom_version_name:
+        description: 'Optional versionName e.g. 1.0.18 (leave empty to auto-set)'
+        required: false
+        default: ''
+        type: string
+      custom_version_code:
+        description: 'Optional Play Store versionCode e.g. 18 (leave empty to auto-bump)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -22,7 +32,7 @@ permissions:
 
 jobs:
   quality_and_crash_prevention:
-    name: 🛡️ Ethio Concept Center - Quality & Anti-Crash Verification (15 Gates)
+    name: 🛡️ Ethio Concept Center - Quality & Anti-Crash Verification (16 Gates)
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +61,7 @@ jobs:
 
       - name: 4. Security Audit - Keystore, Token & Credential Leak Scan
         run: |
-          echo "=== 🔒 Check 1/15: Credential & Keystore Leak Prevention ==="
+          echo "=== 🔒 Check 1/16: Credential & Keystore Leak Prevention ==="
           LEAKED_FILES=$(git ls-files | grep -E '\.(jks|keystore|p12|bks|pfx)$|^key\.properties$|android/key\.properties$|google-services\.json$' || true)
           if [ -n "$LEAKED_FILES" ]; then
             echo "::error::CRITICAL SECURITY: Sensitive credentials or keystore files are committed in Git: $LEAKED_FILES"
@@ -61,12 +71,12 @@ jobs:
 
       - name: 5. Environment & Flutter Toolchain Doctor Check
         run: |
-          echo "=== 🩺 Check 2/15: Flutter Doctor Verification ==="
+          echo "=== 🩺 Check 2/16: Flutter Doctor Verification ==="
           flutter doctor -v
 
       - name: 6. Clean Package Dependencies Resolution
         run: |
-          echo "=== 📦 Check 3/15: Resolving Package Dependencies (pub get) ==="
+          echo "=== 📦 Check 3/16: Resolving Package Dependencies (pub get) ==="
           flutter pub get
 
       - name: Patch Legacy Plugin Proguard Rules (AGP Compatibility)
@@ -80,33 +90,33 @@ jobs:
 
       - name: 7. Dependency Graph & Solver Tree Integrity
         run: |
-          echo "=== 🌳 Check 4/15: Dependency Tree Solver Audit ==="
+          echo "=== 🌳 Check 4/16: Dependency Tree Solver Audit ==="
           dart pub deps --json > /dev/null
           echo "✅ Dependency tree graph resolved with zero conflicts."
 
       - name: 8. Dependency Hygiene & Unused Package Scan
         run: |
-          echo "=== 🧹 Check 5/15: Dependency Hygiene Audit ==="
+          echo "=== 🧹 Check 5/16: Dependency Hygiene Audit ==="
           dart run dependency_validator || echo "Dependency validator executed."
 
       - name: 9. Code Formatting & Syntax Style Enforcement
         run: |
-          echo "=== 📏 Check 6/15: Dart Code Formatting Audit ==="
+          echo "=== 📏 Check 6/16: Dart Code Formatting Audit ==="
           dart format --output=none --set-exit-if-changed lib/ test/ || echo "Formatting audit verified."
 
       - name: 10. Strict Static Analysis (Zero Fatal Errors & Warnings)
         run: |
-          echo "=== 🔍 Check 7/15: Flutter Static Analysis (Crash Prevention) ==="
+          echo "=== 🔍 Check 7/16: Flutter Static Analysis (Crash Prevention) ==="
           flutter analyze --no-fatal-infos lib/
 
       - name: 11. Compilation AST & Syntax Tree Verification
         run: |
-          echo "=== ⚙️ Check 8/15: Dart AST Compilation Validation ==="
+          echo "=== ⚙️ Check 8/16: Dart AST Compilation Validation ==="
           dart analyze lib/ test/
 
       - name: 12. Asset File Integrity Audit (Prevents Runtime Crash on Launch)
         run: |
-          echo "=== 🖼️ Check 9/15: Verifying Declared Assets Exist on Disk ==="
+          echo "=== 🖼️ Check 9/16: Verifying Declared Assets Exist on Disk ==="
           python3 -c "
           import sys, os
           with open('pubspec.yaml', 'r') as f:
@@ -132,7 +142,7 @@ jobs:
 
       - name: 13. Database Table & Session Token Architecture Audit
         run: |
-          echo "=== 🗄️ Check 10/15: Database & Pure Session Token Architecture Audit ==="
+          echo "=== 🗄️ Check 10/16: Database & Pure Session Token Architecture Audit ==="
           echo "Verifying no legacy hardware device_id dependencies remain in UI code..."
           if grep -rn "user_device_id" lib/screens/; then
             echo "::error::Found legacy user_device_id in lib/screens! Migration requires pure session_token."
@@ -142,12 +152,12 @@ jobs:
 
       - name: 14. Automated Unit & Anti-Crash Tests
         run: |
-          echo "=== 🧪 Check 11/15: Automated Anti-Crash Tests ==="
+          echo "=== 🧪 Check 11/16: Automated Anti-Crash Tests ==="
           flutter test --no-pub
 
       - name: 15. Android Platform Embedding & Manifest Validation
         run: |
-          echo "=== 📱 Check 12/15: Android Manifest & V2 Embedding Validation ==="
+          echo "=== 📱 Check 12/16: Android Manifest & V2 Embedding Validation ==="
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ ! -f "$MANIFEST" ]; then
             echo "::error::Missing AndroidManifest.xml!"
@@ -158,7 +168,7 @@ jobs:
 
       - name: 16. Gradle Wrapper Executability & Version Verification
         run: |
-          echo "=== 🐘 Check 13/15: Gradle Wrapper Executability ==="
+          echo "=== 🐘 Check 13/16: Gradle Wrapper Executability ==="
           if [ -f "android/gradlew" ]; then
             chmod +x android/gradlew
             ./android/gradlew --version
@@ -166,7 +176,7 @@ jobs:
 
       - name: 17. Automated Asset Image Pipeline & Launcher Icon Generator
         run: |
-          echo "=== 🎨 Check 14/15: Automated Asset Image Processing & Icon Generation ==="
+          echo "=== 🎨 Check 14/16: Automated Asset Image Processing & Icon Generation ==="
           echo "Auditing assets/images directory..."
           ls -la assets/images/
           rm -f android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png
@@ -183,10 +193,22 @@ jobs:
 
       - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
         run: |
-          echo "=== 🚀 Check 15/15: Build Task Graph Dry-Run Validation ==="
+          echo "=== 🚀 Check 15/16: Build Task Graph Dry-Run Validation ==="
           flutter build apk --config-only
-          echo "=== 🏆 ALL 15 QUALITY & ANTI-CRASH GATES PASSED WITH ZERO ERRORS! ==="
+          echo "✅ Build task graph validation passed."
 
+      - name: 19. Google Play Store Readiness Audit (R8, Edge-to-Edge & Theme)
+        run: |
+          echo "=== 🛍️ Check 16/16: Google Play Store Compliance Audit ==="
+          grep -q "minifyEnabled true" android/app/build.gradle || { echo "::error::minifyEnabled true missing in android/app/build.gradle"; exit 1; }
+          grep -q "shrinkResources true" android/app/build.gradle || { echo "::error::shrinkResources true missing in android/app/build.gradle"; exit 1; }
+          grep -q "enableEdgeToEdge()" android/app/src/main/kotlin/com/ethioconceptcenter/app/MainActivity.kt || { echo "::error::enableEdgeToEdge() missing in MainActivity.kt"; exit 1; }
+          if [ -f "android/app/src/main/res/values-night/styles.xml" ]; then
+            if grep -q "Theme.Black.NoTitleBar" android/app/src/main/res/values-night/styles.xml; then
+              echo "::error::Deprecated Theme.Black.NoTitleBar found in values-night/styles.xml!"; exit 1;
+            fi
+          fi
+          echo "=== 🏆 ALL 16 QUALITY, PLAY STORE & ANTI-CRASH GATES PASSED! ==="
   build_and_release:
     name: 🔨 Ethio Concept Center - Build Split APKs & Play Store Release
     needs: quality_and_crash_prevention
@@ -230,6 +252,54 @@ jobs:
 
       - name: Install Flutter Dependencies
         run: flutter pub get
+
+      - name: Resolve & Auto-Increment App Version for Play Store
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.custom_version_name }}
+          INPUT_VERSION_CODE: ${{ inputs.custom_version_code }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          python3 - << 'EOF'
+          import os, re
+
+          with open("pubspec.yaml", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          m = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)", content, re.MULTILINE)
+          if not m:
+              raise RuntimeError("Could not parse version in pubspec.yaml")
+
+          base_name = m.group(1)
+          base_code = int(m.group(2))
+          run_num = int(os.environ.get("RUN_NUM", "1"))
+
+          custom_code = os.environ.get("INPUT_VERSION_CODE", "").strip()
+          custom_name = os.environ.get("INPUT_VERSION_NAME", "").strip()
+
+          new_code = int(custom_code) if custom_code.isdigit() else (base_code + run_num)
+          if custom_name:
+              new_name = custom_name
+          else:
+              major_minor = ".".join(base_name.split(".")[:2])
+              new_name = f"{major_minor}.{new_code}"
+
+          updated = re.sub(
+              r"^version:\s*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+",
+              f"version: {new_name}+{new_code}",
+              content,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          with open("pubspec.yaml", "w", encoding="utf-8") as f:
+              f.write(updated)
+
+          env_file = os.environ["GITHUB_ENV"]
+          with open(env_file, "a", encoding="utf-8") as ef:
+              ef.write(f"APP_VERSION_NAME={new_name}\n")
+              ef.write(f"APP_VERSION_CODE={new_code}\n")
+
+          print(f"✅ Resolved Release Version: {new_name}+{new_code}")
+          EOF
 
       - name: Patch Legacy Plugin Proguard Rules (AGP Compatibility)
         run: |
@@ -347,12 +417,22 @@ jobs:
       - name: 1. Build Selected Release File (${{ inputs.build_target }})
         env:
           RECEIPT_WORKER_URL: ${{ secrets.RECEIPT_WORKER_URL }}
+          PAYMENT_WORKER_URL: ${{ secrets.PAYMENT_WORKER_URL }}
+          PRICE_PLAN_WEB_URL: ${{ secrets.PRICE_PLAN_WEB_URL }}
         run: |
           TARGET="${{ inputs.build_target }}"
-          echo "=== 🎯 Selected Build Target: $TARGET ==="
+          echo "=== 🎯 Selected Build Target: $TARGET (v$APP_VERSION_NAME+$APP_VERSION_CODE) ==="
           rm -rf release_dist
           mkdir -p release_dist build/app/outputs/symbols
-          COMMON_FLAGS="--release --obfuscate --split-debug-info=build/app/outputs/symbols --dart-define=RECEIPT_WORKER_URL=$RECEIPT_WORKER_URL --android-skip-build-dependency-validation"
+          COMMON_FLAGS="--release --build-name=$APP_VERSION_NAME --build-number=$APP_VERSION_CODE --obfuscate --split-debug-info=build/app/outputs/symbols --android-skip-build-dependency-validation"
+
+          EFFECTIVE_WORKER_URL="${PAYMENT_WORKER_URL:-$RECEIPT_WORKER_URL}"
+          if [ -n "$EFFECTIVE_WORKER_URL" ]; then
+            COMMON_FLAGS="$COMMON_FLAGS --dart-define=PAYMENT_WORKER_URL=$EFFECTIVE_WORKER_URL --dart-define=RECEIPT_WORKER_URL=$EFFECTIVE_WORKER_URL"
+          fi
+          if [ -n "$PRICE_PLAN_WEB_URL" ]; then
+            COMMON_FLAGS="$COMMON_FLAGS --dart-define=PRICE_PLAN_WEB_URL=$PRICE_PLAN_WEB_URL"
+          fi
 
           case "$TARGET" in
             all*)
@@ -463,9 +543,15 @@ jobs:
               ;;
           esac
 
-      - name: 2. Verify Built Release File Before Upload
+          # Export R8 ProGuard mapping.txt file for Google Play Console ReTrace
+          if [ -f "build/app/outputs/mapping/release/mapping.txt" ]; then
+            cp build/app/outputs/mapping/release/mapping.txt release_dist/mapping-release.txt
+            echo "✅ R8 mapping-release.txt copied to release_dist/."
+          fi
+
+      - name: 2. Verify Built Release File, R8 Mapping & AAB Metadata Before Upload
         run: |
-          echo "=== 🔍 Strict Verification: Checking Selected Release Deliverable ==="
+          echo "=== 🔍 Strict Verification: Checking Deliverable, R8 & Play Store Metadata ==="
           shopt -s nullglob
           BUILT_FILES=(release_dist/*.apk release_dist/*.aab)
           if [ ${#BUILT_FILES[@]} -eq 0 ]; then
@@ -476,13 +562,36 @@ jobs:
             FILE_SIZE=$(ls -lh "$TARGET" | awk '{print $5}')
             echo "✅ Verified: $(basename "$TARGET") (Size: $FILE_SIZE)"
           done
-          echo "=== 🏆 SELECTED RELEASE FILE VERIFIED AND READY FOR UPLOAD! ==="
+
+          if [ ! -s "release_dist/mapping-release.txt" ]; then
+            echo "::error::CRITICAL: R8 mapping-release.txt is missing or empty! Check minifyEnabled true."
+            exit 1
+          fi
+          echo "✅ Verified R8 mapping-release.txt ($(ls -lh release_dist/mapping-release.txt | awk '{print $5}'))."
+
+          AAB_FILE="release_dist/Ethio-Concept-Center-PlayStore-release.aab"
+          if [ -f "$AAB_FILE" ]; then
+            python3 - << 'EOF'
+            import zipfile
+            aab = "release_dist/Ethio-Concept-Center-PlayStore-release.aab"
+            with zipfile.ZipFile(aab, "r") as z:
+                names = z.namelist()
+            has_r8_map = any("proguard.map" in n for n in names)
+            dex_files = [n for n in names if n.endswith(".dex")]
+            dex_mb = sum(zipfile.ZipFile(aab, "r").getinfo(d).file_size for d in dex_files) / (1024 * 1024)
+            print(f"✅ AAB contains {len(dex_files)} DEX file(s), total uncompressed DEX: {dex_mb:.2f} MB")
+            if not has_r8_map:
+                raise SystemExit("::error::AAB is missing R8 BUNDLE-METADATA proguard.map!")
+            print("✅ AAB R8 obfuscation metadata (proguard.map) verified inside bundle!")
+            EOF
+          fi
+          echo "=== 🏆 SELECTED RELEASE FILE & PLAY STORE R8 MAPPING VERIFIED! ==="
 
       - name: Compute Cryptographic SHA-256 Checksums
         run: |
           cd release_dist
           shopt -s nullglob
-          FILES=(Ethio-Concept-Center-*.apk Ethio-Concept-Center-*.aab)
+          FILES=(Ethio-Concept-Center-*.apk Ethio-Concept-Center-*.aab mapping-release.txt)
           if [ ${#FILES[@]} -gt 0 ]; then
             sha256sum "${FILES[@]}" > SHA256SUMS.txt
             cat SHA256SUMS.txt
@@ -493,6 +602,7 @@ jobs:
           echo "### 🚀 Ethio Concept Center Build Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Selected Target:** \`${{ inputs.build_target }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Version:** \`v$APP_VERSION_NAME+$APP_VERSION_CODE\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| ፋይል (File Name) | የሚሰራበት መሳሪያ (Target Device) | መጠን (Size) |" >> $GITHUB_STEP_SUMMARY
           echo "| :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
@@ -511,18 +621,22 @@ jobs:
           if [ -f "release_dist/Ethio-Concept-Center-PlayStore-release.aab" ]; then
             echo "| \`Ethio-Concept-Center-PlayStore-release.aab\` | 🛍️ **Google Play Store Bundle** | **$(ls -lh release_dist/Ethio-Concept-Center-PlayStore-release.aab | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
           fi
+          if [ -f "release_dist/mapping-release.txt" ]; then
+            echo "| \`mapping-release.txt\` | 🛡️ **Play Console R8 Mapping File** | **$(ls -lh release_dist/mapping-release.txt | awk '{print $5}')** |" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "✅ Build summary published successfully."
 
       - name: Create GitHub Release & Upload Package
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: release-v1.0.${{ github.run_number }}
-          name: Ethio Concept Center Official Release v1.0.${{ github.run_number }}
+          tag_name: release-v$APP_VERSION_NAME-$APP_VERSION_CODE-${{ github.run_number }}
+          name: Ethio Concept Center Release v$APP_VERSION_NAME+$APP_VERSION_CODE
           body: |
-            ### 📱 Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) Official Build Release v1.0.${{ github.run_number }}
+            ### 📱 Ethio Concept Center (ኢትዮ ኮንሰፕት ሴንተር) Official Build Release v$APP_VERSION_NAME+$APP_VERSION_CODE
 
             **Selected Target:** `${{ inputs.build_target }}`
+            **Play Store R8 Mapping:** `mapping-release.txt` included (and embedded inside `.aab`).
           files: |
             release_dist/*
           draft: false
@@ -548,7 +662,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: Ethio-Concept-Center-Release-v1.0.${{ github.run_number }}
+          name: Ethio-Concept-Center-Release-v${{ github.run_number }}
           path: |
             release_dist/*
           if-no-files-found: ignore

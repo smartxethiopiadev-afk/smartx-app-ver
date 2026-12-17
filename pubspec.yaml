@@ -2,7 +2,7 @@ name: ethio_concept_center
 description: "Ethio Concept Center - Learn • Practice • Excel. Comprehensive Ethiopian Curriculum Learning & Exam Preparation Platform for Grades 9-12 with curriculum notes, quizzes, worksheets, offline study, and progress tracking."
 publish_to: 'none'
 
-version: 1.0.16+16
+version: 1.0.17+17
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -44,7 +44,7 @@ flutter_launcher_icons:
   ios: false
   image_path: "assets/images/app_icon_legacy.png"
   adaptive_icon_background: "#010920"
-  adaptive_icon_foreground: "assets/images/app_icon_foreground.png"
+  adaptive_icon_foreground: "#010920"
   min_sdk_android: 21
   web:
     generate: false

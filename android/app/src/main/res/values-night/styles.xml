@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is on -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+    <style name="LaunchTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:colorBackground">#010920</item>
-        
+
         <!-- Android 12+ Splash Screen API Properties matching adaptive icon background -->
         <item name="android:windowSplashScreenBackground">#010920</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
-    <!-- Theme applied to the Android Window as soon as the process has started. -->
-    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+
+    <!-- Theme applied to the Android Window as soon as the Flutter experience begins. -->
+    <style name="NormalTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">#080E1E</item>
         <item name="android:colorBackground">#080E1E</item>
     </style>
 </resources>
-

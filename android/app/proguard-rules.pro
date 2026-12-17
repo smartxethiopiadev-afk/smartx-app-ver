@@ -5,6 +5,7 @@
 -keep class io.flutter.view.** { *; }
 -keep class io.flutter.embedding.** { *; }
 -keep class io.flutter.plugins.** { *; }
+-keep class com.ethioconceptcenter.app.MainActivity { *; }
 -keep class androidx.lifecycle.** { *; }
 
 # Keep manifest/metadata/annotated classes
@@ -12,6 +13,7 @@
 
 # Prevent warnings from third-party libraries
 -dontwarn io.flutter.**
-
-# Rules for flutter_pdfview
--keep class com.github.barteksc.pdfviewer.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
