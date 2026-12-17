@@ -18,7 +18,7 @@ import '../services/hugging_face_service.dart';
 
 import 'package:http/http.dart' as http;
 import '../services/offline_manager.dart';
-import '../services/screen_security_service.dart';
+
 import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
