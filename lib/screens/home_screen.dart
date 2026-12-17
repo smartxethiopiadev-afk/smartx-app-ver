@@ -29,7 +29,7 @@ import '../main.dart';
 import '../services/analytics_service.dart';
 import '../widgets/account_upgrade_dialog.dart';
 import '../widgets/register_student_dialog.dart';
-import '../widgets/upgraded_packages_dialog.dart';
+
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';

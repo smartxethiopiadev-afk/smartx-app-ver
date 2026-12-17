@@ -126,8 +126,9 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
     } catch (_) {}
   }
 
-  Future<void> _handleAddReceiptTap({int initialTabIndex = 0}) async {
-    
+  
+    Future<void> _handleAddReceiptTap({int initialTabIndex = 0}) async {
+    final bool isAm = widget.languageCode == 'am';
     final bool isAuth = await CredentialAuthService.isAuthenticated();
 
     if (!isAuth || !widget.isRegistered) {
@@ -175,7 +176,6 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
 
   Future<void> _handleStartPackage(String packageId) async {
     if (_activatingPackageId != null) return;
-    final isAm = widget.languageCode == 'am';
 
     setState(() => _activatingPackageId = packageId);
     final res = await SubscriptionService.activateReadyPackage(
@@ -218,8 +218,15 @@ class _AccountPaymentStatusCardState extends State<AccountPaymentStatusCard> {
       ),
     );
   }
+   
+   
+    
 
-  String _formatPackageTitle(String rawId, bool isAm) {
+
+
+
+
+String _formatPackageTitle(String rawId, bool isAm) {
     final pkg = SubscriptionService.normalizePackageId(
       rawId,
       fallbackGrade: widget.defaultGrade,
