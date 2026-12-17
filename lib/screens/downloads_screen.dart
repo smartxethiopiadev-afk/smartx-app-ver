@@ -1,3 +1,14 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../main.dart';
+import '../models/entrance_exam_models.dart';
+import '../models/video_model.dart';
+import '../services/credential_auth_service.dart';
+import '../services/entrance_exam_db.dart';
+import '../services/hugging_face_service.dart';
+import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
 import '../services/screen_security_service.dart';
 import '../services/session_guard.dart';
@@ -48,10 +59,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   List<VideoModel> _filteredVideos = [];
 
   bool _isLoading = true;
-  String _searchQuery = '';
   int? _selectedGradeFilter;
   String? _selectedSubjectFilter;
-  String _selectedQuestionMode = 'all';
 
   @override
   void initState() {
@@ -81,36 +90,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   @override
   void dispose() {
     ScreenSecurityService.disable();
-    _tabController.dispose();
-    OfflineManager.removeListener(_onOfflineChanged);
-    SubscriptionService.removeListener(_onSubscriptionChanged);
-    super.dispose();
-  }
-  
-  
-   String _searchQuery = '';
-  int? _selectedGradeFilter;
-  String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(
-      length: 3,
-      vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 2),
-    );
-    _tabController.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _selectedGradeFilter = widget.initialGrade;
-    _loadAllDownloads();
-    OfflineManager.addListener(_onOfflineChanged);
-    SubscriptionService.addListener(_onSubscriptionChanged);
-  }
-
-  @override
-  void dispose() {
     _tabController.dispose();
     OfflineManager.removeListener(_onOfflineChanged);
     SubscriptionService.removeListener(_onSubscriptionChanged);
@@ -152,64 +131,24 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   }
 
   void _applyFilters() {
-    final query = _searchQuery.toLowerCase().trim();
-
     List<OfflinePdfModel> pdfResults = List.from(_allPdfs);
     if (_selectedGradeFilter != null) {
-      pdfResults =
-          pdfResults.where((item) => item.grade == _selectedGradeFilter).toList();
-    }
-    if (query.isNotEmpty) {
-      pdfResults = pdfResults.where((item) {
-        final tMatch = item.title.toLowerCase().contains(query);
-        final sMatch = item.subject.toLowerCase().contains(query);
-        final uMatch = 'unit ${item.unit}'.contains(query);
-        return tMatch || sMatch || uMatch;
-      }).toList();
+      pdfResults = pdfResults
+          .where((item) => item.grade == _selectedGradeFilter)
+          .toList();
     }
 
     List<OfflineQuestionPackage> pkgResults = List.from(_allQuestionPkgs);
     if (_selectedGradeFilter != null) {
-      pkgResults =
-          pkgResults.where((item) => item.grade == _selectedGradeFilter).toList();
-    }
-    if (_selectedQuestionMode == 'practice') {
       pkgResults = pkgResults
-          .where((item) =>
-              (item.mcqCount +
-                  item.trueFalseCount +
-                  item.blankCount +
-                  item.matchingCount) >
-              0)
+          .where((item) => item.grade == _selectedGradeFilter)
           .toList();
-    } else if (_selectedQuestionMode == 'exam') {
-      pkgResults = pkgResults.where((item) => item.examCount > 0).toList();
-    }
-    if (query.isNotEmpty) {
-      pkgResults = pkgResults.where((item) {
-        final tMatch = item.title.toLowerCase().contains(query);
-        final sMatch = item.subject.toLowerCase().contains(query);
-        final uMatch = 'unit ${item.unit}'.contains(query);
-        return tMatch || sMatch || uMatch;
-      }).toList();
     }
 
     List<OfflineExamSubjectStatus> entranceResults =
-        _selectedQuestionMode == 'practice'
-            ? <OfflineExamSubjectStatus>[]
-            : List.from(_allEntranceExams);
+        List.from(_allEntranceExams);
     if (_selectedGradeFilter != null && _selectedGradeFilter != 12) {
       entranceResults = <OfflineExamSubjectStatus>[];
-    }
-    if (query.isNotEmpty) {
-      entranceResults = entranceResults.where((item) {
-        final sMatch = item.subject.toLowerCase().contains(query);
-        final stMatch = item.stream.toLowerCase().contains(query);
-        return sMatch ||
-            stMatch ||
-            'grade 12'.contains(query) ||
-            'entrance'.contains(query);
-      }).toList();
     }
 
     List<VideoModel> videoResults = List.from(_allVideos);
@@ -228,14 +167,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                 item.grade != 0)
             .toList();
       }
-    }
-    if (query.isNotEmpty) {
-      videoResults = videoResults.where((item) {
-        final tMatch = item.title.toLowerCase().contains(query);
-        final sMatch = item.subject.toLowerCase().contains(query);
-        final uMatch = 'unit ${item.unitNumber}'.contains(query);
-        return tMatch || sMatch || uMatch;
-      }).toList();
     }
 
     setState(() {
@@ -277,6 +208,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       subject: video.subject,
     );
   }
+
   String _formatBytes(int bytes) {
     if (bytes <= 0) return '0 KB';
     if (bytes < 1024 * 1024) {
@@ -320,7 +252,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
     return true;
   }
-
   void _openPdf(OfflinePdfModel item) async {
     final sessionValid = await _verifySessionIfAuthenticated();
     if (!sessionValid || !mounted) return;
@@ -470,7 +401,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
           style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          'Do you want to delete "${item.title}" (${_formatBytes(item.fileSize)}) from your local storage? You can re-download it anytime with an internet connection.',
+          'Do you want to delete "${item.title}" (${_formatBytes(item.fileSize)}) from your local storage?',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.4),
         ),
         actions: [
@@ -522,7 +453,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
           style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
         ),
         content: Text(
-          'Do you want to delete "${pkg.title}" (${pkg.totalQuestions} questions) from your offline database? You will need an internet connection to practice this unit again.',
+          'Do you want to delete "${pkg.title}" (${pkg.totalQuestions} questions) from your offline database?',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.4),
         ),
         actions: [
@@ -581,7 +512,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
           ],
         ),
         content: Text(
-          'This will permanently remove all ${_allPdfs.length} PDF Notes, ${_allQuestionPkgs.length} Question Packages, ${_allEntranceExams.length} Entrance Exams, and ${_allVideos.length} Videos from your device storage.',
+          'This will permanently remove all ${_allPdfs.length} PDF Notes, ${_allQuestionPkgs.length} Question Packages, ${_allEntranceExams.length} Entrance Exams, and ${_allVideos.length} Videos.',
           style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.4),
         ),
         actions: [
@@ -622,10 +553,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       }
     }
   }
-  
-  
-  
- @override
+  @override
   Widget build(BuildContext context) {
     final appConfig = AppStateProvider.of(context);
     final isDark = appConfig.isDarkMode;
@@ -675,7 +603,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // Breadcrumb Navigation Header (All Grades > Grade X > Subject)
             if (_selectedGradeFilter != null)
               Container(
                 margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
@@ -704,7 +631,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFF0284C7).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -745,8 +673,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                   ],
                 ),
               ),
-
-            // Main Drill-Down Content
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -758,8 +684,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                   : _buildDrillDownTabContent(
                       isDark, isAm, cardBg, textColor, subColor, borderColor),
             ),
-
-            // Bottom Pinned Tabs: QUIZ | PDF | VIDEO (Easy Thumb Access)
             _buildBottomTabsBar(
                 isDark, isAm, cardBg, textColor, subColor, borderColor),
           ],
@@ -778,7 +702,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   ) {
     final tabIdx = _tabController.index;
 
-    // 1. Level 0: Grade Folder Cards (Only Grades that actually have downloads)
     if (_selectedGradeFilter == null) {
       final Map<int, int> gradeCounts = {};
       if (tabIdx == 0) {
@@ -911,7 +834,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       );
     }
 
-    // 2. Level 1: Subject Folders within Selected Grade
     if (_selectedSubjectFilter == null) {
       final Map<String, int> subjectCounts = {};
       if (tabIdx == 0) {
@@ -947,9 +869,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
               onTap: () {
-                setState(() {
-                  _selectedSubjectFilter = subj;
-                });
+                setState(() => _selectedSubjectFilter = subj);
               },
               borderRadius: BorderRadius.circular(18),
               child: Container(
@@ -967,7 +887,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                         color: color.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(_getSubjectIcon(subj), color: color, size: 22),
+                      child:
+                          Icon(_getSubjectIcon(subj), color: color, size: 22),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1005,7 +926,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       );
     }
 
-    // 3. Level 2: Exact Units / Items inside Selected Subject
     final subjFilter = _selectedSubjectFilter!;
     if (tabIdx == 0) {
       final isEntranceSubj = subjFilter.endsWith(' (Entrance)');
@@ -1045,9 +965,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         },
       );
     } else if (tabIdx == 1) {
-      final pdfList = _filteredPdfs
-          .where((p) => p.subject == subjFilter)
-          .toList();
+      final pdfList =
+          _filteredPdfs.where((p) => p.subject == subjFilter).toList();
       return ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
         itemCount: pdfList.length,
@@ -1061,9 +980,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         ),
       );
     } else {
-      final videoList = _filteredVideos
-          .where((v) => v.subject == subjFilter)
-          .toList();
+      final videoList =
+          _filteredVideos.where((v) => v.subject == subjFilter).toList();
       return ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
         itemCount: videoList.length,
@@ -1081,7 +999,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
   }
 
-Widget _buildBottomTabsBar(
+  Widget _buildBottomTabsBar(
     bool isDark,
     bool isAm,
     Color cardBg,
@@ -1134,7 +1052,8 @@ Widget _buildBottomTabsBar(
                 borderRadius: BorderRadius.circular(12),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? tabColor.withValues(alpha: isDark ? 0.25 : 0.12)
@@ -1180,15 +1099,7 @@ Widget _buildBottomTabsBar(
         }),
       ),
     );
-  }  
-  
-  
-  
-  
-  
-  
-  
-  
+  }
   Widget _buildExpiredBadge(bool isAm) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
@@ -1330,7 +1241,7 @@ Widget _buildBottomTabsBar(
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) =>
                                     _buildOfflineVideoCoverBanner(
-                                        video, themeColor, isAm, isDark),
+                                        video, themeColor),
                               )
                             : (coverUrl.isNotEmpty &&
                                     coverUrl.startsWith('http'))
@@ -1343,15 +1254,10 @@ Widget _buildBottomTabsBar(
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) =>
                                         _buildOfflineVideoCoverBanner(
-                                            video, themeColor, isAm, isDark),
-                                    loadingBuilder: (context, child, progress) {
-                                      if (progress == null) return child;
-                                      return _buildOfflineVideoCoverBanner(
-                                          video, themeColor, isAm, isDark);
-                                    },
+                                            video, themeColor),
                                   )
                                 : _buildOfflineVideoCoverBanner(
-                                    video, themeColor, isAm, isDark),
+                                    video, themeColor),
                         Center(
                           child: Container(
                             width: 32,
@@ -1359,12 +1265,6 @@ Widget _buildBottomTabsBar(
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.88),
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.25),
-                                  blurRadius: 6,
-                                ),
-                              ],
                             ),
                             child: Icon(
                               isExpired
@@ -1374,29 +1274,6 @@ Widget _buildBottomTabsBar(
                               color: isExpired
                                   ? const Color(0xFFD97706)
                                   : const Color(0xFF2563EB),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 4,
-                          right: 4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              (video.durationText != null &&
-                                      video.durationText!.isNotEmpty)
-                                  ? video.durationText!
-                                  : '15:00',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                              ),
                             ),
                           ),
                         ),
@@ -1421,9 +1298,7 @@ Widget _buildBottomTabsBar(
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              video.grade > 0
-                                  ? 'Grade ${video.grade}'
-                                  : video.subject,
+                              'Unit ${video.unitNumber} • Part ${video.partNumber}',
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
@@ -1431,58 +1306,7 @@ Widget _buildBottomTabsBar(
                               ),
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Unit ${video.unitNumber} • Part ${video.partNumber}',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF059669),
-                              ),
-                            ),
-                          ),
-                          if (isExpired)
-                            _buildExpiredBadge(isAm)
-                          else
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2.5),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white12
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.wifi_off_rounded,
-                                    size: 11,
-                                    color: isDark
-                                        ? const Color(0xFF94A3B8)
-                                        : const Color(0xFF64748B),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    isAm ? 'ኦፍላይን' : 'Offline',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          if (isExpired) _buildExpiredBadge(isAm),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -1534,35 +1358,14 @@ Widget _buildBottomTabsBar(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF1E293B)
-                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: const Color(0xFFEF4444)
-                                      .withValues(alpha: 0.35),
-                                  width: 1.0,
+                                      .withValues(alpha: 0.4),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 15,
-                                    color: Color(0xFFEF4444),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isAm ? 'ሰርዝ' : 'Delete',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: const Color(0xFFEF4444),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              child: const Icon(Icons.delete_outline_rounded,
+                                  size: 16, color: Color(0xFFEF4444)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -1572,7 +1375,7 @@ Widget _buildBottomTabsBar(
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 padding:
-                                    const EdgeInsets.symmetric(vertical: 6.5),
+                                    const EdgeInsets.symmetric(vertical: 7),
                                 decoration: BoxDecoration(
                                   color: isExpired
                                       ? const Color(0xFFF59E0B)
@@ -1580,34 +1383,18 @@ Widget _buildBottomTabsBar(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 alignment: Alignment.center,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      isExpired
-                                          ? Icons.lock_open_rounded
-                                          : Icons.play_arrow_rounded,
-                                      size: 15,
-                                      color: isExpired
-                                          ? Colors.black
-                                          : Colors.white,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      isExpired
-                                          ? (isAm ? 'ክፈት / አድስ' : 'Unlock')
-                                          : (isAm
-                                              ? 'አጫውት (Offline)'
-                                              : 'Play Offline'),
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: isExpired
-                                            ? Colors.black
-                                            : Colors.white,
-                                      ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  isExpired
+                                      ? (isAm ? 'ክፈት / አድስ' : 'Unlock')
+                                      : (isAm
+                                          ? 'አጫውት (Offline)'
+                                          : 'Play Offline'),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        isExpired ? Colors.black : Colors.white,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1624,266 +1411,12 @@ Widget _buildBottomTabsBar(
       ),
     );
   }
-  Widget _buildOfflineVideoCoverBanner(
-      VideoModel video, Color themeColor, bool isAm, bool isDark) {
+
+  Widget _buildOfflineVideoCoverBanner(VideoModel video, Color themeColor) {
     return Container(
-      width: double.infinity,
-      height: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.all(6.0),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.smart_display_rounded,
-              size: 20,
-              color: Color(0xFF2563EB),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            video.subject.isNotEmpty ? video.subject : 'Curriculum',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Color(0xFF0F172A),
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopTextTabsBar(
-    bool isDark,
-    bool isAm,
-    Color cardBg,
-    Color textColor,
-    Color subColor,
-    Color borderColor,
-  ) {
-    final activeIndex = _tabController.index;
-
-    final tabs = [
-      {
-        'title': 'QUIZ',
-        'count': _allQuestionPkgs.length + _allEntranceExams.length,
-        'icon': Icons.offline_bolt_rounded,
-      },
-      {
-        'title': 'PDF',
-        'count': _allPdfs.length,
-        'icon': Icons.picture_as_pdf_rounded,
-      },
-      {
-        'title': 'VIDEO',
-        'count': _allVideos.length,
-        'icon': Icons.smart_display_rounded,
-      },
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      child: Row(
-        children: List.generate(tabs.length, (index) {
-          final tab = tabs[index];
-          final bool isSelected = activeIndex == index;
-          const Color tabColor = Color(0xFF2563EB);
-
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: index == 0 ? 0 : 4,
-                right: index == tabs.length - 1 ? 0 : 4,
-              ),
-              child: InkWell(
-                onTap: () {
-                  _tabController.animateTo(index);
-                  setState(() {});
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? (isDark
-                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
-                            : const Color(0xFFEFF6FF))
-                        : cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isSelected
-                          ? const Color(0xFF93C5FD)
-                          : borderColor,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            tab['icon'] as IconData,
-                            size: 15,
-                            color: isSelected ? tabColor : subColor,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              tab['title'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.w900
-                                    : FontWeight.w700,
-                                letterSpacing: 0.5,
-                                color: isSelected ? tabColor : textColor,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFFDBEAFE)
-                                  : (isDark
-                                      ? Colors.white10
-                                      : const Color(0xFFF1F5F9)),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${tab['count']}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: isSelected ? tabColor : subColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (isSelected) ...[
-                        const SizedBox(height: 3),
-                        Container(
-                          height: 2.5,
-                          width: 38,
-                          decoration: BoxDecoration(
-                            color: tabColor,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _buildQuestionModeChip(
-    String modeKey,
-    String label,
-    IconData icon,
-    Color activeColor,
-    Color cardBg,
-    Color textColor,
-  ) {
-    final isSelected = _selectedQuestionMode == modeKey;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedQuestionMode = modeKey;
-          _applyFilters();
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? activeColor : cardBg,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? activeColor : const Color(0xFFCBD5E1),
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected ? Colors.white : activeColor,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.notoSansEthiopic(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? Colors.white : textColor,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(
-    String label,
-    int? gradeVal,
-    Color cardBg,
-    Color textColor,
-    Color subColor,
-  ) {
-    final isSelected = _selectedGradeFilter == gradeVal;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedGradeFilter = gradeVal;
-          _applyFilters();
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : cardBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color:
-                isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
-            width: 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : textColor,
-          ),
-        ),
-      ),
+      color: themeColor.withValues(alpha: 0.14),
+      alignment: Alignment.center,
+      child: Icon(Icons.smart_display_rounded, size: 28, color: themeColor),
     );
   }
 
@@ -1902,23 +1435,19 @@ Widget _buildBottomTabsBar(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 color: const Color(0xFF2563EB).withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                size: 52,
-                color: const Color(0xFF2563EB),
-              ),
+              child: Icon(icon, size: 48, color: const Color(0xFF2563EB)),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 16.5,
+                fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: textColor,
               ),
@@ -1933,7 +1462,7 @@ Widget _buildBottomTabsBar(
                 height: 1.45,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             ElevatedButton.icon(
               onPressed: () {
                 if (widget.onBrowseCurriculum != null) {
@@ -1953,9 +1482,7 @@ Widget _buildBottomTabsBar(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
                 foregroundColor: Colors.white,
-                overlayColor: Colors.white.withValues(alpha: 0.15),
-                shadowColor: const Color(0xFF2563EB).withValues(alpha: 0.35),
-                elevation: 2,
+                elevation: 0,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -1988,20 +1515,11 @@ Widget _buildBottomTabsBar(
               : borderColor,
           width: isExpired ? 1.3 : 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          splashColor: const Color(0xFF00BFFF).withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
           onTap: () => _openPdf(item),
           child: Padding(
             padding: const EdgeInsets.all(14.0),
@@ -2017,16 +1535,14 @@ Widget _buildBottomTabsBar(
                         .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Center(
-                    child: Icon(
-                      isExpired
-                          ? Icons.lock_clock_rounded
-                          : Icons.picture_as_pdf_rounded,
-                      color: isExpired
-                          ? const Color(0xFFD97706)
-                          : const Color(0xFFEF4444),
-                      size: 24,
-                    ),
+                  child: Icon(
+                    isExpired
+                        ? Icons.lock_clock_rounded
+                        : Icons.picture_as_pdf_rounded,
+                    color: isExpired
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFFEF4444),
+                    size: 24,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -2037,7 +1553,6 @@ Widget _buildBottomTabsBar(
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -2048,7 +1563,7 @@ Widget _buildBottomTabsBar(
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              'Grade ${item.grade} • Unit ${item.unit}',
+                              'Unit ${item.unit}',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -2068,7 +1583,7 @@ Widget _buildBottomTabsBar(
                             ),
                         ],
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Text(
                         item.title,
                         maxLines: 1,
@@ -2079,67 +1594,34 @@ Widget _buildBottomTabsBar(
                           color: textColor,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.subject,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          color: subColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
                     ],
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: isExpired ? 'Unlock / Renew' : 'Read Offline',
-                      icon: Icon(
-                        isExpired
-                            ? Icons.lock_open_rounded
-                            : Icons.menu_book_rounded,
-                        color: isExpired
-                            ? const Color(0xFFD97706)
-                            : const Color(0xFF2563EB),
-                        size: 22,
-                      ),
-                      onPressed: () => _openPdf(item),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete',
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: Color(0xFFEF4444),
-                        size: 20,
-                      ),
-                      onPressed: () => _confirmDeletePdf(item),
-                    ),
-                  ],
+                IconButton(
+                  tooltip: isExpired ? 'Unlock / Renew' : 'Read Offline',
+                  icon: Icon(
+                    isExpired
+                        ? Icons.lock_open_rounded
+                        : Icons.menu_book_rounded,
+                    color: isExpired
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFF2563EB),
+                    size: 22,
+                  ),
+                  onPressed: () => _openPdf(item),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 20,
+                  ),
+                  onPressed: () => _confirmDeletePdf(item),
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeTypeBadge(String label, String count, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        '$label: $count',
-        style: GoogleFonts.notoSansEthiopic(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: color,
         ),
       ),
     );
@@ -2155,17 +1637,13 @@ Widget _buildBottomTabsBar(
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAm = AppStateProvider.of(context).languageCode == 'am';
     final themeColor = _getSubjectColor(pkg.subject);
-    final subjectIcon = _getSubjectIcon(pkg.subject);
     final bool isExpired = _isQuestionPkgExpired(pkg);
 
-    final bool hasPracticeExplicit = (pkg.mcqCount +
-            pkg.trueFalseCount +
-            pkg.blankCount +
-            pkg.matchingCount) >
-        0;
-    final bool hasPractice = hasPracticeExplicit || pkg.totalQuestions > 0;
-
-    final int practiceTotal = hasPracticeExplicit
+    final int practiceTotal = (pkg.mcqCount +
+                pkg.trueFalseCount +
+                pkg.blankCount +
+                pkg.matchingCount) >
+            0
         ? (pkg.mcqCount +
             pkg.trueFalseCount +
             pkg.blankCount +
@@ -2175,366 +1653,130 @@ Widget _buildBottomTabsBar(
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isExpired
               ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
               : borderColor,
-          width: isExpired ? 1.3 : 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(14.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: themeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Center(
-                    child: Icon(
-                      isExpired ? Icons.lock_clock_rounded : subjectIcon,
-                      color: isExpired ? const Color(0xFFD97706) : themeColor,
-                      size: 22,
+                  child: Text(
+                    'Unit ${pkg.unit}',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: themeColor,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: themeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Grade ${pkg.grade} • Unit ${pkg.unit}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: themeColor,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              pkg.subject,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: subColor,
-                              ),
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            pkg.formattedSize,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: isAm ? 'ጥቅሉን ሰርዝ' : 'Delete Package',
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                color: Color(0xFFEF4444), size: 19),
-                            onPressed: () => _confirmDeleteQuestionPackage(pkg),
-                          ),
-                        ],
-                      ),
-                      if (isExpired) ...[
-                        const SizedBox(height: 5),
-                        _buildExpiredBadge(isAm),
-                      ],
-                      const SizedBox(height: 5),
-                      Text(
-                        pkg.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: 8),
+                if (isExpired) _buildExpiredBadge(isAm),
+                const Spacer(),
+                Text(
+                  pkg.formattedSize,
+                  style: TextStyle(fontSize: 10.5, color: subColor),
+                ),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      color: Color(0xFFEF4444), size: 19),
+                  onPressed: () => _confirmDeleteQuestionPackage(pkg),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            if (hasPractice) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF059669)
-                      .withValues(alpha: isDark ? 0.15 : 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFF059669)
-                        .withValues(alpha: isDark ? 0.35 : 0.25),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF059669).withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.track_changes_rounded,
-                              size: 14, color: Color(0xFF059669)),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isAm
-                                ? 'የልምምድ ጥያቄዎች (Practice Mode)'
-                                : 'Practice Mode Questions',
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF059669),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF059669),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$practiceTotal ${isAm ? "ጥያቄዎች" : "Qns"}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (pkg.mcqCount > 0)
-                          InkWell(
-                            onTap: () => _startOfflineQuiz(pkg,
-                                mode: QuizMode.practice,
-                                initialType: 'multiple_choice'),
-                            borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('ምርጫ (MCQ)',
-                                '${pkg.mcqCount}', const Color(0xFF059669)),
-                          ),
-                        if (pkg.trueFalseCount > 0)
-                          InkWell(
-                            onTap: () => _startOfflineQuiz(pkg,
-                                mode: QuizMode.practice,
-                                initialType: 'true_false'),
-                            borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge(
-                                'እውነት/ሐሰት',
-                                '${pkg.trueFalseCount}',
-                                const Color(0xFF059669)),
-                          ),
-                        if (pkg.blankCount > 0)
-                          InkWell(
-                            onTap: () => _startOfflineQuiz(pkg,
-                                mode: QuizMode.practice,
-                                initialType: 'blank_space'),
-                            borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge('ባዶ ቦታ',
-                                '${pkg.blankCount}', const Color(0xFF059669)),
-                          ),
-                        if (pkg.matchingCount > 0)
-                          InkWell(
-                            onTap: () => _startOfflineQuiz(pkg,
-                                mode: QuizMode.practice,
-                                initialType: 'matching'),
-                            borderRadius: BorderRadius.circular(8),
-                            child: _buildModeTypeBadge(
-                                'አዛምድ',
-                                '${pkg.matchingCount}',
-                                const Color(0xFF059669)),
-                          ),
-                        if (pkg.mcqCount == 0 &&
-                            pkg.trueFalseCount == 0 &&
-                            pkg.blankCount == 0 &&
-                            pkg.matchingCount == 0)
-                          _buildModeTypeBadge('ጥያቄዎች', '$practiceTotal',
-                              const Color(0xFF059669)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg,
-                            mode: QuizMode.practice, initialType: 'all'),
-                        icon: Icon(
-                          isExpired
-                              ? Icons.lock_open_rounded
-                              : Icons.play_circle_fill_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          isExpired
-                              ? (isAm ? 'ክፈት / አድስ (Unlock)' : 'Unlock / Renew')
-                              : (isAm
-                                  ? 'ልምምድ ጀምር (Start Practice)'
-                                  : 'Start Practice Mode'),
-                          style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12, fontWeight: FontWeight.w800),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isExpired
-                              ? const Color(0xFFF59E0B)
-                              : const Color(0xFF059669),
-                          foregroundColor:
-                              isExpired ? Colors.black : Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
+            const SizedBox(height: 6),
+            Text(
+              pkg.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (practiceTotal > 0)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _startOfflineQuiz(pkg,
+                          mode: QuizMode.practice, initialType: 'all'),
+                      icon: Icon(
+                        isExpired
+                            ? Icons.lock_open_rounded
+                            : Icons.play_circle_fill_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        isExpired
+                            ? (isAm ? 'ክፈት' : 'Unlock')
+                            : 'Practice ($practiceTotal)',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isExpired
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF059669),
+                        foregroundColor:
+                            isExpired ? Colors.black : Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ],
-            if (pkg.examCount > 0) ...[
-              if (hasPractice) const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB)
-                      .withValues(alpha: isDark ? 0.16 : 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFF2563EB)
-                        .withValues(alpha: isDark ? 0.35 : 0.25),
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF2563EB).withValues(alpha: 0.2),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.school_rounded,
-                              size: 14, color: Color(0xFF2563EB)),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isAm
-                                ? 'የፈተና ጥያቄዎች (Exam Mode)'
-                                : 'Exam Mode Questions',
-                            style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF2563EB),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${pkg.examCount} ${isAm ? "ጥያቄዎች" : "Qns"}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () => _startOfflineQuiz(pkg,
-                            mode: QuizMode.exam, initialType: 'all'),
-                        icon: Icon(
-                          isExpired
-                              ? Icons.lock_open_rounded
-                              : Icons.timer_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          isExpired
-                              ? (isAm ? 'ክፈት / አድስ (Unlock)' : 'Unlock / Renew')
-                              : (isAm
-                                  ? 'ፈተና ጀምር (Start Exam)'
-                                  : 'Start Exam Mode'),
-                          style: GoogleFonts.notoSansEthiopic(
-                              fontSize: 12, fontWeight: FontWeight.w800),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isExpired
-                              ? const Color(0xFFF59E0B)
-                              : const Color(0xFF2563EB),
-                          foregroundColor:
-                              isExpired ? Colors.black : Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
+                if (practiceTotal > 0 && pkg.examCount > 0)
+                  const SizedBox(width: 8),
+                if (pkg.examCount > 0)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _startOfflineQuiz(pkg,
+                          mode: QuizMode.exam, initialType: 'all'),
+                      icon: Icon(
+                        isExpired ? Icons.lock_open_rounded : Icons.timer_rounded,
+                        size: 16,
+                      ),
+                      label: Text(
+                        isExpired
+                            ? (isAm ? 'ክፈት' : 'Unlock')
+                            : 'Exam (${pkg.examCount})',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isExpired
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF2563EB),
+                        foregroundColor:
+                            isExpired ? Colors.black : Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+              ],
+            ),
+            if (!isDark && practiceTotal == 0 && pkg.examCount == 0)
+              const SizedBox.shrink(),
           ],
         ),
       ),
@@ -2548,161 +1790,71 @@ Widget _buildBottomTabsBar(
     Color subColor,
     Color borderColor,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAm = AppStateProvider.of(context).languageCode == 'am';
     final isSocial = item.stream.toLowerCase() == 'social';
     final streamColor =
         isSocial ? const Color(0xFFD97706) : const Color(0xFF0284C7);
-    final subjectColor = _getSubjectColor(item.subject);
-    final bool hasFullPass =
-        SubscriptionService.hasExamMode12AccessSync(stream: item.stream);
 
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: streamColor.withValues(alpha: isDark ? 0.45 : 0.30),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: streamColor.withValues(alpha: isDark ? 0.16 : 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: subjectColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(12),
+                    color: streamColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Icon(_getSubjectIcon(item.subject),
-                      color: subjectColor, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: streamColor.withValues(
-                                  alpha: isDark ? 0.25 : 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'GRADE 12 • ${item.stream.toUpperCase()}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                color: streamColor,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              '${item.questionCount} Qs',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF10B981),
-                              ),
-                            ),
-                          ),
-                          if (!hasFullPass)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2.5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B)
-                                    .withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                isAm ? 'Q1–10 ነጻ' : 'Q1–10 Free',
-                                style: const TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFFD97706),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        '${item.subject} Entrance Exam',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'GRADE 12 • ${item.stream.toUpperCase()} (${item.questionCount} Qs)',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: streamColor,
+                    ),
                   ),
                 ),
+                const Spacer(),
                 IconButton(
-                  tooltip: isAm ? 'ሰርዝ' : 'Delete Offline Exam',
                   icon: const Icon(Icons.delete_outline_rounded,
                       color: Color(0xFFEF4444), size: 20),
                   onPressed: () => _deleteOfflineEntranceExam(item),
                 ),
               ],
             ),
-            if (item.bestLocalScore != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Best Score: ${item.bestLocalScore}%${item.hasPendingSync ? " · Pending Sync" : ""}',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: subColor,
-                ),
+            Text(
+              '${item.subject} Entrance Exam',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: textColor,
               ),
-            ],
-            const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () => _startOfflineEntranceExam(item),
                 icon: const Icon(Icons.offline_pin_rounded, size: 17),
                 label: Text(
-                  isAm
-                      ? 'ኦፍላይን ፈተና ጀምር (Start Offline Exam)'
-                      : 'Start Offline Entrance Exam',
-                  style: GoogleFonts.notoSansEthiopic(
+                  isAm ? 'ኦፍላይን ፈተና ጀምር' : 'Start Offline Entrance Exam',
+                  style: const TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w800),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: streamColor,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 11),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),

@@ -615,12 +615,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
   
   
-  Future<void> _String _formatSizeMb(int bytes) {
+  final Map<String, int> _fetchedVideoBytes = {};
+
+  String _formatSizeMb(int bytes) {
     if (bytes <= 0) return '';
     final mb = bytes / (1024 * 1024);
     return '${mb.toStringAsFixed(1)} MB';
   }
-
+  
   Future<int?> _probeVideoBytes(VideoModel video) async {
     if (video.fileSize != null && video.fileSize! > 0) {
       _fetchedVideoBytes[video.id] = video.fileSize!;
