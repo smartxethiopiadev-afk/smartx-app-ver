@@ -1,15 +1,5 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../main.dart';
-import '../models/entrance_exam_models.dart';
-import '../models/video_model.dart';
-import '../services/credential_auth_service.dart';
-import '../services/entrance_exam_db.dart';
-import '../services/hugging_face_service.dart';
-import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
+import '../services/screen_security_service.dart';
 import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
@@ -39,7 +29,6 @@ class DownloadsHubScreen extends StatefulWidget {
   State<DownloadsHubScreen> createState() => _DownloadsHubScreenState();
 }
 
-// Keep backward compatibility alias
 typedef DownloadsScreen = DownloadsHubScreen;
 
 class _DownloadsHubScreenState extends State<DownloadsHubScreen>
@@ -60,6 +49,46 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
 
   bool _isLoading = true;
   String _searchQuery = '';
+  int? _selectedGradeFilter;
+  String? _selectedSubjectFilter;
+  String _selectedQuestionMode = 'all';
+
+  @override
+  void initState() {
+    super.initState();
+    ScreenSecurityService.enable();
+    _tabController = TabController(
+      length: 3,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 2),
+    );
+    _tabController.addListener(() {
+      if (mounted) {
+        setState(() {
+          _selectedGradeFilter = null;
+          _selectedSubjectFilter = null;
+          _applyFilters();
+        });
+      }
+    });
+    _selectedGradeFilter = widget.initialGrade;
+    _selectedSubjectFilter = widget.initialSubject;
+    _loadAllDownloads();
+    OfflineManager.addListener(_onOfflineChanged);
+    SubscriptionService.addListener(_onSubscriptionChanged);
+  }
+
+  @override
+  void dispose() {
+    ScreenSecurityService.disable();
+    _tabController.dispose();
+    OfflineManager.removeListener(_onOfflineChanged);
+    SubscriptionService.removeListener(_onSubscriptionChanged);
+    super.dispose();
+  }
+  
+  
+   String _searchQuery = '';
   int? _selectedGradeFilter;
   String _selectedQuestionMode = 'all'; // 'all', 'practice', 'exam'
 
@@ -593,10 +622,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       }
     }
   }
-  @override
+  
+  
+  
+ @override
   Widget build(BuildContext context) {
     final appConfig = AppStateProvider.of(context);
     final isDark = appConfig.isDarkMode;
+    final isAm = appConfig.languageCode == 'am';
 
     final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
@@ -606,8 +639,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-    final isAm = appConfig.languageCode == 'am';
-
     return Scaffold(
       backgroundColor: bgColor,
       appBar: widget.isEmbedded
@@ -616,7 +647,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
               elevation: 0,
               backgroundColor: cardBg,
               iconTheme: IconThemeData(color: textColor),
-              title: const SizedBox.shrink(),
+              title: Text(
+                isAm ? 'ከመስመር ውጭ (Offline)' : 'Offline Downloads',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
+              ),
               actions: [
                 if (_allPdfs.isNotEmpty ||
                     _allQuestionPkgs.isNotEmpty ||
@@ -637,223 +675,520 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       body: SafeArea(
         child: Column(
           children: [
-            const SizedBox(height: 8),
-            _buildTopTextTabsBar(
-                isDark, isAm, cardBg, textColor, subColor, borderColor),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                onChanged: (val) {
-                  _searchQuery = val;
-                  _applyFilters();
-                },
-                style: GoogleFonts.plusJakartaSans(
-                    color: textColor, fontSize: 13.5),
-                decoration: InputDecoration(
-                  hintText: isAm
-                      ? 'ማስታወሻዎችን ወይም የጥያቄ ጥቅሎችን ፈልግ...'
-                      : 'Search saved notes, subjects, or units...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                      color: subColor, fontSize: 13),
-                  prefixIcon:
-                      Icon(Icons.search_rounded, color: subColor, size: 20),
-                  filled: true,
-                  fillColor: cardBg,
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: borderColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide:
-                        const BorderSide(color: Color(0xFF2563EB), width: 1.5),
-                  ),
+            // Breadcrumb Navigation Header (All Grades > Grade X > Subject)
+            if (_selectedGradeFilter != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: borderColor),
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _buildFilterChip(isAm ? 'ሁሉም ክፍሎች' : 'All Grades', null,
-                      cardBg, textColor, subColor),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Grade 9', 9, cardBg, textColor, subColor),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Grade 10', 10, cardBg, textColor, subColor),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Grade 11', 11, cardBg, textColor, subColor),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Grade 12', 12, cardBg, textColor, subColor),
-                  const SizedBox(width: 8),
-                  _buildFilterChip(isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials',
-                      0, cardBg, textColor, subColor),
-                ],
-              ),
-            ),
-            if (_tabController.index == 0) ...[
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    _buildQuestionModeChip(
-                        'all',
-                        isAm ? 'ሁሉንም ጥያቄዎች' : 'All Questions',
-                        Icons.layers_rounded,
-                        const Color(0xFF9333EA),
-                        cardBg,
-                        textColor),
-                    const SizedBox(width: 8),
-                    _buildQuestionModeChip(
-                        'practice',
-                        isAm ? '🎯 የልምምድ ጥያቄዎች (Practice)' : '🎯 Practice Mode',
-                        Icons.track_changes_rounded,
-                        const Color(0xFF059669),
-                        cardBg,
-                        textColor),
-                    const SizedBox(width: 8),
-                    _buildQuestionModeChip(
-                        'exam',
-                        isAm
-                            ? '🎓 የፈተና ጥያቄዎች (Exam Mode)'
-                            : '🎓 Exam Mode (G12)',
-                        Icons.school_rounded,
-                        const Color(0xFF2563EB),
-                        cardBg,
-                        textColor),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          if (_selectedSubjectFilter != null) {
+                            _selectedSubjectFilter = null;
+                          } else {
+                            _selectedGradeFilter = null;
+                          }
+                          _applyFilters();
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.arrow_back_ios_new_rounded,
+                                size: 13, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 4),
+                            Text(
+                              isAm ? 'ተመለስ' : 'Back',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _selectedSubjectFilter != null
+                            ? '${_selectedGradeFilter == 0 ? (isAm ? "መመሪያዎች" : "Tutorials") : "Grade $_selectedGradeFilter"} • $_selectedSubjectFilter'
+                            : (_selectedGradeFilter == 0
+                                ? (isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials')
+                                : 'Grade $_selectedGradeFilter'),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 10),
+
+            // Main Drill-Down Content
             Expanded(
               child: _isLoading
                   ? const Center(
                       child: CircularProgressIndicator(
                         valueColor:
-                            AlwaysStoppedAnimation<Color>(Color(0xFF9333EA)),
+                            AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
                       ),
                     )
-                  : TabBarView(
-                      controller: _tabController,
-                      children: [
-                        (_filteredQuestionPkgs.isEmpty &&
-                                _filteredEntranceExams.isEmpty)
-                            ? _buildEmptyState(
-                                icon: Icons.quiz_outlined,
-                                title: (_allQuestionPkgs.isEmpty &&
-                                        _allEntranceExams.isEmpty)
-                                    ? 'No Downloaded Question or Exam Sets'
-                                    : 'No Matching Question Sets',
-                                description: (_allQuestionPkgs.isEmpty &&
-                                        _allEntranceExams.isEmpty)
-                                    ? 'Download Grade 12 Entrance Exams or unit question sets to practice 100% offline.'
-                                    : 'Try adjusting your search query or grade filter.',
-                                textColor: textColor,
-                                subColor: subColor,
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                itemCount: _filteredEntranceExams.length +
-                                    _filteredQuestionPkgs.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 12),
-                                itemBuilder: (context, index) {
-                                  if (index < _filteredEntranceExams.length) {
-                                    return _buildEntranceExamOfflineCard(
-                                      _filteredEntranceExams[index],
-                                      cardBg,
-                                      textColor,
-                                      subColor,
-                                      borderColor,
-                                    );
-                                  }
-                                  final pkg = _filteredQuestionPkgs[
-                                      index - _filteredEntranceExams.length];
-                                  return _buildQuestionPackageCard(pkg, cardBg,
-                                      textColor, subColor, borderColor);
-                                },
-                              ),
-                        _filteredPdfs.isEmpty
-                            ? _buildEmptyState(
-                                icon: Icons.picture_as_pdf_outlined,
-                                title: _allPdfs.isEmpty
-                                    ? 'No Downloaded PDF Notes'
-                                    : 'No Matching Notes Found',
-                                description: _allPdfs.isEmpty
-                                    ? 'Download curriculum short notes from any unit to read offline without an internet connection.'
-                                    : 'Try adjusting your search query or grade filter.',
-                                textColor: textColor,
-                                subColor: subColor,
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                itemCount: _filteredPdfs.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 12),
-                                itemBuilder: (context, index) {
-                                  final item = _filteredPdfs[index];
-                                  return _buildPdfCard(item, cardBg, textColor,
-                                      subColor, borderColor);
-                                },
-                              ),
-                        _filteredVideos.isEmpty
-                            ? _buildEmptyState(
-                                icon: Icons.smart_display_outlined,
-                                title: _allVideos.isEmpty
-                                    ? (isAm
-                                        ? 'ምንም የወረደ ቪዲዮ የለም'
-                                        : 'No Downloaded Videos')
-                                    : (isAm
-                                        ? 'ምንም ተዛማጅ ቪዲዮ አልተገኘም'
-                                        : 'No Matching Videos Found'),
-                                description: _allVideos.isEmpty
-                                    ? (isAm
-                                        ? 'ያለ ኢንተርኔት ለመመልከት ከቪዲዮ ገጽ ላይ የሚፈልጉትን ትምህርት ያውርዱ።'
-                                        : 'Download curriculum video lessons or tutorials from the Video Page to watch 100% offline.')
-                                    : 'Try adjusting your search query or grade filter.',
-                                textColor: textColor,
-                                subColor: subColor,
-                              )
-                            : ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 8),
-                                itemCount: _filteredVideos.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 14),
-                                itemBuilder: (context, index) {
-                                  final video = _filteredVideos[index];
-                                  return _buildOfflineVideoCard(
-                                    video,
-                                    isDark,
-                                    isAm,
-                                    cardBg,
-                                    textColor,
-                                    subColor,
-                                    borderColor,
-                                  );
-                                },
-                              ),
-                      ],
-                    ),
+                  : _buildDrillDownTabContent(
+                      isDark, isAm, cardBg, textColor, subColor, borderColor),
             ),
+
+            // Bottom Pinned Tabs: QUIZ | PDF | VIDEO (Easy Thumb Access)
+            _buildBottomTabsBar(
+                isDark, isAm, cardBg, textColor, subColor, borderColor),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildDrillDownTabContent(
+    bool isDark,
+    bool isAm,
+    Color cardBg,
+    Color textColor,
+    Color subColor,
+    Color borderColor,
+  ) {
+    final tabIdx = _tabController.index;
+
+    // 1. Level 0: Grade Folder Cards (Only Grades that actually have downloads)
+    if (_selectedGradeFilter == null) {
+      final Map<int, int> gradeCounts = {};
+      if (tabIdx == 0) {
+        for (final q in _allQuestionPkgs) {
+          gradeCounts[q.grade] = (gradeCounts[q.grade] ?? 0) + 1;
+        }
+        if (_allEntranceExams.isNotEmpty) {
+          gradeCounts[12] = (gradeCounts[12] ?? 0) + _allEntranceExams.length;
+        }
+      } else if (tabIdx == 1) {
+        for (final p in _allPdfs) {
+          gradeCounts[p.grade] = (gradeCounts[p.grade] ?? 0) + 1;
+        }
+      } else {
+        for (final v in _allVideos) {
+          final g = (v.isHowToStart || v.isMotivation || v.grade == 0)
+              ? 0
+              : v.grade;
+          gradeCounts[g] = (gradeCounts[g] ?? 0) + 1;
+        }
+      }
+
+      if (gradeCounts.isEmpty) {
+        return _buildEmptyState(
+          icon: tabIdx == 0
+              ? Icons.quiz_outlined
+              : (tabIdx == 1
+                  ? Icons.picture_as_pdf_outlined
+                  : Icons.smart_display_outlined),
+          title: tabIdx == 0
+              ? (isAm ? 'የወረደ ጥያቄ የለም' : 'No Downloaded Question Sets')
+              : (tabIdx == 1
+                  ? (isAm ? 'የወረደ ማስታወሻ የለም' : 'No Downloaded PDF Notes')
+                  : (isAm ? 'የወረደ ቪዲዮ የለም' : 'No Downloaded Videos')),
+          description: isAm
+              ? 'ያለ ኢንተርኔት ለማጥናት ከላይብረሪ ወይም ከቪዲዮ ገጽ ላይ ያውርዱ።'
+              : 'Download notes, quizzes, or videos to study 100% offline.',
+          textColor: textColor,
+          subColor: subColor,
+        );
+      }
+
+      final sortedGrades = gradeCounts.keys.toList()..sort();
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        itemCount: sortedGrades.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, idx) {
+          final g = sortedGrades[idx];
+          final count = gradeCounts[g] ?? 0;
+          final label = g == 0
+              ? (isAm ? 'መመሪያዎች እና Motivation' : 'Tutorials & Motivation')
+              : (isAm ? '$gኛ ክፍል (Grade $g)' : 'Grade $g');
+
+          return Material(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedGradeFilter = g;
+                  _selectedSubjectFilter = null;
+                  _applyFilters();
+                });
+              },
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Center(
+                        child: g == 0
+                            ? const Icon(Icons.play_lesson_rounded,
+                                color: Color(0xFF0284C7))
+                            : Text(
+                                '$g',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF0284C7),
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isAm
+                                ? '$count የወረዱ ፋይሎች'
+                                : '$count downloaded item(s)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: subColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: subColor),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // 2. Level 1: Subject Folders within Selected Grade
+    if (_selectedSubjectFilter == null) {
+      final Map<String, int> subjectCounts = {};
+      if (tabIdx == 0) {
+        for (final q in _filteredQuestionPkgs) {
+          subjectCounts[q.subject] = (subjectCounts[q.subject] ?? 0) + 1;
+        }
+        for (final ex in _filteredEntranceExams) {
+          final key = '${ex.subject} (Entrance)';
+          subjectCounts[key] = (subjectCounts[key] ?? 0) + 1;
+        }
+      } else if (tabIdx == 1) {
+        for (final p in _filteredPdfs) {
+          subjectCounts[p.subject] = (subjectCounts[p.subject] ?? 0) + 1;
+        }
+      } else {
+        for (final v in _filteredVideos) {
+          subjectCounts[v.subject] = (subjectCounts[v.subject] ?? 0) + 1;
+        }
+      }
+
+      final sortedSubjects = subjectCounts.keys.toList()..sort();
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        itemCount: sortedSubjects.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, idx) {
+          final subj = sortedSubjects[idx];
+          final count = subjectCounts[subj] ?? 0;
+          final color = _getSubjectColor(subj);
+
+          return Material(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedSubjectFilter = subj;
+                });
+              },
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(_getSubjectIcon(subj), color: color, size: 22),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subj,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                          Text(
+                            isAm
+                                ? '$count ምዕራፎች (Units)'
+                                : '$count saved unit(s)',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: subColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: subColor),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    // 3. Level 2: Exact Units / Items inside Selected Subject
+    final subjFilter = _selectedSubjectFilter!;
+    if (tabIdx == 0) {
+      final isEntranceSubj = subjFilter.endsWith(' (Entrance)');
+      final cleanSubj = subjFilter.replaceAll(' (Entrance)', '');
+      final entranceList = isEntranceSubj
+          ? _filteredEntranceExams
+              .where((e) => e.subject == cleanSubj)
+              .toList()
+          : <OfflineExamSubjectStatus>[];
+      final pkgList = !isEntranceSubj
+          ? _filteredQuestionPkgs
+              .where((q) => q.subject == cleanSubj)
+              .toList()
+          : <OfflineQuestionPackage>[];
+
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        itemCount: entranceList.length + pkgList.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (ctx, i) {
+          if (i < entranceList.length) {
+            return _buildEntranceExamOfflineCard(
+              entranceList[i],
+              cardBg,
+              textColor,
+              subColor,
+              borderColor,
+            );
+          }
+          return _buildQuestionPackageCard(
+            pkgList[i - entranceList.length],
+            cardBg,
+            textColor,
+            subColor,
+            borderColor,
+          );
+        },
+      );
+    } else if (tabIdx == 1) {
+      final pdfList = _filteredPdfs
+          .where((p) => p.subject == subjFilter)
+          .toList();
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        itemCount: pdfList.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (ctx, i) => _buildPdfCard(
+          pdfList[i],
+          cardBg,
+          textColor,
+          subColor,
+          borderColor,
+        ),
+      );
+    } else {
+      final videoList = _filteredVideos
+          .where((v) => v.subject == subjFilter)
+          .toList();
+      return ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        itemCount: videoList.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 14),
+        itemBuilder: (ctx, i) => _buildOfflineVideoCard(
+          videoList[i],
+          isDark,
+          isAm,
+          cardBg,
+          textColor,
+          subColor,
+          borderColor,
+        ),
+      );
+    }
+  }
+
+Widget _buildBottomTabsBar(
+    bool isDark,
+    bool isAm,
+    Color cardBg,
+    Color textColor,
+    Color subColor,
+    Color borderColor,
+  ) {
+    final activeIndex = _tabController.index;
+    final tabs = [
+      {
+        'title': 'QUIZ',
+        'count': _allQuestionPkgs.length + _allEntranceExams.length,
+        'icon': Icons.offline_bolt_rounded,
+      },
+      {
+        'title': 'PDF',
+        'count': _allPdfs.length,
+        'icon': Icons.picture_as_pdf_rounded,
+      },
+      {
+        'title': 'VIDEO',
+        'count': _allVideos.length,
+        'icon': Icons.smart_display_rounded,
+      },
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 72, 10),
+      decoration: BoxDecoration(
+        color: cardBg,
+        border: Border(top: BorderSide(color: borderColor)),
+      ),
+      child: Row(
+        children: List.generate(tabs.length, (index) {
+          final tab = tabs[index];
+          final bool isSelected = activeIndex == index;
+          const Color tabColor = Color(0xFF0284C7);
+
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: InkWell(
+                onTap: () {
+                  _tabController.animateTo(index);
+                  setState(() {
+                    _selectedGradeFilter = null;
+                    _selectedSubjectFilter = null;
+                  });
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? tabColor.withValues(alpha: isDark ? 0.25 : 0.12)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? tabColor : borderColor,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        tab['icon'] as IconData,
+                        size: 15,
+                        color: isSelected ? tabColor : subColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        tab['title'] as String,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w900 : FontWeight.w700,
+                          color: isSelected ? tabColor : textColor,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '(${tab['count']})',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: isSelected ? tabColor : subColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }  
+  
+  
+  
+  
+  
+  
+  
+  
   Widget _buildExpiredBadge(bool isAm) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),

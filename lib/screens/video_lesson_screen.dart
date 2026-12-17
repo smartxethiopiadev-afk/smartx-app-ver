@@ -15,10 +15,16 @@ import '../services/cache_services.dart';
 import '../services/credential_auth_service.dart';
 import '../services/download_service.dart';
 import '../services/hugging_face_service.dart';
+
+import 'package:http/http.dart' as http;
 import '../services/offline_manager.dart';
+import '../services/screen_security_service.dart';
 import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../services/video_service.dart';
+
+
+
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/youtube_embed_player.dart';
 import 'feedback_report_screen.dart';
@@ -607,6 +613,46 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       }
     }
   }
+  
+  
+  Future<void> _String _formatSizeMb(int bytes) {
+    if (bytes <= 0) return '';
+    final mb = bytes / (1024 * 1024);
+    return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  Future<int?> _probeVideoBytes(VideoModel video) async {
+    if (video.fileSize != null && video.fileSize! > 0) {
+      _fetchedVideoBytes[video.id] = video.fileSize!;
+      return video.fileSize!;
+    }
+    if (_fetchedVideoBytes.containsKey(video.id)) {
+      return _fetchedVideoBytes[video.id];
+    }
+    final url = video.streamUrl.trim();
+    if (!url.startsWith('http') || _isYoutubeUrl(url)) return null;
+
+    final client = HuggingFaceService.createClient(
+      connectionTimeout: const Duration(seconds: 8),
+    );
+    try {
+      final req = http.Request('HEAD', Uri.parse(url));
+      HuggingFaceService.applyHeaders(req);
+      final res = await client.send(req).timeout(const Duration(seconds: 8));
+      final lenStr = res.headers['content-length'];
+      final bytes = int.tryParse(lenStr ?? '');
+      if (bytes != null && bytes > 0) {
+        if (mounted) {
+          setState(() => _fetchedVideoBytes[video.id] = bytes);
+        }
+        return bytes;
+      }
+    } catch (_) {} finally {
+      client.close();
+    }
+    return null;
+  }
+
   Future<void> _startDownload(VideoModel video) async {
     if (!_isVideoUnlocked(video)) {
       _openLockedUnitPaywall(video);
@@ -631,36 +677,123 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       return;
     }
 
-    try {
-      setState(() => _downloadingIds.add(video.id));
+    final int? bytes = await _probeVideoBytes(video);
+    if (!mounted) return;
+    final String sizeLabel =
+        bytes != null && bytes > 0 ? _formatSizeMb(bytes) : 'Auto MB';
+    final bool isAm = widget.languageCode == 'am';
+    final bool isLight = !widget.isDarkMode;
+    final unitVideos = _videos
+        .where((v) =>
+            v.unitNumber == video.unitNumber &&
+            _isVideoUnlocked(v) &&
+            !v.isDownloadBlocked)
+        .toList();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isLight ? Colors.white : const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2.2, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  widget.languageCode == 'am'
-                      ? 'የትምህርት ቪዲዮው ወደ ስልክዎ ማከማቻ እየወረደ ነው...'
-                      : 'Downloading lesson into secure app storage...',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+              Text(
+                isAm ? 'የማውረጃ አይነት ይምረጡ (Download Options)' : 'Choose Download Option',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: isLight ? const Color(0xFF0F172A) : Colors.white,
                 ),
+              ),
+              const SizedBox(height: 12),
+
+              // Option 1: Single Lesson HD (Exact MB)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: const Icon(Icons.hd_rounded, color: Color(0xFF0284C7)),
+                title: Text(
+                  isAm ? '1. ይህን ቪዲዮ ብቻ አውርድ (Original HD)' : '1. Download This Lesson (Original HD)',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  isAm ? 'መጠን: $sizeLabel • ከፍተኛ ፍጥነት' : 'Size: $sizeLabel • Direct fast download',
+                ),
+                trailing: const Icon(Icons.download_rounded, color: Color(0xFF0284C7)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _executeVideoDownload(video);
+                },
+              ),
+
+              // Option 2: Full Unit All Parts
+              if (unitVideos.length > 1)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: const Icon(Icons.playlist_add_check_rounded,
+                      color: Color(0xFF10B981)),
+                  title: Text(
+                    isAm
+                        ? '2. የምዕራፍ ${video.unitNumber} ቪዲዮዎችን በሙሉ (${unitVideos.length})'
+                        : '2. Full Unit ${video.unitNumber} Pack (${unitVideos.length} videos)',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    bytes != null && bytes > 0
+                        ? '~${_formatSizeMb(bytes * unitVideos.length)} (est.)'
+                        : (isAm ? 'ሁሉንም ክፍሎች በአንዴ ያወርዳል' : 'Downloads all unlocked parts'),
+                  ),
+                  trailing: const Icon(Icons.download_for_offline_rounded,
+                      color: Color(0xFF10B981)),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    for (final uv in unitVideos) {
+                      if (!mounted) break;
+                      await _executeVideoDownload(uv);
+                    }
+                  },
+                ),
+
+              // Option 3: Bookmark Only (0 MB Data Saver)
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                leading: const Icon(Icons.bookmark_add_rounded,
+                    color: Color(0xFFF59E0B)),
+                title: Text(
+                  isAm ? '3. ማስታወሻ/Bookmark ብቻ አስቀምጥ (0 MB)' : '3. Save Bookmark Only (0 MB Data Saver)',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  isAm ? 'ዳታ ሳይጠቀም ትምህርቱን ለበኋላ ያስቀምጣል' : 'Saves lesson shortcut without downloading video',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (!_bookmarkedIds.contains(video.id)) {
+                    _toggleBookmark(video);
+                  }
+                },
               ),
             ],
           ),
-          backgroundColor: const Color(0xFF1E293B),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
         ),
-      );
+      ),
+    );
+  }
 
+  Future<void> _executeVideoDownload(VideoModel video) async {
+    try {
+      setState(() => _downloadingIds.add(video.id));
       await DownloadService.downloadVideo(video: video);
       if (mounted) {
         setState(() {
@@ -671,8 +804,8 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           SnackBar(
             content: Text(
               widget.languageCode == 'am'
-                  ? 'ቪዲዮው በተሳካ ሁኔታ ወርዷል!'
-                  : 'Video downloaded successfully!',
+                  ? '${video.title} በተሳካ ሁኔታ ወርዷል!'
+                  : '${video.title} downloaded successfully!',
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
@@ -682,20 +815,14 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _downloadingIds.remove(video.id));
-        final bool ytBlocked = e.toString().contains('download እንዳይሆን');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              ytBlocked
-                  ? (widget.languageCode == 'am'
-                      ? 'ይህ video download እንዳይሆን ተደርጓል'
-                      : 'This video is disabled from downloading')
-                  : (widget.languageCode == 'am'
-                      ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
-                      : 'Could not download video. Please check your connection.'),
+              widget.languageCode == 'am'
+                  ? 'ቪዲዮውን ማውረድ አልተቻለም። እባክዎ ኢንተርኔት ያረጋግጡ።'
+                  : 'Could not download video. Please check your connection.',
             ),
-            backgroundColor:
-                ytBlocked ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
+            backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -705,6 +832,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   void _shareLesson(VideoModel video) {
     SharePlus.instance.share(
+    
       ShareParams(
         text: '${video.title}\nGrade ${widget.grade} ${widget.subject}',
       ),

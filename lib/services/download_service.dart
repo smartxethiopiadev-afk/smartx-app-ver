@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import '../models/video_model.dart';
+import 'hugging_face_service.dart';
 import 'offline_manager.dart';
 import 'quiz_service.dart';
 import 'content_support_service.dart';
@@ -26,7 +28,7 @@ class DownloadTaskState {
   final String subject;
   final int grade;
   final int unit;
-  final double progress; // 0.0 to 1.0
+  final double progress;
   final DownloadStatus status;
   final String? errorMessage;
   final int bytesReceived;
@@ -79,9 +81,12 @@ class DownloadService {
   DownloadService._internal();
 
   static final Map<String, DownloadTaskState> _activeTasks = {};
-  static final ValueNotifier<Map<String, DownloadTaskState>> tasksNotifier = ValueNotifier({});
+  static final Map<String, int> _videoSizeBytesCache = {};
+  static final ValueNotifier<Map<String, DownloadTaskState>> tasksNotifier =
+      ValueNotifier({});
 
-  static Map<String, DownloadTaskState> get activeTasks => Map.unmodifiable(_activeTasks);
+  static Map<String, DownloadTaskState> get activeTasks =>
+      Map.unmodifiable(_activeTasks);
 
   static void _updateTask(DownloadTaskState state) {
     _activeTasks[state.taskId] = state;
@@ -93,19 +98,55 @@ class DownloadService {
     tasksNotifier.value = Map.from(_activeTasks);
   }
 
-  /// Checks if a PDF is already stored offline
+  static String formatMegabytes(int? bytes) {
+    if (bytes == null || bytes <= 0) return '';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// Probes exact file size in bytes via HTTP HEAD (with DIRECT Hugging Face bypass).
+  static Future<int?> fetchVideoSizeBytes(VideoModel video) async {
+    if (video.fileSize != null && video.fileSize! > 0) {
+      _videoSizeBytesCache[video.id] = video.fileSize!;
+      return video.fileSize!;
+    }
+    if (_videoSizeBytesCache.containsKey(video.id)) {
+      return _videoSizeBytesCache[video.id];
+    }
+    final url = video.streamUrl.trim();
+    if (!url.startsWith('http') ||
+        url.toLowerCase().contains('youtube.com') ||
+        url.toLowerCase().contains('youtu.be')) {
+      return null;
+    }
+
+    final client = HuggingFaceService.createClient(
+      connectionTimeout: const Duration(seconds: 8),
+    );
+    try {
+      final req = http.Request('HEAD', Uri.parse(url));
+      HuggingFaceService.applyHeaders(req);
+      final resp = await client.send(req).timeout(const Duration(seconds: 8));
+      final len = int.tryParse(resp.headers['content-length'] ?? '');
+      if (len != null && len > 0) {
+        _videoSizeBytesCache[video.id] = len;
+        return len;
+      }
+    } catch (_) {} finally {
+      client.close();
+    }
+    return null;
+  }
+
   static Future<bool> isPdfDownloaded(String unitId) async {
     return await OfflineManager.hasOfflinePdf(unitId);
   }
 
-  /// Checks if a question package is already stored offline
   static Future<bool> isQuestionPackageDownloaded(String unitId) async {
     final pkg = await OfflineManager.getQuestionPackage(unitId);
     if (pkg != null && pkg.totalQuestions > 0) return true;
     return await OfflineManager.hasOfflineQuestions(unitId);
   }
 
-  /// Checks if a video lesson is already stored offline
   static Future<bool> isVideoDownloaded(String videoId) async {
     return await OfflineManager.isOfflineVideoDownloaded(videoId);
   }
@@ -117,7 +158,6 @@ class DownloadService {
   }) async {
     final taskId = 'vid_${video.id}';
 
-    // Check if already downloaded with valid local file
     final existing = await OfflineManager.getOfflineVideoById(video.id);
     if (existing != null &&
         existing.localFilePath != null &&
@@ -204,8 +244,7 @@ class DownloadService {
     }
   }
 
-
-/// Download Short Note PDF once into protected storage with progress callbacks
+  /// Download Short Note PDF once into protected storage with progress callbacks
   static Future<OfflinePdfModel> downloadPdf({
     required String unitId,
     required String pdfUrl,
@@ -228,7 +267,8 @@ class DownloadService {
     if (existing != null && existing.localPath.isNotEmpty) {
       final file = File(existing.localPath);
       if (await file.exists()) {
-        debugPrint('[DownloadService] PDF already exists locally: ${existing.localPath}');
+        debugPrint(
+            '[DownloadService] PDF already exists locally: ${existing.localPath}');
         return existing;
       }
     }
@@ -306,7 +346,6 @@ class DownloadService {
     }
   }
 
-  
   /// Download full Practice and Exam question package for a unit directly from database
   static Future<OfflineQuestionPackage> downloadQuestionPackage({
     required String unitId,
@@ -331,9 +370,10 @@ class DownloadService {
     ));
 
     try {
-      if (onProgress != null) onProgress(0.15, 'Fetching Practice Questions from database...');
+      if (onProgress != null) {
+        onProgress(0.15, 'Fetching Practice Questions from database...');
+      }
 
-      // 1. Fetch practice questions directly from Supabase
       final practiceQuestions = await QuizService.fetchPracticeQuestions(
         grade: grade,
         subject: subject,
@@ -342,9 +382,10 @@ class DownloadService {
       );
 
       _updateTask(_activeTasks[taskId]!.copyWith(progress: 0.45));
-      if (onProgress != null) onProgress(0.50, 'Fetching Exam Questions from database...');
+      if (onProgress != null) {
+        onProgress(0.50, 'Fetching Exam Questions from database...');
+      }
 
-      // 2. Fetch exam questions directly from Supabase
       final examQuestions = await QuizService.fetchExamQuestions(
         grade: grade,
         subject: subject,
@@ -352,14 +393,15 @@ class DownloadService {
       );
 
       _updateTask(_activeTasks[taskId]!.copyWith(progress: 0.75));
-      if (onProgress != null) onProgress(0.80, 'Validating and saving offline database...');
-
-      // If database has no questions for this grade/unit, inform clearly (no fake mock questions)
-      if (practiceQuestions.isEmpty && examQuestions.isEmpty) {
-        throw Exception('ለክፍል $grade $subject ምዕራፍ $unit ጥያቄዎች በዳታቤዝ ውስጥ ገና አልተገኙም (Coming Soon)');
+      if (onProgress != null) {
+        onProgress(0.80, 'Validating and saving offline database...');
       }
 
-      // 3. Save to offline persistent storage
+      if (practiceQuestions.isEmpty && examQuestions.isEmpty) {
+        throw Exception(
+            'ለክፍል $grade $subject ምዕራፍ $unit ጥያቄዎች በዳታቤዝ ውስጥ ገና አልተገኙም (Coming Soon)');
+      }
+
       await OfflineManager.saveQuestionPackage(
         unitId: cleanId,
         title: title,
@@ -391,7 +433,8 @@ class DownloadService {
             unit: unit,
             totalQuestions: practiceQuestions.length + examQuestions.length,
             mcqCount: practiceQuestions.where((q) => q.isMultipleChoice).length,
-            trueFalseCount: practiceQuestions.where((q) => q.isTrueFalse).length,
+            trueFalseCount:
+                practiceQuestions.where((q) => q.isTrueFalse).length,
             blankCount: practiceQuestions.where((q) => q.isBlankSpace).length,
             matchingCount: 0,
             examCount: examQuestions.length,
@@ -408,7 +451,6 @@ class DownloadService {
     }
   }
 
-  /// Download both PDF notes and Question package in one bundle
   static Future<void> downloadFullUnitBundle({
     required String unitId,
     required String title,
@@ -443,7 +485,6 @@ class DownloadService {
     );
   }
 
-  /// Cancel an ongoing download task
   static void cancelDownload(String taskId) {
     _removeTask(taskId);
   }

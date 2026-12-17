@@ -1450,10 +1450,15 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  
+  
+  
   Widget _buildLibraryScreenTab(bool isLight) {
     final bool isAmharic = widget.languageCode == 'am';
     final Color subColor =
         isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color bgColor =
+        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
 
     final List<Map<String, dynamic>> allSubjects = [
       {
@@ -1461,7 +1466,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ሂሳብ',
         'enTitle': 'Mathematics',
         'color': const Color(0xFF3B82F6),
-        'lightBg': const Color(0xFFEFF6FF),
         'illustration': const DraftingGeometryWidget(),
       },
       {
@@ -1469,7 +1473,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ስነ-ህይወት',
         'enTitle': 'Biology',
         'color': const Color(0xFF10B981),
-        'lightBg': const Color(0xFFECFDF5),
         'illustration': const CellBiologyWidget(),
       },
       {
@@ -1477,7 +1480,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ፊዚክስ',
         'enTitle': 'Physics',
         'color': const Color(0xFFDC2626),
-        'lightBg': const Color(0xFFFEF2F2),
         'illustration': const AtomPhysicsWidget(),
       },
       {
@@ -1485,7 +1487,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ኬሚስትሪ',
         'enTitle': 'Chemistry',
         'color': const Color(0xFFEA580C),
-        'lightBg': const Color(0xFFFFF7ED),
         'illustration': const ChemistryFlaskWidget(),
       },
       {
@@ -1493,7 +1494,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'እንግሊዝኛ',
         'enTitle': 'English',
         'color': const Color(0xFF7C3AED),
-        'lightBg': const Color(0xFFF5F3FF),
         'illustration': const EnglishBookWidget(),
       },
     ];
@@ -1504,7 +1504,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'የዜግነት ትምህርት',
         'enTitle': 'Civics',
         'color': const Color(0xFF1E88E5),
-        'lightBg': const Color(0xFFEFF6FF),
         'illustration': const CivicsGavelWidget(),
       });
     }
@@ -1516,7 +1515,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ግብርና',
         'enTitle': 'Agriculture',
         'color': const Color(0xFF16A34A),
-        'lightBg': const Color(0xFFF0FDF4),
         'illustration': const AgricultureSproutWidget(),
       });
     }
@@ -1527,7 +1525,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ጂኦግራፊ',
         'enTitle': 'Geography',
         'color': const Color(0xFF8E24AA),
-        'lightBg': const Color(0xFFFDF4FF),
         'illustration': const WorldMapGeographyWidget(),
       },
       {
@@ -1535,7 +1532,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ታሪክ',
         'enTitle': 'History',
         'color': const Color(0xFFD97706),
-        'lightBg': const Color(0xFFFEF3C7),
         'illustration': const AksumObeliskWidget(),
       },
       {
@@ -1543,7 +1539,6 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ኢኮኖሚክስ',
         'enTitle': 'Economics',
         'color': const Color(0xFF0F766E),
-        'lightBg': const Color(0xFFF0FDFA),
         'illustration': const EconomicsChartWidget(),
       },
       {
@@ -1551,70 +1546,51 @@ class _HomeScreenState extends State<HomeScreen>
         'amTitle': 'ኢንፎርሜሽን ቴክኖሎጂ (ICT)',
         'enTitle': 'ICT',
         'color': const Color(0xFF0284C7),
-        'lightBg': const Color(0xFFF0F9FF),
         'illustration': const IctComputerWidget(),
       },
     ]);
 
+    Color getGradeColor(int g) {
+      switch (g) {
+        case 9:
+          return const Color(0xFF0084FF);
+        case 10:
+          return const Color(0xFF10B981);
+        case 11:
+          return const Color(0xFFEA580C);
+        case 12:
+          return const Color(0xFF8B5CF6);
+        default:
+          return const Color(0xFF0084FF);
+      }
+    }
+
     return Container(
       width: double.infinity,
       height: double.infinity,
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-        image: DecorationImage(
-          image: const AssetImage('assets/images/education_bg_pattern.png'),
-          repeat: ImageRepeat.repeat,
-          opacity: isLight ? 0.08 : 0.03,
-          colorFilter: isLight
-              ? null
-              : const ColorFilter.mode(Colors.white54, BlendMode.modulate),
-        ),
-      ),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4.0),
+      color: bgColor,
+      child: Column(
+        children: [
+          // 1. Pinned Top Grade Bar (Does not scroll away)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: _buildUnifiedSegmentedGradeSelectorForLibrary(isLight),
+          ),
 
-            // Grade Selector
-            _buildUnifiedSegmentedGradeSelectorForLibrary(isLight),
-            const SizedBox(height: 14.0),
-
-            // Mode Selector: Q&A Quizzes vs Short Notes (Matches Screenshot 3)
-            _buildLibraryModeSelector(isLight, isAmharic, subColor),
-            const SizedBox(height: 18.0),
-
-            // Subject Cards Grid
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
+          // 2. Scrollable Subject Grid
+          Expanded(
+            child: GridView.builder(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: 16.0,
-                mainAxisSpacing: 16.0,
-                childAspectRatio: 0.92,
+                crossAxisSpacing: 14.0,
+                mainAxisSpacing: 14.0,
+                childAspectRatio: 0.94,
               ),
               itemCount: allSubjects.length,
               itemBuilder: (context, index) {
                 final subject = allSubjects[index];
-
-                Color getGradeColor(int g) {
-                  switch (g) {
-                    case 9:
-                      return const Color(0xFF0084FF);
-                    case 10:
-                      return const Color(0xFF10B981);
-                    case 11:
-                      return const Color(0xFFEA580C);
-                    case 12:
-                      return const Color(0xFF8B5CF6);
-                    default:
-                      return const Color(0xFF0084FF);
-                  }
-                }
-
                 return InteractiveSubjectCard(
                   amTitle: subject['amTitle'],
                   enTitle: subject['enTitle'],
@@ -1649,12 +1625,31 @@ class _HomeScreenState extends State<HomeScreen>
                 );
               },
             ),
-            const SizedBox(height: 32),
-          ],
-        ),
+          ),
+
+          // 3. Bottom Pinned Q&A / Short Notes Selector (near thumb & AI button)
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 8, 76, 12),
+            decoration: BoxDecoration(
+              color: isLight ? Colors.white : const Color(0xFF0F172A),
+              border: Border(
+                top: BorderSide(
+                  color: isLight
+                      ? const Color(0xFFE2E8F0)
+                      : const Color(0xFF1E293B),
+                ),
+              ),
+            ),
+            child: _buildLibraryModeSelector(isLight, isAmharic, subColor),
+          ),
+        ],
       ),
     );
   }
+
+
+
+
 
   Widget _buildDrawerSectionTitle(String title, bool isLight) {
     return Padding(
