@@ -568,31 +568,33 @@ jobs:
             echo "::error::CRITICAL: R8 mapping-release.txt is missing or empty! Check minifyEnabled true."
             exit 1
           fi
-          echo "✅ Verified R8 mapping-release.txt ($(ls -lh release_dist/mapping-release.txt | awk '{print $5}')."
+          echo "✅ Verified R8 mapping-release.txt ($(ls -lh release_dist/mapping-release.txt | awk '{print $5}'))"
 
           AAB_FILE="release_dist/Ethio-Concept-Center-PlayStore-release.aab"
           if [ -f "$AAB_FILE" ]; then
             python3 - << 'PY_EOF'
-            import zipfile
-            import sys
-            aab = "release_dist/Ethio-Concept-Center-PlayStore-release.aab"
-            try:
-                with zipfile.ZipFile(aab, "r") as z:
-                    names = z.namelist()
-                has_r8_map = any("proguard.map" in n for n in names)
-                dex_files = [n for n in names if n.endswith(".dex")]
-                dex_mb = sum(zipfile.ZipFile(aab, "r").getinfo(d).file_size for d in dex_files) / (1024 * 1024)
-                print(f"✅ AAB contains {len(dex_files)} DEX file(s), total uncompressed DEX: {dex_mb:.2f} MB")
-                if not has_r8_map:
-                    print("::error::AAB is missing R8 BUNDLE-METADATA proguard.map!")
-                    sys.exit(1)
-                print("✅ AAB R8 obfuscation metadata (proguard.map) verified inside bundle!")
-            except Exception as e:
-                print(f"::error::Failed to inspect AAB zip: {e}")
-                sys.exit(1)
-            PY_EOF
+import zipfile
+import sys
+
+aab = "release_dist/Ethio-Concept-Center-PlayStore-release.aab"
+try:
+    with zipfile.ZipFile(aab, "r") as z:
+        names = z.namelist()
+        has_r8_map = any("proguard.map" in n for n in names)
+        dex_files = [n for n in names if n.endswith(".dex")]
+        dex_mb = sum(z.getinfo(d).file_size for d in dex_files) / (1024 * 1024)
+    print(f"✅ AAB contains {len(dex_files)} DEX file(s), total uncompressed DEX: {dex_mb:.2f} MB")
+    if not has_r8_map:
+        print("::error::AAB is missing R8 BUNDLE-METADATA proguard.map!")
+        sys.exit(1)
+    print("✅ AAB R8 obfuscation metadata (proguard.map) verified inside bundle!")
+except Exception as e:
+    print(f"::error::Failed to inspect AAB zip: {e}")
+    sys.exit(1)
+PY_EOF
           fi
-          echo "=== 🏆 SELECTED RELEASE FILE & PLAY STORE R8 MAPPING VERIFIED! ==="        
+          echo "=== 🏆 SELECTED RELEASE FILE & PLAY STORE R8 MAPPING VERIFIED! ==="
+  
 
       - name: Compute Cryptographic SHA-256 Checksums
         run: |
