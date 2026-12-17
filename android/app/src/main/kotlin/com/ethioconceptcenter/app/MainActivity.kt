@@ -11,7 +11,10 @@ class MainActivity : FlutterFragmentActivity() {
     private val channelName = "ethio_concept_center/screen_security"
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        try {
+            enableEdgeToEdge()
+        } catch (_: Throwable) {
+        }
         super.onCreate(savedInstanceState)
     }
 
