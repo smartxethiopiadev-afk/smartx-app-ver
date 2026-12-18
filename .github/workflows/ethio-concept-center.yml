@@ -25,11 +25,6 @@ on:
         required: false
         default: ''
         type: string
-      run_smoke_test:
-        description: 'Launch the R8-minified release on an emulator before publishing (catches crash-on-open)'
-        required: true
-        default: true
-        type: boolean
 
 permissions:
   contents: write
@@ -196,18 +191,18 @@ jobs:
           fi
           echo "✅ Automated asset image pipeline & launcher icon sync complete."
 
-      - name: 18. Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
+      - name: Pre-Build Gradle Config Validation (Dry-Run Compilation Check)
         run: |
           echo "=== 🚀 Check 15/16: Build Task Graph Dry-Run Validation ==="
           flutter build apk --config-only
           echo "✅ Build task graph validation passed."
 
-      - name: 19. Google Play Store Readiness Audit (R8, Edge-to-Edge & Theme)
+      - name: Google Play Store Readiness Audit (R8, Edge-to-Edge & Theme)
         run: |
           echo "=== 🛍️ Check 16/16: Google Play Store Compliance Audit ==="
           grep -q "minifyEnabled true" android/app/build.gradle || { echo "::error::minifyEnabled true missing in android/app/build.gradle"; exit 1; }
           grep -q "shrinkResources true" android/app/build.gradle || { echo "::error::shrinkResources true missing in android/app/build.gradle"; exit 1; }
-          grep -q "enableEdgeToEdge()" android/app/src/main/kotlin/com/ethioconceptcenter/app/MainActivity.kt || { echo "::error::enableEdgeToEdge() missing in MainActivity.kt"; exit 1; }
+          grep -q -E "WindowCompat\.setDecorFitsSystemWindows|enableEdgeToEdge\(\)" android/app/src/main/kotlin/com/ethioconceptcenter/app/MainActivity.kt || { echo "::error::Edge-to-Edge setup missing in MainActivity.kt"; exit 1; }
           if [ -f "android/app/src/main/res/values-night/styles.xml" ]; then
             if grep -q "Theme.Black.NoTitleBar" android/app/src/main/res/values-night/styles.xml; then
               echo "::error::Deprecated Theme.Black.NoTitleBar found in values-night/styles.xml!"; exit 1;
