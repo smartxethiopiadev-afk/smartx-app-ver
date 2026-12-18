@@ -1,3 +1,8 @@
+
+# ==========================================
+# ETHIO CONCEPT CENTER - PROGUARD RULES
+# ==========================================
+
 # Flutter Core & Embedding
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }
@@ -11,17 +16,20 @@
 -keep class * implements io.flutter.embedding.engine.plugins.FlutterPlugin { *; }
 -keep class com.ethioconceptcenter.app.** { *; }
 
-# Keep ALL Native JNI methods (pdfrx, media, etc.)
+# Native JNI Methods
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
+
+# PDF Plugin (pdfrx)
 -keep class jp.espresso3389.pdfrx.** { *; }
 
-# AndroidX Startup, Lifecycle, Activity, Fragment & Window (Prevents Startup Crash)
+# AndroidX Startup & Lifecycle
 -keep class * extends androidx.startup.Initializer {
     public <init>(...);
     *;
 }
+
 -keep class androidx.startup.** { *; }
 -keep class androidx.core.app.CoreComponentFactory { *; }
 -keep class androidx.fragment.app.** { *; }
@@ -30,18 +38,22 @@
 -keep class androidx.savedstate.** { *; }
 -keep class androidx.window.** { *; }
 
-# Plugins & Reflection
+# Flutter Plugins
 -keep class dev.fluttercommunity.** { *; }
 -keep class com.llfbandit.** { *; }
+
+# Kotlin Metadata
 -keep class kotlin.Metadata { *; }
+
+# AndroidX Keep Annotation
 -keepclassmembers class * {
     @androidx.annotation.Keep *;
 }
 
-# Keep Annotations & Generics for JSON / Supabase
+# Annotations & Generics
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
 
-# Suppress harmless warnings from third-party libraries
+# Suppress Harmless Warnings
 -dontwarn io.flutter.**
 -dontwarn okhttp3.**
 -dontwarn okio.**
