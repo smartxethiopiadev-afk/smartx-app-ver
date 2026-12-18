@@ -1,146 +1,48 @@
-plugins {
-    id "com.android.application"
-    id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file('local.properties')
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader('UTF-8') { reader ->
-        localProperties.load(reader)
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
     }
 }
 
-// ------------------------------------------------------------------------------
-// Secure Keystore & Signing Configuration Resolution
-// Reads credentials directly from key.properties or System Environment Variables
-// ------------------------------------------------------------------------------
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file('key.properties')
-if (!keystorePropertiesFile.exists()) {
-    keystorePropertiesFile = file('key.properties')
-}
-if (keystorePropertiesFile.exists()) {
-    println "INFO: Found key.properties configuration at: ${keystorePropertiesFile.path}"
-    keystorePropertiesFile.withReader('UTF-8') { reader ->
-        keystoreProperties.load(reader)
-    }
+def newBuildDir = rootProject.layout.buildDirectory.dir("../../build").get()
+rootProject.layout.buildDirectory.set(newBuildDir)
+
+subprojects {
+    project.layout.buildDirectory.set(newBuildDir.dir(project.name))
 }
 
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '17'
-def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.17'
+subprojects { project ->
+    // Force unified versions of conflicting AndroidX and Jetpack components
+    project.configurations.all {
+        resolutionStrategy {
+            // Unify work-runtime to prevent 'Duplicate class' or compilation version mismatches
+            force 'androidx.work:work-runtime:2.9.0'
+            force 'androidx.work:work-runtime-ktx:2.9.0'
+            
+            // Unify Lifecycle components to play nice with modern work/room versions
+            force 'androidx.lifecycle:lifecycle-runtime:2.7.0'
+            force 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+            force 'androidx.lifecycle:lifecycle-viewmodel:2.7.0'
+            force 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0'
+            force 'androidx.lifecycle:lifecycle-livedata:2.7.0'
+            force 'androidx.lifecycle:lifecycle-livedata-core:2.7.0'
+            force 'androidx.lifecycle:lifecycle-common:2.7.0'
 
-android {
-    namespace "com.ethioconceptcenter.app"
-    compileSdk 36
-
-    // Use pre-installed NDK if present on CI/local machine; fallback to flutter.ndkVersion
-    try {
-        def installedNdkDir = file("${android.sdkDirectory}/ndk")
-        def availableNdks = installedNdkDir.exists() ? installedNdkDir.list()?.findAll { !it.startsWith('.') } : []
-        if (availableNdks && availableNdks.size() > 0) {
-            if (availableNdks.contains(flutter.ndkVersion)) {
-                ndkVersion flutter.ndkVersion
-            } else {
-                def chosenNdk = availableNdks.sort().last()
-                println "INFO: Using pre-installed Android NDK: ${chosenNdk}"
-                ndkVersion chosenNdk
-            }
-        } else {
-            ndkVersion flutter.ndkVersion
-        }
-    } catch (Exception ignored) {
-        ndkVersion flutter.ndkVersion
-    }
-
-    compileOptions {
-        coreLibraryDesugaringEnabled true
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-
-    tasks.withType(JavaCompile) {
-        options.compilerArgs << "-Xlint:deprecation"
-    }
-
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
-    }
-
-    signingConfigs {
-        release {
-            def resolvedKeyAlias = keystoreProperties.getProperty('keyAlias')
-                ?: System.getenv('KEYSTORE_ALIAS')
-                ?: System.getenv('KEY_ALIAS')
-
-            def resolvedKeyPassword = keystoreProperties.getProperty('keyPassword')
-                ?: System.getenv('KEYSTORE_KEY_PASSWORD')
-                ?: System.getenv('KEY_PASSWORD')
-
-            def resolvedStorePassword = keystoreProperties.getProperty('storePassword')
-                ?: System.getenv('KEYSTORE_STORE_PASSWORD')
-                ?: System.getenv('STORE_PASSWORD')
-
-            def rawStoreFile = keystoreProperties.getProperty('storeFile')
-                ?: System.getenv('KEYSTORE_STORE_FILE')
-                ?: 'upload-keystore.jks'
-
-            if (resolvedKeyAlias && resolvedKeyPassword && resolvedStorePassword) {
-                keyAlias resolvedKeyAlias
-                keyPassword resolvedKeyPassword
-                storePassword resolvedStorePassword
-
-                def keyFile = file(rawStoreFile)
-                if (!keyFile.exists()) {
-                    keyFile = rootProject.file(rawStoreFile)
-                }
-                storeFile keyFile
-                enableV1Signing true
-                enableV2Signing true
-                println "INFO: Release signing configured with keystore: ${keyFile.path} (Alias: ${resolvedKeyAlias})"
-            }
-        }
-    }
-
-    defaultConfig {
-        applicationId "com.ethioconceptcenter.app"
-        minSdk 24
-        targetSdk 36
-        versionCode flutterVersionCode.toInteger()
-        versionName flutterVersionName
-        multiDexEnabled true
-    }
-
-    buildTypes {
-        debug {
-            signingConfig signingConfigs.debug
-        }
-        release {
-            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
-                signingConfig signingConfigs.release
-            } else {
-                signingConfig signingConfigs.debug
-            }
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Unify core and annotation components
+            force 'androidx.core:core:1.13.1'
+            force 'androidx.core:core-ktx:1.13.1'
+            force 'androidx.annotation:annotation:1.8.0'
         }
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+subprojects { project ->
+    if (project.path != ':app') {
+        project.evaluationDependsOn(':app')
     }
 }
 
-flutter {
-    source '../..'
-}
-
-dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
-    implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'com.google.android.material:material:1.13.0'
-    implementation 'androidx.activity:activity-ktx:1.9.3'
+tasks.register("clean", Delete) {
+    delete rootProject.layout.buildDirectory
 }
