@@ -59,6 +59,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   List<VideoModel> _filteredVideos = [];
 
   bool _isLoading = true;
+  bool _deepLinkDone = false;
+  final ValueNotifier<int> _rev = ValueNotifier<int>(0);
   int? _selectedGradeFilter;
   String? _selectedSubjectFilter;
 
@@ -72,13 +74,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       initialIndex: widget.initialTabIndex.clamp(0, 2),
     );
     _tabController.addListener(() {
-      if (mounted) {
-        setState(() {
-          _selectedGradeFilter = null;
-          _selectedSubjectFilter = null;
-          _applyFilters();
-        });
-      }
+      if (mounted) setState(() {});
     });
     _selectedGradeFilter = widget.initialGrade;
     _selectedSubjectFilter = widget.initialSubject;
@@ -91,6 +87,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   void dispose() {
     ScreenSecurityService.disable();
     _tabController.dispose();
+    _rev.dispose();
     OfflineManager.removeListener(_onOfflineChanged);
     SubscriptionService.removeListener(_onSubscriptionChanged);
     super.dispose();
@@ -127,6 +124,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         _applyFilters();
         _isLoading = false;
       });
+      _rev.value++;
+      _maybeDeepLink();
     }
   }
 
@@ -603,76 +602,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       body: SafeArea(
         child: Column(
           children: [
-            if (_selectedGradeFilter != null)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          if (_selectedSubjectFilter != null) {
-                            _selectedSubjectFilter = null;
-                          } else {
-                            _selectedGradeFilter = null;
-                          }
-                          _applyFilters();
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 5),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF0284C7).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.arrow_back_ios_new_rounded,
-                                size: 13, color: Color(0xFF0284C7)),
-                            const SizedBox(width: 4),
-                            Text(
-                              isAm ? 'ተመለስ' : 'Back',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF0284C7),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _selectedSubjectFilter != null
-                            ? '${_selectedGradeFilter == 0 ? (isAm ? "መመሪያዎች" : "Tutorials") : "Grade $_selectedGradeFilter"} • $_selectedSubjectFilter'
-                            : (_selectedGradeFilter == 0
-                                ? (isAm ? 'መመሪያዎች (Tutorials)' : 'Tutorials')
-                                : 'Grade $_selectedGradeFilter'),
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -692,6 +621,120 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     );
   }
 
+  // ───────────────────────── Offline hub: helpers ─────────────────────────
+
+  Color _tabAccent(int tab) {
+    switch (tab) {
+      case 0:
+        return const Color(0xFF2563EB);
+      case 1:
+        return const Color(0xFFEF4444);
+      default:
+        return const Color(0xFF7C3AED);
+    }
+  }
+
+  Color _gradeAccent(int g) {
+    switch (g) {
+      case 9:
+        return const Color(0xFF2563EB);
+      case 10:
+        return const Color(0xFF059669);
+      case 11:
+        return const Color(0xFFEA580C);
+      case 12:
+        return const Color(0xFF7C3AED);
+      default:
+        return const Color(0xFF0D9488);
+    }
+  }
+
+  String _tabLabel(int tab, bool isAm) {
+    switch (tab) {
+      case 0:
+        return isAm ? 'ጥያቄዎች' : 'Quizzes';
+      case 1:
+        return isAm ? 'PDF ማስታወሻ' : 'PDF Notes';
+      default:
+        return isAm ? 'ቪዲዮዎች' : 'Videos';
+    }
+  }
+
+  int _videoGradeOf(VideoModel v) =>
+      (v.isHowToStart || v.isMotivation || v.grade == 0) ? 0 : v.grade;
+
+  Map<int, int> _gradeCountsFor(int tab) {
+    final Map<int, int> out = {};
+    if (tab == 0) {
+      for (final q in _allQuestionPkgs) {
+        out[q.grade] = (out[q.grade] ?? 0) + 1;
+      }
+      if (_allEntranceExams.isNotEmpty) {
+        out[12] = (out[12] ?? 0) + _allEntranceExams.length;
+      }
+    } else if (tab == 1) {
+      for (final p in _allPdfs) {
+        out[p.grade] = (out[p.grade] ?? 0) + 1;
+      }
+    } else {
+      for (final v in _allVideos) {
+        final g = _videoGradeOf(v);
+        out[g] = (out[g] ?? 0) + 1;
+      }
+    }
+    return out;
+  }
+
+  Map<String, int> _subjectCountsFor(int tab, int grade) {
+    final Map<String, int> out = {};
+    if (tab == 0) {
+      for (final q in _allQuestionPkgs.where((e) => e.grade == grade)) {
+        out[q.subject] = (out[q.subject] ?? 0) + 1;
+      }
+      if (grade == 12) {
+        for (final ex in _allEntranceExams) {
+          final key = '${ex.subject} (Entrance)';
+          out[key] = (out[key] ?? 0) + 1;
+        }
+      }
+    } else if (tab == 1) {
+      for (final p in _allPdfs.where((e) => e.grade == grade)) {
+        out[p.subject] = (out[p.subject] ?? 0) + 1;
+      }
+    } else {
+      for (final v in _allVideos.where((e) => _videoGradeOf(e) == grade)) {
+        out[v.subject] = (out[v.subject] ?? 0) + 1;
+      }
+    }
+    return out;
+  }
+
+  /// After the first load, jump straight to the grade/subject the user came from.
+  void _maybeDeepLink() {
+    if (_deepLinkDone || widget.initialGrade == null) return;
+    _deepLinkDone = true;
+    final int tab = _tabController.index;
+    final int grade = widget.initialGrade!;
+    final counts = _subjectCountsFor(tab, grade);
+    if (counts.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      nav.push(MaterialPageRoute(
+        builder: (_) => _OfflineSubjectsPage(hub: this, tab: tab, grade: grade),
+      ));
+      final subj = widget.initialSubject;
+      if (subj != null && counts.containsKey(subj)) {
+        nav.push(MaterialPageRoute(
+          builder: (_) => _OfflineUnitsPage(
+              hub: this, tab: tab, grade: grade, subject: subj),
+        ));
+      }
+    });
+  }
+
+  // ─────────────────────────── Level 1: grades ───────────────────────────
+
   Widget _buildDrillDownTabContent(
     bool isDark,
     bool isAm,
@@ -700,304 +743,160 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     Color subColor,
     Color borderColor,
   ) {
-    final tabIdx = _tabController.index;
+    final tab = _tabController.index;
+    final accent = _tabAccent(tab);
+    final counts = _gradeCountsFor(tab);
+    final grades = counts.keys.toList()..sort();
+    final totalItems = _allPdfs.length +
+        _allQuestionPkgs.length +
+        _allEntranceExams.length +
+        _allVideos.length;
 
-    if (_selectedGradeFilter == null) {
-      final Map<int, int> gradeCounts = {};
-      if (tabIdx == 0) {
-        for (final q in _allQuestionPkgs) {
-          gradeCounts[q.grade] = (gradeCounts[q.grade] ?? 0) + 1;
-        }
-        if (_allEntranceExams.isNotEmpty) {
-          gradeCounts[12] = (gradeCounts[12] ?? 0) + _allEntranceExams.length;
-        }
-      } else if (tabIdx == 1) {
-        for (final p in _allPdfs) {
-          gradeCounts[p.grade] = (gradeCounts[p.grade] ?? 0) + 1;
-        }
-      } else {
-        for (final v in _allVideos) {
-          final g = (v.isHowToStart || v.isMotivation || v.grade == 0)
-              ? 0
-              : v.grade;
-          gradeCounts[g] = (gradeCounts[g] ?? 0) + 1;
-        }
-      }
+    final banner = _buildHubBanner(isAm, accent, totalItems);
 
-      if (gradeCounts.isEmpty) {
-        return _buildEmptyState(
-          icon: tabIdx == 0
-              ? Icons.quiz_outlined
-              : (tabIdx == 1
-                  ? Icons.picture_as_pdf_outlined
-                  : Icons.smart_display_outlined),
-          title: tabIdx == 0
-              ? (isAm ? 'የወረደ ጥያቄ የለም' : 'No Downloaded Question Sets')
-              : (tabIdx == 1
-                  ? (isAm ? 'የወረደ ማስታወሻ የለም' : 'No Downloaded PDF Notes')
-                  : (isAm ? 'የወረደ ቪዲዮ የለም' : 'No Downloaded Videos')),
-          description: isAm
-              ? 'ያለ ኢንተርኔት ለማጥናት ከላይብረሪ ወይም ከቪዲዮ ገጽ ላይ ያውርዱ።'
-              : 'Download notes, quizzes, or videos to study 100% offline.',
-          textColor: textColor,
-          subColor: subColor,
-        );
-      }
-
-      final sortedGrades = gradeCounts.keys.toList()..sort();
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        itemCount: sortedGrades.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, idx) {
-          final g = sortedGrades[idx];
-          final count = gradeCounts[g] ?? 0;
-          final label = g == 0
-              ? (isAm ? 'መመሪያዎች እና Motivation' : 'Tutorials & Motivation')
-              : (isAm ? '$gኛ ክፍል (Grade $g)' : 'Grade $g');
-
-          return Material(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: () {
-                setState(() {
-                  _selectedGradeFilter = g;
-                  _selectedSubjectFilter = null;
-                  _applyFilters();
-                });
-              },
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Center(
-                        child: g == 0
-                            ? const Icon(Icons.play_lesson_rounded,
-                                color: Color(0xFF0284C7))
-                            : Text(
-                                '$g',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF0284C7),
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            label,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isAm
-                                ? '$count የወረዱ ፋይሎች'
-                                : '$count downloaded item(s)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: subColor),
-                  ],
-                ),
-              ),
+    if (grades.isEmpty) {
+      return Column(
+        children: [
+          banner,
+          Expanded(
+            child: _buildEmptyState(
+              icon: tab == 0
+                  ? Icons.quiz_outlined
+                  : (tab == 1
+                      ? Icons.picture_as_pdf_outlined
+                      : Icons.smart_display_outlined),
+              title: tab == 0
+                  ? (isAm ? 'የወረደ ጥያቄ የለም' : 'No Downloaded Question Sets')
+                  : (tab == 1
+                      ? (isAm ? 'የወረደ ማስታወሻ የለም' : 'No Downloaded PDF Notes')
+                      : (isAm ? 'የወረደ ቪዲዮ የለም' : 'No Downloaded Videos')),
+              description: isAm
+                  ? 'ያለ ኢንተርኔት ለማጥናት ከላይብረሪ ወይም ከቪዲዮ ገጽ ላይ ያውርዱ።'
+                  : 'Download notes, quizzes, or videos to study 100% offline.',
+              textColor: textColor,
+              subColor: subColor,
             ),
-          );
-        },
+          ),
+        ],
       );
     }
 
-    if (_selectedSubjectFilter == null) {
-      final Map<String, int> subjectCounts = {};
-      if (tabIdx == 0) {
-        for (final q in _filteredQuestionPkgs) {
-          subjectCounts[q.subject] = (subjectCounts[q.subject] ?? 0) + 1;
-        }
-        for (final ex in _filteredEntranceExams) {
-          final key = '${ex.subject} (Entrance)';
-          subjectCounts[key] = (subjectCounts[key] ?? 0) + 1;
-        }
-      } else if (tabIdx == 1) {
-        for (final p in _filteredPdfs) {
-          subjectCounts[p.subject] = (subjectCounts[p.subject] ?? 0) + 1;
-        }
-      } else {
-        for (final v in _filteredVideos) {
-          subjectCounts[v.subject] = (subjectCounts[v.subject] ?? 0) + 1;
-        }
-      }
-
-      final sortedSubjects = subjectCounts.keys.toList()..sort();
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-        itemCount: sortedSubjects.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, idx) {
-          final subj = sortedSubjects[idx];
-          final count = subjectCounts[subj] ?? 0;
-          final color = _getSubjectColor(subj);
-
-          return Material(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(18),
-            child: InkWell(
-              onTap: () {
-                setState(() => _selectedSubjectFilter = subj);
-              },
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child:
-                          Icon(_getSubjectIcon(subj), color: color, size: 22),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            subj,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: textColor,
-                            ),
-                          ),
-                          Text(
-                            isAm
-                                ? '$count ምዕራፎች (Units)'
-                                : '$count saved unit(s)',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: subColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: subColor),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      );
-    }
-
-    final subjFilter = _selectedSubjectFilter!;
-    if (tabIdx == 0) {
-      final isEntranceSubj = subjFilter.endsWith(' (Entrance)');
-      final cleanSubj = subjFilter.replaceAll(' (Entrance)', '');
-      final entranceList = isEntranceSubj
-          ? _filteredEntranceExams
-              .where((e) => e.subject == cleanSubj)
-              .toList()
-          : <OfflineExamSubjectStatus>[];
-      final pkgList = !isEntranceSubj
-          ? _filteredQuestionPkgs
-              .where((q) => q.subject == cleanSubj)
-              .toList()
-          : <OfflineQuestionPackage>[];
-
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-        itemCount: entranceList.length + pkgList.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (ctx, i) {
-          if (i < entranceList.length) {
-            return _buildEntranceExamOfflineCard(
-              entranceList[i],
-              cardBg,
-              textColor,
-              subColor,
-              borderColor,
-            );
-          }
-          return _buildQuestionPackageCard(
-            pkgList[i - entranceList.length],
-            cardBg,
-            textColor,
-            subColor,
-            borderColor,
-          );
-        },
-      );
-    } else if (tabIdx == 1) {
-      final pdfList =
-          _filteredPdfs.where((p) => p.subject == subjFilter).toList();
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-        itemCount: pdfList.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (ctx, i) => _buildPdfCard(
-          pdfList[i],
-          cardBg,
-          textColor,
-          subColor,
-          borderColor,
+    return Column(
+      children: [
+        banner,
+        Expanded(
+          child: ListView.separated(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
+            itemCount: grades.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, idx) {
+              final g = grades[idx];
+              final label = g == 0
+                  ? (isAm ? 'መመሪያዎች እና Motivation' : 'Tutorials & Motivation')
+                  : (isAm ? '$gኛ ክፍል' : 'Grade $g');
+              return _OfflineBigCard(
+                color: _gradeAccent(g),
+                leadingText: g == 0 ? null : '$g',
+                leadingIcon: g == 0 ? Icons.play_lesson_rounded : null,
+                title: label,
+                subtitle: isAm
+                    ? '${counts[g]} የወረዱ ፋይሎች'
+                    : '${counts[g]} saved item(s)',
+                isDark: isDark,
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) =>
+                        _OfflineSubjectsPage(hub: this, tab: tab, grade: g),
+                  ));
+                },
+              );
+            },
+          ),
         ),
-      );
-    } else {
-      final videoList =
-          _filteredVideos.where((v) => v.subject == subjFilter).toList();
-      return ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-        itemCount: videoList.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 14),
-        itemBuilder: (ctx, i) => _buildOfflineVideoCard(
-          videoList[i],
-          isDark,
-          isAm,
-          cardBg,
-          textColor,
-          subColor,
-          borderColor,
-        ),
-      );
-    }
+      ],
+    );
   }
+
+  Widget _buildHubBanner(bool isAm, Color accent, int total) {
+    final dark = Color.alphaBlend(Colors.black.withValues(alpha: 0.30), accent);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [accent, dark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(Icons.offline_bolt_rounded,
+                color: Colors.white, size: 26),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isAm ? 'ያለ ኢንተርኔት ያጥኑ' : 'Study without internet',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isAm ? '$total የተቀመጡ ፋይሎች' : '$total items saved on this phone',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: isAm ? 'አድስ' : 'Refresh',
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            onPressed: _loadAllDownloads,
+          ),
+          if (total > 0)
+            IconButton(
+              tooltip: isAm ? 'ሁሉንም አጥፋ' : 'Clear all',
+              icon: const Icon(Icons.delete_sweep_rounded, color: Colors.white),
+              onPressed: _confirmClearAllDownloads,
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────────────── Bottom switch: Quiz | PDF | Video ─────────────────────
 
   Widget _buildBottomTabsBar(
     bool isDark,
@@ -1007,12 +906,12 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     Color subColor,
     Color borderColor,
   ) {
-    final activeIndex = _tabController.index;
-    final tabs = [
+    final active = _tabController.index;
+    final tabs = <Map<String, dynamic>>[
       {
-        'title': 'QUIZ',
+        'title': isAm ? 'ጥያቄ' : 'Quiz',
         'count': _allQuestionPkgs.length + _allEntranceExams.length,
-        'icon': Icons.offline_bolt_rounded,
+        'icon': Icons.bolt_rounded,
       },
       {
         'title': 'PDF',
@@ -1020,86 +919,95 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         'icon': Icons.picture_as_pdf_rounded,
       },
       {
-        'title': 'VIDEO',
+        'title': isAm ? 'ቪዲዮ' : 'Video',
         'count': _allVideos.length,
         'icon': Icons.smart_display_rounded,
       },
     ];
+    final accent = _tabAccent(active);
+    final dark = Color.alphaBlend(Colors.black.withValues(alpha: 0.28), accent);
+    final idle = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 72, 10),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(
         color: cardBg,
         border: Border(top: BorderSide(color: borderColor)),
       ),
-      child: Row(
-        children: List.generate(tabs.length, (index) {
-          final tab = tabs[index];
-          final bool isSelected = activeIndex == index;
-          const Color tabColor = Color(0xFF0284C7);
-
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: InkWell(
-                onTap: () {
-                  _tabController.animateTo(index);
-                  setState(() {
-                    _selectedGradeFilter = null;
-                    _selectedSubjectFilter = null;
-                  });
-                },
-                borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 62,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEEF2F8),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: borderColor),
+        ),
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(-1.0 + active, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / 3,
+                heightFactor: 1,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  duration: const Duration(milliseconds: 260),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? tabColor.withValues(alpha: isDark ? 0.25 : 0.12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected ? tabColor : borderColor,
+                    gradient: LinearGradient(
+                      colors: [accent, dark],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        tab['icon'] as IconData,
-                        size: 15,
-                        color: isSelected ? tabColor : subColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        tab['title'] as String,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w900 : FontWeight.w700,
-                          color: isSelected ? tabColor : textColor,
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        '(${tab['count']})',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: isSelected ? tabColor : subColor,
-                        ),
+                    borderRadius: BorderRadius.circular(19),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.4),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
                 ),
               ),
             ),
-          );
-        }),
+            Row(
+              children: List.generate(tabs.length, (i) {
+                final t = tabs[i];
+                final sel = active == i;
+                return Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _tabController.index = i,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(t['icon'] as IconData,
+                            size: 21, color: sel ? Colors.white : idle),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${t['title']} (${t['count']})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: sel ? Colors.white : idle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
+
   Widget _buildExpiredBadge(bool isAm) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
@@ -1861,6 +1769,464 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Offline drill-down pages: Grade → Subject → Units (each its own page)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Keeps screenshots / screen recording blocked while any offline page is open.
+class _SecurePage extends StatefulWidget {
+  final Widget child;
+  const _SecurePage({required this.child});
+
+  @override
+  State<_SecurePage> createState() => _SecurePageState();
+}
+
+class _SecurePageState extends State<_SecurePage> {
+  @override
+  void initState() {
+    super.initState();
+    ScreenSecurityService.enable();
+  }
+
+  @override
+  void dispose() {
+    ScreenSecurityService.disable();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Large tappable card used for grade and subject rows.
+class _OfflineBigCard extends StatelessWidget {
+  final Color color;
+  final String? leadingText;
+  final IconData? leadingIcon;
+  final String title;
+  final String subtitle;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _OfflineBigCard({
+    required this.color,
+    this.leadingText,
+    this.leadingIcon,
+    required this.title,
+    required this.subtitle,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final dark = Color.alphaBlend(Colors.black.withValues(alpha: 0.25), color);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: color.withValues(alpha: isDark ? 0.35 : 0.18)),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: isDark ? 0.10 : 0.14),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [color, dark],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Center(
+                    child: leadingText != null
+                        ? Text(
+                            leadingText!,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Icon(leadingIcon ?? Icons.folder_rounded,
+                            color: Colors.white, size: 28),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: subColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.chevron_right_rounded, color: color),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gradient page header with a back button.
+class _OfflineHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Color color;
+  final IconData icon;
+
+  const _OfflineHeader({
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Color.alphaBlend(Colors.black.withValues(alpha: 0.30), color);
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+          10, MediaQuery.of(context).padding.top + 8, 16, 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color, dark],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.white.withValues(alpha: 0.18),
+            ),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(icon, color: Colors.white, size: 25),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Level 2: subjects of one grade (own page).
+class _OfflineSubjectsPage extends StatelessWidget {
+  final _DownloadsHubScreenState hub;
+  final int tab;
+  final int grade;
+
+  const _OfflineSubjectsPage({
+    required this.hub,
+    required this.tab,
+    required this.grade,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppStateProvider.of(context);
+    final isDark = app.isDarkMode;
+    final isAm = app.languageCode == 'am';
+    final bg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final color = hub._gradeAccent(grade);
+
+    return _SecurePage(
+      child: Scaffold(
+        backgroundColor: bg,
+        body: ValueListenableBuilder<int>(
+          valueListenable: hub._rev,
+          builder: (context, _, __) {
+            final counts = hub._subjectCountsFor(tab, grade);
+            final subjects = counts.keys.toList()..sort();
+            final gradeTitle = grade == 0
+                ? (isAm ? 'መመሪያዎች' : 'Tutorials')
+                : (isAm ? '$gradeኛ ክፍል' : 'Grade $grade');
+
+            return Column(
+              children: [
+                _OfflineHeader(
+                  title: gradeTitle,
+                  subtitle:
+                      '${hub._tabLabel(tab, isAm)} - ${isAm ? "${subjects.length} ትምህርቶች" : "${subjects.length} subject(s)"}',
+                  color: color,
+                  icon: tab == 0
+                      ? Icons.bolt_rounded
+                      : (tab == 1
+                          ? Icons.picture_as_pdf_rounded
+                          : Icons.smart_display_rounded),
+                ),
+                Expanded(
+                  child: subjects.isEmpty
+                      ? Center(
+                          child: Text(
+                            isAm ? 'ምንም ፋይል የለም' : 'Nothing saved here',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B),
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          physics: const BouncingScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                              16, 18, 16, MediaQuery.of(context).padding.bottom + 18),
+                          itemCount: subjects.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, i) {
+                            final subj = subjects[i];
+                            final sc = hub._getSubjectColor(subj);
+                            return _OfflineBigCard(
+                              color: sc,
+                              leadingIcon: hub._getSubjectIcon(subj),
+                              title: subj,
+                              subtitle: isAm
+                                  ? '${counts[subj]} ምዕራፎች (Units)'
+                                  : '${counts[subj]} saved unit(s)',
+                              isDark: isDark,
+                              onTap: () {
+                                Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => _OfflineUnitsPage(
+                                    hub: hub,
+                                    tab: tab,
+                                    grade: grade,
+                                    subject: subj,
+                                  ),
+                                ));
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Level 3: the saved units (PDF / quiz / video) of one subject (own page).
+class _OfflineUnitsPage extends StatelessWidget {
+  final _DownloadsHubScreenState hub;
+  final int tab;
+  final int grade;
+  final String subject;
+
+  const _OfflineUnitsPage({
+    required this.hub,
+    required this.tab,
+    required this.grade,
+    required this.subject,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppStateProvider.of(context);
+    final isDark = app.isDarkMode;
+    final isAm = app.languageCode == 'am';
+    final bg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final cleanSubject = subject.replaceAll(' (Entrance)', '');
+    final isEntrance = subject.endsWith(' (Entrance)');
+    final color = hub._getSubjectColor(cleanSubject);
+
+    return _SecurePage(
+      child: Scaffold(
+        backgroundColor: bg,
+        body: ValueListenableBuilder<int>(
+          valueListenable: hub._rev,
+          builder: (context, _, __) {
+            final List<Widget> cards = [];
+
+            if (tab == 0) {
+              if (isEntrance && grade == 12) {
+                for (final e in hub._allEntranceExams
+                    .where((e) => e.subject == cleanSubject)) {
+                  cards.add(hub._buildEntranceExamOfflineCard(
+                      e, cardBg, textColor, subColor, borderColor));
+                }
+              } else {
+                final pkgs = hub._allQuestionPkgs
+                    .where((q) => q.grade == grade && q.subject == cleanSubject)
+                    .toList()
+                  ..sort((a, b) => a.unit.compareTo(b.unit));
+                for (final q in pkgs) {
+                  cards.add(hub._buildQuestionPackageCard(
+                      q, cardBg, textColor, subColor, borderColor));
+                }
+              }
+            } else if (tab == 1) {
+              final pdfs = hub._allPdfs
+                  .where((p) => p.grade == grade && p.subject == cleanSubject)
+                  .toList()
+                ..sort((a, b) => a.unit.compareTo(b.unit));
+              for (final p in pdfs) {
+                cards.add(hub._buildPdfCard(
+                    p, cardBg, textColor, subColor, borderColor));
+              }
+            } else {
+              final vids = hub._allVideos
+                  .where((v) =>
+                      hub._videoGradeOf(v) == grade && v.subject == cleanSubject)
+                  .toList()
+                ..sort((a, b) => a.unitNumber.compareTo(b.unitNumber));
+              for (final v in vids) {
+                cards.add(hub._buildOfflineVideoCard(
+                    v, isDark, isAm, cardBg, textColor, subColor, borderColor));
+              }
+            }
+
+            final gradeTitle = grade == 0
+                ? (isAm ? 'መመሪያዎች' : 'Tutorials')
+                : (isAm ? '$gradeኛ ክፍል' : 'Grade $grade');
+
+            return Column(
+              children: [
+                _OfflineHeader(
+                  title: cleanSubject,
+                  subtitle:
+                      '$gradeTitle - ${hub._tabLabel(tab, isAm)} - ${cards.length}',
+                  color: color,
+                  icon: hub._getSubjectIcon(cleanSubject),
+                ),
+                Expanded(
+                  child: cards.isEmpty
+                      ? Center(
+                          child: Text(
+                            isAm ? 'ምንም ፋይል የለም' : 'Nothing saved here',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w700,
+                              color: subColor,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          physics: const BouncingScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                              16, 18, 16, MediaQuery.of(context).padding.bottom + 18),
+                          itemCount: cards.length,
+                          separatorBuilder: (_, __) =>
+                              SizedBox(height: tab == 2 ? 14 : 12),
+                          itemBuilder: (_, i) => cards[i],
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
