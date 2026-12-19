@@ -12,11 +12,15 @@ class ImageSliderCarousel extends StatefulWidget {
   final String languageCode;
   final int selectedGrade;
 
+  /// true when the carousel sits on the blue curved header (white dots etc.)
+  final bool onBlueBackground;
+
   const ImageSliderCarousel({
     super.key,
     required this.isDarkMode,
     required this.languageCode,
     this.selectedGrade = 12,
+    this.onBlueBackground = false,
   });
 
   @override
@@ -152,6 +156,30 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     );
   }
 
+  /// Premium floating frame (glow + glass border) shared by banner & fallback
+  BoxDecoration _frameDecoration(bool isLight) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(26.0),
+      border: Border.all(
+        color: Colors.white.withValues(alpha: widget.onBlueBackground ? 0.75 : 0.9),
+        width: 1.6,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF020617).withValues(alpha: isLight ? 0.38 : 0.60),
+          blurRadius: 26.0,
+          offset: const Offset(0, 14),
+        ),
+        BoxShadow(
+          color: const Color(0xFF38BDF8).withValues(alpha: 0.30),
+          blurRadius: 30.0,
+          spreadRadius: -2,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
   /// Builds a cached banner image widget with zero flicker and 100% offline fallback
   Widget _buildBannerCard(String url, int index) {
     final bool isLight = !widget.isDarkMode;
@@ -163,21 +191,23 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     if (bytes != null) {
       imageContent = Image.memory(
         bytes,
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
         width: double.infinity,
         height: double.infinity,
       );
     } else if (!kIsWeb && filePath != null && File(filePath).existsSync()) {
       imageContent = Image.file(
         File(filePath),
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
         width: double.infinity,
         height: double.infinity,
       );
     } else {
       imageContent = Image.network(
         url,
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
         loadingBuilder: (context, child, loadingProgress) {
@@ -217,88 +247,92 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
 
     return GestureDetector(
       onTap: () => _openBannerFullScreen(context, index),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 1.0, vertical: 0.0),
-        decoration: BoxDecoration(
-          color: isLight ? Colors.white : const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(16.0),
-          border: Border.all(
-            color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isLight
-                  ? const Color(0xFF0D2353).withValues(alpha: 0.10)
-                  : Colors.black.withValues(alpha: 0.50),
-              blurRadius: 10.0,
-              offset: const Offset(0, 3),
+      child: SizedBox.expand(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            imageContent,
+            // Soft bottom shade so badges stay readable
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 54,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.black.withValues(alpha: 0.0),
+                      Colors.black.withValues(alpha: 0.38),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16.0),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Center(child: imageContent),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                        width: 0.8,
-                      ),
+            // Glass counter pill
+            if (_bannerUrls.length > 1)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.35),
+                      width: 0.8,
                     ),
-                    child: Text(
-                      '${index + 1} / ${_bannerUrls.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                      ),
+                  ),
+                  child: Text(
+                    '${index + 1} / ${_bannerUrls.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
-                if (BannerCacheService.isCached(url))
-                  Positioned(
-                    bottom: 8,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.bolt_rounded, size: 11, color: Color(0xFF38BDF8)),
-                          SizedBox(width: 3),
-                          Text(
-                            'FAST CACHE',
-                            style: TextStyle(
-                              fontSize: 8.5,
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
+              ),
+            if (BannerCacheService.isCached(url))
+              Positioned(
+                bottom: 9,
+                left: 11,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      width: 0.7,
                     ),
                   ),
-              ],
-            ),
-          ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bolt_rounded,
+                          size: 11, color: Color(0xFF38BDF8)),
+                      SizedBox(width: 3),
+                      Text(
+                        'FAST CACHE',
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -308,24 +342,11 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
     final bool isAm = widget.languageCode == 'am';
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(
-          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0D2353).withValues(alpha: isLight ? 0.12 : 0.45),
-            blurRadius: 12.0,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: _frameDecoration(isLight),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16.0),
+        borderRadius: BorderRadius.circular(24.0),
         child: AspectRatio(
-          aspectRatio: 16 / 8.5,
+          aspectRatio: 16 / 9,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -347,7 +368,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                   gradient: LinearGradient(
                     colors: [
                       const Color(0xFF091638).withValues(alpha: 0.88),
-                      const Color(0xFF0D2353).withValues(alpha: 0.60),
+                      const Color(0xFF1D4ED8).withValues(alpha: 0.55),
                     ],
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
@@ -359,11 +380,11 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                 child: Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       child: Image.asset(
                         'assets/images/app_logo_512.png',
-                        width: 58,
-                        height: 58,
+                        width: 64,
+                        height: 64,
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -377,7 +398,7 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                             isAm ? 'የ9–12ኛ ክፍል የጥናት ማዕከል' : 'Grade 9–12 Learning Hub',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16.5,
+                              fontSize: 17,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.2,
                             ),
@@ -387,10 +408,10 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                           const SizedBox(height: 5),
                           Text(
                             isAm
-                                ? 'ቪዲዮ ትምህርቶች፣ አጫጭር ማስታወሻዎች እና የ12ኛ ክፍል መግቢያ ፈተናዎች'
-                                : 'Video lessons, short notes & Grade 12 Entrance Exam prep',
+                                ? 'ቪዲዮ፣ ማስታወሻ እና የመግቢያ ፈተና'
+                                : 'Videos, notes & Entrance Exam prep',
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.88),
+                              color: Colors.white.withValues(alpha: 0.9),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               height: 1.3,
@@ -427,34 +448,47 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
       return _buildEmptyOrAssetShowcase(isLight);
     }
 
+    final Color activeDot = widget.onBlueBackground
+        ? Colors.white
+        : (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7));
+    final Color idleDot = widget.onBlueBackground
+        ? Colors.white.withValues(alpha: 0.38)
+        : (isLight ? const Color(0xFFCBD5E1) : const Color(0xFF475569));
+
     return ValueListenableBuilder<int>(
       valueListenable: BannerCacheService.cacheUpdateNotifier,
       builder: (context, _, __) {
         return Column(
           children: [
-            CarouselSlider.builder(
-              carouselController: _carouselController,
-              itemCount: _bannerUrls.length,
-              options: CarouselOptions(
-                aspectRatio: 16 / 9,
-                autoPlay: _bannerUrls.length > 1,
-                autoPlayInterval: const Duration(seconds: 5),
-                autoPlayAnimationDuration: const Duration(milliseconds: 700),
-                autoPlayCurve: Curves.easeInOutCubic,
-                enlargeCenterPage: false,
-                viewportFraction: 1.0,
-                onPageChanged: (index, reason) {
-                  setState(() {
-                    _currentSlideIndex = index;
-                  });
-                },
+            Container(
+              decoration: _frameDecoration(isLight),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24.0),
+                child: CarouselSlider.builder(
+                  carouselController: _carouselController,
+                  itemCount: _bannerUrls.length,
+                  options: CarouselOptions(
+                    aspectRatio: 16 / 9,
+                    autoPlay: _bannerUrls.length > 1,
+                    autoPlayInterval: const Duration(seconds: 5),
+                    autoPlayAnimationDuration: const Duration(milliseconds: 750),
+                    autoPlayCurve: Curves.easeInOutCubic,
+                    enlargeCenterPage: false,
+                    viewportFraction: 1.0,
+                    onPageChanged: (index, reason) {
+                      setState(() {
+                        _currentSlideIndex = index;
+                      });
+                    },
+                  ),
+                  itemBuilder: (context, index, realIndex) {
+                    return _buildBannerCard(_bannerUrls[index], index);
+                  },
+                ),
               ),
-              itemBuilder: (context, index, realIndex) {
-                return _buildBannerCard(_bannerUrls[index], index);
-              },
             ),
             if (_bannerUrls.length > 1) ...[
-              const SizedBox(height: 8.0),
+              const SizedBox(height: 10.0),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
@@ -467,22 +501,17 @@ class _ImageSliderCarouselState extends State<ImageSliderCarousel> {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
                         curve: Curves.easeOutCubic,
-                        width: isSelected ? 18.0 : 5.0,
-                        height: 4.5,
-                        margin: const EdgeInsets.symmetric(horizontal: 2.0),
+                        width: isSelected ? 22.0 : 6.0,
+                        height: 5.0,
+                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4.0),
-                          color: isSelected
-                              ? (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
-                              : (isLight
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF475569)),
+                          color: isSelected ? activeDot : idleDot,
                           boxShadow: isSelected
                               ? [
                                   BoxShadow(
-                                    color: (widget.isDarkMode ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
-                                        .withValues(alpha: 0.45),
-                                    blurRadius: 5,
+                                    color: activeDot.withValues(alpha: 0.55),
+                                    blurRadius: 6,
                                     offset: const Offset(0, 1),
                                   ),
                                 ]
