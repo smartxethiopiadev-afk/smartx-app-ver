@@ -15,10 +15,10 @@ import '../services/subscription_service.dart';
 import '../services/supabase_failover_service.dart';
 import '../main.dart';
 import 'quiz_screen.dart';
-import 'ai_chat_coming_soon_screen.dart';
 import '../services/analytics_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_dialogs.dart';
+import '../services/screen_security_service.dart';
 import '../data/curriculum_units.dart';
 
 class UnitSelectionScreen extends StatefulWidget {
@@ -84,6 +84,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable();
     SubscriptionService.addListener(_onSubscriptionChanged);
     OfflineManager.addListener(_loadOfflineDownloads);
     logScreen(widget.isShortNotesMode
@@ -107,6 +108,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     SubscriptionService.removeListener(_onSubscriptionChanged);
     OfflineManager.removeListener(_loadOfflineDownloads);
     super.dispose();
@@ -2167,88 +2169,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                   ),
                 const SizedBox(height: 32),
               ],
-            ),
-          ),
-        ),
-      ),
-      floatingActionButton: Tooltip(
-        message: widget.languageCode == 'am'
-            ? 'ስማርት AI አስተማሪ (Coming Soon)'
-            : 'Smart AI Tutor (Coming Soon)',
-        child: Material(
-          color: Colors.transparent,
-          shape: const CircleBorder(),
-          elevation: 6,
-          shadowColor: const Color(0xFF7C3AED).withValues(alpha: 0.5),
-          child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AiChatComingSoonScreen(
-                    isDarkMode: widget.isDarkMode,
-                    languageCode: widget.languageCode,
-                  ),
-                ),
-              );
-            },
-            customBorder: const CircleBorder(),
-            child: Ink(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF4F46E5),
-                    Color(0xFF7C3AED),
-                    Color(0xFFEC4899),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF7C3AED).withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  const Icon(
-                    Icons.smart_toy_rounded,
-                    color: Colors.white,
-                    size: 26,
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                      child: const Text(
-                        'AI',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
