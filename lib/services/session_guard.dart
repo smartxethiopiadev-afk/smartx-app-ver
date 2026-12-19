@@ -13,6 +13,12 @@ class SessionGuard {
       GlobalKey<NavigatorState>();
   static bool _isLockoutDialogShowing = false;
 
+  /// A session that was just confirmed valid is trusted for a short time so
+  /// opening a PDF / quiz / video does not wait for the network every tap.
+  static DateTime? _lastVerifiedAt;
+  static const Duration _verifyTtl = Duration(seconds: 90);
+  static const Duration _verifyTimeout = Duration(seconds: 4);
+
   /// No-op in No-Polling architecture (kept for backward-compatibility)
   static void startPeriodicMonitoring() {}
 
@@ -56,12 +62,18 @@ class SessionGuard {
         return false;
       }
 
+      final last = _lastVerifiedAt;
+      if (last != null && DateTime.now().difference(last) < _verifyTtl) {
+        return true;
+      }
+
       final hasNet = await OfflineManager.isNetworkAvailable();
       if (!hasNet) {
         return true;
       }
 
-      final validation = await SessionService.validateActiveSession(phone);
+      final validation = await SessionService.validateActiveSession(phone)
+          .timeout(_verifyTimeout);
       if (validation.status == SessionValidationStatus.supersededByNewLogin ||
           validation.status == SessionValidationStatus.accountSuspended) {
         if (context != null && !context.mounted) {
@@ -77,6 +89,9 @@ class SessionGuard {
             validation.studentData!);
       }
 
+      if (validation.isValid) {
+        _lastVerifiedAt = DateTime.now();
+      }
       return validation.isValid;
     } catch (e) {
       debugPrint('[SessionGuard] verifySessionBeforeAccess notice: $e');
@@ -91,6 +106,7 @@ class SessionGuard {
     if (_isLockoutDialogShowing) return;
     _isLockoutDialogShowing = true;
 
+    _lastVerifiedAt = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('is_authenticated', false);
