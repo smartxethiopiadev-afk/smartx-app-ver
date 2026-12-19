@@ -229,7 +229,6 @@ class DownloadService {
         ));
       }
 
-      await Future.delayed(const Duration(milliseconds: 350));
       _removeTask(taskId);
       return savedVideo;
     } catch (e) {
@@ -331,7 +330,6 @@ class DownloadService {
         ));
       }
 
-      await Future.delayed(const Duration(milliseconds: 400));
       _removeTask(taskId);
       return model;
     } catch (e) {
@@ -374,23 +372,22 @@ class DownloadService {
         onProgress(0.15, 'Fetching Practice Questions from database...');
       }
 
-      final practiceQuestions = await QuizService.fetchPracticeQuestions(
-        grade: grade,
-        subject: subject,
-        unit: unit,
-        questionType: 'all',
-      );
-
-      _updateTask(_activeTasks[taskId]!.copyWith(progress: 0.45));
-      if (onProgress != null) {
-        onProgress(0.50, 'Fetching Exam Questions from database...');
-      }
-
-      final examQuestions = await QuizService.fetchExamQuestions(
-        grade: grade,
-        subject: subject,
-        unit: unit,
-      );
+      // Practice + exam questions are independent -> fetch them together.
+      final fetched = await Future.wait([
+        QuizService.fetchPracticeQuestions(
+          grade: grade,
+          subject: subject,
+          unit: unit,
+          questionType: 'all',
+        ),
+        QuizService.fetchExamQuestions(
+          grade: grade,
+          subject: subject,
+          unit: unit,
+        ),
+      ]);
+      final practiceQuestions = fetched[0];
+      final examQuestions = fetched[1];
 
       _updateTask(_activeTasks[taskId]!.copyWith(progress: 0.75));
       if (onProgress != null) {
@@ -421,7 +418,6 @@ class DownloadService {
 
       final savedPkg = await OfflineManager.getQuestionPackage(cleanId);
 
-      await Future.delayed(const Duration(milliseconds: 400));
       _removeTask(taskId);
 
       return savedPkg ??
