@@ -44,3 +44,12 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+
+# ---------------------------------------------------------------------------
+# Play Console "DEX code optimization": raise obfuscation/optimization share.
+# Everything above that is -keep'd stays untouched; the rest is renamed and
+# moved into one package.
+# ---------------------------------------------------------------------------
+-allowaccessmodification
+-repackageclasses ''
