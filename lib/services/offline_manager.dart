@@ -369,37 +369,36 @@ class OfflineManager {
         allUniqueQuestions[q.id] = q;
       }
 
-      final practiceJson =
-          practiceQuestions.map((q) => jsonEncode(q.toJson())).toList();
-      final examJson =
-          examQuestions.map((q) => jsonEncode(q.toJson())).toList();
-      final mcqJson = mcqs.map((q) => jsonEncode(q.toJson())).toList();
-      final tfJson = tf.map((q) => jsonEncode(q.toJson())).toList();
-      final blankJson = blanks.map((q) => jsonEncode(q.toJson())).toList();
-      final matchingJson = matching.map((q) => jsonEncode(q.toJson())).toList();
-      final allJson =
-          allUniqueQuestions.values.map((q) => jsonEncode(q.toJson())).toList();
+      // Encode every question exactly once, then reuse the string.
+      final Map<String, String> encoded = {};
+      String enc(QuestionModel q) =>
+          encoded.putIfAbsent(q.id, () => jsonEncode(q.toJson()));
+      final practiceJson = practiceQuestions.map(enc).toList();
+      final examJson = examQuestions.map(enc).toList();
+      final mcqJson = mcqs.map(enc).toList();
+      final tfJson = tf.map(enc).toList();
+      final blankJson = blanks.map(enc).toList();
+      final matchingJson = matching.map(enc).toList();
+      final allJson = allUniqueQuestions.values.map(enc).toList();
 
-      await prefs.setStringList(
-          'offline_q_${clean}_practice_all', practiceJson);
-      await prefs.setStringList('offline_q_${clean}_exam', examJson);
-      if (mcqJson.isNotEmpty) {
-        await prefs.setStringList(
-            'offline_q_${clean}_practice_multiple_choice', mcqJson);
-      }
-      if (tfJson.isNotEmpty) {
-        await prefs.setStringList(
-            'offline_q_${clean}_practice_true_false', tfJson);
-      }
-      if (blankJson.isNotEmpty) {
-        await prefs.setStringList(
-            'offline_q_${clean}_practice_blank_space', blankJson);
-      }
-      if (matchingJson.isNotEmpty) {
-        await prefs.setStringList(
-            'offline_q_${clean}_practice_matching', matchingJson);
-      }
-      await prefs.setStringList('offline_questions_$clean', allJson);
+      // Independent keys -> write them all at the same time.
+      await Future.wait([
+        prefs.setStringList('offline_q_${clean}_practice_all', practiceJson),
+        prefs.setStringList('offline_q_${clean}_exam', examJson),
+        if (mcqJson.isNotEmpty)
+          prefs.setStringList(
+              'offline_q_${clean}_practice_multiple_choice', mcqJson),
+        if (tfJson.isNotEmpty)
+          prefs.setStringList(
+              'offline_q_${clean}_practice_true_false', tfJson),
+        if (blankJson.isNotEmpty)
+          prefs.setStringList(
+              'offline_q_${clean}_practice_blank_space', blankJson),
+        if (matchingJson.isNotEmpty)
+          prefs.setStringList(
+              'offline_q_${clean}_practice_matching', matchingJson),
+        prefs.setStringList('offline_questions_$clean', allJson),
+      ]);
 
       int totalBytes = 0;
       for (final s in allJson) {
@@ -1130,18 +1129,37 @@ class OfflineManager {
 
             if (response.statusCode >= 200 && response.statusCode < 300) {
               final total = response.contentLength ?? 0;
-              final List<int> bytes = [];
-
-              await for (final chunk in response.stream) {
-                bytes.addAll(chunk);
-                final progress =
-                    total > 0 ? (bytes.length / total).clamp(0.05, 0.98) : 0.5;
-                onProgress?.call(progress, bytes.length, total);
+              final tmpFile = File('${downloadsDir.path}/$clean.pdf.tmp');
+              if (await tmpFile.exists()) {
+                await tmpFile.delete();
+              }
+              // Stream straight to disk (no giant in-memory list) and only
+              // notify the UI ~12x per second so the download never stalls.
+              final sink = tmpFile.openWrite();
+              int received = 0;
+              int lastTick = 0;
+              try {
+                await for (final chunk in response.stream) {
+                  sink.add(chunk);
+                  received += chunk.length;
+                  final now = DateTime.now().millisecondsSinceEpoch;
+                  if (now - lastTick >= 80) {
+                    lastTick = now;
+                    final progress =
+                        total > 0 ? (received / total).clamp(0.05, 0.98) : 0.5;
+                    onProgress?.call(progress, received, total);
+                  }
+                }
+                await sink.flush();
+              } finally {
+                await sink.close();
               }
 
-              fileSize = bytes.length;
-              final tmpFile = File('${downloadsDir.path}/$clean.pdf.tmp');
-              await tmpFile.writeAsBytes(bytes, flush: true);
+              fileSize = received;
+              if (fileSize <= 0) {
+                if (await tmpFile.exists()) await tmpFile.delete();
+                throw StateError('The downloaded PDF was empty.');
+              }
               if (await file.exists()) {
                 await file.delete();
               }
