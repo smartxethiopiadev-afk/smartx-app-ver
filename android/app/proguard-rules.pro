@@ -26,6 +26,9 @@
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.util.** { *; }
 
+# Flutter PlayStoreDeferredComponentManager optionally references Play Core
+-dontwarn com.google.android.play.core.**
+
 # ---------------------------------------------------------------------------
 # package:jni / jnigen based plugins (Dart looks Java/Kotlin classes up BY NAME)
 # ---------------------------------------------------------------------------
