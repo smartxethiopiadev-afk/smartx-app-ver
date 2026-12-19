@@ -172,12 +172,18 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       HuggingFaceService.applyHeaders(req);
       final resp = await client.send(req).timeout(const Duration(seconds: 50));
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
-        final bytes = <int>[];
-        await for (final chunk in resp.stream) {
-          bytes.addAll(chunk);
+        final sink = tempFile.openWrite();
+        int written = 0;
+        try {
+          await for (final chunk in resp.stream) {
+            sink.add(chunk);
+            written += chunk.length;
+          }
+          await sink.flush();
+        } finally {
+          await sink.close();
         }
-        if (bytes.isNotEmpty) {
-          await tempFile.writeAsBytes(bytes, flush: true);
+        if (written > 0) {
           return tempFile.path;
         }
       }
