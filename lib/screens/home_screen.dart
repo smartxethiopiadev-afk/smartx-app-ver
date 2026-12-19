@@ -8,6 +8,8 @@ import 'splash_screen.dart';
 import 'unit_selection_screen.dart';
 import 'unit_video_playlist_screen.dart';
 import 'downloads_screen.dart';
+import '../widgets/library_mode_switch.dart';
+import '../services/screen_security_service.dart';
 import '../widgets/account_payment_status_card.dart';
 import '../widgets/student_progress_summary_card.dart';
 import '../services/offline_manager.dart';
@@ -100,6 +102,18 @@ class _HomeScreenState extends State<HomeScreen>
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
+  bool _libraryLocked = false;
+
+  /// Blocks screenshots / screen recording while the Library tab is visible.
+  void _syncLibrarySecurity(bool wantLocked) {
+    if (wantLocked == _libraryLocked) return;
+    _libraryLocked = wantLocked;
+    if (wantLocked) {
+      ScreenSecurityService.enable();
+    } else {
+      ScreenSecurityService.disable();
+    }
+  }
   late AnimationController _fadeController;
 
   // Dynamic User Profile Fields loaded from SharedPreferences
@@ -325,6 +339,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _syncLibrarySecurity(false);
     SubscriptionService.removeListener(_onSubscriptionChanged);
     _fadeController.dispose();
     super.dispose();
@@ -337,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen>
     final bool isLibraryActive = _currentIndex == 2;
     final bool isOfflineActive = _currentIndex == 3;
     final bool isAccountActive = _currentIndex == 4;
+    _syncLibrarySecurity(isLibraryActive);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -1243,98 +1259,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildLibraryModeSelector(
       bool isLight, bool isAmharic, Color subColor) {
-    Widget item({
-      required String mode,
-      required IconData icon,
-      required String label,
-      required Color c1,
-      required Color c2,
-    }) {
-      final bool sel = _libraryMode == mode;
-      return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _libraryMode = mode),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: sel
-                  ? LinearGradient(
-                      colors: [c1, c2],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
-                  : null,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: sel
-                  ? [
-                      BoxShadow(
-                        color: c1.withValues(alpha: 0.45),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 21, color: sel ? Colors.white : c1),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
-                      color: sel
-                          ? Colors.white
-                          : (isLight
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFCBD5E1)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: isLight ? const Color(0xFFEFF3F8) : const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(
-          color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-        ),
-      ),
-      child: Row(
-        children: [
-          item(
-            mode: 'qa',
-            icon: Icons.quiz_rounded,
-            label: isAmharic ? 'ጥያቄ እና መልስ' : 'Q&A Quizzes',
-            c1: const Color(0xFF2563EB),
-            c2: const Color(0xFF1E40AF),
-          ),
-          const SizedBox(width: 6),
-          item(
-            mode: 'notes',
-            icon: Icons.menu_book_rounded,
-            label: isAmharic ? 'አጭር ማስታወሻ' : 'Short Notes',
-            c1: const Color(0xFF10B981),
-            c2: const Color(0xFF047857),
-          ),
-        ],
-      ),
+    return LibraryModeSwitch(
+      mode: _libraryMode,
+      isLight: isLight,
+      isAmharic: isAmharic,
+      onChanged: (m) => setState(() => _libraryMode = m),
     );
   }
 
@@ -1514,7 +1443,7 @@ class _HomeScreenState extends State<HomeScreen>
 
           // 3. Bottom Pinned Q&A / Short Notes Selector (near thumb & AI button)
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: BoxDecoration(
               color: isLight ? Colors.white : const Color(0xFF0F172A),
               border: Border(
