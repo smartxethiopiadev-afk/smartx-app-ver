@@ -14,20 +14,20 @@
 }
 
 # ---------------------------------------------------------------------------
-# package:jni / jnigen based plugins (JniPlugin + JniFlutterPlugin are in your
-# GeneratedPluginRegistrant). Dart looks Java/Kotlin classes up BY NAME, so R8
-# must not rename or remove them -> otherwise app crashes right at launch.
+# package:jni / jnigen based plugins (JniPlugin + JniFlutterPlugin)
+# Dart looks Java/Kotlin classes up BY NAME, so R8 must not rename or remove them.
 # ---------------------------------------------------------------------------
 -keep class com.github.dart_lang.** { *; }
 
-# Flutter embedding + the activity chain (fixes: ClassNotFoundException
-# io.flutter.embedding.android.FlutterFragmentActivity when MainActivity starts)
+# Flutter embedding + the activity chain
 -keep class io.flutter.** { *; }
 -keep class io.flutter.embedding.** { *; }
+-keep class io.flutter.embedding.android.FlutterFragmentActivity { *; }
 -keep class io.flutter.plugins.** { *; }
 -keep class com.ethioconceptcenter.app.MainActivity { *; }
 -keep class androidx.fragment.app.FragmentActivity { *; }
 -keep class androidx.activity.ComponentActivity { *; }
+-keep class androidx.activity.EdgeToEdge { *; }
 -dontwarn io.flutter.embedding.**
 -keep class dev.fluttercommunity.plus.** { *; }
 
@@ -44,12 +44,3 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
-
-
-# ---------------------------------------------------------------------------
-# Play Console "DEX code optimization": raise obfuscation/optimization share.
-# Everything above that is -keep'd stays untouched; the rest is renamed and
-# moved into one package.
-# ---------------------------------------------------------------------------
--allowaccessmodification
--repackageclasses ''
