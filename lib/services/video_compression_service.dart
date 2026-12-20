@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
-import 'package:video_compress/video_compress.dart';
+import 'package:video_compress_next/video_compress.dart';
 
 /// Download quality choices shown to the student BEFORE a video is saved.
 enum DownloadQuality { original, balanced, dataSaver, smallest }
@@ -62,7 +62,7 @@ extension DownloadQualityInfo on DownloadQuality {
   }
 }
 
-/// On-device video compression (Android MediaCodec via `video_compress`).
+/// On-device video compression (AndroidX Media3 via `video_compress_next`).
 class VideoCompressionService {
   static bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -101,7 +101,6 @@ class VideoCompressionService {
       final oldLen = await File(inputPath).length();
       final newLen = await newFile.length();
       if (newLen <= 0 || newLen >= oldLen) {
-        // Not smaller -> keep the original.
         if (await newFile.exists() && out != inputPath) {
           await newFile.delete();
         }
