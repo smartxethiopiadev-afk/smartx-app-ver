@@ -47,22 +47,16 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   late TabController _tabController;
 
   List<OfflinePdfModel> _allPdfs = [];
-  List<OfflinePdfModel> _filteredPdfs = [];
 
   List<OfflineQuestionPackage> _allQuestionPkgs = [];
-  List<OfflineQuestionPackage> _filteredQuestionPkgs = [];
 
   List<OfflineExamSubjectStatus> _allEntranceExams = [];
-  List<OfflineExamSubjectStatus> _filteredEntranceExams = [];
 
   List<VideoModel> _allVideos = [];
-  List<VideoModel> _filteredVideos = [];
 
   bool _isLoading = true;
   bool _deepLinkDone = false;
   final ValueNotifier<int> _rev = ValueNotifier<int>(0);
-  int? _selectedGradeFilter;
-  String? _selectedSubjectFilter;
 
   @override
   void initState() {
@@ -76,8 +70,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
-    _selectedGradeFilter = widget.initialGrade;
-    _selectedSubjectFilter = widget.initialSubject;
     _loadAllDownloads();
     OfflineManager.addListener(_onOfflineChanged);
     SubscriptionService.addListener(_onSubscriptionChanged);
@@ -121,59 +113,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         _allQuestionPkgs = pkgs;
         _allEntranceExams = entranceExams;
         _allVideos = videos;
-        _applyFilters();
         _isLoading = false;
       });
       _rev.value++;
       _maybeDeepLink();
     }
-  }
-
-  void _applyFilters() {
-    List<OfflinePdfModel> pdfResults = List.from(_allPdfs);
-    if (_selectedGradeFilter != null) {
-      pdfResults = pdfResults
-          .where((item) => item.grade == _selectedGradeFilter)
-          .toList();
-    }
-
-    List<OfflineQuestionPackage> pkgResults = List.from(_allQuestionPkgs);
-    if (_selectedGradeFilter != null) {
-      pkgResults = pkgResults
-          .where((item) => item.grade == _selectedGradeFilter)
-          .toList();
-    }
-
-    List<OfflineExamSubjectStatus> entranceResults =
-        List.from(_allEntranceExams);
-    if (_selectedGradeFilter != null && _selectedGradeFilter != 12) {
-      entranceResults = <OfflineExamSubjectStatus>[];
-    }
-
-    List<VideoModel> videoResults = List.from(_allVideos);
-    if (_selectedGradeFilter != null) {
-      if (_selectedGradeFilter == 0) {
-        videoResults = videoResults
-            .where((item) =>
-                item.grade == 0 || item.isHowToStart || item.isMotivation)
-            .toList();
-      } else {
-        videoResults = videoResults
-            .where((item) =>
-                item.grade == _selectedGradeFilter &&
-                !item.isHowToStart &&
-                !item.isMotivation &&
-                item.grade != 0)
-            .toList();
-      }
-    }
-
-    setState(() {
-      _filteredPdfs = pdfResults;
-      _filteredQuestionPkgs = pkgResults;
-      _filteredEntranceExams = entranceResults;
-      _filteredVideos = videoResults;
-    });
   }
 
   bool _isPdfExpired(OfflinePdfModel item) {
@@ -930,17 +874,17 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       decoration: BoxDecoration(
         color: cardBg,
         border: Border(top: BorderSide(color: borderColor)),
       ),
       child: Container(
-        height: 62,
-        padding: const EdgeInsets.all(5),
+        height: 50,
+        padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEEF2F8),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: borderColor),
         ),
         child: Stack(
@@ -960,12 +904,12 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(19),
+                    borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: accent.withValues(alpha: 0.4),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                        color: accent.withValues(alpha: 0.35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
@@ -984,14 +928,14 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(t['icon'] as IconData,
-                            size: 21, color: sel ? Colors.white : idle),
-                        const SizedBox(height: 2),
+                            size: 17, color: sel ? Colors.white : idle),
+                        const SizedBox(height: 1),
                         Text(
                           '${t['title']} (${t['count']})',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w900,
                             color: sel ? Colors.white : idle,
                           ),
