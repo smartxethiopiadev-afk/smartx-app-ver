@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/friendly_error_card.dart';
 import 'login_student_screen.dart';
+import 'price_plans_screen.dart';
 
 class RegisterStudentScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -540,38 +543,21 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
                     ),
                   ),
 
-                  // Wizard Body
+                  // Full-screen wizard body (content scrolls, actions pinned)
                   Expanded(
-                    child: Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 490),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(22),
-                                decoration: BoxDecoration(
-                                  color: cardBg,
-                                  borderRadius: BorderRadius.circular(26),
-                                  border: Border.all(color: borderColor),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: isDark ? 0.34 : 0.06,
-                                      ),
-                                      blurRadius: 24,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: Form(
-                                  key: _formKey,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding:
+                                  const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
                                       // Step Header Badge
                                       Row(
                                         children: [
@@ -691,8 +677,30 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(height: 24),
-
+                                  if (_currentStep == _totalSteps - 1) ...[
+                                    const SizedBox(height: 18),
+                                    _buildHelpCard(
+                                      isAm: isAm,
+                                      cardBg: cardBg,
+                                      textColor: textColor,
+                                      subColor: subColor,
+                                      borderColor: borderColor,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: EdgeInsets.fromLTRB(
+                                20, 12, 20, MediaQuery.of(context).padding.bottom > 0 ? 6 : 12),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              border: Border(top: BorderSide(color: borderColor)),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                       // Navigation Action Row
                                       Row(
                                         children: [
@@ -828,60 +836,26 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
                                           ),
                                         ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 16),
-
-                              // Already Registered -> Login Link
-                              Material(
-                                color: cardBg,
-                                borderRadius: BorderRadius.circular(18),
-                                child: InkWell(
-                                  onTap: _goToLogin,
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 14,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(18),
-                                      border: Border.all(color: borderColor),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        const Icon(
-                                          Icons.login_rounded,
-                                          size: 18,
-                                          color: Color(0xFF0284C7),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            isAm
-                                                ? 'አስቀድመው ተመዝግበዋል? እዚህ ይግቡ (Login)'
-                                                : 'Already registered? Sign in (Login)',
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF0284C7),
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
+                                const SizedBox(height: 6),
+                                TextButton.icon(
+                                  onPressed: _isLoading ? null : _goToLogin,
+                                  icon: const Icon(Icons.login_rounded,
+                                      size: 17, color: Color(0xFF0284C7)),
+                                  label: Text(
+                                    isAm
+                                        ? 'አስቀድመው ተመዝግበዋል? ይግቡ'
+                                        : 'Already registered? Sign in',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0284C7),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -890,6 +864,186 @@ class _RegisterStudentScreenState extends State<RegisterStudentScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static const String _supportUser = '@Ethioconcept_centerteam';
+  static const String _supportUrl = 'https://t.me/Ethioconcept_centerteam';
+
+  Future<void> _openSupportTelegram() async {
+    bool ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(_supportUrl),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) {
+      await Clipboard.setData(const ClipboardData(text: _supportUser));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.languageCode == 'am'
+              ? 'የቴሌግራም አድራሻ ተቀድቷል: $_supportUser'
+              : 'Telegram username copied: $_supportUser'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showForgotPassword() {
+    final bool isAm = widget.languageCode == 'am';
+    final bool isDark = widget.isDarkMode;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          isAm ? 'የይለፍ ቃል ረሱ?' : 'Forgot your password?',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        content: Text(
+          isAm
+              ? 'የይለፍ ቃልዎን ለማስመለስ የስልክ ቁጥርዎን እና ሙሉ ስምዎን ለ Support Team በቴሌግራም ($_supportUser) ይላኩ። ካረጋገጡ በኋላ አዲስ የይለፍ ቃል ይሰጥዎታል።'
+              : 'To recover your account, send your phone number and full name to our Support Team on Telegram ($_supportUser). After verification you will get a new password.',
+          style: TextStyle(
+            height: 1.45,
+            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(isAm ? 'ዝጋ' : 'Close'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _openSupportTelegram();
+            },
+            icon: const Icon(Icons.send_rounded, size: 16),
+            label: Text(isAm ? 'Support ያውሩ' : 'Contact Support'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0088CC),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHelpCard({
+    required bool isAm,
+    required Color cardBg,
+    required Color textColor,
+    required Color subColor,
+    required Color borderColor,
+  }) {
+    const tg = Color(0xFF0088CC);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tg.withValues(alpha: widget.isDarkMode ? 0.10 : 0.06),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tg.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.support_agent_rounded, color: tg, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isAm ? 'የድጋፍ ቡድን (Support Team)' : 'Support Team',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _showForgotPassword,
+                child: Text(
+                  isAm ? 'የይለፍ ቃል ረሱ?' : 'Forgot password?',
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: tg),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isAm
+                ? 'ክፍያ ከላኩ በኋላ ደረሰኙን ለ Support Team በቴሌግራም ($_supportUser) ይላኩ።'
+                : 'After you send your payment, send the receipt to our Support Team on Telegram ($_supportUser).',
+            style: TextStyle(fontSize: 12, color: subColor, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: _openSupportTelegram,
+                    icon: const Icon(Icons.send_rounded, size: 16, color: tg),
+                    label: const Text(
+                      'Telegram',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, color: tg, fontSize: 13),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: tg.withValues(alpha: 0.5)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    onPressed: () => PricePlansScreen.open(
+                      context,
+                      grade: _selectedGrade,
+                      isLight: !widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                    ),
+                    icon: const Icon(Icons.shopping_bag_rounded, size: 18),
+                    label: Text(
+                      isAm ? 'ፓኬጅዎን ይጀምሩ' : 'Start your package',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
