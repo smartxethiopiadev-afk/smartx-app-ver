@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../models/question_model.dart';
 import '../../services/entrance_exam_service.dart';
+import '../../services/screen_security_service.dart';
 import '../../services/offline_manager.dart';
 import '../../widgets/entrance_exam_widgets.dart';
 import '../../widgets/math_text.dart';
@@ -56,6 +57,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // block screenshots & screen recording
     _isHighContrastDark = widget.isDarkMode;
     _initializeExam();
   }
@@ -70,6 +72,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     _timer?.cancel();
     super.dispose();
   }
