@@ -117,6 +117,53 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
     }
   }
 
+  void _showForgotPassword() {
+    final bool isAm = widget.languageCode == 'am';
+    final bool isDark = widget.isDarkMode;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          isAm ? 'የይለፍ ቃል ረሱ?' : 'Forgot your password?',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+          ),
+        ),
+        content: Text(
+          isAm
+              ? 'የይለፍ ቃልዎን ለማስመለስ የስልክ ቁጥርዎን እና ሙሉ ስምዎን ለ Support Team በቴሌግራም ($supportTelegramUsername) ይላኩ። ካረጋገጡ በኋላ አዲስ የይለፍ ቃል ይሰጥዎታል።'
+              : 'To recover your account, send your phone number and full name to our Support Team on Telegram ($supportTelegramUsername). After verification you will get a new password.',
+          style: TextStyle(
+            height: 1.45,
+            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(isAm ? 'ዝጋ' : 'Close'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _openTelegramSupport();
+            },
+            icon: const Icon(Icons.send_rounded, size: 16),
+            label: Text(isAm ? 'Support ያውሩ' : 'Contact Support'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0088CC),
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showDeviceBlockedAlert() async {
     final bool isDark = widget.isDarkMode;
     final bool isAm = widget.languageCode == 'am';
@@ -802,7 +849,24 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
                                           },
                                         ),
 
-                                        const SizedBox(height: 22),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: TextButton(
+                                            onPressed: _showForgotPassword,
+                                            child: Text(
+                                              isAm
+                                                  ? 'የይለፍ ቃል ረሱ?'
+                                                  : 'Forgot password?',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: Color(0xFF0088CC),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+
+                                        const SizedBox(height: 10),
 
                                         // Sign In Button
                                         SizedBox(
