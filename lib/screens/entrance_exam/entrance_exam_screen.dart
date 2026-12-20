@@ -17,6 +17,10 @@ class EntranceExamScreen extends StatefulWidget {
   final String languageCode;
   final bool preferOffline;
 
+  /// true = Competition (score is saved to the database + leaderboard),
+  /// false = Practice (nothing is saved online).
+  final bool isCompetition;
+
   const EntranceExamScreen({
     super.key,
     required this.stream,
@@ -24,6 +28,7 @@ class EntranceExamScreen extends StatefulWidget {
     required this.isDarkMode,
     required this.languageCode,
     this.preferOffline = false,
+    this.isCompetition = true,
   });
 
   @override
@@ -53,6 +58,9 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   bool _isSubmitting = false;
   EntranceExamSubmission? _submission;
   bool _reviewMode = false;
+
+  // Break (pause) state
+  bool _isPaused = false;
 
   @override
   void initState() {
@@ -111,6 +119,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
         t.cancel();
         return;
       }
+      if (_isPaused) return;
       if (_remainingSeconds <= 1) {
         t.cancel();
         setState(() => _remainingSeconds = 0);
@@ -119,6 +128,20 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
         setState(() => _remainingSeconds--);
       }
     });
+  }
+
+  void _pauseExam() {
+    if (_isCompleted || _isPaused || _questions.isEmpty) return;
+    _timer?.cancel();
+    setState(() => _isPaused = true);
+  }
+
+  void _resumeExam() {
+    if (!_isPaused) return;
+    setState(() => _isPaused = false);
+    if (!_isCompleted && _remainingSeconds > 0) {
+      _startCountdownTimer();
+    }
   }
 
   bool _isQuestionLocked(int index) {
@@ -276,6 +299,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
       correctCount: correct,
       totalQuestions: _questions.length,
       timeSpentSeconds: spent,
+      saveOnline: widget.isCompetition,
     );
 
     if (!mounted) return;
@@ -464,7 +488,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
               ),
               if (_questions.isNotEmpty)
                 Text(
-                  'Q ${_currentIndex + 1} / ${_questions.length}${_fromOfflineCache ? ' · Offline' : ''}',
+                  'Q ${_currentIndex + 1} / ${_questions.length} · ${widget.isCompetition ? 'Competition' : 'Practice'}${_fromOfflineCache ? ' · Offline' : ''}',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -477,6 +501,13 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
           actions: [
             if (_questions.isNotEmpty && !_isCompleted)
               _buildTimerBadge(),
+            if (_questions.isNotEmpty && !_isCompleted)
+              IconButton(
+                tooltip: 'Take a break',
+                icon: Icon(Icons.free_breakfast_rounded,
+                    color: textColor, size: 21),
+                onPressed: _pauseExam,
+              ),
             IconButton(
               tooltip: _isHighContrastDark
                   ? 'Switch to Daylight Contrast'
@@ -504,9 +535,89 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
               ? const Center(child: CircularProgressIndicator())
               : _questions.isEmpty
                   ? _buildEmptyDatabaseView(textColor, subColor)
+                  : (_isPaused && !_isCompleted)
+                      ? _buildBreakView(textColor, subColor)
                   : _isCompleted && !_reviewMode
                       ? _buildResultsView(cardBg, border, textColor, subColor)
                       : _buildExamWorkspace(cardBg, border, textColor, subColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreakView(Color textColor, Color subColor) {
+    final bool isAm = widget.languageCode == 'am';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 92,
+              height: 92,
+              decoration: BoxDecoration(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.free_breakfast_rounded,
+                  size: 46, color: Color(0xFF38BDF8)),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              isAm ? 'እረፍት ላይ ነዎት' : 'You are on a break',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isAm
+                  ? 'ሰዓቱ ቆሟል፤ መልሶችዎ ተጠብቀዋል። ዝግጁ ሲሆኑ ይቀጥሉ።'
+                  : 'The timer is paused and your answers are saved. Continue when you are ready.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.5, color: subColor, height: 1.5),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                '${isAm ? 'የቀረ ሰዓት' : 'Time left'}  ${_formatCountdown(_remainingSeconds)}',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF38BDF8),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: _resumeExam,
+                icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                label: Text(
+                  isAm ? 'ፈተናውን ቀጥል' : 'Resume Exam',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 15),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1115,7 +1226,35 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
 
           const SizedBox(height: 14),
 
-          // Sync Status Card (requires online sync to submit score & view leaderboard)
+          // Practice mode info OR sync status (competition only)
+          if (!widget.isCompetition)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.school_rounded,
+                      color: Color(0xFF0284C7), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Practice mode: this result was not saved to the leaderboard. Choose Competition to record your score.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
