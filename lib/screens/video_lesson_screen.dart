@@ -28,6 +28,8 @@ import '../services/video_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/youtube_embed_player.dart';
 import 'feedback_report_screen.dart';
+import '../widgets/video_download_sheet.dart';
+import '../services/video_compression_service.dart';
 
 class VideoLessonScreen extends StatefulWidget {
   final int grade;
@@ -794,9 +796,16 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   Future<void> _executeVideoDownload(VideoModel video) async {
+    final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
+      context,
+      video: video,
+      isDarkMode: widget.isDarkMode,
+      isAmharic: widget.languageCode == 'am',
+    );
+    if (pickedQuality == null || !mounted) return;
     try {
       setState(() => _downloadingIds.add(video.id));
-      await DownloadService.downloadVideo(video: video);
+      await DownloadService.downloadVideo(video: video, quality: pickedQuality);
       if (mounted) {
         setState(() {
           _downloadingIds.remove(video.id);
