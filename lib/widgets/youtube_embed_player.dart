@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-/// Lightweight replacement for the old in-app YouTube player.
-///
-/// Lessons now stream from Hugging Face (video_player + chewie). If a record
-/// still carries a YouTube id, this card opens it in the YouTube app/browser,
-/// so the heavy `youtube_player_flutter` (+ its WebView plugin) is not needed.
+/// Placeholder shown only when a lesson has NO direct (Hugging Face / file)
+/// link and only a legacy YouTube id. Lessons play inside the app from their
+/// direct link, so this widget never opens YouTube or any external app.
 class YoutubeEmbedPlayer extends StatelessWidget {
   final String videoId;
   final String title;
@@ -28,37 +24,6 @@ class YoutubeEmbedPlayer extends StatelessWidget {
     this.onToggleFullscreen,
   });
 
-  static final RegExp _idPattern = RegExp(
-    r'(?:youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|v/|shorts/|live/)|youtu\.be/)([a-zA-Z0-9_-]{11})',
-  );
-
-  String get _cleanId {
-    final raw = videoId.trim();
-    if (raw.length == 11 && !raw.contains('/')) return raw;
-    return _idPattern.firstMatch(raw)?.group(1) ?? raw;
-  }
-
-  Future<void> _open(BuildContext context) async {
-    final uri = Uri.parse('https://www.youtube.com/watch?v=$_cleanId');
-    bool ok = false;
-    try {
-      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('[YoutubeEmbedPlayer] launch notice: $e');
-    }
-    if (!ok && context.mounted) {
-      final isAm = languageCode == 'am';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(isAm
-              ? 'ቪዲዮውን መክፈት አልተቻለም'
-              : 'Could not open this video'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool isAm = languageCode == 'am';
@@ -73,39 +38,18 @@ class YoutubeEmbedPlayer extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.smart_display_rounded,
-                      color: Color(0xFFEF4444), size: 52),
-                  if (title.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  ElevatedButton.icon(
-                    onPressed: () => _open(context),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: Text(
-                      isAm ? 'በ YouTube ክፈት' : 'Open on YouTube',
-                      style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w800, fontSize: 13),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                  const Icon(Icons.hourglass_top_rounded,
+                      color: Color(0xFF38BDF8), size: 44),
+                  const SizedBox(height: 10),
+                  Text(
+                    isAm
+                        ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል'
+                        : 'This video will be available soon',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
                 ],
