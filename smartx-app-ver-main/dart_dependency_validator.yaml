@@ -1,9 +1,0 @@
-# Configuration for dependency_validator
-# https://pub.dev/packages/dependency_validator
-ignore:
-  - flutter_test
-  - device_info_plus
-  - flutter_pdfview
-  - share_plus
-  - uuid
-  - image_picker
