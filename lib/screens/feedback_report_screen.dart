@@ -373,124 +373,142 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     final bool isLight = !widget.isDarkMode;
 
     final Color bgColor =
-        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+        isLight ? const Color(0xFFF6F8FB) : const Color(0xFF0F172A);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
     final Color subColor =
         isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
     final Color borderColor =
-        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+        isLight ? const Color(0xFFE5EAF1) : const Color(0xFF334155);
 
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: cardBg,
+        backgroundColor: bgColor,
         elevation: 0,
         scrolledUnderElevation: 0,
+        centerTitle: false,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: textColor),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isAm ? 'አስተያየትና ችግር ሪፖርት' : 'Feedback & Issue Reports',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w900,
-                color: textColor,
-              ),
-            ),
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF10B981),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isAm
-                      ? 'ዳታቤዝ ተገናኝቷል • Live Sync'
-                      : 'Database Connected • Live Sync',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: subColor,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: isAm ? 'ችግር ሪፖርት አድርግ' : 'Report Issue',
-            icon:
-                const Icon(Icons.headset_mic_rounded, color: Color(0xFF0284C7)),
-            onPressed: () => _tabController.animateTo(0),
+        title: Text(
+          isAm ? 'አስተያየትና ሪፖርት' : 'Feedback & Report',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: textColor,
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelColor: const Color(0xFF2563EB),
-          unselectedLabelColor: subColor,
-          indicatorColor: const Color(0xFF2563EB),
-          indicatorWeight: 3,
-          labelStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-          ),
-          unselectedLabelStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-          tabs: [
-            Tab(text: isAm ? '🚨 ስህተት ሪፖርት' : '🚨 Report Issue'),
-            Tab(text: isAm ? '💬 አስተያየት' : '💬 Feedback'),
-            Tab(text: isAm ? '📋 የኔ ሪፖርቶች' : '📋 My Reports'),
-          ],
         ),
       ),
       body: SafeArea(
-        child: TabBarView(
-          controller: _tabController,
+        child: Column(
           children: [
-            _buildReportTab(
-              isAm,
-              isLight,
-              textColor,
-              subColor,
-              cardBg,
-              borderColor,
+            // Simple pill switcher (replaces the crowded tab bar)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  labelColor: Colors.white,
+                  unselectedLabelColor: subColor,
+                  labelStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5, fontWeight: FontWeight.w800),
+                  unselectedLabelStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5, fontWeight: FontWeight.w700),
+                  tabs: [
+                    Tab(height: 38, text: isAm ? 'ሪፖርት' : 'Report'),
+                    Tab(height: 38, text: isAm ? 'አስተያየት' : 'Feedback'),
+                    Tab(height: 38, text: isAm ? 'ታሪክ' : 'History'),
+                  ],
+                ),
+              ),
             ),
-            _buildFeedbackTab(
-              isAm,
-              isLight,
-              textColor,
-              subColor,
-              cardBg,
-              borderColor,
-            ),
-            _buildHistoryTab(
-              isAm,
-              isLight,
-              textColor,
-              subColor,
-              cardBg,
-              borderColor,
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildReportTab(
+                      isAm, isLight, textColor, subColor, cardBg, borderColor),
+                  _buildFeedbackTab(
+                      isAm, isLight, textColor, subColor, cardBg, borderColor),
+                  _buildHistoryTab(
+                      isAm, isLight, textColor, subColor, cardBg, borderColor),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
+  // ---- small shared UI helpers -------------------------------------------
+  Widget _sectionLabel(String text, Color color) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, top: 4),
+        child: Text(
+          text,
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5, fontWeight: FontWeight.w800, color: color),
+        ),
+      );
+
+  Widget _inputBox({
+    required Widget child,
+    required Color cardBg,
+    required Color borderColor,
+  }) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor),
+        ),
+        child: child,
+      );
+
+  Widget _primaryButton({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback? onTap,
+  }) =>
+      SizedBox(
+        height: 52,
+        child: ElevatedButton.icon(
+          onPressed: onTap,
+          icon: _isSubmitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white))
+              : Icon(icon, size: 19),
+          label: Text(label,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        ),
+      );
 
   Widget _buildFeedbackTab(
     bool isAm,
@@ -502,65 +520,61 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   ) {
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
       children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
           decoration: BoxDecoration(
             color: cardBg,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: borderColor),
           ),
           child: Column(
             children: [
               Text(
-                isAm ? 'የትምህርት ልምድዎን ደረጃ ይስጡ' : 'Rate Your Learning Experience',
+                isAm ? 'መተግበሪያውን እንዴት ያዩታል?' : 'How is your experience?',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: textColor,
-                ),
+                    fontSize: 15, fontWeight: FontWeight.w900, color: textColor),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  final starIndex = index + 1;
-                  return IconButton(
-                    iconSize: 34,
-                    icon: Icon(
-                      starIndex <= _rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: starIndex <= _rating
-                          ? const Color(0xFFF59E0B)
-                          : subColor,
+                children: List.generate(5, (i) {
+                  final s = i + 1;
+                  return GestureDetector(
+                    onTap: () => setState(() => _rating = s),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: AnimatedScale(
+                        scale: s <= _rating ? 1.0 : 0.88,
+                        duration: const Duration(milliseconds: 150),
+                        child: Icon(
+                          s <= _rating
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 40,
+                          color: s <= _rating
+                              ? const Color(0xFFF59E0B)
+                              : subColor.withValues(alpha: 0.6),
+                        ),
+                      ),
                     ),
-                    onPressed: () => setState(() => _rating = starIndex),
                   );
                 }),
               ),
+              const SizedBox(height: 4),
               Text(
                 _getRatingText(_rating, isAm),
                 style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFFF59E0B),
-                ),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFF59E0B)),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          isAm ? 'የአስተያየት ዘርፍ ይምረጡ' : 'Select Feedback Topic',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 18),
+        _sectionLabel(isAm ? 'ስለ ምን?' : 'About', textColor),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -569,67 +583,92 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
             return ChoiceChip(
               label: Text(cat),
               selected: isSel,
+              showCheckmark: false,
               onSelected: (_) => setState(() => _feedbackCategory = cat),
               selectedColor: const Color(0xFF2563EB),
+              side: BorderSide(
+                  color: isSel ? const Color(0xFF2563EB) : borderColor),
               labelStyle: TextStyle(
                 color: isSel ? Colors.white : textColor,
                 fontSize: 12,
                 fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
               ),
-              backgroundColor:
-                  isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
+              backgroundColor: cardBg,
             );
           }).toList(),
         ),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor),
-          ),
+        _inputBox(
+          cardBg: cardBg,
+          borderColor: borderColor,
           child: TextField(
             controller: _feedbackController,
-            maxLines: 4,
-            style: TextStyle(color: textColor, fontSize: 13),
+            maxLines: 5,
+            style: TextStyle(color: textColor, fontSize: 13.5),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: isAm
-                  ? 'ምን ወደዱት? ምን ቢሻሻል ይመርጣሉ? ዝርዝር ሀሳብዎን እዚህ ያካፍሉን...'
-                  : 'What do you like? What features would you like to see improved? Share your thoughts...',
-              hintStyle: TextStyle(color: subColor, fontSize: 12.5),
+                  ? 'ሀሳብዎን እዚህ ያካፍሉን...'
+                  : 'Tell us what you like or what to improve...',
+              hintStyle: TextStyle(color: subColor, fontSize: 13),
             ),
           ),
         ),
-        const SizedBox(height: 20),
-        ElevatedButton(
-          onPressed: _isSubmitting ? null : _submitFeedback,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
-                  ),
-                )
-              : Text(
-                  isAm ? 'አስተያየትን ላክ (Submit Feedback)' : 'Submit Feedback',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                  ),
-                ),
+        const SizedBox(height: 18),
+        _primaryButton(
+          label: isAm ? 'አስተያየት ላክ' : 'Send feedback',
+          icon: Icons.send_rounded,
+          color: const Color(0xFF2563EB),
+          onTap: _isSubmitting ? null : _submitFeedback,
         ),
       ],
+    );
+  }
+
+  Widget _issueTile({
+    required String value,
+    required String label,
+    required IconData icon,
+    required Color textColor,
+    required Color subColor,
+    required Color cardBg,
+    required Color borderColor,
+  }) {
+    final sel = _issueType == value;
+    const Color red = Color(0xFFEF4444);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => setState(() => _issueType = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: sel ? red.withValues(alpha: 0.08) : cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: sel ? red : borderColor, width: sel ? 1.5 : 1),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: sel ? red : subColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (sel)
+                const Icon(Icons.check_circle_rounded, size: 18, color: red),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -641,288 +680,136 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     Color cardBg,
     Color borderColor,
   ) {
+    // Short, friendly labels (stored value stays the full original string).
+    final List<(String, IconData)> tiles = [
+      (isAm ? 'የጥያቄ ወይም መልስ ስህተት' : 'Wrong question or answer',
+          Icons.quiz_outlined),
+      (isAm ? 'በኖት ላይ የፊደል ስህተት' : 'Typo in short notes',
+          Icons.spellcheck_rounded),
+      (isAm ? 'የቪዲዮ ችግር' : 'Video problem',
+          Icons.ondemand_video_rounded),
+      (isAm ? 'የማብራሪያ ጥቆማ' : 'Explanation suggestion',
+          Icons.lightbulb_outline_rounded),
+      (isAm ? 'ሌላ የመተግበሪያ ችግር' : 'Other app problem',
+          Icons.bug_report_outlined),
+    ];
+
+    DropdownButtonHideUnderline dd<T>(T value, List<T> items,
+            String Function(T) label, ValueChanged<T?> onChanged) =>
+        DropdownButtonHideUnderline(
+          child: DropdownButton<T>(
+            value: value,
+            isExpanded: true,
+            dropdownColor: cardBg,
+            icon: Icon(Icons.expand_more_rounded, color: subColor),
+            style: TextStyle(
+                color: textColor, fontSize: 13, fontWeight: FontWeight.w700),
+            onChanged: onChanged,
+            items: items
+                .map((e) => DropdownMenuItem<T>(
+                    value: e,
+                    child: Text(label(e), overflow: TextOverflow.ellipsis)))
+                .toList(),
+          ),
+        );
+
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFEF2F2),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFECACA)),
+        _sectionLabel(isAm ? 'ችግሩ ምንድነው?' : 'What went wrong?', textColor),
+        for (int i = 0; i < _issueTypes.length; i++)
+          _issueTile(
+            value: _issueTypes[i],
+            label: tiles[i].$1,
+            icon: tiles[i].$2,
+            textColor: textColor,
+            subColor: subColor,
+            cardBg: cardBg,
+            borderColor: borderColor,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(
-                Icons.report_problem_rounded,
-                color: Color(0xFFEF4444),
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isAm ? 'ችግር ሪፖርት ማድረጊያ ፎርም' : 'Issue & Bug Reporting Hub',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF991B1B),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isAm
-                          ? 'በጥያቄዎች ላይ የተሳሳተ መልስ፣ በቪዲዮዎች ወይም በማስታወሻዎች ላይ ችግር ካጋጠመዎት እባክዎን እዚህ ያሳውቁን። ፈጣን እርምት ይደረጋል!'
-                          : 'Report typos, incorrect answer keys in quizzes, broken video streams, or download bugs. Our team investigates each ticket!',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFFB91C1C),
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          isAm ? 'የችግሩ አይነት (Issue Category)' : 'Issue Type',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
-        ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _issueTypes.map((type) {
-            final isSel = _issueType == type;
-            return ChoiceChip(
-              label: Text(type),
-              selected: isSel,
-              onSelected: (_) => setState(() => _issueType = type),
-              selectedColor: const Color(0xFFEF4444),
-              labelStyle: TextStyle(
-                color: isSel ? Colors.white : textColor,
-                fontSize: 11.5,
-                fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-              ),
-              backgroundColor:
-                  isLight ? const Color(0xFFF1F5F9) : const Color(0xFF1E293B),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
               flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: borderColor),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _reportSubject,
-                    dropdownColor: cardBg,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _reportSubject = val);
-                      }
-                    },
-                    items: _subjects
-                        .map((s) => DropdownMenuItem(
-                              value: s,
-                              child: Text(s, overflow: TextOverflow.ellipsis),
-                            ))
-                        .toList(),
-                  ),
-                ),
+              child: _inputBox(
+                cardBg: cardBg,
+                borderColor: borderColor,
+                child: dd<String>(_reportSubject, _subjects, (s) => s, (v) {
+                  if (v != null) setState(() => _reportSubject = v);
+                }),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: borderColor),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    value: _reportGrade,
-                    dropdownColor: cardBg,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _reportGrade = val);
-                      }
-                    },
-                    items: [9, 10, 11, 12]
-                        .map((g) => DropdownMenuItem(
-                              value: g,
-                              child: Text('Grade $g'),
-                            ))
-                        .toList(),
-                  ),
-                ),
+              child: _inputBox(
+                cardBg: cardBg,
+                borderColor: borderColor,
+                child: dd<int>(_reportGrade, [9, 10, 11, 12], (g) => 'Grade $g',
+                    (v) {
+                  if (v != null) setState(() => _reportGrade = v);
+                }),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Text(
-              isAm ? 'ምዕራፍ (Unit):' : 'Unit Number:',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: subColor,
-              ),
-            ),
-            const SizedBox(width: 10),
-            ...[1, 2, 3, 4, 5, 6].map((u) {
-              final isSel = _reportUnit == u;
-              return Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: InkWell(
-                  onTap: () => setState(() => _reportUnit = u),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isSel
-                          ? const Color(0xFFEF4444)
-                          : (isLight
-                              ? const Color(0xFFF1F5F9)
-                              : const Color(0xFF334155)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'U$u',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isSel ? Colors.white : textColor,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor),
-          ),
+        const SizedBox(height: 10),
+        _inputBox(
+          cardBg: cardBg,
+          borderColor: borderColor,
           child: TextField(
             controller: _reportTitleController,
             style: TextStyle(
-              color: textColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
+                color: textColor, fontSize: 13.5, fontWeight: FontWeight.w700),
             decoration: InputDecoration(
               border: InputBorder.none,
-              hintText: isAm
-                  ? 'የችግሩ አጭር ርዕስ (ለምሳሌ፡ የጥያቄ ቁጥር 14 የተሳሳተ መልስ)'
-                  : 'Short summary of issue (e.g. Question 14 answer key typo)',
-              hintStyle: TextStyle(color: subColor, fontSize: 12.5),
+              hintText: isAm ? 'አጭር ርዕስ' : 'Short title',
+              hintStyle: TextStyle(color: subColor, fontSize: 13),
             ),
           ),
         ),
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor),
-          ),
+        _inputBox(
+          cardBg: cardBg,
+          borderColor: borderColor,
           child: TextField(
             controller: _reportDescController,
             maxLines: 4,
-            style: TextStyle(color: textColor, fontSize: 13),
+            style: TextStyle(color: textColor, fontSize: 13.5),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: isAm
-                  ? 'ችግሩን በዝርዝር ያስረዱ። ጥያቄ ቁጥር፣ ትክክለኛ መሆን ያለበት መልስ ወይም የቪዲዮ ክፍል ይጥቀሱ...'
-                  : 'Describe the problem in detail. Include question number, what the correct answer should be, or error message...',
-              hintStyle: TextStyle(color: subColor, fontSize: 12.5),
+                  ? 'ዝርዝር ያስረዱ (የጥያቄ ቁጥር፣ ትክክለኛው መልስ...)'
+                  : 'Describe it (question number, correct answer...)',
+              hintStyle: TextStyle(color: subColor, fontSize: 13),
             ),
           ),
         ),
         const SizedBox(height: 12),
         Row(
           children: [
-            Text(
-              isAm ? 'አጣዳፊነት:' : 'Urgency:',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: subColor,
-              ),
-            ),
-            const SizedBox(width: 8),
+            Text(isAm ? 'አጣዳፊነት' : 'Urgency',
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: subColor)),
+            const SizedBox(width: 10),
             _buildUrgencyChip(
-              'normal',
-              isAm ? 'መደበኛ' : 'Normal',
-              const Color(0xFF2563EB),
-            ),
+                'normal', isAm ? 'መደበኛ' : 'Normal', const Color(0xFF2563EB)),
             const SizedBox(width: 6),
             _buildUrgencyChip(
-              'high',
-              isAm ? 'ፈጣን መፍትሄ 🚨' : 'Urgent 🚨',
-              const Color(0xFFEF4444),
-            ),
+                'high', isAm ? 'አስቸኳይ' : 'Urgent', const Color(0xFFEF4444)),
           ],
         ),
         const SizedBox(height: 20),
-        ElevatedButton.icon(
-          onPressed: _isSubmitting ? null : _submitReport,
-          icon: const Icon(Icons.send_rounded, size: 18),
-          label: Text(
-            isAm ? 'ሪፖርቱን ላክ (Submit Report)' : 'Submit Report Ticket',
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFEF4444),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
+        _primaryButton(
+          label: isAm ? 'ሪፖርት ላክ' : 'Send report',
+          icon: Icons.send_rounded,
+          color: const Color(0xFFEF4444),
+          onTap: _isSubmitting ? null : _submitReport,
         ),
-        const SizedBox(height: 30),
       ],
     );
   }
