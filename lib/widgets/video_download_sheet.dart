@@ -39,7 +39,7 @@ class _Sheet extends StatefulWidget {
 class _SheetState extends State<_Sheet> {
   int? _bytes;
   bool _loading = true;
-  DownloadQuality _selected = DownloadQuality.dataSaver;
+  DownloadQuality _selected = DownloadQuality.original;
 
   @override
   void initState() {
@@ -189,8 +189,8 @@ class _SheetState extends State<_Sheet> {
                 padding: const EdgeInsets.only(bottom: 6, top: 2),
                 child: Text(
                   am
-                      ? 'ከወረደ በኋላ ስልክዎ ቪዲዮውን ይጨምቃል፤ መጠኑ ግምት ነው።'
-                      : 'Your phone compresses the video after it downloads. Sizes are estimates.',
+                      ? 'ቪዲዮው በፍጥነት ይወርዳል፤ ከዚያ ስልክዎ ይጨምቀዋል (ትንሽ ጊዜ ይወስዳል)። መጠኑ ግምት ነው።'
+                      : 'The video downloads fast first, then your phone shrinks it (takes a little longer). Sizes are estimates.',
                   style: TextStyle(fontSize: 11, color: sub),
                 ),
               ),
