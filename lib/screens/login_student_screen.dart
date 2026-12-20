@@ -35,7 +35,6 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
 
   bool _obscurePassword = true;
   bool _isLoading = false;
-  bool _isDeviceLockedError = false;
   String? _errorMessage;
   ErrorCategory? _errorCategory;
 
@@ -332,7 +331,6 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
     FocusScope.of(context).unfocus();
     setState(() {
       _isLoading = true;
-      _isDeviceLockedError = false;
       _errorMessage = null;
       _errorCategory = null;
     });
@@ -381,7 +379,6 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
       } else if (result.isDeviceMismatch) {
         setState(() {
           _isLoading = false;
-          _isDeviceLockedError = true;
           _errorCategory = ErrorCategory.deviceMismatch;
           _errorMessage =
               CredentialAuthService.getDeviceBlockedMessage(widget.languageCode);
@@ -390,7 +387,6 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
       } else {
         setState(() {
           _isLoading = false;
-          _isDeviceLockedError = false;
           _errorCategory = _categoryForStatus(result.authStatus);
           _errorMessage = result.message;
         });
@@ -400,7 +396,6 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _isDeviceLockedError = false;
           _errorCategory = ErrorCategory.serverError;
           _errorMessage = widget.languageCode == 'am'
               ? 'መግቢያውን በማረጋገጥ ላይ ያልተጠበቀ የአገልግሎት ችግር አጋጥሟል። እባክዎ እንደገና ይሞክሩ።'
