@@ -12,6 +12,7 @@ import '../models/video_model.dart';
 import 'analytics_service.dart';
 import 'content_support_service.dart';
 import 'device_session_service.dart';
+import 'fast_downloader.dart';
 import 'entrance_exam_db.dart';
 import 'hugging_face_service.dart';
 import 'subscription_service.dart';
@@ -1814,7 +1815,8 @@ class OfflineManager {
               .select(
                   'id, video_url, play_link, download_url, youtube_video_id, storage_path')
               .eq('id', video.id)
-              .maybeSingle();
+              .maybeSingle()
+              .timeout(const Duration(seconds: 6));
         } catch (_) {
           try {
             dbRow = await SupabaseFailoverService.client
@@ -1822,7 +1824,8 @@ class OfflineManager {
                 .select(
                     'id, video_url, play_link, youtube_video_id, storage_path')
                 .eq('id', video.id)
-                .maybeSingle();
+                .maybeSingle()
+                .timeout(const Duration(seconds: 6));
           } catch (_) {}
         }
 
@@ -1891,9 +1894,10 @@ class OfflineManager {
     final String cleanId = video.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
     if (!kIsWeb) {
-      // 1. Download and cache 16:9 cover image with HuggingFace auth headers if applicable
+      // 1. Cover image downloads IN PARALLEL with the video (never blocks it).
       final String coverUrl = effectiveVideo.effectiveCoverUrl;
-      if (coverUrl.isNotEmpty && coverUrl.startsWith('http')) {
+      final Future<void> coverTask = () async {
+        if (coverUrl.isEmpty || !coverUrl.startsWith('http')) return;
         try {
           final thumbResponse = await HuggingFaceService.get(
             coverUrl,
@@ -1911,55 +1915,36 @@ class OfflineManager {
         } catch (e) {
           debugPrint('[OfflineManager] Cover thumbnail cache notice: $e');
         }
-      }
+      }();
 
-      // 2. Download video file using HuggingFaceService direct client + Bearer token
+      // 2. Video: parallel chunked download straight to disk (FastDownloader).
       if (downloadTargetUrl.isNotEmpty &&
           downloadTargetUrl.startsWith('http')) {
-        final client = HuggingFaceService.createClient(
-          connectionTimeout: const Duration(seconds: 30),
-        );
         try {
-          final uri = Uri.parse(downloadTargetUrl);
-          final request = http.Request('GET', uri);
-          HuggingFaceService.applyHeaders(request);
-          final response =
-              await client.send(request).timeout(const Duration(seconds: 120));
+          final videoDir = await getProtectedDirectory('downloads/videos');
+          final tmpFile = File('${videoDir.path}/$cleanId.mp4.tmp');
+          final targetFile = File('${videoDir.path}/$cleanId.mp4');
 
-          if (response.statusCode >= 200 && response.statusCode < 300) {
-            final total = response.contentLength ?? 0;
-            final List<int> bytes = [];
-
-            await for (final chunk in response.stream) {
-              bytes.addAll(chunk);
+          fileSize = await FastDownloader.download(
+            url: downloadTargetUrl,
+            target: tmpFile,
+            onProgress: (received, total) {
               final progress =
-                  total > 0 ? (bytes.length / total).clamp(0.05, 0.98) : 0.55;
-              if (onProgress != null) {
-                onProgress(progress, bytes.length, total);
-              }
-            }
+                  total > 0 ? (received / total).clamp(0.05, 0.98) : 0.55;
+              onProgress?.call(progress, received, total);
+            },
+          );
 
-            fileSize = bytes.length;
-            final videoDir = await getProtectedDirectory('downloads/videos');
-            final tmpFile = File('${videoDir.path}/$cleanId.mp4.tmp');
-            await tmpFile.writeAsBytes(bytes, flush: true);
-
-            final targetFile = File('${videoDir.path}/$cleanId.mp4');
-            if (await targetFile.exists()) {
-              await targetFile.delete();
-            }
-            await tmpFile.rename(targetFile.path);
-            localPath = targetFile.path;
-          } else {
-            throw Exception(
-                'የቪዲዮ ዳውንሎድ ሰርቨር ምላሽ አልሰጠም (${response.statusCode})');
+          if (await targetFile.exists()) {
+            await targetFile.delete();
           }
+          await tmpFile.rename(targetFile.path);
+          localPath = targetFile.path;
         } catch (e) {
           debugPrint('[OfflineManager] Video download error: $e');
           throw Exception('ቪዲዮውን ማውረድ አልተሳካም። እባክዎ ኢንተርኔት ያረጋግጡ።');
-        } finally {
-          client.close();
         }
+        await coverTask;
       } else {
         throw Exception('ይህ video download እንዳይሆን ተደርጓል።');
       }
