@@ -7,6 +7,7 @@ import 'offline_manager.dart';
 import 'quiz_service.dart';
 import 'content_support_service.dart';
 import 'video_service.dart';
+import 'video_compression_service.dart';
 
 enum DownloadType {
   pdfNote,
@@ -154,7 +155,9 @@ class DownloadService {
   /// Download Video Lesson + 16:9 Cover Image with real-time task state tracking
   static Future<VideoModel> downloadVideo({
     required VideoModel video,
+    DownloadQuality quality = DownloadQuality.original,
     Function(double progress, int receivedBytes, int totalBytes)? onProgress,
+    Function(double progress)? onCompressProgress,
   }) async {
     final taskId = 'vid_${video.id}';
 
@@ -222,6 +225,37 @@ class DownloadService {
         },
       );
 
+      VideoModel finalVideo = savedVideo;
+
+      // Optional on-device compression chosen by the student (smaller MB).
+      final String? savedPath = savedVideo.localFilePath;
+      if (quality != DownloadQuality.original &&
+          !kIsWeb &&
+          savedPath != null &&
+          savedPath.isNotEmpty &&
+          await File(savedPath).exists()) {
+        final String compressedPath = await VideoCompressionService.compress(
+          inputPath: savedPath,
+          quality: quality,
+          onProgress: onCompressProgress,
+        );
+        if (compressedPath != savedPath) {
+          final File compressed = File(compressedPath);
+          final int newSize = await compressed.length();
+          // Replace the original file with the compressed one (same path).
+          await File(savedPath).delete();
+          await compressed.copy(savedPath);
+          try {
+            await compressed.delete();
+          } catch (_) {}
+          finalVideo = savedVideo.copyWith(
+            localFilePath: savedPath,
+            fileSize: newSize,
+          );
+          await OfflineManager.saveOfflineVideo(finalVideo);
+        }
+      }
+
       if (_activeTasks.containsKey(taskId)) {
         _updateTask(_activeTasks[taskId]!.copyWith(
           progress: 1.0,
@@ -230,7 +264,7 @@ class DownloadService {
       }
 
       _removeTask(taskId);
-      return savedVideo;
+      return finalVideo;
     } catch (e) {
       if (_activeTasks.containsKey(taskId)) {
         _updateTask(_activeTasks[taskId]!.copyWith(
