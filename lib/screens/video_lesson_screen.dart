@@ -8,7 +8,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/video_model.dart';
 import '../services/cache_services.dart';
@@ -440,18 +439,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
     return lower.contains('youtube.com') || lower.contains('youtu.be');
   }
 
-  Future<void> _openExternalVideoUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      try {
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      } catch (_) {}
-    }
-  }
-
   ChewieController _buildChewieController(
     VideoPlayerController controller,
     bool autoPlay,
@@ -533,16 +520,18 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         }
       }
 
-      final String streamUrl = video.streamUrl.trim();
-      final String ytId = video.youtubeId.isNotEmpty
-          ? video.youtubeId
-          : VideoModel.extractYoutubeIdFromUrl(streamUrl);
-      if (ytId.isNotEmpty) {
+      // Always prefer the direct (Hugging Face / file) link so the lesson
+      // plays inside the app; YouTube links are never opened externally.
+      final String streamUrl = video.hasDirectFile
+          ? video.directStreamUrl.trim()
+          : video.streamUrl.trim();
+      if (!video.hasDirectFile && _isYoutubeUrl(streamUrl)) {
         if (mounted) {
           setState(() {
-            _activeYoutubeId = ytId;
             _isPlayerInitializing = false;
-            _playerErrorMessage = null;
+            _playerErrorMessage = widget.languageCode == 'am'
+                ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል (Coming Soon)።'
+                : 'This video lesson will be available soon.';
           });
         }
         return;
@@ -1139,14 +1128,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   }
 
   Widget _buildPlayerErrorOverlay(VideoModel video, bool isAm) {
-    final String extUrl = video.streamUrl.isNotEmpty
-        ? video.streamUrl
-        : (video.youtubeId.isNotEmpty
-            ? 'https://www.youtube.com/watch?v=${video.youtubeId}'
-            : '');
-    final bool showExternal =
-        extUrl.isNotEmpty && !HuggingFaceService.isHuggingFaceUrl(extUrl);
-
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -1197,24 +1178,6 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
                       ),
                     ),
                   ),
-                  if (showExternal)
-                    OutlinedButton.icon(
-                      onPressed: () => _openExternalVideoUrl(extUrl),
-                      icon: const Icon(Icons.open_in_new_rounded,
-                          size: 15, color: _brandAccent),
-                      label: Text(
-                        isAm ? 'በውጭ አጫውት' : 'Open Externally',
-                        style: const TextStyle(color: _brandAccent),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: _brandAccent),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ],
