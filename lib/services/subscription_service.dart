@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'credential_auth_service.dart';
 import 'device_session_service.dart';
 import 'supabase_failover_service.dart';
+import 'offline_manager.dart';
 
 class SubscriptionService {
   static const String _unlockedKey = 'smartx_unlocked_packages';
@@ -14,6 +15,12 @@ class SubscriptionService {
   static const String _checkpointKey = 'smartx_subscription_last_checkpoint';
   static const String _statusKey = 'smartx_subscription_status';
   static const String _isAdminKey = 'smartx_is_admin_flag';
+  static const String _serverOffsetKey = 'smartx_server_offset_ms';
+  static Duration _serverOffset = Duration.zero;
+  static bool _isActivating = false;
+
+  /// Trusted "now": device clock corrected by the last server time we saw.
+  static DateTime _nowUtc() => DateTime.now().toUtc().add(_serverOffset);
   static Set<String> _unlockedPackages = {};
   static final Map<String, DateTime> _packageExpiries = {};
   static final Map<String, Map<String, dynamic>> _pendingPackages = {};
@@ -241,7 +248,8 @@ static Future<void> revokeSession() async {
     _isAdmin = false;
     _cachedActivatedAt = null;
     _cachedExpiresAt = null;
-    _cachedCheckpoint = null;
+    // NOTE: _cachedCheckpoint / _serverOffset are kept on purpose so that a
+    // logout + clock rollback + login cannot re-open an expired package.
     _isLoaded = false;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -250,7 +258,6 @@ static Future<void> revokeSession() async {
       await prefs.remove(_pendingPackagesKey);
       await prefs.remove(_activatedAtKey);
       await prefs.remove(_expiresAtKey);
-      await prefs.remove(_checkpointKey);
       await prefs.remove(_isAdminKey);
       await prefs.remove('smartx_activation_code');
       await prefs.remove('is_demo_reviewer_account');
@@ -268,6 +275,14 @@ static Future<void> revokeSession() async {
       final bool isAuth = prefs.getBool('is_authenticated') ?? false;
       final String? sessionToken = prefs.getString('smart_learn_session_token');
 
+      // Clock guard data survives logout.
+      final String? hardCheck = prefs.getString(_checkpointKey);
+      if (hardCheck != null && hardCheck.isNotEmpty) {
+        _cachedCheckpoint = DateTime.tryParse(hardCheck);
+      }
+      _serverOffset =
+          Duration(milliseconds: prefs.getInt(_serverOffsetKey) ?? 0);
+
       if (!isAuth || sessionToken == null || sessionToken.isEmpty) {
         _unlockedPackages.clear();
         _packageExpiries.clear();
@@ -275,7 +290,6 @@ static Future<void> revokeSession() async {
         _isAdmin = false;
         _cachedActivatedAt = null;
         _cachedExpiresAt = null;
-        _cachedCheckpoint = null;
         await prefs.remove(_unlockedKey);
         await prefs.remove(_packageExpiriesKey);
         await prefs.remove(_pendingPackagesKey);
@@ -365,13 +379,17 @@ static Future<void> revokeSession() async {
   
 
   static bool _isClockTamperedSync() {
-    final now = DateTime.now().toUtc();
+    final deviceNow = DateTime.now().toUtc();
     if (_cachedActivatedAt != null &&
-        now.isBefore(_cachedActivatedAt!.toUtc())) {
+        _nowUtc().add(const Duration(minutes: 2))
+            .isBefore(_cachedActivatedAt!.toUtc())) {
       return true;
     }
+    // Device clock moved BACKWARDS since we last saw it -> cheating.
     if (_cachedCheckpoint != null &&
-        now.add(const Duration(minutes: 2)).isBefore(_cachedCheckpoint!.toUtc())) {
+        deviceNow
+            .add(const Duration(minutes: 2))
+            .isBefore(_cachedCheckpoint!.toUtc())) {
       return true;
     }
     return false;
@@ -386,7 +404,7 @@ static Future<void> revokeSession() async {
     if (_isClockTamperedSync()) {
       return false;
     }
-    final now = DateTime.now().toUtc();
+    final now = _nowUtc();
     final perPkgExp = _packageExpiries[pkgId];
     if (perPkgExp != null) {
       return !now.isAfter(perPkgExp.toUtc());
@@ -394,7 +412,8 @@ static Future<void> revokeSession() async {
     if (_cachedExpiresAt != null) {
       return !now.isAfter(_cachedExpiresAt!.toUtc());
     }
-    return true;
+    // A package with NO expiry record is never valid (prevents forever-open).
+    return false;
   }
 
   static bool _hasAnyActivePackageSync(Iterable<String> candidates) {
@@ -418,7 +437,7 @@ static Future<void> revokeSession() async {
       return true;
     }
     if (_cachedExpiresAt != null) {
-      return DateTime.now().toUtc().isAfter(_cachedExpiresAt!.toUtc());
+      return _nowUtc().isAfter(_cachedExpiresAt!.toUtc());
     }
     return false;
   }
@@ -444,11 +463,12 @@ static Future<void> revokeSession() async {
   }) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now().toUtc();
+    final now = _nowUtc();
+    final deviceNow = DateTime.now().toUtc();
     final candidateExpires = now.add(duration);
 
     _cachedActivatedAt ??= now;
-    _cachedCheckpoint = now;
+    _cachedCheckpoint = deviceNow;
 
     final normalizedPackages = packages
         .map((p) => normalizePackageId(p))
@@ -474,7 +494,7 @@ static Future<void> revokeSession() async {
 
     await prefs.setString(_activatedAtKey, _cachedActivatedAt!.toIso8601String());
     await prefs.setString(_expiresAtKey, _cachedExpiresAt!.toIso8601String());
-    await prefs.setString(_checkpointKey, now.toIso8601String());
+    await prefs.setString(_checkpointKey, deviceNow.toIso8601String());
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
     await _persistExpiries(prefs);
     await prefs.setString(_statusKey, 'active');
@@ -505,7 +525,7 @@ static Future<void> revokeSession() async {
   static Future<int?> getRemainingMinutes() async {
     final exp = await getSubscriptionExpiresAt();
     if (exp == null) return null;
-    final diff = exp.difference(DateTime.now().toUtc()).inMinutes;
+    final diff = exp.difference(_nowUtc()).inMinutes;
     return diff > 0 ? diff : 0;
   }
 
@@ -539,7 +559,7 @@ static Future<void> revokeSession() async {
     if (!isPackageActiveSync(pkgId)) return Duration.zero;
     final exp = getPackageExpirySync(pkgId);
     if (exp == null) return null;
-    final diff = exp.toUtc().difference(DateTime.now().toUtc());
+    final diff = exp.toUtc().difference(_nowUtc());
     return diff.isNegative ? Duration.zero : diff;
   }
 
@@ -642,6 +662,28 @@ static Future<void> revokeSession() async {
         .trim()
         .toLowerCase();
 
+    // "Start Your Package" ALWAYS needs internet: the countdown starts on the
+    // server clock, so it can never be started (or re-started) offline.
+    final bool online = await OfflineManager.isNetworkAvailable();
+    if (!online) {
+      return PackageActivationResult(
+        success: false,
+        packageId: normId,
+        message: isAm
+            ? 'ፓኬጅን ለመጀመር የኢንተርኔት ግንኙነት ያስፈልጋል። እባክዎ ዳታ ወይም Wi-Fi ያብሩና እንደገና ይሞክሩ።'
+            : 'Internet is required to start a package. Please turn on data or Wi-Fi and try again.',
+      );
+    }
+
+    if (_isActivating) {
+      return PackageActivationResult(
+        success: false,
+        packageId: normId,
+        message: isAm ? 'እባክዎ ይጠብቁ…' : 'Please wait…',
+      );
+    }
+    _isActivating = true;
+
     try {
       final res = await SupabaseFailoverService.rpc(
         'activate_ready_package',
@@ -665,6 +707,10 @@ static Future<void> revokeSession() async {
 
       final map = Map<String, dynamic>.from(res);
       if (map['success'] != true) {
+        // Pull the real server state (e.g. "already started") so UI is correct.
+        try {
+          await syncWithSupabase(phone);
+        } catch (_) {}
         return PackageActivationResult(
           success: false,
           packageId: normId,
@@ -698,6 +744,8 @@ static Future<void> revokeSession() async {
             ? 'ፓኬጁን ለማስጀመር የኢንተርኔት ግንኙነት ያስፈልጋል። እባክዎ እንደገና ይሞክሩ።'
             : 'Network error while activating package. Please check your connection and try again.',
       );
+    } finally {
+      _isActivating = false;
     }
   }
   
@@ -723,6 +771,14 @@ static Future<void> revokeSession() async {
       Map<String, dynamic> record) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
+
+    // Learn the real server time (defeats a wrong / tampered device clock).
+    final DateTime? serverNow =
+        DateTime.tryParse(record['server_now']?.toString() ?? '')?.toUtc();
+    if (serverNow != null) {
+      _serverOffset = serverNow.difference(DateTime.now().toUtc());
+      await prefs.setInt(_serverOffsetKey, _serverOffset.inMilliseconds);
+    }
 
     final List<dynamic>? rawPkgs = record['unlocked_packages'] as List<dynamic>?;
     List<String> pkgs = [];
@@ -855,7 +911,8 @@ static Future<void> revokeSession() async {
   }) async {
     await init();
     final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now().toUtc();
+    final now = _nowUtc();
+    final deviceNow = DateTime.now().toUtc();
     final candidateExpires = now.add(duration);
 
     final canonicalId = normalizePackageId(packageId);
@@ -875,7 +932,7 @@ static Future<void> revokeSession() async {
     _cachedActivatedAt ??= now;
     _cachedCheckpoint = now;
     await prefs.setString(_activatedAtKey, _cachedActivatedAt!.toIso8601String());
-    await prefs.setString(_checkpointKey, now.toIso8601String());
+    await prefs.setString(_checkpointKey, deviceNow.toIso8601String());
     await prefs.setStringList(_unlockedKey, _unlockedPackages.toList());
     await _persistExpiries(prefs);
     await prefs.setString(_statusKey, 'active');
