@@ -438,6 +438,15 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     );
   }
 
+  static String _prettySlug(String slug) {
+    if (slug == 'ict') return 'ICT';
+    return slug
+        .split('_')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+  }
+
   String _formatPackageTitle(String packageType, int grade, bool isAm) {
     final p = SubscriptionService.normalizePackageId(
       packageType,
@@ -465,6 +474,30 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     }
     if (p.startsWith('pkg_grade_')) {
       return isAm ? '$gradeኛ ክፍል ሙሉ ፓኬጅ' : 'Grade $grade Full Package';
+    }
+    final unitM = RegExp(r'^pkg_unit_g(9|10|11|12)_([a-z0-9_]+?)_u(\d+)(?:_(note|quiz|video))?$')
+        .firstMatch(p);
+    if (unitM != null) {
+      final subj = _prettySlug(unitM.group(2)!);
+      final kind = unitM.group(4);
+      final kindLabel = kind == 'note'
+          ? (isAm ? ' (ማስታወሻ)' : ' (Notes)')
+          : kind == 'quiz'
+              ? (isAm ? ' (ጥያቄ)' : ' (Quiz)')
+              : kind == 'video'
+                  ? (isAm ? ' (ቪዲዮ)' : ' (Video)')
+                  : '';
+      return isAm
+          ? '${unitM.group(1)}ኛ ክፍል $subj · ምዕራፍ ${unitM.group(3)}$kindLabel'
+          : 'G${unitM.group(1)} $subj · Unit ${unitM.group(3)}$kindLabel';
+    }
+    final subjM = RegExp(r'^pkg_g(9|10|11|12)_([a-z0-9_]+?)(?:_(note|quiz|video))?$')
+        .firstMatch(p);
+    if (subjM != null) {
+      final subj = _prettySlug(subjM.group(2)!);
+      return isAm
+          ? '${subjM.group(1)}ኛ ክፍል $subj (አንድ ትምህርት)'
+          : 'G${subjM.group(1)} $subj (One Subject)';
     }
     if (p.endsWith('_note')) {
       return isAm ? 'Short Note ፓኬጅ ($p)' : 'Short Note ($p)';
@@ -673,11 +706,17 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
           'label': isAm ? '12ኛ ኢንትራንስ (Social)' : 'G12 Exam (Social)',
         },
       ],
-      {
-        'id': 'pkg_all_grades',
-        'label': isAm ? 'ሁሉም ክፍሎች VIP (9–12)' : 'All Grades VIP (9–12)',
-      },
     ];
+
+    // A subject / unit package chosen on the plans screen is not part of the
+    // fixed list above, so show it as its own (selected) choice.
+    if (!packageChoices.any((c) => c['id'] == _selectedPackage) &&
+        _selectedPackage.isNotEmpty) {
+      packageChoices.insert(0, {
+        'id': _selectedPackage,
+        'label': _formatPackageTitle(_selectedPackage, _selectedGrade, isAm),
+      });
+    }
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -790,7 +829,13 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                             onTap: () {
                               setState(() {
                                 _selectedGrade = g;
-                                if (_selectedPackage != 'pkg_all_grades') {
+                                if (RegExp(r'^pkg_(unit_)?g(9|10|11|12)_')
+                                    .hasMatch(_selectedPackage)) {
+                                  _selectedPackage = _selectedPackage
+                                      .replaceFirstMapped(
+                                          RegExp(r'^(pkg_(?:unit_)?g)(9|10|11|12)_'),
+                                          (m) => '${m.group(1)}${g}_');
+                                } else if (_selectedPackage != 'pkg_all_grades') {
                                   if (_selectedPackage.endsWith('_note')) {
                                     _selectedPackage = 'pkg_grade_${g}_note';
                                   } else if (_selectedPackage.endsWith('_quiz')) {
