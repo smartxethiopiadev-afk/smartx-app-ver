@@ -30,8 +30,6 @@ class _EntranceSubjectSelectionScreenState
     extends State<EntranceSubjectSelectionScreen> {
   Map<String, OfflineExamSubjectStatus> _statuses = {};
   final Set<String> _downloadingSubjects = {};
-  bool _isBatchDownloading = false;
-  String _batchDownloadLabel = '';
   bool _isLoadingStatus = true;
   bool _isSyncingScores = false;
   bool _hasGrade12Pass = false;
@@ -115,63 +113,6 @@ class _EntranceSubjectSelectionScreenState
     }
   }
 
-  Future<void> _downloadAllStreamSubjects() async {
-    if (_isBatchDownloading) return;
-    setState(() {
-      _isBatchDownloading = true;
-      _batchDownloadLabel = 'Preparing stream download...';
-    });
-    try {
-      final result = await EntranceExamService.downloadAllStreamSubjects(
-        widget.stream,
-        onProgress: (completed, total, currentSubject) {
-          if (!mounted) return;
-          setState(() {
-            _batchDownloadLabel = currentSubject.isNotEmpty
-                ? 'Downloading $currentSubject ($completed/$total)...'
-                : 'Finalizing $completed/$total subjects...';
-          });
-        },
-      );
-      if (!mounted) return;
-      await _loadStatuses();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.downloadedSubjects > 0
-                ? 'Saved ${result.downloadedSubjects} subjects (${result.totalQuestions} Qs) for Offline Exam!'
-                : 'No Grade 12 Entrance questions found online yet.',
-          ),
-          backgroundColor: result.downloadedSubjects > 0
-              ? const Color(0xFF10B981)
-              : const Color(0xFFF59E0B),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.toString().contains('Internet')
-                ? 'Online connection required to download exams offline.'
-                : 'Batch download failed. Please try again.',
-          ),
-          backgroundColor: const Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isBatchDownloading = false;
-          _batchDownloadLabel = '';
-        });
-      }
-    }
-  }
-
   Future<void> _deleteOfflineSubject(EntranceSubjectMeta meta) async {
     await EntranceExamDb.deleteOfflineSubject(
       meta.name,
@@ -219,6 +160,8 @@ class _EntranceSubjectSelectionScreenState
   }
 
   Future<void> _startExam(EntranceSubjectMeta meta) async {
+    final bool? competition = await _chooseExamMode(meta);
+    if (competition == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => EntranceExamScreen(
@@ -226,12 +169,145 @@ class _EntranceSubjectSelectionScreenState
           subjectMeta: meta,
           isDarkMode: widget.isDarkMode,
           languageCode: widget.languageCode,
+          isCompetition: competition,
         ),
       ),
     );
     if (mounted) {
       _loadStatuses();
     }
+  }
+
+  /// Returns true = Competition, false = Practice, null = cancelled.
+  Future<bool?> _chooseExamMode(EntranceSubjectMeta meta) {
+    final bool isDark = widget.isDarkMode;
+    final bool isAm = widget.languageCode == 'am';
+    final Color sheetBg = isDark ? const Color(0xFF111827) : Colors.white;
+    final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color subColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+
+    Widget option({
+      required bool value,
+      required IconData icon,
+      required Color color,
+      required String title,
+      required String desc,
+    }) {
+      return Builder(
+        builder: (ctx) => InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(ctx).pop(value),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: color.withValues(alpha: 0.6), width: 1.4),
+              color: color.withValues(alpha: isDark ? 0.12 : 0.06),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: color, size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        desc,
+                        style: TextStyle(
+                            fontSize: 12, color: subColor, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: color),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: subColor.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                meta.name,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isAm ? 'የፈተና አይነት ይምረጡ' : 'Choose how you want to take this exam',
+                style: TextStyle(fontSize: 12.5, color: subColor),
+              ),
+              const SizedBox(height: 14),
+              option(
+                value: true,
+                icon: Icons.emoji_events_rounded,
+                color: const Color(0xFFF59E0B),
+                title: isAm ? 'ለውድድር' : 'Competition',
+                desc: isAm
+                    ? 'ውጤትዎ ይመዘገባል እና በደረጃ ሰንጠረዥ ላይ ይወዳደራል።'
+                    : 'Your score is saved online and ranked on the leaderboard.',
+              ),
+              const SizedBox(height: 10),
+              option(
+                value: false,
+                icon: Icons.school_rounded,
+                color: const Color(0xFF0284C7),
+                title: isAm ? 'ለልምምድ (Practice)' : 'Practice',
+                desc: isAm
+                    ? 'ውጤት አይመዘገብም። ያለ ጫና ይለማመዱ።'
+                    : 'Nothing is saved. Train freely without any pressure.',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _openLeaderboard(String subjectName) {
@@ -366,123 +442,86 @@ class _EntranceSubjectSelectionScreenState
                     ),
                   ),
 
-                  // Batch Download All Stream Exams Offline Card
-                  Builder(builder: (_) {
-                    final downloadedCount =
-                        _statuses.values.where((s) => s.isDownloaded).length;
-                    final totalSubjects = subjects.length;
-                    final allSaved =
-                        totalSubjects > 0 && downloadedCount == totalSubjects;
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            widget.stream.accentColor
-                                .withValues(alpha: isDark ? 0.22 : 0.12),
-                            const Color(0xFF10B981)
-                                .withValues(alpha: isDark ? 0.14 : 0.08),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: widget.stream.accentColor
-                              .withValues(alpha: isDark ? 0.45 : 0.28),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: widget.stream.accentColor
-                                  .withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              allSaved
-                                  ? Icons.offline_pin_rounded
-                                  : Icons.cloud_download_rounded,
-                              color: allSaved
-                                  ? const Color(0xFF10B981)
-                                  : widget.stream.accentColor,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isAm
-                                      ? 'ሁሉንም ${widget.stream.key} ፈተናዎች ኦፍላይን አውርድ'
-                                      : 'Download All ${widget.stream.key} Exams',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: textColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _isBatchDownloading
-                                      ? _batchDownloadLabel
-                                      : '$downloadedCount / $totalSubjects ${isAm ? "ትምህርቶች ወርደዋል" : "subjects saved offline"}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: allSaved
-                                        ? const Color(0xFF10B981)
-                                        : subColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed: _isBatchDownloading
-                                ? null
-                                : _downloadAllStreamSubjects,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: allSaved
-                                  ? const Color(0xFF10B981)
-                                  : widget.stream.accentColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 9),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: _isBatchDownloading
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(
-                                    allSaved
-                                        ? (isAm ? 'አድስ' : 'Refresh')
-                                        : (isAm ? 'ሁሉንም አውርድ' : 'Download All'),
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                          ),
+                  // Mode explainer (replaces the old "Download All" card)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          widget.stream.accentColor
+                              .withValues(alpha: isDark ? 0.22 : 0.12),
+                          const Color(0xFF10B981)
+                              .withValues(alpha: isDark ? 0.14 : 0.08),
                         ],
                       ),
-                    );
-                  }),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: widget.stream.accentColor
+                            .withValues(alpha: isDark ? 0.45 : 0.28),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.timer_outlined,
+                                size: 18, color: widget.stream.accentColor),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'በፈተና መሃል እረፍት መውሰድ ይችላሉ'
+                                    : 'You can take a break in the middle of an exam',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.emoji_events_rounded,
+                                size: 16, color: Color(0xFFF59E0B)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'ውድድር፦ ውጤትዎ ይመዘገባል እና በደረጃ ሰንጠረዥ ላይ ይታያል።'
+                                    : 'Competition: your score is saved and ranked on the leaderboard.',
+                                style: TextStyle(
+                                    fontSize: 12, color: subColor, height: 1.35),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.school_rounded,
+                                size: 16, color: Color(0xFF0284C7)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                isAm
+                                    ? 'ልምምድ፦ ውጤት አይመዘገብም፤ ያለ ጫና ይለማመዱ።'
+                                    : 'Practice: nothing is saved, train without pressure.',
+                                style: TextStyle(
+                                    fontSize: 12, color: subColor, height: 1.35),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
 
                   ...subjects.map((meta) {
                     final status = _statuses[meta.name] ??
