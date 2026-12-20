@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/content_support_service.dart';
 import '../widgets/payment_receipt_dialog.dart';
 
 /// Plans & Payment page (native, single file): plan types, payment accounts
@@ -71,6 +70,11 @@ class _PayAccount {
 
 class _PricePlansScreenState extends State<PricePlansScreen> {
   static const String _telegramUrl = 'https://t.me/Ethioconcept_centerteam';
+  static const String _telegramUser = '@Ethioconcept_centerteam';
+
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _payKey = GlobalKey();
+  String _selectedPlan = 'full';
 
   static const List<_PayAccount> _accounts = [
     _PayAccount(
@@ -108,6 +112,48 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   ];
 
   int _fullIdx = 1;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _startPackage() {
+    final ctx = _payKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          alignment: 0.02);
+    }
+  }
+
+  String get _selectedLabel {
+    switch (_selectedPlan) {
+      case 'subject':
+        return t('One Subject', 'አንድ ትምህርት');
+      case 'exam':
+        return t('Exam Prep Pass', 'የፈተና ዝግጅት');
+      case 'unit':
+        return t('One Unit', 'አንድ ምዕራፍ');
+      default:
+        return t('Full Access', 'ሙሉ አገልግሎት');
+    }
+  }
+
+  String get _selectedPrice {
+    switch (_selectedPlan) {
+      case 'subject':
+        return '25 ETB';
+      case 'exam':
+        return '49 ETB';
+      case 'unit':
+        return '10 ETB';
+      default:
+        return '${_fullAccess[_fullIdx][2]} ETB';
+    }
+  }
 
   bool get _am => widget.languageCode == 'am';
   bool get _light => widget.isLight;
@@ -155,107 +201,254 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     );
   }
 
-  bool get _hasWebsite {
-    final u = Uri.tryParse(AppConfig.pricePlanWebUrl.trim());
-    return u != null && (u.scheme == 'http' || u.scheme == 'https');
-  }
-
   // ───────────────────────────── UI ─────────────────────────────
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: _bg,
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.zero,
+      body: Column(
         children: [
-          _hero(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-                16, 18, 16, MediaQuery.of(context).padding.bottom + 24),
+          Expanded(
+            child: ListView(
+              controller: _scroll,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.zero,
+              children: [
+                _hero(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // E-commerce style: every package type is its own box.
+                      _fullAccessCard(),
+                      const SizedBox(height: 12),
+                      _simplePlan(
+                        id: 'subject',
+                        icon: Icons.menu_book_rounded,
+                        color: const Color(0xFF2563EB),
+                        name: t('One Subject', 'አንድ ትምህርት'),
+                        desc: t('One subject in your grade',
+                            'በክፍልዎ ውስጥ አንድ ትምህርት'),
+                        price: '25',
+                        per: t('/ 30 days', '/ 30 ቀን'),
+                        perks: [
+                          t('All videos & notes of the subject',
+                              'የትምህርቱ ሁሉም ቪዲዮዎች እና ማስታወሻዎች'),
+                          t('Unit quizzes', 'የምዕራፍ ጥያቄዎች'),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _simplePlan(
+                        id: 'exam',
+                        icon: Icons.bolt_rounded,
+                        color: const Color(0xFFEA580C),
+                        name: t('Exam Prep Pass', 'የፈተና ዝግጅት'),
+                        desc: t('Focused exam practice for 30 days',
+                            'ለ30 ቀን ትኩረት የሰጠ የፈተና ልምምድ'),
+                        price: '49',
+                        per: t('/ 30 days', '/ 30 ቀን'),
+                        perks: [
+                          t('Full entrance exam questions & scores',
+                              'ሙሉ የመግቢያ ፈተና ጥያቄዎች እና ውጤት'),
+                          t('Leaderboard ranking', 'የደረጃ ሰንጠረዥ'),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _simplePlan(
+                        id: 'unit',
+                        icon: Icons.extension_rounded,
+                        color: const Color(0xFF7C3AED),
+                        name: t('One Unit', 'አንድ ምዕራፍ'),
+                        desc: t('Unlock a single unit', 'አንድ ምዕራፍ ብቻ ይክፈቱ'),
+                        price: '10',
+                        per: t('one-time', 'አንድ ጊዜ'),
+                        perks: [
+                          t('Videos, notes and quiz of that unit',
+                              'የዚያ ምዕራፍ ቪዲዮ፣ ማስታወሻ እና ጥያቄ'),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _simplePlan(
+                        id: 'free',
+                        icon: Icons.card_giftcard_rounded,
+                        color: const Color(0xFF059669),
+                        name: t('Free Starter', 'ነፃ'),
+                        desc: t('Sample lesson, limited notes and questions',
+                            'ናሙና ትምህርት፣ የተወሰኑ ማስታወሻዎች እና ጥያቄዎች'),
+                        price: '0',
+                        per: '',
+                        perks: [
+                          t('First 10 exam questions per subject',
+                              'በእያንዳንዱ ትምህርት የመጀመሪያዎቹ 10 የፈተና ጥያቄዎች'),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _note(t(
+                          'A plan covers the grade you selected. It does not unlock other grades.',
+                          'ፓኬጁ የመረጡትን ክፍል ብቻ ይከፍታል። ሌሎች ክፍሎችን አይከፍትም።')),
+                      const SizedBox(height: 24),
+                      KeyedSubtree(
+                        key: _payKey,
+                        child: _sectionTitle(
+                            t('How to pay', 'እንዴት እንደሚከፍሉ')),
+                      ),
+                      _steps(),
+                      const SizedBox(height: 22),
+                      _sectionTitle(
+                          t('Payment accounts', 'የክፍያ አካውንቶች')),
+                      for (final a in _accounts) ...[
+                        _accountCard(a),
+                        const SizedBox(height: 12),
+                      ],
+                      _note(t(
+                          'Always check the account name is Eyuel Tesfalem before you send money.',
+                          'ገንዘብ ከመላክዎ በፊት የአካውንቱ ስም Eyuel Tesfalem መሆኑን ያረጋግጡ።')),
+                      const SizedBox(height: 18),
+                      _supportCard(),
+                      const SizedBox(height: 14),
+                      _primaryButton(
+                        icon: Icons.upload_file_rounded,
+                        label: t('Upload payment receipt', 'የክፍያ ደረሰኝ ይላኩ'),
+                        colors: const [Color(0xFF10B981), Color(0xFF047857)],
+                        onTap: _openReceipt,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _checkoutBar(bottomInset),
+        ],
+      ),
+    );
+  }
+
+  /// Sticky e-commerce style checkout bar.
+  Widget _checkoutBar(double bottomInset) {
+    final bool free = _selectedPlan == 'free';
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomInset + 10),
+      decoration: BoxDecoration(
+        color: _card,
+        border: Border(top: BorderSide(color: _line)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: _light ? 0.07 : 0.3),
+            blurRadius: 14,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _selectedLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _sub),
+                ),
+                Text(
+                  free ? t('Free', 'ነፃ') : _selectedPrice,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: _text),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: free ? () => Navigator.of(context).maybePop() : _startPackage,
+              icon: Icon(
+                  free ? Icons.check_rounded : Icons.shopping_bag_rounded,
+                  size: 19),
+              label: Text(
+                free
+                    ? t('Continue free', 'በነፃ ቀጥል')
+                    : t('Start your package', 'ፓኬጅዎን ይጀምሩ'),
+                style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w900, fontSize: 14),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _supportCard() {
+    const tg = Color(0xFF0088CC);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDeco(border: tg.withValues(alpha: 0.5)),
+      child: Row(
+        children: [
+          _tile(Icons.support_agent_rounded, tg),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _sectionTitle(t('Choose your plan', 'ፓኬጅዎን ይምረጡ')),
-                _fullAccessCard(),
-                const SizedBox(height: 12),
-                _simplePlan(
-                  icon: Icons.menu_book_rounded,
-                  color: const Color(0xFF2563EB),
-                  title: t('One Subject', 'አንድ ትምህርት'),
-                  desc: t('One subject in your grade', 'በክፍልዎ ውስጥ አንድ ትምህርት'),
-                  price: '25',
-                  per: t('/ 30 days', '/ 30 ቀን'),
+                Text(
+                  t('Support team', 'የድጋፍ ቡድን'),
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                      color: _text),
                 ),
-                const SizedBox(height: 12),
-                _simplePlan(
-                  icon: Icons.bolt_rounded,
-                  color: const Color(0xFFEA580C),
-                  title: t('Exam Prep Pass', 'የፈተና ዝግጅት'),
-                  desc: t('Focused exam practice for 30 days',
-                      'ለ30 ቀን ትኩረት የሰጠ የፈተና ልምምድ'),
-                  price: '49',
-                  per: t('/ 30 days', '/ 30 ቀን'),
+                const SizedBox(height: 2),
+                Text(
+                  t('Send your receipt or ask anything on Telegram',
+                      'ደረሰኝዎን ይላኩ ወይም ጥያቄዎን በ Telegram ይጠይቁ'),
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: _sub),
                 ),
-                const SizedBox(height: 12),
-                _simplePlan(
-                  icon: Icons.extension_rounded,
-                  color: const Color(0xFF7C3AED),
-                  title: t('One Unit', 'አንድ ምዕራፍ'),
-                  desc: t('Unlock a single unit', 'አንድ ምዕራፍ ብቻ ይክፈቱ'),
-                  price: '10',
-                  per: t('one-time', 'አንድ ጊዜ'),
+                const SizedBox(height: 6),
+                SelectableText(
+                  _telegramUser,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14, fontWeight: FontWeight.w900, color: tg),
                 ),
-                const SizedBox(height: 12),
-                _simplePlan(
-                  icon: Icons.card_giftcard_rounded,
-                  color: const Color(0xFF059669),
-                  title: t('Free Starter', 'ነፃ'),
-                  desc: t('Sample lesson, limited notes and questions',
-                      'ናሙና ትምህርት፣ የተወሰኑ ማስታወሻዎች እና ጥያቄዎች'),
-                  price: '0',
-                  per: '',
-                ),
-                const SizedBox(height: 10),
-                _note(t(
-                    'A plan covers the grade you selected. It does not unlock other grades.',
-                    'ፓኬጁ የመረጡትን ክፍል ብቻ ይከፍታል። ሌሎች ክፍሎችን አይከፍትም።')),
-                const SizedBox(height: 22),
-                _sectionTitle(t('How to pay', 'እንዴት እንደሚከፍሉ')),
-                _steps(),
-                const SizedBox(height: 22),
-                _sectionTitle(t('Payment accounts', 'የክፍያ አካውንቶች')),
-                for (final a in _accounts) ...[
-                  _accountCard(a),
-                  const SizedBox(height: 12),
-                ],
-                _note(t(
-                    'Always check the account name is Eyuel Tesfalem before you send money.',
-                    'ገንዘብ ከመላክዎ በፊት የአካውንቱ ስም Eyuel Tesfalem መሆኑን ያረጋግጡ።')),
-                const SizedBox(height: 22),
-                _primaryButton(
-                  icon: Icons.upload_file_rounded,
-                  label: t('Upload payment receipt', 'የክፍያ ደረሰኝ ይላኩ'),
-                  colors: const [Color(0xFF10B981), Color(0xFF047857)],
-                  onTap: _openReceipt,
-                ),
-                const SizedBox(height: 10),
-                _outlineButton(
-                  icon: Icons.send_rounded,
-                  label: t('Contact support on Telegram', 'በ Telegram ያግኙን'),
-                  onTap: () => _launch(_telegramUrl),
-                ),
-                if (_hasWebsite) ...[
-                  const SizedBox(height: 10),
-                  _outlineButton(
-                    icon: Icons.language_rounded,
-                    label: t('Open our website', 'ድረ-ገጻችንን ይክፈቱ'),
-                    onTap: () => _launch(AppConfig.pricePlanWebUrl.trim()),
-                  ),
-                ],
               ],
             ),
+          ),
+          Column(
+            children: [
+              IconButton(
+                tooltip: t('Copy username', 'ስሙን ቅዳ'),
+                onPressed: () => _copy(_telegramUser, t('Username', 'ስም')),
+                icon: const Icon(Icons.copy_rounded, color: tg, size: 20),
+              ),
+              IconButton(
+                tooltip: t('Open Telegram', 'Telegram ክፈት'),
+                onPressed: () => _launch(_telegramUrl),
+                icon: const Icon(Icons.send_rounded, color: tg, size: 20),
+              ),
+            ],
           ),
         ],
       ),
@@ -369,9 +562,12 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     final price = sel[2] as int;
     final days = sel[3] as int;
     const accent = Color(0xFF2563EB);
-    return Container(
+    final bool selected = _selectedPlan == 'full';
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPlan = 'full'),
+      child: Container(
       padding: const EdgeInsets.all(16),
-      decoration: _cardDeco(border: accent),
+      decoration: _cardDeco(border: selected ? accent : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -482,10 +678,37 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
                   color: const Color(0xFF059669)),
             ),
           ],
+          const SizedBox(height: 12),
+          _perk(t('All subjects, videos, notes & quizzes',
+              'ሁሉም ትምህርቶች፣ ቪዲዮዎች፣ ማስታወሻዎች እና ጥያቄዎች'), accent),
+          _perk(t('Grade 12 entrance exam full access',
+              'የ12ኛ ክፍል መግቢያ ፈተና ሙሉ አገልግሎት'), accent),
+          _perk(t('Offline downloads', 'ከመስመር ውጭ ማውረድ'), accent),
         ],
       ),
-    );
+    ));
   }
+
+  Widget _perk(String text, Color color) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.check_circle_rounded, size: 16, color: color),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                text,
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                    color: _text),
+              ),
+            ),
+          ],
+        ),
+      );
 
   Widget _tile(IconData icon, Color color) => Container(
         width: 46,
@@ -498,59 +721,121 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
       );
 
   Widget _simplePlan({
+    required String id,
     required IconData icon,
     required Color color,
-    required String title,
+    required String name,
     required String desc,
     required String price,
     required String per,
+    required List<String> perks,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _cardDeco(),
-      child: Row(
-        children: [
-          _tile(icon, color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final bool selected = _selectedPlan == id;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPlan = id),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: _cardDeco(border: selected ? color : null),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15, fontWeight: FontWeight.w900, color: _text),
+                _tile(icon, color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: _text),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        desc,
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                            color: _sub),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  desc,
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                      color: _sub),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      price == '0' ? t('Free', 'ነፃ') : '$price ETB',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: color),
+                    ),
+                    if (per.isNotEmpty)
+                      Text(
+                        per,
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _sub),
+                      ),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                price == '0' ? t('Free', 'ነፃ') : '$price ETB',
-                style: GoogleFonts.plusJakartaSans(
-                    fontSize: 16, fontWeight: FontWeight.w900, color: color),
-              ),
-              if (per.isNotEmpty)
-                Text(
-                  per,
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11, fontWeight: FontWeight.w600, color: _sub),
-                ),
-            ],
-          ),
-        ],
+            const SizedBox(height: 8),
+            for (final p in perks) _perk(p, color),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: selected
+                  ? ElevatedButton.icon(
+                      onPressed: id == 'free' ? null : _startPackage,
+                      icon: Icon(
+                          id == 'free'
+                              ? Icons.check_rounded
+                              : Icons.shopping_bag_rounded,
+                          size: 18),
+                      label: Text(
+                        id == 'free'
+                            ? t('Included', 'ተካትቷል')
+                            : t('Buy now', 'አሁን ግዛ'),
+                        style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w900, fontSize: 13.5),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: color,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: () => setState(() => _selectedPlan = id),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: color, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(
+                        t('Select', 'ምረጥ'),
+                        style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                            color: color),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -793,33 +1078,6 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _outlineButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: OutlinedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 19, color: const Color(0xFF2563EB)),
-        label: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF2563EB)),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFF2563EB), width: 1.4),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
     );
