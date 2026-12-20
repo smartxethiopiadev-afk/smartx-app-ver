@@ -9,6 +9,8 @@ import '../services/cache_services.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../data/curriculum_units.dart';
 import 'video_lesson_screen.dart';
+import '../widgets/video_download_sheet.dart';
+import '../services/video_compression_service.dart';
 
 class UnitVideoPlaylistScreen extends StatefulWidget {
   final int grade;
@@ -326,9 +328,17 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
       return;
     }
 
+    final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
+      context,
+      video: video,
+      isDarkMode: widget.isDarkMode,
+      isAmharic: widget.languageCode == 'am',
+    );
+    if (pickedQuality == null || !mounted) return;
+
     try {
       setState(() => _downloadingIds.add(video.id));
-      await DownloadService.downloadVideo(video: video);
+      await DownloadService.downloadVideo(video: video, quality: pickedQuality);
       if (mounted) {
         setState(() {
           _downloadingIds.remove(video.id);
