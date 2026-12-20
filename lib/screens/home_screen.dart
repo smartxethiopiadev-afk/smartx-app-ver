@@ -9,6 +9,7 @@ import 'unit_selection_screen.dart';
 import 'unit_video_playlist_screen.dart';
 import 'downloads_screen.dart';
 import '../widgets/library_mode_switch.dart';
+import '../widgets/account_leaderboard_card.dart';
 import '../services/screen_security_service.dart';
 import '../widgets/account_payment_status_card.dart';
 import '../widgets/student_progress_summary_card.dart';
@@ -1443,7 +1444,7 @@ class _HomeScreenState extends State<HomeScreen>
 
           // 3. Bottom Pinned Q&A / Short Notes Selector (near thumb & AI button)
           Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             decoration: BoxDecoration(
               color: isLight ? Colors.white : const Color(0xFF0F172A),
               border: Border(
@@ -2346,6 +2347,15 @@ class _HomeScreenState extends State<HomeScreen>
               key: ValueKey(
                   'acct_progress_${_selectedGradeForLibraryTab}_$_userPhoneNumber'),
               initialGrade: _selectedGradeForLibraryTab,
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+            ),
+
+            const SizedBox(height: 18),
+
+            // Grade 12 results + ranking
+            AccountLeaderboardCard(
+              key: ValueKey('acct_leaderboard_$_userPhoneNumber'),
               isDarkMode: widget.isDarkMode,
               languageCode: widget.languageCode,
             ),
