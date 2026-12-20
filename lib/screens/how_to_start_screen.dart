@@ -14,6 +14,8 @@ import '../services/offline_manager.dart';
 import '../services/video_service.dart';
 import '../widgets/youtube_embed_player.dart';
 import 'feedback_report_screen.dart';
+import '../widgets/video_download_sheet.dart';
+import '../services/video_compression_service.dart';
 
 class HowToStartScreen extends StatefulWidget {
   final VideoModel? initialVideo;
@@ -443,6 +445,14 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       return;
     }
 
+    final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
+      context,
+      video: _currentVideo,
+      isDarkMode: widget.isDarkMode,
+      isAmharic: widget.languageCode == 'am',
+    );
+    if (pickedQuality == null || !mounted) return;
+
     setState(() {
       _isDownloading = true;
       _downloadProgress = 0.05;
@@ -451,6 +461,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
     try {
       final downloaded = await DownloadService.downloadVideo(
         video: _currentVideo,
+        quality: pickedQuality,
         onProgress: (p, _, __) {
           if (mounted) setState(() => _downloadProgress = p);
         },
