@@ -1555,22 +1555,6 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildDrawerSectionTitle(String title, bool isLight) {
-    return Padding(
-      padding: const EdgeInsets.only(
-          left: 10.0, right: 10.0, top: 12.0, bottom: 4.0),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11.0,
-          fontWeight: FontWeight.w900,
-          color: isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-
   Widget _buildDrawerMenuRow({
     required IconData icon,
     required Color iconBg,
@@ -1821,12 +1805,26 @@ class _HomeScreenState extends State<HomeScreen>
                   index: 7,
                   child: HomeSectionTitle(
                     isLight: isLight,
-                    title: isAm
-                        ? 'የ12ኛ ክፍል መግቢያ ፈተና'
-                        : 'Entrance Exam 12 (Exam Mode)',
-                    subtitle: isAm
-                        ? 'Natural እና Social በግልጽ የተለዩ ፈተናዎች'
-                        : 'Natural & Social streams separated cleanly',
+                    title: isAm ? 'የመግቢያ ፈተና ይምረጡ' : 'Select Entrance Exam',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10.0, vertical: 5.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20.0),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF06B6D4), Color(0xFF2563EB)],
+                        ),
+                      ),
+                      child: Text(
+                        isAm ? 'ክፍል 12' : 'GRADE 12',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.6,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
 
