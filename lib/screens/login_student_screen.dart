@@ -415,7 +415,11 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
     final bool isDark = widget.isDarkMode;
     final bool isAm = widget.languageCode == 'am';
 
-    final Color scaffoldBg =
+    const Color brand = Color(0xFF0284C7);
+    const Color brandLight = Color(0xFF00BFFF);
+    final Color bgTop =
+        isDark ? const Color(0xFF0B2A3F) : const Color(0xFFC9EBFA);
+    final Color bgBottom =
         isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
     final Color cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
     final Color fieldBg =
@@ -426,146 +430,168 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
     final Color borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-    return Scaffold(
-      backgroundColor: scaffoldBg,
-      body: Stack(
-        children: [
-          // Top ambient gradient backdrop
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 280,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: isDark
-                      ? [
-                          const Color(0xFF0284C7).withValues(alpha: 0.25),
-                          const Color(0xFF10B981).withValues(alpha: 0.10),
-                          Colors.transparent,
-                        ]
-                      : [
-                          const Color(0xFF00BFFF).withValues(alpha: 0.18),
-                          const Color(0xFF0284C7).withValues(alpha: 0.08),
-                          Colors.transparent,
-                        ],
-                ),
-              ),
+    InputDecoration deco(String hint, IconData icon, {Widget? suffix}) {
+      return InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: subColor.withValues(alpha: 0.75), fontSize: 14.5),
+        prefixIcon: Icon(icon, color: brand, size: 22),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: fieldBg,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: borderColor),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: brand, width: 1.8),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFEF4444)),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: Color(0xFFEF4444), width: 1.8),
+        ),
+      );
+    }
+
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 2),
+          child: Text(
+            t,
+            style: GoogleFonts.notoSansEthiopic(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: textColor,
             ),
           ),
+        );
 
-          SafeArea(
-            child: Column(
-              children: [
-                // Top Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).pop(false),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: borderColor),
-                            ),
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 18,
-                              color: textColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.verified_user_rounded,
-                              size: 15,
-                              color: Color(0xFF0284C7),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isAm ? 'Ethio Concept Center' : 'Student Portal',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0284C7),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Main Scrollable Body
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-                      child: FadeTransition(
-                        opacity: _fadeAnim,
-                        child: SlideTransition(
-                          position: _slideAnim,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 460),
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      backgroundColor: bgBottom,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [bgTop, bgBottom, bgBottom],
+            stops: const [0.0, 0.42, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                  // Fills the WHOLE screen: content is stretched, never "floating".
+                  constraints:
+                      BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: FadeTransition(
+                      opacity: _fadeAnim,
+                      child: SlideTransition(
+                        position: _slideAnim,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 18),
+                          child: Form(
+                            key: _formKey,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                // Hero Badge & Title
+                                // ---------- top bar ----------
+                                Row(
+                                  children: [
+                                    Material(
+                                      color: cardBg,
+                                      borderRadius: BorderRadius.circular(16),
+                                      elevation: 0,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(16),
+                                        onTap: () =>
+                                            Navigator.of(context).maybePop(false),
+                                        child: Container(
+                                          width: 48,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            border:
+                                                Border.all(color: borderColor),
+                                          ),
+                                          child: Icon(
+                                              Icons.arrow_back_ios_new_rounded,
+                                              size: 19,
+                                              color: textColor),
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: brand.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(30),
+                                        border: Border.all(
+                                            color: brand.withValues(alpha: 0.35)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.verified_user_rounded,
+                                              size: 16, color: brand),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            isAm ? 'የተማሪ መግቢያ' : 'Student Portal',
+                                            style: GoogleFonts.notoSansEthiopic(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: brand,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+
+                                const Spacer(flex: 2),
+
+                                // ---------- hero ----------
                                 Center(
                                   child: Container(
-                                    width: 68,
-                                    height: 68,
+                                    width: 84,
+                                    height: 84,
                                     decoration: BoxDecoration(
                                       gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF0284C7),
-                                          Color(0xFF00BFFF),
-                                        ],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
+                                        colors: [brand, brandLight],
                                       ),
-                                      borderRadius: BorderRadius.circular(22),
+                                      borderRadius: BorderRadius.circular(26),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFF0284C7)
-                                              .withValues(alpha: 0.35),
-                                          blurRadius: 18,
-                                          offset: const Offset(0, 8),
+                                          color: brand.withValues(alpha: 0.35),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
                                         ),
                                       ],
                                     ),
-                                    child: const Icon(
-                                      Icons.lock_open_rounded,
-                                      color: Colors.white,
-                                      size: 32,
-                                    ),
+                                    child: const Icon(Icons.lock_open_rounded,
+                                        color: Colors.white, size: 40),
                                   ),
                                 ),
                                 const SizedBox(height: 18),
@@ -573,426 +599,236 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
                                   isAm ? 'እንኳን ደህና መጡ!' : 'Welcome Back!',
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 25,
+                                    fontSize: 30,
                                     fontWeight: FontWeight.w900,
                                     color: textColor,
-                                    letterSpacing: -0.4,
+                                    letterSpacing: -0.5,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   isAm
-                                      ? 'በስልክ ቁጥርና በይለፍ ቃልዎ (Password) ገብተው ፓኬጆችዎን ይክፈቱ'
-                                      : 'Sign in with your Phone & Password to sync & unlock packages',
+                                      ? 'በስልክ ቁጥር እና በይለፍ ቃል ገብተው ፓኬጆችዎን ያመሳስሉ'
+                                      : 'Sign in with your phone & password to sync your packages',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
+                                  style: GoogleFonts.notoSansEthiopic(
+                                    fontSize: 14,
+                                    height: 1.4,
                                     color: subColor,
-                                    height: 1.45,
                                   ),
                                 ),
-                                const SizedBox(height: 24),
 
-                                // Form Card
-                                Container(
-                                  padding: const EdgeInsets.all(22),
-                                  decoration: BoxDecoration(
-                                    color: cardBg,
-                                    borderRadius: BorderRadius.circular(26),
-                                    border: Border.all(color: borderColor),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: isDark ? 0.32 : 0.06,
-                                        ),
-                                        blurRadius: 24,
-                                        offset: const Offset(0, 10),
-                                      ),
-                                    ],
+                                const Spacer(flex: 2),
+
+                                // ---------- error ----------
+                                if (_errorMessage != null) ...[
+                                  FriendlyErrorCard(
+                                    errorMessage: _errorMessage!,
+                                    isDarkMode: isDark,
+                                    languageCode: widget.languageCode,
+                                    category: _errorCategory,
+                                    onRetry: (_errorCategory ==
+                                                ErrorCategory.network ||
+                                            _errorCategory ==
+                                                ErrorCategory.serverError)
+                                        ? _handleVerifyAndLogin
+                                        : null,
+                                    actionLabel: _errorCategory ==
+                                            ErrorCategory.accountNotFound
+                                        ? (isAm ? 'አሁን ይመዝገቡ' : 'Register Now')
+                                        : null,
+                                    onAction: _errorCategory ==
+                                            ErrorCategory.accountNotFound
+                                        ? _goToRegister
+                                        : null,
+                                    onDismiss: () => setState(() {
+                                      _errorMessage = null;
+                                      _errorCategory = null;
+                                    }),
                                   ),
-                                  child: Form(
-                                    key: _formKey,
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        if (_errorMessage != null) ...[
-                                          FriendlyErrorCard(
-                                            errorMessage: _errorMessage!,
-                                            isDarkMode: isDark,
-                                            languageCode: widget.languageCode,
-                                            category: _errorCategory,
-                                            onRetry: (_errorCategory ==
-                                                        ErrorCategory.network ||
-                                                    _errorCategory ==
-                                                        ErrorCategory.serverError)
-                                                ? _handleVerifyAndLogin
-                                                : null,
-                                            actionLabel: _errorCategory ==
-                                                    ErrorCategory.accountNotFound
-                                                ? (isAm ? 'አሁን ይመዝገቡ' : 'Register Now')
-                                                : null,
-                                            onAction: _errorCategory ==
-                                                    ErrorCategory.accountNotFound
-                                                ? _goToRegister
-                                                : null,
-                                            onDismiss: () => setState(() {
-                                              _errorMessage = null;
-                                              _errorCategory = null;
-                                              _isDeviceLockedError = false;
-                                            }),
-                                          ),
-                                          if (_isDeviceLockedError) ...[
-                                            const SizedBox(height: 10),
-                                            SizedBox(
-                                              width: double.infinity,
-                                              child: OutlinedButton.icon(
-                                                onPressed: _openTelegramSupport,
-                                                icon: const Icon(
-                                                  Icons.send_rounded,
-                                                  size: 17,
-                                                  color: Color(0xFF0088CC),
-                                                ),
-                                                label: Text(
-                                                  isAm
-                                                      ? 'Support Team በቴሌግራም ያውሩ ($supportTelegramUsername)'
-                                                      : 'Contact Support ($supportTelegramUsername)',
-                                                  style: const TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: Color(0xFF0088CC),
-                                                  ),
-                                                ),
-                                                style: OutlinedButton.styleFrom(
-                                                  side: BorderSide(
-                                                    color: const Color(0xFF0088CC)
-                                                        .withValues(alpha: 0.45),
-                                                  ),
-                                                  padding: const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                  ),
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(14),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                          const SizedBox(height: 16),
-                                        ],
+                                  const SizedBox(height: 14),
+                                ],
 
-                                        // Phone Number
-                                        Text(
-                                          isAm
-                                              ? 'ስልክ ቁጥር (Phone Number)'
-                                              : 'Phone Number',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: textColor,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextFormField(
-                                          controller: _phoneController,
-                                          keyboardType: TextInputType.phone,
-                                          textInputAction: TextInputAction.next,
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          decoration: InputDecoration(
-                                            hintText: '09... / 07...',
-                                            hintStyle: TextStyle(
-                                              color:
-                                                  subColor.withValues(alpha: 0.7),
-                                              fontSize: 14,
-                                            ),
-                                            prefixIcon: const Icon(
-                                              Icons.phone_android_rounded,
-                                              color: Color(0xFF0284C7),
-                                              size: 21,
-                                            ),
-                                            filled: true,
-                                            fillColor: fieldBg,
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide:
-                                                  BorderSide(color: borderColor),
-                                            ),
-                                            enabledBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide:
-                                                  BorderSide(color: borderColor),
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFF0284C7),
-                                                width: 1.8,
-                                              ),
-                                            ),
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 15,
-                                            ),
-                                          ),
-                                          validator: (val) {
-                                            final clean = SubscriptionService
-                                                .sanitizeEthiopianPhone(val ?? '');
-                                            if (clean.isEmpty ||
-                                                clean.length < 9) {
-                                              return isAm
-                                                  ? 'ትክክለኛ ስልክ ቁጥር ያስገቡ'
-                                                  : 'Invalid phone number';
-                                            }
-                                            return null;
-                                          },
-                                        ),
+                                // ---------- form ----------
+                                label(isAm ? 'ስልክ ቁጥር' : 'Phone Number'),
+                                TextFormField(
+                                  controller: _phoneController,
+                                  keyboardType: TextInputType.phone,
+                                  textInputAction: TextInputAction.next,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  decoration: deco(
+                                    isAm ? '09... ወይም 07...' : '09... or 07...',
+                                    Icons.phone_android_rounded,
+                                  ),
+                                  validator: (val) {
+                                    final clean =
+                                        SubscriptionService.sanitizeEthiopianPhone(
+                                            val ?? '');
+                                    if (clean.length < 9) {
+                                      return isAm
+                                          ? 'ትክክለኛ የስልክ ቁጥር ያስገቡ'
+                                          : 'Enter a valid phone number';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                const SizedBox(height: 16),
+                                label(isAm ? 'የይለፍ ቃል' : 'Password'),
+                                TextFormField(
+                                  controller: _passwordController,
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) {
+                                    if (!_isLoading) _handleVerifyAndLogin();
+                                  },
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  decoration: deco(
+                                    isAm ? 'የይለፍ ቃልዎን ያስገቡ' : 'Enter your password',
+                                    Icons.lock_outline_rounded,
+                                    suffix: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        color: subColor,
+                                        size: 21,
+                                      ),
+                                      onPressed: () => setState(() =>
+                                          _obscurePassword = !_obscurePassword),
+                                    ),
+                                  ),
+                                  validator: (val) {
+                                    if (val == null || val.trim().isEmpty) {
+                                      return isAm
+                                          ? 'የይለፍ ቃል ያስገቡ'
+                                          : 'Enter your password';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed:
+                                        _isLoading ? null : _showForgotPassword,
+                                    child: Text(
+                                      isAm ? 'የይለፍ ቃል ረሱ?' : 'Forgot password?',
+                                      style: GoogleFonts.notoSansEthiopic(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                        color: brand,
+                                      ),
+                                    ),
+                                  ),
+                                ),
 
-                                        const SizedBox(height: 16),
+                                const Spacer(flex: 3),
 
-                                        // Password
-                                        Text(
-                                          isAm
-                                              ? 'የይለፍ ቃል (Password)'
-                                              : 'Password',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            color: textColor,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextFormField(
-                                          controller: _passwordController,
-                                          obscureText: _obscurePassword,
-                                          textInputAction: TextInputAction.done,
-                                          onFieldSubmitted: (_) {
-                                            if (!_isLoading) {
-                                              _handleVerifyAndLogin();
-                                            }
-                                          },
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          decoration: InputDecoration(
-                                            hintText: isAm
-                                                ? 'የይለፍ ቃልዎን ያስገቡ'
-                                                : 'Enter your password',
-                                            hintStyle: TextStyle(
-                                              color:
-                                                  subColor.withValues(alpha: 0.7),
-                                              fontSize: 14,
-                                            ),
-                                            prefixIcon: const Icon(
-                                              Icons.lock_outline_rounded,
-                                              color: Color(0xFF0284C7),
-                                              size: 21,
-                                            ),
-                                            suffixIcon: IconButton(
-                                              icon: Icon(
-                                                _obscurePassword
-                                                    ? Icons
-                                                        .visibility_off_outlined
-                                                    : Icons.visibility_outlined,
-                                                color: subColor,
-                                                size: 21,
-                                              ),
-                                              onPressed: () => setState(() =>
-                                                  _obscurePassword =
-                                                      !_obscurePassword),
-                                            ),
-                                            filled: true,
-                                            fillColor: fieldBg,
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide:
-                                                  BorderSide(color: borderColor),
-                                            ),
-                                            enabledBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide:
-                                                  BorderSide(color: borderColor),
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFF0284C7),
-                                                width: 1.8,
-                                              ),
-                                            ),
-                                            contentPadding:
-                                                const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 15,
-                                            ),
-                                          ),
-                                          validator: (val) {
-                                            if (val == null ||
-                                                val.trim().isEmpty) {
-                                              return isAm
-                                                  ? 'እባክዎ የይለፍ ቃልዎን ያስገቡ'
-                                                  : 'Please enter password';
-                                            }
-                                            return null;
-                                          },
-                                        ),
-
-                                        Align(
-                                          alignment: Alignment.centerRight,
-                                          child: TextButton(
-                                            onPressed: _showForgotPassword,
-                                            child: Text(
-                                              isAm
-                                                  ? 'የይለፍ ቃል ረሱ?'
-                                                  : 'Forgot password?',
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF0088CC),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 10),
-
-                                        // Sign In Button
-                                        SizedBox(
-                                          width: double.infinity,
-                                          height: 52,
-                                          child: ElevatedButton(
-                                            onPressed: _isLoading
-                                                ? null
-                                                : _handleVerifyAndLogin,
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  const Color(0xFF0284C7),
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(16),
-                                              ),
-                                            ),
-                                            child: _isLoading
-                                                ? const SizedBox(
-                                                    width: 22,
-                                                    height: 22,
-                                                    child:
-                                                        CircularProgressIndicator(
-                                                      strokeWidth: 2.3,
-                                                      valueColor:
-                                                          AlwaysStoppedAnimation<
-                                                              Color>(Colors.white),
-                                                    ),
-                                                  )
-                                                : Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.center,
-                                                    children: [
-                                                      const Icon(
-                                                        Icons.login_rounded,
-                                                        size: 20,
-                                                      ),
-                                                      const SizedBox(width: 8),
-                                                      Text(
-                                                        isAm
-                                                            ? 'ግባ (Sign In)'
-                                                            : 'Sign In',
-                                                        style: const TextStyle(
-                                                          fontSize: 15,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                          ),
+                                // ---------- actions (pinned bottom) ----------
+                                SizedBox(
+                                  height: 58,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                          colors: [brand, Color(0xFF0369A1)]),
+                                      borderRadius: BorderRadius.circular(20),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: brand.withValues(alpha: 0.32),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 7),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ),
-
-                                const SizedBox(height: 18),
-
-                                // Switch to Registration Card
-                                Material(
-                                  color: cardBg,
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: InkWell(
-                                    onTap: _goToRegister,
-                                    borderRadius: BorderRadius.circular(18),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 14,
+                                    child: ElevatedButton(
+                                      onPressed:
+                                          _isLoading ? null : _handleVerifyAndLogin,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        shadowColor: Colors.transparent,
+                                        disabledBackgroundColor:
+                                            Colors.transparent,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(20),
+                                        ),
                                       ),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(color: borderColor),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(
-                                            Icons.person_add_alt_1_rounded,
-                                            size: 19,
-                                            color: Color(0xFF0284C7),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              isAm
-                                                  ? 'አዲስ ተማሪ ነዎት? እዚህ ይመዝገቡ'
-                                                  : 'New student? Create an account',
-                                              style: const TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF0284C7),
+                                      child: _isLoading
+                                          ? const SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.6,
+                                                color: Colors.white,
                                               ),
-                                              overflow: TextOverflow.ellipsis,
+                                            )
+                                          : Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(Icons.login_rounded,
+                                                    size: 22),
+                                                const SizedBox(width: 10),
+                                                Text(
+                                                  isAm ? 'ግባ' : 'Sign In',
+                                                  style: GoogleFonts
+                                                      .notoSansEthiopic(
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
-                                      ),
                                     ),
                                   ),
                                 ),
-
-                                const SizedBox(height: 10),
-
-                                // Telegram Support Link
-                                Center(
-                                  child: TextButton.icon(
-                                    onPressed: _openTelegramSupport,
-                                    icon: const Icon(
-                                      Icons.send_rounded,
-                                      size: 16,
-                                      color: Color(0xFF0088CC),
-                                    ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  height: 54,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _isLoading ? null : _goToRegister,
+                                    icon: const Icon(Icons.person_add_alt_1_rounded,
+                                        size: 21, color: brand),
                                     label: Text(
                                       isAm
-                                          ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
-                                          : 'Chat on Telegram: $supportTelegramUsername',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFF0088CC),
+                                          ? 'አዲስ ተማሪ? መለያ ይክፈቱ'
+                                          : 'New student? Create an account',
+                                      style: GoogleFonts.notoSansEthiopic(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: brand,
                                       ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: cardBg,
+                                      side: BorderSide(color: borderColor),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                TextButton.icon(
+                                  onPressed: _openTelegramSupport,
+                                  icon: const Icon(Icons.send_rounded,
+                                      size: 17, color: brand),
+                                  label: Text(
+                                    isAm
+                                        ? 'በቴሌግራም ያውሩን: $supportTelegramUsername'
+                                        : 'Chat on Telegram: $supportTelegramUsername',
+                                    style: GoogleFonts.notoSansEthiopic(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: brand,
                                     ),
                                   ),
                                 ),
@@ -1004,10 +840,10 @@ class _LoginStudentScreenState extends State<LoginStudentScreen>
                     ),
                   ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
