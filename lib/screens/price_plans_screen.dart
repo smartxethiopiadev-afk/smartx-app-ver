@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/curriculum_units.dart';
+import '../services/subscription_service.dart';
 import '../widgets/payment_receipt_dialog.dart';
 
 /// Plans & Payment page (native, single file): plan types, payment accounts
@@ -75,6 +77,10 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   final ScrollController _scroll = ScrollController();
   final GlobalKey _payKey = GlobalKey();
   String _selectedPlan = 'full';
+  late int _grade;
+  bool _showMore = false;
+  String? _subject; // curriculum subject id, e.g. 'Mathematics'
+  int? _unitNo; // 1-based unit number for the One Unit plan
 
   static const List<_PayAccount> _accounts = [
     _PayAccount(
@@ -104,14 +110,112 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     ),
   ];
 
-  // Full Access durations: label (en, am), price, days.
-  static const List<List<Object>> _fullAccess = [
-    ['Weekly', 'ሳምንታዊ', 35, 7],
-    ['Monthly', 'ወርሃዊ', 99, 30],
-    ['Yearly', 'ዓመታዊ', 799, 365],
+  // Duration options (label en, label am, days) shared by timed plans.
+  static const List<List<Object>> _durations = [
+    ['Weekly', 'ሳምንታዊ', 7],
+    ['Monthly', 'ወርሃዊ', 30],
+    ['Yearly', 'ዓመታዊ', 365],
   ];
 
-  int _fullIdx = 1;
+  // Launch prices (ETB) from the Ethio Concept Center plan: weekly/monthly/yearly.
+  static const Map<String, List<int>> _timedPrices = {
+    'full': [35, 99, 799],
+    'notes': [15, 45, 349],
+    'questions': [20, 59, 449],
+  };
+
+  // Plan id -> index into _durations currently chosen (default monthly).
+  final Map<String, int> _durIdx = {'full': 1, 'notes': 1, 'questions': 1};
+
+  @override
+  void initState() {
+    super.initState();
+    final g = widget.grade ?? 9;
+    _grade = [9, 10, 11, 12].contains(g) ? g : 9;
+    final sub = widget.subject;
+    if (sub != null) {
+      final slug = SubscriptionService.normalizeSubjectSlug(sub);
+      for (final s in _subjectsForGrade) {
+        if (SubscriptionService.normalizeSubjectSlug(s[0]) == slug) {
+          _subject = s[0];
+          break;
+        }
+      }
+      if (_subject != null && widget.unitNumber != null) {
+        _unitNo = widget.unitNumber;
+        _selectedPlan = 'unit';
+        _showMore = true;
+      }
+    }
+  }
+
+  /// Subjects offered per grade: [id, English, Amharic].
+  List<List<String>> get _subjectsForGrade => [
+        ['Mathematics', 'Mathematics', 'ሂሳብ'],
+        ['Physics', 'Physics', 'ፊዚክስ'],
+        ['Chemistry', 'Chemistry', 'ኬሚስትሪ'],
+        ['Biology', 'Biology', 'ስነ-ህይወት'],
+        ['English', 'English', 'እንግሊዝኛ'],
+        if (_grade == 9 || _grade == 10) ['Civics', 'Civics', 'የዜግነት ትምህርት'],
+        if (_grade == 11 || _grade == 12)
+          ['Agriculture', 'Agriculture', 'ግብርና'],
+        ['Geography', 'Geography', 'ጂኦግራፊ'],
+        ['History', 'History', 'ታሪክ'],
+        ['Economics', 'Economics', 'ኢኮኖሚክስ'],
+        ['ICT', 'ICT', 'ICT'],
+      ];
+
+  String _subjectName(String id) {
+    for (final s in _subjectsForGrade) {
+      if (s[0] == id) return _am ? s[2] : s[1];
+    }
+    return id;
+  }
+
+  List<Map<String, dynamic>> get _unitsOfSubject {
+    final sub = _subject;
+    if (sub == null) return const [];
+    try {
+      return CurriculumUnits.getUnits(subjectId: sub, grade: _grade);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// True while a subject / unit plan still needs the student's pick.
+  bool get _needsPick {
+    if (_selectedPlan == 'subject') return _subject == null;
+    if (_selectedPlan == 'unit') return _subject == null || _unitNo == null;
+    return false;
+  }
+
+  bool get _isTimed => _timedPrices.containsKey(_selectedPlan);
+  int get _selDur => _durIdx[_selectedPlan] ?? 1;
+
+  /// Backend package id used to pre-select the receipt form (null = let the
+  /// student choose, e.g. one subject / one unit are confirmed by support).
+  String? get _receiptPackage {
+    switch (_selectedPlan) {
+      case 'full':
+        return 'pkg_grade_$_grade';
+      case 'notes':
+        return 'pkg_grade_${_grade}_note';
+      case 'questions':
+        return 'pkg_grade_${_grade}_quiz';
+      case 'exam':
+        return _grade == 12 ? 'pkg_exam_12' : null;
+      case 'subject':
+        return _subject == null
+            ? null
+            : SubscriptionService.getSubjectPackageId(_grade, _subject!);
+      case 'unit':
+        return (_subject == null || _unitNo == null)
+            ? null
+            : SubscriptionService.getUnitPackageId(_grade, _subject!, _unitNo!);
+      default:
+        return null;
+    }
+  }
 
   @override
   void dispose() {
@@ -132,11 +236,21 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   String get _selectedLabel {
     switch (_selectedPlan) {
       case 'subject':
-        return t('One Subject', 'አንድ ትምህርት');
+        return _subject == null
+            ? t('One Subject', 'አንድ ትምህርት')
+            : '${t('One Subject', 'አንድ ትምህርት')} · ${_subjectName(_subject!)}';
       case 'exam':
         return t('Exam Prep Pass', 'የፈተና ዝግጅት');
       case 'unit':
-        return t('One Unit', 'አንድ ምዕራፍ');
+        return (_subject == null || _unitNo == null)
+            ? t('One Unit', 'አንድ ምዕራፍ')
+            : '${_subjectName(_subject!)} · ${t('Unit', 'ምዕራፍ')} $_unitNo';
+      case 'notes':
+        return t('Notes Only', 'ማስታወሻ ብቻ');
+      case 'questions':
+        return t('Questions Only', 'ጥያቄ ብቻ');
+      case 'free':
+        return t('Free Starter', 'ነፃ');
       default:
         return t('Full Access', 'ሙሉ አገልግሎት');
     }
@@ -145,13 +259,17 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
   String get _selectedPrice {
     switch (_selectedPlan) {
       case 'subject':
-        return '25 ETB';
+        return '25 ETB / ${t('30 days', '30 ቀን')}';
       case 'exam':
-        return '49 ETB';
+        return '49 ETB / ${t('30 days', '30 ቀን')}';
       case 'unit':
         return '10 ETB';
       default:
-        return '${_fullAccess[_fullIdx][2]} ETB';
+        if (_isTimed) {
+          final d = _durations[_selDur];
+          return '${_timedPrices[_selectedPlan]![_selDur]} ETB / ${t('${d[2]} days', '${d[2]} ቀን')}';
+        }
+        return '';
     }
   }
 
@@ -197,7 +315,8 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
       context,
       isDarkMode: !_light,
       languageCode: widget.languageCode,
-      defaultGrade: widget.grade ?? 9,
+      defaultGrade: _grade,
+      defaultPackage: _receiptPackage,
     );
   }
 
@@ -222,8 +341,23 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // E-commerce style: every package type is its own box.
-                      _fullAccessCard(),
+                      _gradePicker(),
+                      const SizedBox(height: 18),
+                      _sectionTitle(t('Choose your plan', 'ፓኬጅዎን ይምረጡ')),
+                      _simplePlan(
+                        id: 'free',
+                        icon: Icons.card_giftcard_rounded,
+                        color: const Color(0xFF059669),
+                        name: t('Free Starter', 'ነፃ'),
+                        desc: t('Sample lesson, limited notes and questions',
+                            'ናሙና ትምህርት፣ የተወሰኑ ማስታወሻዎች እና ጥያቄዎች'),
+                        price: '0',
+                        per: '',
+                        perks: [
+                          t('Try the app before you pay',
+                              'ከመክፈልዎ በፊት መተግበሪያውን ይሞክሩ'),
+                        ],
+                      ),
                       const SizedBox(height: 12),
                       _simplePlan(
                         id: 'subject',
@@ -239,56 +373,86 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
                               'የትምህርቱ ሁሉም ቪዲዮዎች እና ማስታወሻዎች'),
                           t('Unit quizzes', 'የምዕራፍ ጥያቄዎች'),
                         ],
+                        extra: _subjectPicker(const Color(0xFF2563EB)),
                       ),
                       const SizedBox(height: 12),
-                      _simplePlan(
-                        id: 'exam',
-                        icon: Icons.bolt_rounded,
-                        color: const Color(0xFFEA580C),
-                        name: t('Exam Prep Pass', 'የፈተና ዝግጅት'),
-                        desc: t('Focused exam practice for 30 days',
-                            'ለ30 ቀን ትኩረት የሰጠ የፈተና ልምምድ'),
-                        price: '49',
-                        per: t('/ 30 days', '/ 30 ቀን'),
+                      _timedPlan(
+                        id: 'full',
+                        icon: Icons.workspace_premium_rounded,
+                        color: const Color(0xFF2563EB),
+                        name: t('Full Access', 'ሙሉ አገልግሎት'),
+                        desc: t('All subjects in your grade',
+                            'በክፍልዎ ያሉ ሁሉም ትምህርቶች'),
+                        badge: t('Best value', 'ምርጥ ዋጋ'),
                         perks: [
-                          t('Full entrance exam questions & scores',
-                              'ሙሉ የመግቢያ ፈተና ጥያቄዎች እና ውጤት'),
-                          t('Leaderboard ranking', 'የደረጃ ሰንጠረዥ'),
+                          t('All subjects, videos, notes & quizzes',
+                              'ሁሉም ትምህርቶች፣ ቪዲዮዎች፣ ማስታወሻዎች እና ጥያቄዎች'),
+                          t('Offline downloads', 'ከመስመር ውጭ ማውረድ'),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      _simplePlan(
-                        id: 'unit',
-                        icon: Icons.extension_rounded,
-                        color: const Color(0xFF7C3AED),
-                        name: t('One Unit', 'አንድ ምዕራፍ'),
-                        desc: t('Unlock a single unit', 'አንድ ምዕራፍ ብቻ ይክፈቱ'),
-                        price: '10',
-                        per: t('one-time', 'አንድ ጊዜ'),
-                        perks: [
-                          t('Videos, notes and quiz of that unit',
-                              'የዚያ ምዕራፍ ቪዲዮ፣ ማስታወሻ እና ጥያቄ'),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _simplePlan(
-                        id: 'free',
-                        icon: Icons.card_giftcard_rounded,
-                        color: const Color(0xFF059669),
-                        name: t('Free Starter', 'ነፃ'),
-                        desc: t('Sample lesson, limited notes and questions',
-                            'ናሙና ትምህርት፣ የተወሰኑ ማስታወሻዎች እና ጥያቄዎች'),
-                        price: '0',
-                        per: '',
-                        perks: [
-                          t('First 10 exam questions per subject',
-                              'በእያንዳንዱ ትምህርት የመጀመሪያዎቹ 10 የፈተና ጥያቄዎች'),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      _note(t(
-                          'A plan covers the grade you selected. It does not unlock other grades.',
-                          'ፓኬጁ የመረጡትን ክፍል ብቻ ይከፍታል። ሌሎች ክፍሎችን አይከፍትም።')),
+                      const SizedBox(height: 14),
+                      _moreToggle(),
+                      if (_showMore) ...[
+                        const SizedBox(height: 12),
+                        _timedPlan(
+                          id: 'notes',
+                          icon: Icons.sticky_note_2_rounded,
+                          color: const Color(0xFF0891B2),
+                          name: t('Notes Only', 'ማስታወሻ ብቻ'),
+                          desc: t('Short notes for every subject in your grade',
+                              'ለክፍልዎ ሁሉም ትምህርቶች አጫጭር ማስታወሻዎች'),
+                          perks: [
+                            t('PDF short notes, downloadable',
+                                'አጫጭር የ PDF ማስታወሻዎች፣ ማውረድ ይቻላል'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _timedPlan(
+                          id: 'questions',
+                          icon: Icons.quiz_rounded,
+                          color: const Color(0xFFDB2777),
+                          name: t('Questions Only', 'ጥያቄ ብቻ'),
+                          desc: t('Practice questions with answers & explanations',
+                              'መልስና ማብራሪያ ያላቸው የልምምድ ጥያቄዎች'),
+                          perks: [
+                            t('Quizzes and exam practice',
+                                'ጥያቄዎች እና የፈተና ልምምድ'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _simplePlan(
+                          id: 'exam',
+                          icon: Icons.bolt_rounded,
+                          color: const Color(0xFFEA580C),
+                          name: t('Exam Prep Pass', 'የፈተና ዝግጅት'),
+                          desc: t('Focused exam practice for 30 days',
+                              'ለ30 ቀን ትኩረት የሰጠ የፈተና ልምምድ'),
+                          price: '49',
+                          per: t('/ 30 days', '/ 30 ቀን'),
+                          perks: [
+                            t('Full entrance exam questions & scores',
+                                'ሙሉ የመግቢያ ፈተና ጥያቄዎች እና ውጤት'),
+                            t('Leaderboard ranking', 'የደረጃ ሰንጠረዥ'),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _simplePlan(
+                          id: 'unit',
+                          icon: Icons.extension_rounded,
+                          color: const Color(0xFF7C3AED),
+                          name: t('One Unit', 'አንድ ምዕራፍ'),
+                          desc: t('Unlock a single unit', 'አንድ ምዕራፍ ብቻ ይክፈቱ'),
+                          price: '10',
+                          per: t('one-time', 'አንድ ጊዜ'),
+                          perks: [
+                            t('Videos, notes and quiz of that unit',
+                                'የዚያ ምዕራፍ ቪዲዮ፣ ማስታወሻ እና ጥያቄ'),
+                          ],
+                          extra: _unitPicker(const Color(0xFF7C3AED)),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      _termsCard(),
                       const SizedBox(height: 24),
                       KeyedSubtree(
                         key: _payKey,
@@ -372,7 +536,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
           SizedBox(
             height: 48,
             child: ElevatedButton.icon(
-              onPressed: free ? () => Navigator.of(context).maybePop() : _startPackage,
+              onPressed: free ? () => Navigator.of(context).maybePop() : _onBuy,
               icon: Icon(
                   free ? Icons.check_rounded : Icons.shopping_bag_rounded,
                   size: 19),
@@ -557,136 +721,440 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
         ],
       );
 
-  Widget _fullAccessCard() {
-    final sel = _fullAccess[_fullIdx];
-    final price = sel[2] as int;
-    final days = sel[3] as int;
-    const accent = Color(0xFF2563EB);
-    final bool selected = _selectedPlan == 'full';
+  void _onBuy() {
+    if (_needsPick) {
+      _snack(
+          _selectedPlan == 'unit'
+              ? t('Choose the subject and unit first',
+                  'መጀመሪያ ትምህርቱን እና ምዕራፉን ይምረጡ')
+              : t('Choose a subject first', 'መጀመሪያ ትምህርቱን ይምረጡ'),
+          error: true);
+      return;
+    }
+    _startPackage();
+  }
+
+  Widget _chip(String label, bool on, Color color, VoidCallback onTap) {
     return GestureDetector(
-      onTap: () => setState(() => _selectedPlan = 'full'),
-      child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _cardDeco(border: selected ? accent : null),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: on
+              ? color
+              : (_light ? const Color(0xFFEEF2F8) : const Color(0xFF0B132B)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: on ? Colors.white : _sub,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _subjectPicker(Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t('Choose the subject', 'ትምህርቱን ይምረጡ'),
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5, fontWeight: FontWeight.w900, color: _text),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final s in _subjectsForGrade)
+              _chip(_am ? s[2] : s[1], _subject == s[0], color, () {
+                setState(() {
+                  if (_subject != s[0]) _unitNo = null;
+                  _subject = s[0];
+                });
+              }),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _unitPicker(Color color) {
+    final units = _unitsOfSubject;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _subjectPicker(color),
+        const SizedBox(height: 12),
+        Text(
+          t('Choose the unit', 'ምዕራፉን ይምረጡ'),
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5, fontWeight: FontWeight.w900, color: _text),
+        ),
+        const SizedBox(height: 8),
+        if (_subject == null)
+          Text(
+            t('Pick a subject to see its units.',
+                'ምዕራፎቹን ለማየት መጀመሪያ ትምህርት ይምረጡ።'),
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 12, fontWeight: FontWeight.w600, color: _sub),
+          )
+        else if (units.isEmpty)
+          Text(
+            t('No units found for this subject.',
+                'ለዚህ ትምህርት ምዕራፎች አልተገኙም።'),
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 12, fontWeight: FontWeight.w600, color: _sub),
+          )
+        else
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (int i = 0; i < units.length; i++)
+                _chip(
+                  '${t('Unit', 'ምዕራፍ')} ${i + 1}',
+                  _unitNo == i + 1,
+                  color,
+                  () => setState(() => _unitNo = i + 1),
+                ),
+            ],
+          ),
+        if (_unitNo != null && _unitNo! >= 1 && _unitNo! <= units.length) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${units[_unitNo! - 1]['enUnit'] ?? ''}',
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 12, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _gradePicker() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            t('Your grade', 'ክፍልዎ'),
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5, fontWeight: FontWeight.w900, color: _text),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
-              _tile(Icons.workspace_premium_rounded, accent),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t('Full Access', 'ሙሉ አገልግሎት'),
-                      style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16, fontWeight: FontWeight.w900, color: _text),
-                    ),
-                    Text(
-                      t('All subjects in your grade', 'በክፍልዎ ያሉ ሁሉም ትምህርቶች'),
-                      style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12, fontWeight: FontWeight.w600, color: _sub),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  t('Best value', 'ምርጥ ዋጋ'),
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            height: 42,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: _light ? const Color(0xFFEEF2F8) : const Color(0xFF0B132B),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: List.generate(_fullAccess.length, (i) {
-                final on = i == _fullIdx;
-                return Expanded(
+              for (final g in [9, 10, 11, 12]) ...[
+                Expanded(
                   child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _fullIdx = i),
+                    onTap: () => setState(() {
+                      _grade = g;
+                      _subject = null;
+                      _unitNo = null;
+                    }),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 180),
+                      height: 40,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: on ? accent : Colors.transparent,
-                        borderRadius: BorderRadius.circular(11),
+                        color: _grade == g
+                            ? const Color(0xFF2563EB)
+                            : (_light
+                                ? const Color(0xFFEEF2F8)
+                                : const Color(0xFF0B132B)),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        _am ? _fullAccess[i][1] as String : _fullAccess[i][0] as String,
+                        t('G$g', '$gኛ'),
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12.5,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w900,
-                          color: on ? Colors.white : _sub,
+                          color: _grade == g ? Colors.white : _sub,
                         ),
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '$price',
-                style: GoogleFonts.plusJakartaSans(
-                    fontSize: 38,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                    color: _text),
-              ),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  'ETB / ${t('$days days', '$days ቀን')}',
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: _sub),
                 ),
-              ),
+                if (g != 12) const SizedBox(width: 8),
+              ],
             ],
           ),
-          if (_fullIdx == 2) ...[
-            const SizedBox(height: 6),
-            Text(
-              t('Saves 389 ETB (about 33%) vs 12 monthly payments.',
-                  'ከ12 ወርሃዊ ክፍያዎች ጋር ሲነጻጸር 389 ብር (ወደ 33%) ይቆጥባሉ።'),
-              style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF059669)),
-            ),
-          ],
-          const SizedBox(height: 12),
-          _perk(t('All subjects, videos, notes & quizzes',
-              'ሁሉም ትምህርቶች፣ ቪዲዮዎች፣ ማስታወሻዎች እና ጥያቄዎች'), accent),
-          _perk(t('Grade 12 entrance exam full access',
-              'የ12ኛ ክፍል መግቢያ ፈተና ሙሉ አገልግሎት'), accent),
-          _perk(t('Offline downloads', 'ከመስመር ውጭ ማውረድ'), accent),
+          const SizedBox(height: 8),
+          Text(
+            t('A plan unlocks only the grade you choose, never other grades.',
+                'ፓኬጅ የሚከፍተው የመረጡትን ክፍል ብቻ ነው፤ ሌሎች ክፍሎችን አይከፍትም።'),
+            style: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5, fontWeight: FontWeight.w600, color: _sub),
+          ),
         ],
       ),
-    ));
+    );
+  }
+
+  Widget _moreToggle() {
+    return GestureDetector(
+      onTap: () => setState(() => _showMore = !_showMore),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: _cardDeco(),
+        child: Row(
+          children: [
+            Icon(Icons.tune_rounded, color: _sub, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                t('More options: Notes, Questions, Exam Prep, One Unit',
+                    'ተጨማሪ አማራጮች፡ ማስታወሻ፣ ጥያቄ፣ የፈተና ዝግጅት፣ አንድ ምዕራፍ'),
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5, fontWeight: FontWeight.w800, color: _text),
+              ),
+            ),
+            Icon(
+                _showMore
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: _sub),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _termsCard() {
+    final items = [
+      [
+        Icons.event_available_rounded,
+        t('Start and expiry dates are shown after we confirm your payment.',
+            'የመጀመሪያና የማብቂያ ቀን ክፍያዎን ካረጋገጥን በኋላ ይታያል።')
+      ],
+      [
+        Icons.autorenew_rounded,
+        t('Renewal is manual. We never charge you automatically.',
+            'እድሳት በእጅ ነው። በራስ-ሰር ገንዘብ አንቆርጥም።')
+      ],
+      [
+        Icons.upgrade_rounded,
+        t('Want a bigger plan? Pay for it and send the receipt again.',
+            'ትልቅ ፓኬጅ ይፈልጋሉ? ይክፈሉና ደረሰኙን እንደገና ይላኩ።')
+      ],
+    ];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: _light ? 0.10 : 0.14),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(items[i][0] as IconData,
+                    size: 18, color: const Color(0xFFD97706)),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    items[i][1] as String,
+                    style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.3,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                        color: _text),
+                  ),
+                ),
+              ],
+            ),
+            if (i != items.length - 1) const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Weekly / Monthly / Yearly plan card with a duration switch.
+  Widget _timedPlan({
+    required String id,
+    required IconData icon,
+    required Color color,
+    required String name,
+    required String desc,
+    required List<String> perks,
+    String? badge,
+  }) {
+    final prices = _timedPrices[id]!;
+    final idx = _durIdx[id] ?? 1;
+    final days = _durations[idx][2] as int;
+    final price = prices[idx];
+    final bool selected = _selectedPlan == id;
+    final int yearlySave = prices[1] * 12 - prices[2];
+    final int yearlyPct = (yearlySave * 100 / (prices[1] * 12)).round();
+    return GestureDetector(
+      onTap: () => setState(() => _selectedPlan = id),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: _cardDeco(border: selected ? color : null),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _tile(icon, color),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: _text)),
+                      Text(desc,
+                          style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _sub)),
+                    ],
+                  ),
+                ),
+                if (badge != null)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(badge,
+                        style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              height: 42,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: _light ? const Color(0xFFEEF2F8) : const Color(0xFF0B132B),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: List.generate(_durations.length, (i) {
+                  final on = i == idx;
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() {
+                        _durIdx[id] = i;
+                        _selectedPlan = id;
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: on ? color : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(
+                          _am
+                              ? _durations[i][1] as String
+                              : _durations[i][0] as String,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: on ? Colors.white : _sub,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('$price',
+                    style: GoogleFonts.plusJakartaSans(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w900,
+                        height: 1,
+                        color: _text)),
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('ETB / ${t('$days days', '$days ቀን')}',
+                      style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _sub)),
+                ),
+              ],
+            ),
+            if (idx == 2) ...[
+              const SizedBox(height: 6),
+              Text(
+                t('Saves $yearlySave ETB (about $yearlyPct%) vs 12 monthly payments.',
+                    'ከ12 ወርሃዊ ክፍያዎች ጋር ሲነጻጸር $yearlySave ብር (ወደ $yearlyPct%) ይቆጥባሉ።'),
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF059669)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            for (final p in perks) _perk(p, color),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: selected
+                  ? ElevatedButton.icon(
+                      onPressed: _onBuy,
+                      icon: const Icon(Icons.shopping_bag_rounded, size: 18),
+                      label: Text(t('Buy now', 'አሁን ግዛ'),
+                          style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w900, fontSize: 13.5)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: color,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: () => setState(() => _selectedPlan = id),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: color, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(t('Select', 'ምረጥ'),
+                          style: GoogleFonts.plusJakartaSans(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                              color: color)),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _perk(String text, Color color) => Padding(
@@ -729,6 +1197,7 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
     required String price,
     required String per,
     required List<String> perks,
+    Widget? extra,
   }) {
     final bool selected = _selectedPlan == id;
     return GestureDetector(
@@ -791,13 +1260,17 @@ class _PricePlansScreenState extends State<PricePlansScreen> {
             ),
             const SizedBox(height: 8),
             for (final p in perks) _perk(p, color),
+            if (extra != null && selected) ...[
+              const SizedBox(height: 12),
+              extra,
+            ],
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               height: 42,
               child: selected
                   ? ElevatedButton.icon(
-                      onPressed: id == 'free' ? null : _startPackage,
+                      onPressed: id == 'free' ? null : _onBuy,
                       icon: Icon(
                           id == 'free'
                               ? Icons.check_rounded
