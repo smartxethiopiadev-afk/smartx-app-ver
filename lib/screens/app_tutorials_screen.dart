@@ -9,6 +9,8 @@ import '../services/hugging_face_service.dart';
 import '../services/video_service.dart';
 import '../services/offline_manager.dart';
 import 'how_to_start_screen.dart';
+import '../widgets/video_download_sheet.dart';
+import '../services/video_compression_service.dart';
 
 class AppTutorialsScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -228,6 +230,14 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       return;
     }
 
+    final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
+      context,
+      video: video,
+      isDarkMode: widget.isDarkMode,
+      isAmharic: isAm,
+    );
+    if (pickedQuality == null || !mounted) return;
+
     setState(() {
       _downloadProgress[video.id] = 0.05;
     });
@@ -235,6 +245,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
     try {
       final downloadedVideo = await DownloadService.downloadVideo(
         video: video,
+        quality: pickedQuality,
         onProgress: (progress, received, total) {
           if (mounted) {
             setState(() {
