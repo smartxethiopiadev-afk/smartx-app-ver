@@ -1,0 +1,173 @@
+# ==============================================================================
+# Comprehensive Flutter & Android .gitignore Configuration
+# Protects all sensitive credentials, keystores, and local environment files
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. CRITICAL SECURITY & SENSITIVE CREDENTIALS (DO NOT COMMIT)
+# ------------------------------------------------------------------------------
+# Android Signing Keystores & Certificates
+*.keystore
+*.jks
+*.p12
+*.bks
+*.pfx
+**/my-release-key.keystore
+**/upload-keystore.jks
+
+# Keystore properties and signing configs
+key.properties
+**/key.properties
+key.properties.local
+
+# Google Services / Firebase API Configuration files
+google-services.json
+**/google-services.json
+GoogleService-Info.plist
+**/GoogleService-Info.plist
+
+# Local environment & secret variables
+.env
+.env.*
+.env.local
+.env.production
+.env.staging
+!.env.example
+
+# Local Android SDK and properties
+local.properties
+**/local.properties
+**/android/local.properties
+
+# ------------------------------------------------------------------------------
+# 2. FLUTTER & DART BUILD ARTIFACTS
+# ------------------------------------------------------------------------------
+pubspec.lock
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+/build/
+**/doc/api/
+.symbols/
+
+# ------------------------------------------------------------------------------
+# 3. ANDROID GRADLE BUILD OUTPUTS & CACHES
+# ------------------------------------------------------------------------------
+.gradle/
+**/android/.gradle/
+**/android/captures/
+**/android/**/GeneratedPluginRegistrant.java
+**/android/**/generated/
+**/android/**/build/
+**/android/app/build/
+**/android/.cxx/
+
+# CRITICAL: Whitelist Android platform sources and Gradle wrapper
+!android/app/src/**
+!android/gradlew
+!android/gradlew.bat
+!android/gradle/wrapper/gradle-wrapper.jar
+!android/gradle/wrapper/gradle-wrapper.properties
+
+# ------------------------------------------------------------------------------
+# 4. IOS / MACOS ARTIFACTS
+# ------------------------------------------------------------------------------
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/profile
+**/ios/Podfile.lock
+**/ios/**/default.mode1v3
+**/ios/**/default.mode2v3
+**/ios/**/default.pbxuser
+**/ios/**/default.perspectivev3
+
+# ------------------------------------------------------------------------------
+# 5. IDE & EDITOR FILES
+# ------------------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.code-workspace
+.history
+.atom/
+.svn/
+
+# ------------------------------------------------------------------------------
+# 6. OPERATING SYSTEM ARTIFACTS & LOGS
+# ------------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+*.log
+*.class
+*.pyc
+*.swp
+*.bak
+*.tmp
+.buildlog/
+migrate_working_dir/
+
+# ------------------------------------------------------------------------------
+# 7. NON-MOBILE APPLICATION FILES & TOOLING (IGNORED)
+# ------------------------------------------------------------------------------
+/.aistudio/
+/public/
+/supabase/
+/src/
+metadata.json
+.metadata
+.dev.env.json
+node_modules/
+dist/
+bun.lock
+package.json
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+yarn-debug.log*
+npm-debug.log*
+yarn-error.log*
+server.ts
+server.js
+tsconfig.json
+vite.config.*
+*.ts
+*.map
+/index.html
+
+# ------------------------------------------------------------------------------
+# 8. ACCEPTED MOBILE APPLICATION & CI/CD FILES (ALWAYS PRESERVED)
+# ------------------------------------------------------------------------------
+!lib/
+!lib/**
+!android/
+!android/**
+!assets/
+!assets/**
+!test/
+!test/**
+!.github/
+!.github/**
+!pubspec.yaml
+!analysis_options.yaml
+!dart_dependency_validator.yaml
+!README.md
+!price_plans_template.sql
+!supabase_schema.sql
+!supabase_session_migration.sql
+
+
