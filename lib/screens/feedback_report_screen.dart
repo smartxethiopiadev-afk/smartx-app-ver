@@ -34,7 +34,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
   String _issueType = 'የጥያቄ ወይም መልስ ስህተት (Wrong Quiz Question/Key)';
   String _reportSubject = 'Mathematics';
   int _reportGrade = 12;
-  int _reportUnit = 1;
+  final int _reportUnit = 1;
   String _urgency = 'normal';
   final TextEditingController _reportTitleController = TextEditingController();
   final TextEditingController _reportDescController = TextEditingController();
