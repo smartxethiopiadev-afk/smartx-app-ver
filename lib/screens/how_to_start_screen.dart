@@ -447,6 +447,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       return;
     }
 
+    if (!mounted) return;
     final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
       context,
       video: _currentVideo,
