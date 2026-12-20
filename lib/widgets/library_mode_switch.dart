@@ -57,16 +57,16 @@ class LibraryModeSwitch extends StatelessWidget {
                     AnimatedScale(
                       scale: sel ? 1.1 : 1.0,
                       duration: const Duration(milliseconds: 220),
-                      child: Icon(icon, size: 22, color: sel ? Colors.white : accent),
+                      child: Icon(icon, size: 18, color: sel ? Colors.white : accent),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w900,
                           color: sel ? Colors.white : idle,
                         ),
@@ -83,11 +83,11 @@ class LibraryModeSwitch extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      height: 62,
-      padding: const EdgeInsets.all(5),
+      height: 48,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: track,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: trackBorder),
       ),
       child: Stack(
@@ -110,12 +110,12 @@ class LibraryModeSwitch extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(21),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
                       color: (isQa ? _blue1 : _green1).withValues(alpha: 0.45),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
