@@ -318,12 +318,29 @@ class EntranceExamService {
     required int correctCount,
     required int totalQuestions,
     required int timeSpentSeconds,
+    bool saveOnline = true,
   }) async {
     final int scorePercent = totalQuestions > 0
         ? ((correctCount / totalQuestions) * 100).round().clamp(0, 100)
         : 0;
 
     final now = DateTime.now().toUtc();
+
+    // Practice mode: nothing is stored and nothing is sent to Supabase
+    // (saves database bandwidth; only competition scores reach the database).
+    if (!saveOnline) {
+      return EntranceExamSubmission(
+        subject: subjectMeta.name,
+        stream: stream.key,
+        scorePercent: scorePercent,
+        correctCount: correctCount,
+        totalQuestions: totalQuestions,
+        timeSpentSeconds: timeSpentSeconds,
+        submittedAt: now,
+        isSynced: false,
+      );
+    }
+
     final bool hasNet = await OfflineManager.isNetworkAvailable();
 
     final localSubmission = EntranceExamSubmission(
