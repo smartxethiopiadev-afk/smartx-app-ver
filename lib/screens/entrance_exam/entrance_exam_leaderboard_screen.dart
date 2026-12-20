@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_service.dart';
+import '../../services/screen_security_service.dart';
 
 class EntranceExamLeaderboardScreen extends StatefulWidget {
   final String initialSubject;
@@ -50,6 +51,7 @@ class _EntranceExamLeaderboardScreenState
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // block screenshots & screen recording
     _selectedSubject = widget.initialSubject;
     if (widget.streamFilter != null && widget.streamFilter!.isNotEmpty) {
       _selectedStream = widget.streamFilter!;
@@ -71,6 +73,12 @@ class _EntranceExamLeaderboardScreenState
       _currentUserEntry = res.currentUserEntry;
       _totalParticipants = res.totalParticipants;
     });
+  }
+
+  @override
+  void dispose() {
+    ScreenSecurityService.disable();
+    super.dispose();
   }
 
   @override
