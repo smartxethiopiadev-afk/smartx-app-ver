@@ -12,6 +12,7 @@ import '../services/offline_manager.dart';
 import '../services/screen_security_service.dart';
 import '../main.dart';
 import '../widgets/quiz_dialogs.dart';
+import '../widgets/question_flag_report.dart';
 import '../widgets/math_text.dart';
 import '../services/analytics_service.dart';
 
@@ -276,6 +277,11 @@ String _getUnitId() {
         });
       }
 
+      // Always present question types in a fixed teaching order:
+      // True/False -> Multiple Choice -> Fill in the blank -> Matching.
+      // (Original order, or the shuffle, is kept INSIDE each type group.)
+      processedQuestions = _groupByQuestionType(processedQuestions);
+
       if (mounted) {
         setState(() {
           _attemptCount = attemptCount;
@@ -309,6 +315,25 @@ String _getUnitId() {
       }
       debugPrint("Error loading questions: $e");
     }
+  }
+
+  /// Stable grouping: True/False first, then Multiple Choice, Blank, Matching.
+  List<QuestionModel> _groupByQuestionType(List<QuestionModel> input) {
+    const order = <QuestionType>[
+      QuestionType.trueFalse,
+      QuestionType.multipleChoice,
+      QuestionType.blankSpace,
+      QuestionType.matching,
+    ];
+    final List<QuestionModel> out = [];
+    for (final t in order) {
+      out.addAll(input.where((q) => q.questionType == t));
+    }
+    // Safety net: never lose a question of an unexpected type.
+    for (final q in input) {
+      if (!out.contains(q)) out.add(q);
+    }
+    return out;
   }
 
   void _startTimer() {
@@ -1754,6 +1779,18 @@ String _getUnitId() {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Flag (personal review mark) + Report (send to admin)
+                    QuestionFlagReportBar(
+                      questionKey: q.uniqueKey,
+                      questionPreview: q.questionText,
+                      questionNumber: index + 1,
+                      grade: 'Grade ${widget.grade}',
+                      subject: widget.subject ?? 'General',
+                      unit: widget.unit ?? 1,
+                      isDarkMode: !isLight,
+                      isAmharic: isAm,
+                    ),
+                    const SizedBox(height: 10),
                     // Question text with bold, clear, 8% enlarged modern typography
                     _buildMathText(
                       q.questionText,
