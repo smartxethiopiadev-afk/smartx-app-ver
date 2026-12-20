@@ -10,6 +10,10 @@ import '../services/video_service.dart';
 import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/unit_video_playlist_screen.dart';
+import '../services/download_service.dart';
+import '../services/video_compression_service.dart';
+import '../services/video_engagement_service.dart';
+import 'video_download_sheet.dart';
 
 class VideoCoursesCatalogTab extends StatefulWidget {
   final bool isLight;
@@ -32,23 +36,128 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
   int _selectedGrade = 0;
   List<VideoModel> _tutorialVideos = [];
   Map<int, List<VideoModel>> _gradeVideos = {9: [], 10: [], 11: [], 12: []};
+  Set<String> _downloadedIds = {};
+  final Map<String, double> _dlProgress = {};
+  final Set<String> _compressing = {};
 
   @override
   void initState() {
     super.initState();
     _fetchDatabaseData();
+    _refreshDownloaded();
+    VideoEngagementService.ensureLoaded();
+    VideoEngagementService.changes.addListener(_onEngagementChanged);
     OfflineManager.addListener(_onOfflineDataChanged);
   }
 
   @override
   void dispose() {
+    VideoEngagementService.changes.removeListener(_onEngagementChanged);
     OfflineManager.removeListener(_onOfflineDataChanged);
     super.dispose();
+  }
+
+  void _onEngagementChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refreshDownloaded() async {
+    try {
+      final list = await OfflineManager.getOfflineVideos();
+      if (mounted) {
+        setState(() => _downloadedIds = list.map((v) => v.id).toSet());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleDownload(VideoModel video) async {
+    final bool am = widget.languageCode == 'am';
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_downloadedIds.contains(video.id)) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(am
+            ? 'ቪዲዮው አስቀድሞ ወርዷል (ከመስመር ውጭ ማዕከል ውስጥ ያገኙታል)'
+            : 'Already downloaded. Find it in the Offline Hub.'),
+      ));
+      return;
+    }
+    if (_dlProgress.containsKey(video.id)) return;
+
+    if (video.isDownloadBlocked) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFFF59E0B),
+        content: Text(am
+            ? 'ይህ video download እንዳይሆን ተደርጓል'
+            : 'This video is disabled from downloading'),
+      ));
+      return;
+    }
+    if (!await OfflineManager.isNetworkAvailable()) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFFEF4444),
+        content: Text(am
+            ? 'ለማውረድ እባክዎ ዳታ ወይም Wi-Fi ያብሩ።'
+            : 'Please turn on Mobile Data or Wi-Fi to download.'),
+      ));
+      return;
+    }
+
+    final DownloadQuality? quality = await VideoDownloadSheet.pick(
+      context,
+      video: video,
+      isDarkMode: !widget.isLight,
+      isAmharic: am,
+    );
+    if (quality == null || !mounted) return;
+
+    setState(() => _dlProgress[video.id] = 0.03);
+    try {
+      await DownloadService.downloadVideo(
+        video: video,
+        quality: quality,
+        onProgress: (p, _, __) {
+          if (mounted) setState(() => _dlProgress[video.id] = p);
+        },
+        onCompressProgress: (_) {
+          if (mounted && !_compressing.contains(video.id)) {
+            setState(() => _compressing.add(video.id));
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _dlProgress.remove(video.id);
+        _compressing.remove(video.id);
+        _downloadedIds.add(video.id);
+      });
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF10B981),
+        content: Text(am ? 'ቪዲዮው ወርዷል!' : 'Video downloaded!'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _dlProgress.remove(video.id);
+        _compressing.remove(video.id);
+      });
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFFEF4444),
+        content: Text(am ? 'ማውረድ አልተቻለም' : 'Download failed'),
+      ));
+    }
   }
 
   void _onOfflineDataChanged() {
     if (mounted) {
       _fetchDatabaseData();
+      _refreshDownloaded();
     }
   }
 
@@ -232,9 +341,20 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                             const SizedBox(height: 18),
                           ],
                           if (activeGrades.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                              child: Text(
+                                isAmharic ? 'የቪዲዮ ትምህርቶች' : 'Video Lessons',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
                             _buildGradeSwitcher(
                                 textColor, isAmharic, activeGrades),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 16),
                             _buildSelectedGradeSubjects(
                                 textColor, subColor, isAmharic, activeGrades),
                           ],
@@ -249,202 +369,310 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
     );
   }
 
+  // ───────────────────────── YouTube-style UI ─────────────────────────
+
+  int _visibleCount = 8;
+
+  /// Filter chips: All | Grade 9 | Grade 10 ...
   Widget _buildGradeSwitcher(
       Color textColor, bool isAmharic, List<int> activeGrades) {
     final grades = [0, ...activeGrades];
     final bool isLight = widget.isLight;
-    final int effectiveGrade =
+    final int effective =
         (_selectedGrade == 0 || activeGrades.contains(_selectedGrade))
             ? _selectedGrade
             : 0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isAmharic ? 'የትምህርት ክፍሎች (Grades)' : 'Curriculum Grades',
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: grades.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final g = grades[i];
+          final sel = effective == g;
+          final label = g == 0
+              ? (isAmharic ? 'ሁሉም' : 'All')
+              : (isAmharic ? '$gኛ ክፍል' : 'Grade $g');
+          return GestureDetector(
+            onTap: () => setState(() {
+              _selectedGrade = g;
+              _visibleCount = 8;
+            }),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: sel
+                    ? (isLight ? const Color(0xFF0F172A) : Colors.white)
+                    : (isLight
+                        ? const Color(0xFFF1F5F9)
+                        : const Color(0xFF1E293B)),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                label,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  color: textColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: sel
+                      ? (isLight ? Colors.white : const Color(0xFF0F172A))
+                      : textColor,
                 ),
               ),
-              InkWell(
-                onTap: () => setState(() => _selectedGrade = 0),
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        isAmharic ? 'ሁሉንም እይ' : 'Show All',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: const Color(0xFF0284C7),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      const Icon(Icons.apps_rounded,
-                          size: 14, color: Color(0xFF0284C7)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: grades.map((g) {
-                final bool isSelected = effectiveGrade == g;
-                final label = g == 0
-                    ? (isAmharic ? 'ሁሉም' : 'All')
-                    : (isAmharic ? '$gኛ ክፍል' : 'Grade $g');
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedGrade = g),
-                    borderRadius: BorderRadius.circular(20),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 15, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(0xFF0284C7)
-                            : (isLight
-                                ? Colors.white
-                                : const Color(0xFF111827)),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF0284C7)
-                              : (isLight
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF1F2937)),
-                        ),
-                      ),
-                      child: Text(
-                        label,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
-                          color: isSelected ? Colors.white : textColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
+  /// Vertical feed (YouTube home style) of the lesson videos.
   Widget _buildSelectedGradeSubjects(Color textColor, Color subColor,
       bool isAmharic, List<int> activeGrades) {
-    final int effectiveGrade =
+    final int effective =
         (_selectedGrade == 0 || activeGrades.contains(_selectedGrade))
             ? _selectedGrade
             : 0;
 
-    if (effectiveGrade == 0) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: activeGrades
-            .map((g) => _buildSingleGradeSection(g, textColor, isAmharic))
-            .toList(),
-      );
-    }
+    final List<VideoModel> all = effective == 0
+        ? [for (final g in activeGrades) ...(_gradeVideos[g] ?? [])]
+        : List<VideoModel>.from(_gradeVideos[effective] ?? []);
 
-    return _buildSingleGradeSection(effectiveGrade, textColor, isAmharic);
+    if (all.isEmpty) return const SizedBox.shrink();
+    final shown = all.take(_visibleCount).toList();
+
+    return Column(
+      children: [
+        for (final v in shown)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: _buildFeedCard(v, textColor, subColor, isAmharic),
+          ),
+        if (all.length > shown.length)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextButton.icon(
+              onPressed: () => setState(() => _visibleCount += 8),
+              icon: const Icon(Icons.expand_more_rounded),
+              label: Text(isAmharic ? 'ተጨማሪ አሳይ' : 'Show more'),
+            ),
+          ),
+      ],
+    );
   }
 
-  Widget _buildSingleGradeSection(
-      int grade, Color textColor, bool isAmharic) {
-    final items = _gradeVideos[grade] ?? [];
-    if (items.isEmpty) return const SizedBox.shrink();
+  Widget _durationBadge(String text) => Positioned(
+        bottom: 8,
+        right: 8,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.82),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            text,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
 
-    Color gradeColor = const Color(0xFF0284C7);
-    if (grade == 10) gradeColor = const Color(0xFF4F46E5);
-    if (grade == 11) gradeColor = const Color(0xFF0D9488);
-    if (grade == 12) gradeColor = const Color(0xFFD97706);
+  /// Small round icon button used for Favorite / Like / Download.
+  Widget _actionIcon({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    String? tooltip,
+    double size = 20,
+  }) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: Padding(
+          padding: const EdgeInsets.all(7),
+          child: Icon(icon, size: size, color: color),
+        ),
+      ),
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+  Widget _downloadAction(VideoModel video, Color muted) {
+    final bool am = widget.languageCode == 'am';
+    if (_dlProgress.containsKey(video.id)) {
+      return Padding(
+        padding: const EdgeInsets.all(8),
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+            value: _compressing.contains(video.id)
+                ? null
+                : _dlProgress[video.id]?.clamp(0.05, 1.0),
+            color: const Color(0xFF0284C7),
+          ),
+        ),
+      );
+    }
+    final bool done = _downloadedIds.contains(video.id);
+    return _actionIcon(
+      icon: done ? Icons.download_done_rounded : Icons.download_rounded,
+      color: done ? const Color(0xFF10B981) : muted,
+      tooltip: am ? 'አውርድ' : 'Download',
+      onTap: () => _handleDownload(video),
+    );
+  }
+
+  Widget _favLikeActions(VideoModel video, Color muted) {
+    final bool fav = VideoEngagementService.isFavorite(video.id);
+    final bool liked = VideoEngagementService.isLiked(video.id);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _actionIcon(
+          icon: fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          color: fav ? const Color(0xFFEF4444) : muted,
+          onTap: () => VideoEngagementService.toggleFavorite(video.id),
+        ),
+        _actionIcon(
+          icon: liked ? Icons.thumb_up_alt_rounded : Icons.thumb_up_off_alt_rounded,
+          color: liked ? const Color(0xFF2563EB) : muted,
+          onTap: () => VideoEngagementService.toggleLike(video.id),
+        ),
+        _downloadAction(video, muted),
+      ],
+    );
+  }
+
+  String _sizeText(VideoModel v) => (v.fileSize != null && v.fileSize! > 0)
+      ? '${(v.fileSize! / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : '';
+
+  /// Big 16:9 YouTube-like card for a lesson video.
+  Widget _buildFeedCard(
+      VideoModel video, Color textColor, Color subColor, bool isAmharic) {
+    final Color accent = _subjectColor(video.subject);
+    final String title = video.title.isNotEmpty
+        ? video.title
+        : (video.subject.isNotEmpty
+            ? video.subject
+            : 'Lesson Unit ${video.unitNumber}');
+    final meta = [
+      if (video.subject.isNotEmpty) video.subject,
+      isAmharic ? '${video.grade}ኛ ክፍል' : 'Grade ${video.grade}',
+      if (_sizeText(video).isNotEmpty) _sizeText(video),
+    ].join('  •  ');
+
+    return GestureDetector(
+      onTap: () => _openUnitPlaylist(video.grade, video.subject),
+      behavior: HitTestBehavior.opaque,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: gradeColor.withValues(
-                        alpha: widget.isLight ? 0.12 : 0.22),
-                    borderRadius: BorderRadius.circular(10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _AutoCachingThumbnail(
+                    video: video,
+                    accentColor: accent,
+                    isLight: widget.isLight,
                   ),
-                  child: Text(
-                    'Grade $grade',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: gradeColor,
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.28),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isAmharic
-                        ? 'የ$gradeኛ ክፍል ቪዲዮ ትምህርቶች'
-                        : 'Grade $grade Video Lessons',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
+                  Center(
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.play_arrow_rounded,
+                          color: Colors.white, size: 30),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-              ],
+                  if (video.durationText != null &&
+                      video.durationText!.isNotEmpty)
+                    _durationBadge(video.durationText!),
+                ],
+              ),
             ),
           ),
-          SizedBox(
-            height: 194,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                return _buildCourseCard(
-                  video: items[index],
-                  isTutorial: false,
-                  textColor: textColor,
-                  isAmharic: isAmharic,
-                );
-              },
-            ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  (video.subject.isNotEmpty ? video.subject : 'L')
+                      .substring(0, 1)
+                      .toUpperCase(),
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16, fontWeight: FontWeight.w900, color: accent),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.8, color: subColor),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 40, top: 2),
+            child: _favLikeActions(video, subColor),
           ),
         ],
       ),
@@ -476,7 +704,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                   const SizedBox(width: 8),
                   Text(
                     isAmharic
-                        ? 'የመተግበሪያ መመሪያዎች (Tutorials)'
+                        ? 'የመተግበሪያ መመሪያዎች'
                         : 'App Tutorials & Guides',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15.5,
@@ -487,13 +715,11 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
                 ],
               ),
               InkWell(
-                onTap: () {
-                  AppTutorialsScreen.open(
-                    context,
-                    isDarkMode: !widget.isLight,
-                    languageCode: widget.languageCode,
-                  );
-                },
+                onTap: () => AppTutorialsScreen.open(
+                  context,
+                  isDarkMode: !widget.isLight,
+                  languageCode: widget.languageCode,
+                ),
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
                   padding:
@@ -512,216 +738,115 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           ),
         ),
         SizedBox(
-          height: 194,
+          height: 218,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             itemCount: items.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              return _buildCourseCard(
-                video: items[index],
-                isTutorial: true,
-                textColor: textColor,
-                isAmharic: isAmharic,
-              );
-            },
+            itemBuilder: (_, i) => _buildTutorialCard(
+              items[i],
+              textColor,
+              widget.isLight
+                  ? const Color(0xFF64748B)
+                  : const Color(0xFF94A3B8),
+              isAmharic,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCourseCard({
-    required VideoModel video,
-    required bool isTutorial,
-    required Color textColor,
-    required bool isAmharic,
-  }) {
-    final String courseTitle = video.title.isNotEmpty
-        ? video.title
-        : (video.subject.isNotEmpty
-            ? video.subject
-            : 'Lesson Unit ${video.unitNumber}');
+  /// Tutorial card: thumbnail + title + [favorite] [like] [download].
+  /// No category label and no "Continue" button.
+  Widget _buildTutorialCard(
+      VideoModel video, Color textColor, Color muted, bool isAmharic) {
+    final Color accent = video.isMotivation
+        ? const Color(0xFF7C3AED)
+        : const Color(0xFF10B981);
+    final bool isLight = widget.isLight;
+    final String title =
+        video.title.isNotEmpty ? video.title : 'Lesson ${video.unitNumber}';
 
-    final Color accentColor = isTutorial
-        ? (video.isMotivation
-            ? const Color(0xFF7C3AED)
-            : const Color(0xFF10B981))
-        : _subjectColor(video.subject);
-
-    final String sizeTag = (video.fileSize != null && video.fileSize! > 0)
-        ? '${(video.fileSize! / (1024 * 1024)).toStringAsFixed(1)} MB'
-        : '';
-
-    void openTarget() {
-      if (isTutorial) {
-        HowToStartScreen.open(
-          context,
-          video: video,
-          isDarkMode: !widget.isLight,
-          languageCode: widget.languageCode,
-          initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
-        );
-      } else {
-        _openUnitPlaylist(video.grade, video.subject);
-      }
-    }
-
-    return Container(
-      width: 222,
-      decoration: BoxDecoration(
-        color: widget.isLight ? Colors.white : const Color(0xFF111827),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: widget.isLight
-              ? const Color(0xFFE2E8F0)
-              : const Color(0xFF1F2937),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: widget.isLight ? 0.04 : 0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+    return GestureDetector(
+      onTap: () => HowToStartScreen.open(
+        context,
+        video: video,
+        isDarkMode: !isLight,
+        languageCode: widget.languageCode,
+        initialCategory: video.isMotivation ? 'motivation' : 'how_to_start',
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: openTarget,
+      child: Container(
+        width: 250,
+        decoration: BoxDecoration(
+          color: isLight ? Colors.white : const Color(0xFF111827),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color:
+                isLight ? const Color(0xFFE8EDF3) : const Color(0xFF1F2937),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isLight ? 0.05 : 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Wide, prominent 16:9 image area
-            SizedBox(
-              height: 112,
-              width: double.infinity,
+            AspectRatio(
+              aspectRatio: 16 / 9,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   _AutoCachingThumbnail(
                     video: video,
-                    accentColor: accentColor,
-                    isLight: widget.isLight,
+                    accentColor: accent,
+                    isLight: isLight,
                   ),
-                  if (sizeTag.isNotEmpty)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          sizeTag,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
                   if (video.durationText != null &&
                       video.durationText!.isNotEmpty)
-                    Positioned(
-                      bottom: 6,
-                      right: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.78),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          video.durationText!,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _durationBadge(video.durationText!),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Text(
-                courseTitle,
-                maxLines: 1,
+                title,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
+                  height: 1.3,
                   color: textColor,
                 ),
               ),
             ),
             const Spacer(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
+                  _favLikeActions(video, muted),
+                  const Spacer(),
+                  if (_sizeText(video).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
                       child: Text(
-                        isTutorial
-                            ? (video.isMotivation
-                                ? (isAmharic ? 'ተነሳሽነት' : 'Motivation')
-                                : (isAmharic ? 'መመሪያ' : 'Guide'))
-                            : video.subject,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        _sizeText(video),
                         style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: accentColor,
-                        ),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: muted),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isAmharic ? 'ቀጥል' : 'Continue',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 12,
-                          color: Colors.white,
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
