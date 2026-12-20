@@ -74,6 +74,19 @@ class SubscriptionService {
     return 'pkg_g${grade}_$slug';
   }
 
+  /// One-unit package ID, e.g. pkg_unit_g9_mathematics_u2 (notes + quiz + video
+  /// of that single unit). Split forms add _note / _quiz / _video.
+  static String getUnitPackageId(int grade, String subject, int unitNumber) {
+    final slug = normalizeSubjectSlug(subject);
+    return 'pkg_unit_g${grade}_${slug}_u$unitNumber';
+  }
+
+  static List<String> _unitPackageIds(
+      int grade, String subject, int unitNumber, String kind) {
+    final base = getUnitPackageId(grade, subject, unitNumber);
+    return [base, '${base}_$kind'];
+  }
+
   /// Get standard grade package ID
   static String getGradePackageId(int grade) {
     return 'pkg_grade_$grade';
@@ -1116,7 +1129,8 @@ static Future<void> revokeSession() async {
     return false;
   }
 
-  static bool hasVideoAccessSync({int? grade, String? subject}) {
+  static bool hasVideoAccessSync(
+      {int? grade, String? subject, int? unitNumber}) {
     if (hasFullAccessSync(grade: grade)) return true;
 
     if (_hasAnyActivePackageSync([
@@ -1142,6 +1156,11 @@ static Future<void> revokeSession() async {
         'pkg_g${grade}_${slug}_video',
         '${slug}_video',
       ])) {
+        return true;
+      }
+      if (unitNumber != null &&
+          _hasAnyActivePackageSync(
+              _unitPackageIds(grade, subject, unitNumber, 'video'))) {
         return true;
       }
     }
@@ -1187,9 +1206,8 @@ static Future<void> revokeSession() async {
         return true;
       }
       if (unitNumber != null &&
-          _hasAnyActivePackageSync([
-            'pkg_unit_g${grade}_${slug}_u${unitNumber}_note',
-          ])) {
+          _hasAnyActivePackageSync(
+              _unitPackageIds(grade, subject, unitNumber, 'note'))) {
         return true;
       }
     }
@@ -1231,9 +1249,8 @@ static Future<void> revokeSession() async {
         return true;
       }
       if (unitNumber != null &&
-          _hasAnyActivePackageSync([
-            'pkg_unit_g${grade}_${slug}_u${unitNumber}_quiz',
-          ])) {
+          _hasAnyActivePackageSync(
+              _unitPackageIds(grade, subject, unitNumber, 'quiz'))) {
         return true;
       }
     }
@@ -1248,7 +1265,8 @@ static Future<void> revokeSession() async {
   
       {String? subject}) {
     if (unitNumber <= 1) return true;
-    return hasVideoAccessSync(grade: grade, subject: subject);
+    return hasVideoAccessSync(
+        grade: grade, subject: subject, unitNumber: unitNumber);
   }
 
   static bool isPdfUnitAccessibleSync(int grade, int unitNumber,
@@ -1269,7 +1287,8 @@ static Future<void> revokeSession() async {
       {String? subject}) async {
     if (unitNumber <= 1) return true;
     await init();
-    return hasVideoAccessSync(grade: grade, subject: subject);
+    return hasVideoAccessSync(
+        grade: grade, subject: subject, unitNumber: unitNumber);
   }
 
   static Future<bool> isPdfUnitAccessible(int grade, int unitNumber,
