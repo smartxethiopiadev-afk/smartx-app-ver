@@ -37,7 +37,6 @@ import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
 import '../models/entrance_exam_models.dart';
 import 'entrance_exam/entrance_subject_selection_screen.dart';
-import 'entrance_exam/entrance_exam_leaderboard_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -1828,55 +1827,6 @@ class _HomeScreenState extends State<HomeScreen>
                     subtitle: isAm
                         ? 'Natural እና Social በግልጽ የተለዩ ፈተናዎች'
                         : 'Natural & Social streams separated cleanly',
-                    trailing: InkWell(
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => EntranceExamLeaderboardScreen(
-                              isDarkMode: widget.isDarkMode,
-                              languageCode: widget.languageCode,
-                            ),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(16.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12.0, vertical: 8.0),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16.0),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFF59E0B)
-                                  .withValues(alpha: 0.40),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.emoji_events_rounded,
-                                color: Color(0xFF78350F), size: 16.0),
-                            const SizedBox(width: 5.0),
-                            Text(
-                              isAm ? 'ደረጃ' : 'Ranks',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF78350F),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ),
                 ),
 
