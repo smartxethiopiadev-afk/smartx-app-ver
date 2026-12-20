@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_db.dart';
 import '../../services/entrance_exam_service.dart';
+import '../../services/screen_security_service.dart';
 import '../../services/offline_manager.dart';
 import '../../services/subscription_service.dart';
 import 'entrance_exam_leaderboard_screen.dart';
@@ -38,12 +39,14 @@ class _EntranceSubjectSelectionScreenState
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // block screenshots & screen recording
     SubscriptionService.addListener(_onSubscriptionUpdated);
     _loadStatuses();
   }
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     SubscriptionService.removeListener(_onSubscriptionUpdated);
     super.dispose();
   }
