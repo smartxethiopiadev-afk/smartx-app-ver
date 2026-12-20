@@ -259,15 +259,17 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
       }
     }
 
-    final String targetStream = video.streamUrl.trim();
-    final String ytId = video.youtubeId.isNotEmpty
-        ? video.youtubeId
-        : VideoModel.extractYoutubeIdFromUrl(targetStream);
-    if (ytId.isNotEmpty) {
+    // Prefer the direct (Hugging Face / file) link; never hand off to YouTube.
+    final String targetStream = video.hasDirectFile
+        ? video.directStreamUrl.trim()
+        : video.streamUrl.trim();
+    if (!video.hasDirectFile && video.isYoutubeVideo) {
       if (mounted) {
         setState(() {
-          _activeYoutubeId = ytId;
           _isPlayerLoading = false;
+          _friendlyPlayerMessage = widget.languageCode == 'am'
+              ? 'ይህ ቪዲዮ በቅርቡ ይለቀቃል።'
+              : 'This video will be available soon.';
         });
       }
       return;
