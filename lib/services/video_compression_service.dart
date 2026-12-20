@@ -80,7 +80,7 @@ class VideoCompressionService {
     final VideoQuality q = quality == DownloadQuality.balanced
         ? VideoQuality.MediumQuality
         : VideoQuality.LowQuality;
-    final int? fps = quality == DownloadQuality.smallest ? 15 : null;
+    final int fps = quality == DownloadQuality.smallest ? 15 : 30;
 
     final sub = VideoCompress.compressProgress$.subscribe((p) {
       if (onProgress != null) onProgress((p / 100).clamp(0.0, 1.0));
