@@ -102,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
+  final Set<String> _openDrawerGroups = <String>{'learning'};
   bool _libraryLocked = false;
 
   /// Blocks screenshots / screen recording while the Library tab is visible.
@@ -505,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen>
       drawer: Drawer(
         backgroundColor:
             isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-        width: 304,
+        width: (MediaQuery.of(context).size.width * 0.86).clamp(300.0, 380.0),
         child: Column(
           children: [
             // 1. Clean Top Header
@@ -672,211 +673,171 @@ class _HomeScreenState extends State<HomeScreen>
                     const EdgeInsets.symmetric(vertical: 4.0, horizontal: 12.0),
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
                   _buildDarkModeCard(isLight),
-                  const SizedBox(height: 4),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.translate_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'ቋንቋ  •  አማርኛ / English'
-                        : 'Language  •  English / አማርኛ',
+                  const SizedBox(height: 14),
+
+                  // ---- Group 1: My Learning ----
+                  _buildDrawerGroup(
+                    id: 'learning',
+                    icon: Icons.school_outlined,
+                    title: widget.languageCode == 'am' ? 'የእኔ ትምህርት' : 'My Learning',
                     isLight: isLight,
-                    trailing: Text(
-                      widget.languageCode == 'am' ? 'አማ' : 'EN',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0284C7),
-                      ),
-                    ),
-                    onTap: widget.onToggleLanguage,
-                  ),
-                  _buildDrawerSectionTitle(
-                    widget.languageCode == 'am' ? 'ትምህርት' : 'LEARNING',
-                    isLight,
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.home_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'መነሻ እና የመግቢያ ፈተና'
-                        : 'Home & Entrance Exam',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() => _currentIndex = 0);
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.play_circle_outline_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'የቪዲዮ ትምህርቶች'
-                        : 'Video Lessons',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() => _currentIndex = 1);
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.menu_book_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'ማስታወሻ እና ጥያቄዎች'
-                        : 'Library & Notes',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() => _currentIndex = 2);
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.download_for_offline_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'ከመስመር ውጭ ማዕከል'
-                        : 'Offline Hub',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() => _currentIndex = 3);
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.insights_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'የትምህርት እድገት'
-                        : 'Student Progress',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => StudentProgressScreen(
-                            initialGrade: _selectedGradeForLibraryTab,
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildDrawerSectionTitle(
-                    widget.languageCode == 'am'
-                        ? 'ድጋፍ እና መረጃ'
-                        : 'SUPPORT & INFO',
-                    isLight,
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.rate_review_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'አስተያየት እና ሪፖርት'
-                        : 'Feedback & Report',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => FeedbackReportScreen(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                            initialTabIndex: 0,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.receipt_long_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'የክፍያ ፓኬጆች'
-                        : 'Price Plans',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      PricePlansScreen.open(
-                        context,
+                    children: [
+                      _buildSimpleDrawerRow(
+                        icon: Icons.insights_rounded,
+                        title: widget.languageCode == 'am'
+                            ? 'የትምህርት እድገት'
+                            : 'Student Progress',
                         isLight: isLight,
-                        languageCode: widget.languageCode,
-                      );
-                    },
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StudentProgressScreen(
+                                initialGrade: _selectedGradeForLibraryTab,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSimpleDrawerRow(
+                        icon: Icons.receipt_long_outlined,
+                        title: widget.languageCode == 'am'
+                            ? 'የክፍያ ፓኬጆች'
+                            : 'Price Plans',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          PricePlansScreen.open(
+                            context,
+                            isLight: isLight,
+                            languageCode: widget.languageCode,
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  _buildSimpleDrawerRow(
+
+                  // ---- Group 2: Support ----
+                  _buildDrawerGroup(
+                    id: 'support',
+                    icon: Icons.support_agent_rounded,
+                    title: widget.languageCode == 'am' ? 'ድጋፍ' : 'Support',
+                    isLight: isLight,
+                    children: [
+                      _buildSimpleDrawerRow(
+                        icon: Icons.rate_review_outlined,
+                        title: widget.languageCode == 'am'
+                            ? 'አስተያየት እና ሪፖርት'
+                            : 'Feedback & Report',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FeedbackReportScreen(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                                initialTabIndex: 0,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+
+                  // ---- Group 3: About ----
+                  _buildDrawerGroup(
+                    id: 'about',
                     icon: Icons.info_outline_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'ስለ መተግበሪያው'
-                        : 'About App',
+                    title: widget.languageCode == 'am' ? 'ስለ እኛ' : 'About',
                     isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AboutAppPage(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
+                    children: [
+                      _buildSimpleDrawerRow(
+                        icon: Icons.apps_rounded,
+                        title: widget.languageCode == 'am'
+                            ? 'ስለ መተግበሪያው'
+                            : 'About App',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AboutAppPage(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSimpleDrawerRow(
+                        icon: Icons.person_outline_rounded,
+                        title: widget.languageCode == 'am'
+                            ? 'ስለ ገንቢው (Habtamu Yifiru)'
+                            : 'Developer (Habtamu Yifiru)',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DeveloperProfilePage(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSimpleDrawerRow(
+                        icon: Icons.privacy_tip_outlined,
+                        title: widget.languageCode == 'am'
+                            ? 'የግላዊነት መመሪያ'
+                            : 'Privacy Policy',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PrivacyPolicyPage(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSimpleDrawerRow(
+                        icon: Icons.verified_user_outlined,
+                        title: widget.languageCode == 'am'
+                            ? 'ህግጋት እና ደንቦች'
+                            : 'Terms & Policies',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => TermsPoliciesPage(
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.person_outline_rounded,
-                    title: widget.languageCode == 'am'
-                        ? 'ስለ ገንቢው (Habtamu Yifiru)'
-                        : 'Developer (Habtamu Yifiru)',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DeveloperProfilePage(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.privacy_tip_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'የግላዊነት መመሪያ'
-                        : 'Privacy Policy',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PrivacyPolicyPage(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  _buildSimpleDrawerRow(
-                    icon: Icons.verified_user_outlined,
-                    title: widget.languageCode == 'am'
-                        ? 'ህግጋት እና ደንቦች'
-                        : 'Terms & Policies',
-                    isLight: isLight,
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => TermsPoliciesPage(
-                            isDarkMode: widget.isDarkMode,
-                            languageCode: widget.languageCode,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -1468,6 +1429,92 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// Collapsible menu group: a title row; its sub-items slide in underneath.
+  Widget _buildDrawerGroup({
+    required String id,
+    required IconData icon,
+    required String title,
+    required bool isLight,
+    required List<Widget> children,
+  }) {
+    final bool open = _openDrawerGroups.contains(id);
+    final Color fg = isLight ? const Color(0xFF0F172A) : Colors.white;
+    final Color sub = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+    final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
+    final Color border =
+        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() {
+                if (open) {
+                  _openDrawerGroups.remove(id);
+                } else {
+                  _openDrawerGroups.add(id);
+                }
+              }),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon, size: 21, color: const Color(0xFF0284C7)),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: fg,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Icon(Icons.keyboard_arrow_down_rounded,
+                          size: 26, color: sub),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: open
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                    child: Column(children: children),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Plain menu row: just an icon and a short title.
   Widget _buildSimpleDrawerRow({
     required IconData icon,
@@ -1484,7 +1531,7 @@ class _HomeScreenState extends State<HomeScreen>
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
           child: Row(
             children: [
               Icon(icon, size: 22, color: ic),
@@ -1497,7 +1544,7 @@ class _HomeScreenState extends State<HomeScreen>
                   style: TextStyle(
                     color: fg,
                     fontWeight: FontWeight.w600,
-                    fontSize: 14,
+                    fontSize: 15,
                   ),
                 ),
               ),
