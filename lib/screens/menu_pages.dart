@@ -4,6 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/content_support_service.dart';
 import 'feedback_report_screen.dart';
+import 'price_plans_screen.dart';
+
+const String _kAppVersion = 'v1.0.17 (17)';
+const String _kSupportTelegramUrl = 'https://t.me/Ethioconcept_centerteam';
 
 /// Dedicated full-screen Developer Profile & Direct Contact page.
 class DeveloperProfilePage extends StatefulWidget {
@@ -523,6 +527,64 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                   ],
                 ),
               ),
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAm ? 'ምን ላይ ነው የሚሰራው' : 'WHAT THIS APP FOCUSES ON',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: subColor,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _FocusChip(
+                            icon: Icons.school_rounded,
+                            label: isAm ? 'ሥርዓተ-ትምህርት' : 'Curriculum',
+                            color: primaryBlue),
+                        _FocusChip(
+                            icon: Icons.wifi_off_rounded,
+                            label: isAm ? 'ያለ ኢንተርኔት' : 'Offline study',
+                            color: phoneGreen),
+                        _FocusChip(
+                            icon: Icons.data_saver_on_rounded,
+                            label: isAm ? 'ዝቅተኛ ዳታ' : 'Low bandwidth',
+                            color: const Color(0xFFD97706)),
+                        _FocusChip(
+                            icon: Icons.lock_rounded,
+                            label: isAm ? 'የተማሪ ደህንነት' : 'Student privacy',
+                            color: const Color(0xFF7C3AED)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Center(
+                child: Text(
+                  'Ethio Concept Center • $_kAppVersion',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: subColor,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -704,13 +766,71 @@ class AboutAppPage extends StatelessWidget {
     final bool isAm = languageCode == 'am';
     final bool isLight = !isDarkMode;
     final Color bgColor =
-        isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+        isLight ? const Color(0xFFF4F7FB) : const Color(0xFF0B1120);
     final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
     final Color textColor = isLight ? const Color(0xFF0F172A) : Colors.white;
     final Color subColor =
         isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
     final Color borderColor =
         isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+
+    Widget stat(IconData icon, String big, String small, Color c) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: c, size: 22),
+              const SizedBox(height: 6),
+              Text(big,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: textColor)),
+              Text(small,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: subColor)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget planRow(String name, String price, Color c) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(name,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textColor)),
+            ),
+            Text(price,
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: c)),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -738,76 +858,99 @@ class AboutAppPage extends StatelessWidget {
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ---- Hero ----
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1E3A8A), Color(0xFF0284C7)],
+                    colors: [
+                      Color(0xFF0D2353),
+                      Color(0xFF1D4ED8),
+                      Color(0xFF0284C7)
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1D4ED8).withValues(alpha: 0.28),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
+                    Container(
+                      width: 78,
+                      height: 78,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: Image.asset(
+                        'assets/images/app_logo.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
                             Icons.school_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
+                            color: Color(0xFF1D4ED8),
+                            size: 40),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Ethio Concept Center',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isAm
+                          ? 'የበለጠ ይማሩ። የበለጠ ይለማመዱ። የበለጠ ያሳኩ።'
+                          : 'Learn more. Practice more. Achieve more.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.notoSansEthiopic(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _kAppVersion,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isAm
-                                    ? 'የሁለተኛ ደረጃ መማሪያ መተግበሪያ'
-                                    : 'Grade 9–12 Learning App',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 17.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                isAm
-                                    ? 'የኢትዮጵያ ሥርዓተ-ትምህርት መማሪያ • v1.0.16'
-                                    : 'Ethiopian Curriculum Companion • v1.0.16',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Text(
                       isAm
-                          ? 'ለ9ኛ እስከ 12ኛ ክፍል ተማሪዎች የተዘጋጁ አጫጭር ማስታወሻዎችን፣ የተመረጡ ቪዲዮ ትምህርቶችን፣ የልምምድ ጥያቄዎችን እና የ12ኛ ክፍል ብሔራዊ መግቢያ ፈተና ዝግጅትን በአንድ ቦታ የሚያቀርብ ዘመናዊ መድረክ ነው።'
-                          : 'A comprehensive digital learning platform providing curriculum-aligned short notes, unit-by-unit video lessons, interactive practice quizzes, and Grade 12 national entrance exam preparation.',
+                          ? 'ለ9ኛ እስከ 12ኛ ክፍል የኢትዮጵያ ተማሪዎች ማስታወሻዎችን፣ ቪዲዮ ትምህርቶችን፣ የልምምድ ጥያቄዎችን እና የፈተና ዝግጅትን በአንድ ቦታ የሚያቀርብ መተግበሪያ።'
+                          : 'One app for Ethiopian Grade 9–12 students: notes, video lessons, practice questions and exam preparation, organized by grade, subject and unit.',
+                      textAlign: TextAlign.center,
                       style: GoogleFonts.notoSansEthiopic(
-                        fontSize: 13,
+                        fontSize: 12.8,
                         color: Colors.white.withValues(alpha: 0.92),
                         height: 1.55,
                       ),
@@ -816,15 +959,35 @@ class AboutAppPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
+
+              // ---- Quick stats ----
+              Row(
+                children: [
+                  stat(Icons.layers_rounded, isAm ? '9–12' : 'Grades 9–12',
+                      isAm ? 'ክፍሎች' : 'All grades', const Color(0xFF2563EB)),
+                  const SizedBox(width: 8),
+                  stat(Icons.play_circle_rounded, isAm ? 'ቪዲዮ' : 'Videos',
+                      isAm ? 'በምዕራፍ' : 'By unit', const Color(0xFFDC2626)),
+                  const SizedBox(width: 8),
+                  stat(Icons.download_done_rounded, 'Offline',
+                      isAm ? 'ማውረድ' : 'Downloads', const Color(0xFF059669)),
+                  const SizedBox(width: 8),
+                  stat(Icons.emoji_events_rounded, isAm ? 'ፈተና' : 'Exam',
+                      isAm ? 'የ12ኛ ክፍል' : 'Grade 12', const Color(0xFFD97706)),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // ---- Features ----
               _InfoSectionCard(
                 icon: Icons.menu_book_rounded,
                 iconColor: const Color(0xFF2563EB),
                 title: isAm
-                    ? '1. የተሟሉ የትምህርት ይዘቶች'
-                    : '1. Structured Curriculum Content',
+                    ? 'ክፍል → ትምህርት → ምዕራፍ'
+                    : 'Grade → Subject → Unit',
                 body: isAm
-                    ? '• ከ9ኛ እስከ 12ኛ ክፍል በአዲሱ ሥርዓተ-ትምህርት የተዘጋጁ አጫጭር ማስታወሻዎች (PDF)\n• በምዕራፍና በክፍል የተደራጁ ግልጽ የቪዲዮ ትምህርቶች\n• መልስና ዝርዝር ማብራሪያ ያላቸው የልምምድ ጥያቄዎች\n• የተማሪ የትምህርት እድገት መከታተያ እና ሪፖርት ካርድ'
-                    : '• High-yield PDF short notes structured for Grades 9 through 12\n• Unit-by-unit and part-by-part video lectures with clear explanations\n• Practice quizzes with instant answers and step-by-step solutions\n• Personal student learning progress dashboard and downloadable report card',
+                    ? '• በምዕራፍ የተደራጁ አጫጭር ማስታወሻዎች (PDF)\n• ግልጽ የቪዲዮ ትምህርቶች\n• መልስና ማብራሪያ ያላቸው የልምምድ ጥያቄዎች\n• የትምህርት እድገት መከታተያ እና ሪፖርት ካርድ'
+                    : '• Short notes (PDF) organized unit by unit\n• Clear video lessons\n• Practice questions with answers and explanations\n• Progress tracker and report card',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
@@ -832,14 +995,14 @@ class AboutAppPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _InfoSectionCard(
-                icon: Icons.bolt_rounded,
+                icon: Icons.wifi_off_rounded,
                 iconColor: const Color(0xFF059669),
                 title: isAm
-                    ? '2. ያለ ኢንተርኔት ጥናት (Offline Study Hub)'
-                    : '2. Offline Study & Downloads Hub',
+                    ? 'ለዝቅተኛ ዳታ የተዘጋጀ'
+                    : 'Built for low bandwidth',
                 body: isAm
-                    ? 'ተማሪዎች ኢንተርኔት ሲያገኙ ማስታወሻዎችን፣ የጥያቄ ስብስቦችን እና የተፈቀዱ ቪዲዮዎችን በማውረድ ያለ ዳታ ወጪ በማንኛውም ቦታ ማጥናት ይችላሉ።'
-                    : 'Download short notes, practice question sets, and direct lecture videos while online, then study anywhere without needing an active internet connection.',
+                    ? 'ኢንተርኔት ሲኖርዎ ማስታወሻዎችን፣ ጥያቄዎችን እና የተፈቀዱ ቪዲዮዎችን አውርደው ዳታ ሳይጠቀሙ በማንኛውም ቦታ ማጥናት ይችላሉ።'
+                    : 'Download notes, question sets and allowed videos while online, then keep studying anywhere without spending data.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
@@ -850,30 +1013,152 @@ class AboutAppPage extends StatelessWidget {
                 icon: Icons.workspace_premium_rounded,
                 iconColor: const Color(0xFFD97706),
                 title: isAm
-                    ? '3. የ12ኛ ክፍል ብሔራዊ ፈተና ዝግጅት'
-                    : '3. Grade 12 Entrance Exam Mode',
+                    ? 'የ12ኛ ክፍል የፈተና ዝግጅት'
+                    : 'Grade 12 exam preparation',
                 body: isAm
-                    ? 'ለተፈጥሮ (Natural) እና ለማህበራዊ (Social) ሳይንስ ተማሪዎች በጊዜ የተገደበ የልምምድ ፈተና፣ የውጤት ትንተና እና የLeaderboard ውድድር ያካትታል።'
-                    : 'Includes dedicated Natural and Social stream timed entrance exam practice, instant score breakdown, question error reporting, and a live student leaderboard.',
+                    ? 'ለተፈጥሮ (Natural) እና ለማህበራዊ (Social) ሳይንስ ተማሪዎች በጊዜ የተገደበ የልምምድ ፈተና፣ የውጤት ትንተና እና የደረጃ ሰንጠረዥ (Leaderboard)።'
+                    : 'Timed practice for Natural and Social streams, instant score breakdown and a student leaderboard.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
                 subColor: subColor,
               ),
               const SizedBox(height: 12),
+
+              // ---- Plans at a glance ----
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.sell_rounded,
+                              color: Color(0xFF2563EB), size: 19),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isAm ? 'ፓኬጆች በአጭሩ' : 'Plans at a glance',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: textColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    planRow(isAm ? 'ነፃ ጀማሪ' : 'Free Starter',
+                        isAm ? 'ነፃ' : 'Free', const Color(0xFF059669)),
+                    planRow(isAm ? 'አንድ ትምህርት' : 'One Subject',
+                        isAm ? '25 ብር / 30 ቀን' : '25 ETB / 30 days',
+                        const Color(0xFF2563EB)),
+                    planRow(
+                        isAm ? 'ሙሉ አገልግሎት (ወርሃዊ)' : 'Full Access (monthly)',
+                        isAm ? '99 ብር / 30 ቀን' : '99 ETB / 30 days',
+                        const Color(0xFF2563EB)),
+                    planRow(
+                        isAm ? 'ሙሉ አገልግሎት (ዓመታዊ)' : 'Full Access (yearly)',
+                        isAm ? '799 ብር / 365 ቀን' : '799 ETB / 365 days',
+                        const Color(0xFF2563EB)),
+                    const SizedBox(height: 6),
+                    Text(
+                      isAm
+                          ? 'ፓኬጅ የሚከፍተው የመረጡትን ክፍል ብቻ ነው።'
+                          : 'A plan unlocks only the grade you choose.',
+                      style: GoogleFonts.notoSansEthiopic(
+                          fontSize: 12, color: subColor, height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () => PricePlansScreen.open(
+                          context,
+                          isLight: isLight,
+                          languageCode: languageCode,
+                        ),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                        label: Text(
+                          isAm ? 'ሁሉንም ፓኬጆች እና ክፍያ ይመልከቱ' : 'View all plans & payment',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // ---- Support ----
               _InfoSectionCard(
                 icon: Icons.support_agent_rounded,
                 iconColor: const Color(0xFF7C3AED),
-                title: isAm
-                    ? '4. ድጋፍ እና አስተያየት'
-                    : '4. Student Support & Inquiries',
+                title: isAm ? 'ድጋፍ እና አስተያየት' : 'Support & feedback',
                 body: isAm
-                    ? 'ለማንኛውም የትምህርት፣ የመለያ ወይም የቴክኒክ እገዛ በመተግበሪያው ውስጥ ያለውን "Feedback & Reports" ገጽ ይጠቀሙ።'
-                    : 'For content corrections, account support, or general questions, use the in-app Feedback & Reports page from the menu.',
+                    ? 'ለትምህርት ይዘት እርማት፣ ለመለያ ወይም ለክፍያ እገዛ በምናሌው ውስጥ ያለውን "Feedback & Reports" ገጽ ወይም የ Telegram ድጋፍ ቡድናችንን ይጠቀሙ።'
+                    : 'For content corrections, account or payment help, use Feedback & Reports in the menu or message our Telegram support team.',
                 cardBg: cardBg,
                 borderColor: borderColor,
                 textColor: textColor,
                 subColor: subColor,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => ContactService.openTelegram(
+                    context,
+                    customUrl: _kSupportTelegramUrl,
+                    isAmharic: isAm,
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 17),
+                  label: Text(
+                    isAm ? 'የ Telegram ድጋፍ ቡድን' : 'Telegram support team',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF0284C7),
+                    side: BorderSide(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  '© Ethio Concept Center • $_kAppVersion',
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: subColor),
+                ),
               ),
             ],
           ),
@@ -1201,11 +1486,26 @@ class TermsPoliciesPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _InfoSectionCard(
+                icon: Icons.sell_rounded,
+                iconColor: const Color(0xFF0891B2),
+                title: isAm
+                    ? '1. ፓኬጆች፣ ክፍል እና የአገልግሎት ጊዜ'
+                    : '1. Plans, Grade & Access Period',
+                body: isAm
+                    ? '• ፓኬጅ የሚከፍተው በክፍያ ጊዜ የመረጡትን ክፍል ብቻ ነው፤ ሌሎች ክፍሎችን አይከፍትም።\n• ሳምንታዊ 7 ቀን፣ ወርሃዊ 30 ቀን፣ ዓመታዊ 365 ቀን ነው።\n• አገልግሎቱ በደረሰኝ ማረጋገጫ ከተከፈተ ጀምሮ እስከ ማብቂያ ቀን ድረስ ይቆያል።\n• እድሳት በእጅ ነው፤ በራስ-ሰር ገንዘብ አይቆረጥም።'
+                    : '• A plan unlocks only the grade you chose when paying, never other grades.\n• Weekly is 7 days, monthly 30 days, yearly 365 days.\n• Access runs from the day your payment is confirmed until the expiry date.\n• Renewal is manual. You are never charged automatically.',
+                cardBg: cardBg,
+                borderColor: borderColor,
+                textColor: textColor,
+                subColor: subColor,
+              ),
+              const SizedBox(height: 12),
+              _InfoSectionCard(
                 icon: Icons.phonelink_lock_rounded,
                 iconColor: const Color(0xFF2563EB),
                 title: isAm
-                    ? '1. የአንድ ስልክ መለያ ፈቃድ'
-                    : '1. Single-Device Account License',
+                    ? '2. የአንድ ስልክ መለያ ፈቃድ'
+                    : '2. Single-Device Account License',
                 body: isAm
                     ? 'የተመዘገበ የተማሪ መለያ በአንድ ስልክ ላይ ብቻ ለግል ጥናት ያገለግላል። በሌላ ስልክ ለመግባት መጀመሪያ ከቀድሞው ስልክ መውጣት (Log Out) ያስፈልጋል። ከወጡ ወይም የመተግበሪያ ማከማቻ ካጸዱ ክፍለ-ጊዜዎ ወዲያውኑ ይዘጋል።'
                     : 'Each registered student account is licensed for personal study on one active device at a time. To move to another phone, sign out from your previous device first. Logging out or clearing app storage automatically revokes the active premium session.',
@@ -1219,8 +1519,8 @@ class TermsPoliciesPage extends StatelessWidget {
                 icon: Icons.copyright_rounded,
                 iconColor: const Color(0xFF059669),
                 title: isAm
-                    ? '2. የትምህርት ይዘት አጠቃቀም እና የቅጂ መብት'
-                    : '2. Educational Content & Copyright',
+                    ? '3. የትምህርት ይዘት አጠቃቀም እና የቅጂ መብት'
+                    : '3. Educational Content & Copyright',
                 body: isAm
                     ? 'በመተግበሪያው ውስጥ ያሉ አጫጭር ማስታወሻዎች፣ የልምምድ ጥያቄዎች፣ የመግቢያ ፈተናዎች እና የቪዲዮ ትምህርቶች ለግል ትምህርት ብቻ የተዘጋጁ ናቸው። ያለ ፈቃድ ማባዛት፣ መቅዳት ወይም ለንግድ ማሰራጨት የተከለከለ ነው።'
                     : 'All short notes, practice questions, entrance exam sets, and video lessons are provided strictly for personal study. Unauthorized redistribution, screen-recording for resale, or commercial sharing is prohibited.',
@@ -1234,8 +1534,8 @@ class TermsPoliciesPage extends StatelessWidget {
                 icon: Icons.fact_check_rounded,
                 iconColor: const Color(0xFFD97706),
                 title: isAm
-                    ? '3. የክፍያ ደረሰኝ መላኪያ እና ማረጋገጫ'
-                    : '3. Payment Verification & Activation',
+                    ? '4. የክፍያ ደረሰኝ መላኪያ እና ማረጋገጫ'
+                    : '4. Payment Verification & Activation',
                 body: isAm
                     ? 'የክፍያ ደረሰኝ ከመላክዎ በፊት የተማሪ መለያ መመዝገብ እና መግባት ግዴታ ነው። የተላኩ ደረሰኞች በትክክለኛነታቸው ተፈትሸው የመረጡት የትምህርት ፓኬጅ ይከፈታል። የተሳሳተ ወይም የውሸት ደረሰኝ መላክ መለያን ሊያዘጋ ይችላል።'
                     : 'Students must register and log in before submitting a payment receipt. Submitted receipts are reviewed to confirm transaction authenticity before activating your selected package. Submitting altered or duplicate receipts may lead to account suspension.',
@@ -1249,8 +1549,8 @@ class TermsPoliciesPage extends StatelessWidget {
                 icon: Icons.rule_rounded,
                 iconColor: const Color(0xFF7C3AED),
                 title: isAm
-                    ? '4. የተገቢ አጠቃቀም ደንቦች'
-                    : '4. Fair Use & Community Standards',
+                    ? '5. የተገቢ አጠቃቀም ደንቦች'
+                    : '5. Fair Use & Community Standards',
                 body: isAm
                     ? 'የጥያቄ ስህተት ሪፖርት እና አስተያየት (Feedback) ሲልኩ ግልጽ እና አክባሪ ቋንቋ መጠቀም ይጠበቅብዎታል። የመተግበሪያውን ስርዓት ለማዛባት መሞከር በጥብቅ የተከለከለ ነው።'
                     : 'When using Feedback & Issue Reports, please keep descriptions respectful and focused on improving educational accuracy. Attempts to bypass paywalls or tamper with stored sessions are strictly prohibited.',
@@ -1264,8 +1564,8 @@ class TermsPoliciesPage extends StatelessWidget {
                 icon: Icons.contact_support_rounded,
                 iconColor: const Color(0xFF0284C7),
                 title: isAm
-                    ? '5. ድጋፍ እና የደንበኞች አገልግሎት'
-                    : '5. Technical Support & Inquiries',
+                    ? '6. ድጋፍ እና የደንበኞች አገልግሎት'
+                    : '6. Technical Support & Inquiries',
                 body: isAm
                     ? 'ለማንኛውም የቴክኒክ ድጋፍ፣ የክፍያ ጥያቄ ወይም የፓኬጅ እገዛ በመተግበሪያው ውስጥ ያለውን "Feedback & Reports" ገጽ ይጠቀሙ።'
                     : 'For technical support, account recovery, or package assistance, reach out through the in-app Feedback & Reports page.',
@@ -1278,6 +1578,44 @@ class TermsPoliciesPage extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _FocusChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _FocusChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1313,6 +1651,13 @@ class _InfoSectionCard extends StatelessWidget {
         color: cardBg,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
