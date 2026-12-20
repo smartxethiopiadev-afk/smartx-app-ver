@@ -107,6 +107,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
       return;
     }
 
+    if (!mounted) return;
     final DownloadQuality? quality = await VideoDownloadSheet.pick(
       context,
       video: video,
