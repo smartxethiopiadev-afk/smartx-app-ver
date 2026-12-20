@@ -456,6 +456,28 @@ class VideoModel {
     return '';
   }
 
+  /// Direct (non-YouTube) playable file URL, e.g. a Hugging Face / Supabase
+  /// file link. Preferred over any YouTube link so lessons play inside the app.
+  String get directStreamUrl {
+    for (final c in [playLink, videoUrl, downloadLink]) {
+      final v = c?.trim();
+      if (v != null && v.isNotEmpty && !_isYoutubeUrlString(v)) {
+        return _isGoogleDriveUrl(v) ? _resolveDirectFileUrl(v) : v;
+      }
+    }
+    if (storagePath != null && storagePath!.trim().isNotEmpty) {
+      try {
+        return Supabase.instance.client.storage
+            .from('videos')
+            .getPublicUrl(storagePath!.trim());
+      } catch (_) {}
+    }
+    return '';
+  }
+
+  /// True when a direct (non-YouTube) file link exists for in-app playback.
+  bool get hasDirectFile => directStreamUrl.isNotEmpty;
+
   /// Returns the dedicated offline download URL, prioritizing `download_url` / `download_link`,
   /// then non-YouTube `video_url`, then Supabase `storage_path`, and falling back to non-YouTube `play_link`.
   String get downloadUrl {
