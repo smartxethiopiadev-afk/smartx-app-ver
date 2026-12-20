@@ -230,6 +230,7 @@ class _AppTutorialsScreenState extends State<AppTutorialsScreen> {
       return;
     }
 
+    if (!mounted) return;
     final DownloadQuality? pickedQuality = await VideoDownloadSheet.pick(
       context,
       video: video,
