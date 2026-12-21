@@ -199,6 +199,38 @@ class EntranceSubjectMeta {
   }
 }
 
+/// How an exam attempt is run: ranked competition or flexible practice.
+class EntranceExamConfig {
+  /// true = score is saved to the database and ranked.
+  final bool isCompetition;
+
+  /// Practice only: null means every question.
+  final int? questionLimit;
+
+  /// Practice only: random question order.
+  final bool shuffle;
+
+  /// Practice only: show the correct answer right after answering.
+  final bool instantFeedback;
+
+  /// Practice only may turn the countdown off. Competition is always timed.
+  final bool timed;
+
+  const EntranceExamConfig.competition()
+      : isCompetition = true,
+        questionLimit = null,
+        shuffle = false,
+        instantFeedback = false,
+        timed = true;
+
+  const EntranceExamConfig.practice({
+    this.questionLimit,
+    this.shuffle = false,
+    this.instantFeedback = true,
+    this.timed = false,
+  }) : isCompetition = false;
+}
+
 class OfflineExamSubjectStatus {
   final String subject;
   final String stream;
@@ -280,6 +312,11 @@ class EntranceLeaderboardEntry {
   final bool isCurrentUser;
   final bool isPendingLocal;
 
+  /// Sum of subject percentages (6 subjects = out of 600) on the combined board,
+  /// or the single subject percentage otherwise.
+  final int points;
+  final int subjectsCount;
+
   const EntranceLeaderboardEntry({
     required this.rank,
     required this.studentPhone,
@@ -293,6 +330,8 @@ class EntranceLeaderboardEntry {
     this.updatedAt,
     this.isCurrentUser = false,
     this.isPendingLocal = false,
+    this.points = 0,
+    this.subjectsCount = 1,
   });
 
   String get formattedTime {
@@ -309,11 +348,15 @@ class EntranceLeaderboardResult {
   final int totalParticipants;
   final bool isOffline;
 
+  /// The server could not be read (not the same as an empty board).
+  final bool hasError;
+
   const EntranceLeaderboardResult({
     this.entries = const [],
     this.currentUserEntry,
     this.totalParticipants = 0,
     this.isOffline = false,
+    this.hasError = false,
   });
 }
 
