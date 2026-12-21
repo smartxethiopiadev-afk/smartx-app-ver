@@ -1247,7 +1247,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                           ),
                           label: Text(
                             isAtFreeBoundary
-                                ? 'Finish Free Preview'
+                                ? (widget.languageCode == 'am' ? 'ጨርስ' : 'Finish')
                                 : (_currentIndex + 1 >= _questions.length
                                     ? 'Submit Exam'
                                     : 'Next Question'),
@@ -1257,11 +1257,8 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: isAtFreeBoundary
-                                ? const Color(0xFFF59E0B)
-                                : const Color(0xFF0284C7),
-                            foregroundColor:
-                                isAtFreeBoundary ? Colors.black : Colors.white,
+                            backgroundColor: const Color(0xFF0284C7),
+                            foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
