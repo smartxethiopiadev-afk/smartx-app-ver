@@ -67,4 +67,22 @@ void main() {
       expect(entry.formattedTime, '03:05');
     });
   });
+
+  group('Entrance subject list catalogue', () {
+    test('General Aptitude, English & Mathematics are common to both streams', () {
+      final common = EntranceCatalog.common.map((s) => s.name).toList();
+      expect(common, ['SAT-Aptitude', 'English', 'Mathematics']);
+    });
+
+    test('Stream-only lists hold just their own department subjects', () {
+      expect(
+        EntranceCatalog.streamOnly(EntranceStream.natural).map((s) => s.name),
+        ['Physics', 'Chemistry', 'Biology'],
+      );
+      expect(
+        EntranceCatalog.streamOnly(EntranceStream.social).map((s) => s.name),
+        ['History', 'Geography', 'Economics'],
+      );
+    });
+  });
 }
