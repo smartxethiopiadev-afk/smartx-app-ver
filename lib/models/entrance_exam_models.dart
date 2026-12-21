@@ -300,6 +300,9 @@ class EntranceLeaderboardEntry {
   final bool isCurrentUser;
   final bool isPendingLocal;
 
+  /// Number of subjects combined in this row (only > 1 for the "All" board).
+  final int subjectsCount;
+
   const EntranceLeaderboardEntry({
     required this.rank,
     required this.studentPhone,
@@ -313,13 +316,50 @@ class EntranceLeaderboardEntry {
     this.updatedAt,
     this.isCurrentUser = false,
     this.isPendingLocal = false,
+    this.subjectsCount = 1,
   });
+
+  /// Builds an entry from one JSON object returned by `get_competition_leaderboard`.
+  factory EntranceLeaderboardEntry.fromRpc(Map<String, dynamic> m) {
+    int i(dynamic v) => (v as num?)?.toInt() ?? 0;
+    return EntranceLeaderboardEntry(
+      rank: i(m['rank']),
+      studentPhone: '',
+      studentName: (m['name'] ?? 'Student').toString(),
+      stream: (m['stream'] ?? '').toString(),
+      subject: (m['subject'] ?? '').toString(),
+      scorePercent: i(m['score_percent']),
+      timeSpentSeconds: i(m['time_seconds']),
+      correctCount: i(m['correct_count']),
+      totalQuestions: i(m['total_questions']),
+      updatedAt: DateTime.tryParse((m['updated_at'] ?? '').toString()),
+      isCurrentUser: m['is_me'] == true,
+      subjectsCount: i(m['subjects_count']) <= 0 ? 1 : i(m['subjects_count']),
+    );
+  }
+
+  Map<String, dynamic> toRpcJson() => {
+        'rank': rank,
+        'name': studentName,
+        'stream': stream,
+        'subject': subject,
+        'score_percent': scorePercent,
+        'time_seconds': timeSpentSeconds,
+        'correct_count': correctCount,
+        'total_questions': totalQuestions,
+        'subjects_count': subjectsCount,
+        'updated_at': updatedAt?.toIso8601String(),
+        'is_me': isCurrentUser,
+      };
 
   String get formattedTime {
     if (timeSpentSeconds <= 0) return '--:--';
-    final mins = timeSpentSeconds ~/ 60;
+    final hours = timeSpentSeconds ~/ 3600;
+    final mins = (timeSpentSeconds % 3600) ~/ 60;
     final secs = timeSpentSeconds % 60;
-    return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    final mm = mins.toString().padLeft(2, '0');
+    final ss = secs.toString().padLeft(2, '0');
+    return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
   }
 }
 
@@ -329,11 +369,21 @@ class EntranceLeaderboardResult {
   final int totalParticipants;
   final bool isOffline;
 
+  /// True when the data shown is the last saved copy (no internet / server error).
+  final bool isCached;
+  final DateTime? cachedAt;
+
+  /// True when the server could not be reached or answered with an error.
+  final bool hasError;
+
   const EntranceLeaderboardResult({
     this.entries = const [],
     this.currentUserEntry,
     this.totalParticipants = 0,
     this.isOffline = false,
+    this.isCached = false,
+    this.cachedAt,
+    this.hasError = false,
   });
 }
 
