@@ -24,6 +24,13 @@ class FeedbackReportItem {
   final bool syncedToCloud;
   final DateTime createdAt;
 
+  // Question-report extras (null for ordinary feedback).
+  final String? questionId;
+  final String? stream;
+  final int? questionNumber;
+  final String? questionExcerpt;
+  final String? reportReason;
+
   FeedbackReportItem({
     required this.id,
     required this.type,
@@ -41,6 +48,11 @@ class FeedbackReportItem {
     this.adminNotes = '',
     this.syncedToCloud = true,
     required this.createdAt,
+    this.questionId,
+    this.stream,
+    this.questionNumber,
+    this.questionExcerpt,
+    this.reportReason,
   });
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +72,11 @@ class FeedbackReportItem {
         'admin_notes': adminNotes,
         'synced_to_cloud': syncedToCloud,
         'created_at': createdAt.toIso8601String(),
+        'question_id': questionId,
+        'stream': stream,
+        'question_number': questionNumber,
+        'question_excerpt': questionExcerpt,
+        'report_reason': reportReason,
       };
 
   factory FeedbackReportItem.fromJson(Map<String, dynamic> json) =>
@@ -88,6 +105,13 @@ class FeedbackReportItem {
         createdAt: json['created_at'] != null
             ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
             : DateTime.now(),
+        questionId: json['question_id']?.toString(),
+        stream: json['stream']?.toString(),
+        questionNumber: json['question_number'] is int
+            ? json['question_number'] as int
+            : int.tryParse(json['question_number']?.toString() ?? ''),
+        questionExcerpt: json['question_excerpt']?.toString(),
+        reportReason: json['report_reason']?.toString(),
       );
 }
 
@@ -145,6 +169,11 @@ class FeedbackService {
       'admin_notes': item.adminNotes,
       'created_at': item.createdAt.toUtc().toIso8601String(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
+      if (item.questionId != null) 'question_id': item.questionId,
+      if (item.stream != null) 'stream': item.stream,
+      if (item.questionNumber != null) 'question_number': item.questionNumber,
+      if (item.questionExcerpt != null) 'question_excerpt': item.questionExcerpt,
+      if (item.reportReason != null) 'report_reason': item.reportReason,
     };
   }
 
@@ -177,6 +206,11 @@ class FeedbackService {
       adminNotes: item.adminNotes,
       syncedToCloud: false,
       createdAt: item.createdAt,
+      questionId: item.questionId,
+      stream: item.stream,
+      questionNumber: item.questionNumber,
+      questionExcerpt: item.questionExcerpt,
+      reportReason: item.reportReason,
     );
 
     // 1. Attempt live upload to Supabase `public.feedback_reports`
@@ -224,6 +258,11 @@ class FeedbackService {
         adminNotes: normalizedItem.adminNotes,
         syncedToCloud: synced,
         createdAt: normalizedItem.createdAt,
+        questionId: normalizedItem.questionId,
+        stream: normalizedItem.stream,
+        questionNumber: normalizedItem.questionNumber,
+        questionExcerpt: normalizedItem.questionExcerpt,
+        reportReason: normalizedItem.reportReason,
       );
 
       list.insert(0, storedItem.toJson());
@@ -322,6 +361,11 @@ class FeedbackService {
                   adminNotes: item.adminNotes,
                   syncedToCloud: true,
                   createdAt: item.createdAt,
+                  questionId: item.questionId,
+                  stream: item.stream,
+                  questionNumber: item.questionNumber,
+                  questionExcerpt: item.questionExcerpt,
+                  reportReason: item.reportReason,
                 ),
               );
               continue;
@@ -371,6 +415,11 @@ class FeedbackService {
                       dbRow['admin_notes']?.toString() ?? item.adminNotes,
                   syncedToCloud: true,
                   createdAt: item.createdAt,
+                  questionId: item.questionId,
+                  stream: item.stream,
+                  questionNumber: item.questionNumber,
+                  questionExcerpt: item.questionExcerpt,
+                  reportReason: item.reportReason,
                 );
               }
               return item;
