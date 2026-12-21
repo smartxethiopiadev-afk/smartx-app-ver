@@ -8,6 +8,7 @@ import '../models/question_model.dart';
 import 'analytics_service.dart';
 import 'content_support_service.dart';
 import 'entrance_exam_db.dart';
+import 'feedback_service.dart';
 import 'hugging_face_service.dart';
 import 'offline_manager.dart';
 import 'subscription_service.dart';
@@ -154,23 +155,6 @@ class EntranceExamService {
       return digits;
     }
     return trimmed.toLowerCase();
-  }
-
-  static Set<String> _buildUserIdentityKeys(SharedPreferences prefs) {
-    final candidates = [
-      prefs.getString('user_phoneNumber') ?? '',
-      prefs.getString('phone_number') ?? '',
-      prefs.getString('device_unique_id') ?? '',
-    ];
-    final Set<String> keys = {};
-    for (final c in candidates) {
-      final trimmed = c.trim();
-      if (trimmed.isEmpty) continue;
-      keys.add(trimmed.toLowerCase());
-      final norm = _normalizeIdentityKey(trimmed);
-      if (norm.isNotEmpty) keys.add(norm);
-    }
-    return keys;
   }
 
   static List<Map<String, dynamic>> _parseEntranceJsonRows(
@@ -401,128 +385,92 @@ class EntranceExamService {
     return syncedCount;
   }
 
+  /// Resolves the identity used for BOTH submitting and reading competition
+  /// results, so a student always finds their own row on the leaderboard.
+  static ({String phone, String name}) _resolveIdentity(SharedPreferences prefs) {
+    final rawPhone = prefs.getString('user_phoneNumber') ??
+        prefs.getString('phone_number') ??
+        prefs.getString('registered_phone') ??
+        prefs.getString('device_unique_id') ??
+        '';
+    final norm = _normalizeIdentityKey(rawPhone);
+    final phone = norm.isNotEmpty ? norm : rawPhone.trim();
+    final name = (prefs.getString('user_fullName') ??
+            prefs.getString('user_name') ??
+            'Student')
+        .trim();
+    return (phone: phone, name: name.isEmpty ? 'Student' : name);
+  }
+
+  /// Sends one competition result to the `submit_competition_score` RPC.
+  /// The database keeps the best score (then fastest time) per student/subject.
   static Future<bool> _upsertScoreToSupabase(EntranceExamSubmission sub) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawPhone = prefs.getString('user_phoneNumber') ??
-          prefs.getString('phone_number') ??
-          prefs.getString('device_unique_id') ??
-          'guest_student';
-      final normPhone = _normalizeIdentityKey(rawPhone);
-      final phone = normPhone.isNotEmpty ? normPhone : rawPhone;
-      final name = prefs.getString('user_fullName') ??
-          prefs.getString('user_name') ??
-          'Student';
+      final id = _resolveIdentity(prefs);
+      if (id.phone.isEmpty) return false;
 
-      final rowId =
-          '${phone}_g12_${sub.stream.trim().toLowerCase()}_${sub.subject.toLowerCase()}';
+      final dynamic res = await _supabase.rpc('submit_competition_score', params: {
+        'p_phone': id.phone,
+        'p_name': id.name,
+        'p_stream': sub.stream.trim().toLowerCase(),
+        'p_subject': sub.subject,
+        'p_correct': sub.correctCount,
+        'p_total': sub.totalQuestions,
+        'p_time_seconds': sub.timeSpentSeconds,
+      }).timeout(const Duration(seconds: 8));
 
-      int bestScore = sub.scorePercent;
-      int bestTime = sub.timeSpentSeconds;
-      int bestCorrect = sub.correctCount;
-      int bestTotal = sub.totalQuestions;
-      int prevExamAttempts = 0;
-
-      try {
-        final existing = await _supabase
-            .from('student_progress')
-            .select(
-                'exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_attempts')
-            .eq('id', rowId)
-            .eq('record_type', 'progress')
-            .maybeSingle()
-            .timeout(const Duration(seconds: 5));
-
-        if (existing != null) {
-          prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
-          final prevScore = (existing['exam_12_score'] as num?)?.toInt() ?? 0;
-          final prevTime =
-              (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
-          if (prevScore > bestScore ||
-              (prevScore == bestScore && prevTime > 0 && prevTime < bestTime)) {
-            bestScore = prevScore;
-            bestTime = prevTime;
-            bestCorrect =
-                (existing['exam_12_correct_count'] as num?)?.toInt() ??
-                    bestCorrect;
-            bestTotal =
-                (existing['exam_12_total_questions'] as num?)?.toInt() ??
-                    bestTotal;
-          }
-        }
-      } catch (_) {}
-
-      final nowIso = DateTime.now().toUtc().toIso8601String();
-      await _supabase.from('student_progress').upsert({
-        'id': rowId,
-        'record_type': 'progress',
-        'student_phone': phone,
-        'student_name': name,
-        'grade': 12,
-        'subject': sub.subject,
-        'exam_attempts': prevExamAttempts + 1,
-        'exam_12_score': bestScore,
-        'exam_12_time_seconds': bestTime,
-        'exam_12_correct_count': bestCorrect,
-        'exam_12_total_questions': bestTotal,
-        'exam_12_stream': sub.stream,
-        'exam_12_updated_at': nowIso,
-        'last_activity_at': nowIso,
-        'updated_at': nowIso,
-      }).timeout(const Duration(seconds: 6));
-
-      return true;
+      if (res is Map && res['success'] == true) return true;
+      debugPrint('[EntranceExamService] Score rejected: $res');
+      return false;
     } catch (e) {
       debugPrint('[EntranceExamService] Score sync error: $e');
       return false;
     }
   }
 
-  /// Sends a question error report to `feedback_reports`, or queues it offline.
+  /// Sends a question error report through the shared report system
+  /// (`FeedbackService` -> `feedback_reports`). Works offline: the report is
+  /// stored on the device and re-sent automatically later.
   static Future<({bool success, bool isOffline, String message})>
       submitQuestionReport(QuestionReportPayload payload) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('user_phoneNumber') ??
-          prefs.getString('phone_number') ??
-          '';
-      final name = prefs.getString('user_fullName') ??
-          prefs.getString('user_name') ??
-          'Student';
+      final id = _resolveIdentity(prefs);
+      final excerpt = payload.questionExcerpt.trim();
 
-      final reportId =
-          'qr_${DateTime.now().millisecondsSinceEpoch}_${payload.questionNumber}';
-      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final item = FeedbackReportItem(
+        id: FeedbackService.generateTicketId(),
+        type: 'question_report',
+        category: payload.reportReason,
+        grade: 'Grade 12',
+        subject: payload.subject,
+        title: 'Q${payload.questionNumber} - ${payload.reportReason}',
+        description: payload.details.trim(),
+        authorName: id.name,
+        authorPhone: id.phone,
+        urgency: payload.reportReason.toLowerCase().contains('wrong')
+            ? 'high'
+            : 'normal',
+        status: 'under_review',
+        createdAt: DateTime.now(),
+        questionId: payload.questionId,
+        stream: payload.stream,
+        questionNumber: payload.questionNumber,
+        questionExcerpt:
+            excerpt.length > 240 ? '${excerpt.substring(0, 237)}...' : excerpt,
+        reportReason: payload.reportReason,
+      );
 
-      final row = {
-        'id': reportId,
-        'type': 'question_report',
-        'category': 'Question Error Report',
-        'grade': 'Grade 12',
-        'subject': payload.subject,
-        'title': 'Q${payload.questionNumber} - ${payload.reportReason}',
-        'description': payload.details.trim(),
-        'author_phone': phone,
-        'author_name': name,
-        'question_id': payload.questionId,
-        'stream': payload.stream,
-        'question_number': payload.questionNumber,
-        'question_excerpt': payload.questionExcerpt.length > 240
-            ? '${payload.questionExcerpt.substring(0, 237)}...'
-            : payload.questionExcerpt,
-        'report_reason': payload.reportReason,
-        'status': 'pending',
-        'created_at': nowIso,
-        'updated_at': nowIso,
-      };
-
-      final sentNow = await OfflineManager.enqueueOrSyncQuestionReport(row);
+      final res = await FeedbackService.submitItemWithStatus(item);
       return (
-        success: true,
-        isOffline: !sentNow,
-        message: sentNow
+        success: res.savedLocally,
+        isOffline: !res.syncedToCloud,
+        message: res.syncedToCloud
             ? 'Thank you! Your report has been sent for review.'
-            : 'Saved offline! Your report will auto-send when internet returns.',
+            : (res.savedLocally
+                ? 'Saved on your phone. It will be sent when internet returns.'
+                : 'Could not save report right now. Please try again.'),
       );
     } catch (e) {
       debugPrint('[EntranceExamService] submitQuestionReport error: $e');
@@ -534,103 +482,119 @@ class EntranceExamService {
     }
   }
 
-  /// Fetches live Grade 12 Entrance Exam Leaderboard.
+  static String _leaderboardCacheKey(String subject, String? stream) =>
+      'ee_lb_cache_v2_${subject.trim().toLowerCase()}_${(stream ?? 'all').trim().toLowerCase()}';
+
+  static Future<EntranceLeaderboardResult?> _readLeaderboardCache(
+    SharedPreferences prefs,
+    String subject,
+    String? stream, {
+    required bool offline,
+    required bool hasError,
+  }) async {
+    final raw = prefs.getString(_leaderboardCacheKey(subject, stream));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      final entries = (m['entries'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) =>
+              EntranceLeaderboardEntry.fromRpc(Map<String, dynamic>.from(e)))
+          .toList();
+      final meRaw = m['me'];
+      return EntranceLeaderboardResult(
+        entries: entries,
+        currentUserEntry: meRaw is Map
+            ? EntranceLeaderboardEntry.fromRpc(Map<String, dynamic>.from(meRaw))
+            : null,
+        totalParticipants: (m['total'] as num?)?.toInt() ?? entries.length,
+        isOffline: offline && entries.isEmpty,
+        isCached: true,
+        cachedAt: DateTime.tryParse((m['cached_at'] ?? '').toString()),
+        hasError: hasError && entries.isEmpty,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Fetches the live Grade 12 Entrance Exam leaderboard from the
+  /// `get_competition_leaderboard` RPC (ranked inside the database).
+  /// Falls back to the last saved copy when offline or when the server fails.
   static Future<EntranceLeaderboardResult> fetchLiveLeaderboard({
     required String subject,
     String? streamFilter,
     int limit = 100,
   }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String subj = subject.isEmpty ? 'All' : subject;
+    final String? streamKey =
+        (streamFilter == null || streamFilter.isEmpty || streamFilter == 'All')
+            ? null
+            : streamFilter;
+
     final bool hasNet = await OfflineManager.isNetworkAvailable();
     if (!hasNet) {
-      return const EntranceLeaderboardResult(isOffline: true);
+      return await _readLeaderboardCache(prefs, subj, streamKey,
+              offline: true, hasError: false) ??
+          const EntranceLeaderboardResult(isOffline: true);
     }
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final identityKeys = _buildUserIdentityKeys(prefs);
-      final userName = (prefs.getString('user_fullName') ??
-              prefs.getString('user_name') ??
-              'You')
-          .trim();
+      final id = _resolveIdentity(prefs);
+      final dynamic res =
+          await _supabase.rpc('get_competition_leaderboard', params: {
+        'p_subject': subj,
+        'p_stream': streamKey ?? 'All',
+        'p_phone': id.phone,
+        'p_limit': limit,
+      }).timeout(const Duration(seconds: 10));
 
-      var query = _supabase
-          .from('student_progress')
-          .select(
-              'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream, exam_12_updated_at')
-          .eq('record_type', 'progress')
-          .eq('grade', 12)
-          .gt('exam_12_score', 0);
+      if (res is! Map) throw Exception('Unexpected leaderboard response');
+      final map = Map<String, dynamic>.from(res);
 
-      if (subject.isNotEmpty && subject != 'All') {
-        query = query.ilike('subject', '%$subject%');
-      }
+      final entries = (map['entries'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) =>
+              EntranceLeaderboardEntry.fromRpc(Map<String, dynamic>.from(e)))
+          .toList();
+      final int total = (map['total'] as num?)?.toInt() ?? entries.length;
+      EntranceLeaderboardEntry? me = map['me'] is Map
+          ? EntranceLeaderboardEntry.fromRpc(
+              Map<String, dynamic>.from(map['me'] as Map))
+          : null;
 
-      if (streamFilter != null &&
-          streamFilter.isNotEmpty &&
-          streamFilter != 'All') {
-        query = query.ilike('exam_12_stream', '%$streamFilter%');
-      }
+      // Save a copy so the board can still be viewed offline.
+      await prefs.setString(
+        _leaderboardCacheKey(subj, streamKey),
+        jsonEncode({
+          'cached_at': DateTime.now().toUtc().toIso8601String(),
+          'total': total,
+          'entries': entries.map((e) => e.toRpcJson()).toList(),
+          'me': me?.toRpcJson(),
+        }),
+      );
 
-      final response = await query
-          .order('exam_12_score', ascending: false)
-          .order('exam_12_time_seconds', ascending: true)
-          .limit(500)
-          .timeout(const Duration(seconds: 10));
-
-      final List<EntranceLeaderboardEntry> allRanked = [];
-      EntranceLeaderboardEntry? currentUserEntry;
-
-      int rank = 1;
-      for (final row in response) {
-        final phone = row['student_phone']?.toString() ?? '';
-        final normPhone = _normalizeIdentityKey(phone);
-        final isMe = identityKeys.isNotEmpty &&
-            (identityKeys.contains(phone.trim().toLowerCase()) ||
-                (normPhone.isNotEmpty && identityKeys.contains(normPhone)));
-
-        final entry = EntranceLeaderboardEntry(
-          rank: rank++,
-          studentPhone: phone,
-          studentName: row['student_name']?.toString() ?? 'Student',
-          stream: row['exam_12_stream']?.toString() ?? 'Natural',
-          subject: row['subject']?.toString() ?? subject,
-          scorePercent: (row['exam_12_score'] as num?)?.toInt() ?? 0,
-          timeSpentSeconds: (row['exam_12_time_seconds'] as num?)?.toInt() ?? 0,
-          correctCount: (row['exam_12_correct_count'] as num?)?.toInt() ?? 0,
-          totalQuestions:
-              (row['exam_12_total_questions'] as num?)?.toInt() ?? 0,
-          updatedAt:
-              DateTime.tryParse(row['exam_12_updated_at']?.toString() ?? ''),
-          isCurrentUser: isMe,
-        );
-        allRanked.add(entry);
-        if (isMe && currentUserEntry == null) {
-          currentUserEntry = entry;
-        }
-      }
-
-      if (currentUserEntry == null) {
+      // Score earned offline and not synced yet: show it as a local estimate.
+      if (me == null && subj != 'All') {
         final localBest = await EntranceExamDb.getBestLocalSubmission(
-          subject: subject,
-          streamFilter: streamFilter,
+          subject: subj,
+          streamFilter: streamKey,
         );
-        if (localBest != null && localBest.scorePercent > 0) {
+        if (localBest != null && localBest.scorePercent > 0 && !localBest.isSynced) {
           int estimatedRank = 1;
-          for (final e in allRanked) {
-            if (e.scorePercent > localBest.scorePercent ||
+          for (final e in entries) {
+            final bool better = e.scorePercent > localBest.scorePercent ||
                 (e.scorePercent == localBest.scorePercent &&
                     e.timeSpentSeconds > 0 &&
                     localBest.timeSpentSeconds > 0 &&
-                    e.timeSpentSeconds < localBest.timeSpentSeconds)) {
-              estimatedRank++;
-            }
+                    e.timeSpentSeconds < localBest.timeSpentSeconds);
+            if (better) estimatedRank++;
           }
-          currentUserEntry = EntranceLeaderboardEntry(
+          me = EntranceLeaderboardEntry(
             rank: estimatedRank,
-            studentPhone: prefs.getString('user_phoneNumber') ??
-                prefs.getString('device_unique_id') ??
-                '',
-            studentName: userName.isEmpty ? 'You' : userName,
+            studentPhone: '',
+            studentName: id.name,
             stream: localBest.stream,
             subject: localBest.subject,
             scorePercent: localBest.scorePercent,
@@ -639,25 +603,21 @@ class EntranceExamService {
             totalQuestions: localBest.totalQuestions,
             updatedAt: localBest.submittedAt,
             isCurrentUser: true,
-            isPendingLocal: !localBest.isSynced,
+            isPendingLocal: true,
           );
         }
       }
 
-      final visibleEntries =
-          allRanked.length > limit ? allRanked.sublist(0, limit) : allRanked;
-
       return EntranceLeaderboardResult(
-        entries: visibleEntries,
-        currentUserEntry: currentUserEntry,
-        totalParticipants: allRanked.length,
-        isOffline: false,
+        entries: entries,
+        currentUserEntry: me,
+        totalParticipants: total,
       );
     } catch (e) {
       debugPrint('[EntranceExamService] fetchLiveLeaderboard error: $e');
-      return const EntranceLeaderboardResult(isOffline: false);
+      return await _readLeaderboardCache(prefs, subj, streamKey,
+              offline: false, hasError: true) ??
+          const EntranceLeaderboardResult(hasError: true);
     }
   }
 }
-
-
