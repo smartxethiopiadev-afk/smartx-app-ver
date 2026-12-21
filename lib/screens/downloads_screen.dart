@@ -1505,131 +1505,233 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isExpired
               ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
-              : borderColor,
+              : themeColor.withValues(alpha: isDark ? 0.35 : 0.20),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: themeColor.withValues(alpha: isDark ? 0.14 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Container(
+              width: 6,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [themeColor, themeColor.withValues(alpha: 0.35)],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
             Row(
               children: [
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: themeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
+                    gradient: LinearGradient(
+                      colors: [themeColor, themeColor.withValues(alpha: 0.75)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     'Unit ${pkg.unit}',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: themeColor,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 if (isExpired) _buildExpiredBadge(isAm),
                 const Spacer(),
+                Icon(Icons.sd_storage_rounded, size: 13, color: subColor),
+                const SizedBox(width: 4),
                 Text(
                   pkg.formattedSize,
-                  style: TextStyle(fontSize: 10.5, color: subColor),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: subColor),
                 ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: Color(0xFFEF4444), size: 19),
-                  onPressed: () => _confirmDeleteQuestionPackage(pkg),
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _confirmDeleteQuestionPackage(pkg),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.10),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.delete_outline_rounded,
+                        color: Color(0xFFEF4444), size: 17),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
             Text(
               pkg.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 14,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w800,
                 color: textColor,
+                height: 1.25,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 if (practiceTotal > 0)
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _startOfflineQuiz(pkg,
+                    child: _offlineActionButton(
+                      icon: isExpired
+                          ? Icons.lock_open_rounded
+                          : Icons.play_arrow_rounded,
+                      label: isExpired
+                          ? (isAm ? 'ክፈት' : 'Unlock')
+                          : (isAm ? 'ልምምድ' : 'Practice'),
+                      count: isExpired ? null : practiceTotal,
+                      colors: isExpired
+                          ? const [Color(0xFFF59E0B), Color(0xFFD97706)]
+                          : const [Color(0xFF10B981), Color(0xFF047857)],
+                      onTap: () => _startOfflineQuiz(pkg,
                           mode: QuizMode.practice, initialType: 'all'),
-                      icon: Icon(
-                        isExpired
-                            ? Icons.lock_open_rounded
-                            : Icons.play_circle_fill_rounded,
-                        size: 16,
-                      ),
-                      label: Text(
-                        isExpired
-                            ? (isAm ? 'ክፈት' : 'Unlock')
-                            : 'Practice ($practiceTotal)',
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isExpired
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF059669),
-                        foregroundColor:
-                            isExpired ? Colors.black : Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
                     ),
                   ),
                 if (practiceTotal > 0 && pkg.examCount > 0)
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                 if (pkg.examCount > 0)
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _startOfflineQuiz(pkg,
+                    child: _offlineActionButton(
+                      icon: isExpired
+                          ? Icons.lock_open_rounded
+                          : Icons.timer_rounded,
+                      label: isExpired
+                          ? (isAm ? 'ክፈት' : 'Unlock')
+                          : (isAm ? 'ፈተና' : 'Exam'),
+                      count: isExpired ? null : pkg.examCount,
+                      colors: isExpired
+                          ? const [Color(0xFFF59E0B), Color(0xFFD97706)]
+                          : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                      onTap: () => _startOfflineQuiz(pkg,
                           mode: QuizMode.exam, initialType: 'all'),
-                      icon: Icon(
-                        isExpired ? Icons.lock_open_rounded : Icons.timer_rounded,
-                        size: 16,
-                      ),
-                      label: Text(
-                        isExpired
-                            ? (isAm ? 'ክፈት' : 'Unlock')
-                            : 'Exam (${pkg.examCount})',
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isExpired
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF2563EB),
-                        foregroundColor:
-                            isExpired ? Colors.black : Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
                     ),
                   ),
               ],
             ),
-            if (!isDark && practiceTotal == 0 && pkg.examCount == 0)
-              const SizedBox.shrink(),
+                  ],
+                ),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Premium gradient pill button used on the offline question cards
+  /// (Practice / Exam). Icon chip on the left, label in the middle and a
+  /// small count badge on the right.
+  Widget _offlineActionButton({
+    required IconData icon,
+    required String label,
+    required List<Color> colors,
+    required VoidCallback onTap,
+    int? count,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          height: 50,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: colors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: colors.last.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 19, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (count != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
