@@ -177,6 +177,26 @@ class EntranceSubjectMeta {
     stream: EntranceStream.social,
   );
 
+  static const EntranceSubjectMeta englishNatural = EntranceSubjectMeta(
+    name: 'English',
+    amharicName: 'እንግሊዝኛ (Natural)',
+    subtitle: 'Natural Stream · Comprehension, Grammar & Vocabulary',
+    icon: Icons.menu_book_rounded,
+    accentColor: Color(0xFF2563EB),
+    queryStems: ['english', 'eng'],
+    stream: EntranceStream.natural,
+  );
+
+  static const EntranceSubjectMeta englishSocial = EntranceSubjectMeta(
+    name: 'English',
+    amharicName: 'እንግሊዝኛ (Social)',
+    subtitle: 'Social Stream · Comprehension, Grammar & Vocabulary',
+    icon: Icons.menu_book_rounded,
+    accentColor: Color(0xFFD97706),
+    queryStems: ['english', 'eng'],
+    stream: EntranceStream.social,
+  );
+
   static List<EntranceSubjectMeta> subjectsForStream(EntranceStream stream) {
     if (stream == EntranceStream.natural) {
       return const [
@@ -335,4 +355,54 @@ class QuestionReportPayload {
     required this.reportReason,
     required this.details,
   });
+}
+
+
+/// Grade 12 Entrance subject catalogue (Ethiopian New Curriculum).
+///
+/// Aptitude, English and Mathematics can be published in one of two ways:
+///  * GENERAL  -> one shared entry that is common to BOTH Natural and Social.
+///  * SEPARATE -> each stream owns its own entry, shown only under that stream.
+/// Flip the three flags below to switch how the list is organised; the UI
+/// (home subject list) rebuilds itself from them automatically.
+class EntranceCatalog {
+  EntranceCatalog._();
+
+  static const bool aptitudeIsGeneral = true;
+  static const bool englishIsGeneral = true;
+  static const bool mathIsGeneral = true;
+
+  /// Subjects shared by Natural AND Social students.
+  static List<EntranceSubjectMeta> get common => [
+        if (aptitudeIsGeneral) EntranceSubjectMeta.satAptitude,
+        if (englishIsGeneral) EntranceSubjectMeta.english,
+        if (mathIsGeneral) EntranceSubjectMeta.mathematics,
+      ];
+
+  /// Subjects that belong to ONE stream only (includes any "separate"
+  /// Aptitude / English / Mathematics entries).
+  static List<EntranceSubjectMeta> streamOnly(EntranceStream stream) {
+    final bool nat = stream == EntranceStream.natural;
+    return [
+      if (!aptitudeIsGeneral)
+        nat
+            ? EntranceSubjectMeta.satAptitudeNatural
+            : EntranceSubjectMeta.satAptitudeSocial,
+      if (!englishIsGeneral)
+        nat ? EntranceSubjectMeta.englishNatural : EntranceSubjectMeta.englishSocial,
+      if (!mathIsGeneral)
+        nat
+            ? EntranceSubjectMeta.mathematicsNatural
+            : EntranceSubjectMeta.mathematicsSocial,
+      if (nat) ...[
+        EntranceSubjectMeta.physics,
+        EntranceSubjectMeta.chemistry,
+        EntranceSubjectMeta.biology,
+      ] else ...[
+        EntranceSubjectMeta.history,
+        EntranceSubjectMeta.geography,
+        EntranceSubjectMeta.economics,
+      ],
+    ];
+  }
 }
