@@ -626,8 +626,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
   }
 
-  int _videoGradeOf(VideoModel v) =>
-      (v.isHowToStart || v.isMotivation || v.grade == 0) ? 0 : v.grade;
+  int _videoGradeOf(VideoModel v) => v.grade <= 0 ? 0 : v.grade;
 
   Map<int, int> _gradeCountsFor(int tab) {
     final Map<int, int> out = {};
@@ -1053,7 +1052,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
       }
 
       if (!mounted) return;
-      if (video.isHowToStart || video.isMotivation) {
+      if (video.grade <= 0) {
         HowToStartScreen.open(
           context,
           video: video,
