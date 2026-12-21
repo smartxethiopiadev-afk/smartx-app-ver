@@ -15,6 +15,7 @@ import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../widgets/entrance_mode_sheet.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
+import '../widgets/offline_cards.dart';
 import 'entrance_exam/entrance_exam_screen.dart';
 import 'how_to_start_screen.dart';
 import 'pdf_viewer_screen.dart';
@@ -98,9 +99,9 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
   }
 
+  /// Only the very first load shows a spinner. Later refreshes swap the data
+  /// in place so the page does not flash when the internet comes back.
   Future<void> _loadAllDownloads() async {
-    setState(() => _isLoading = true);
-
     await SubscriptionService.init();
     final pdfs = await OfflineManager.getAllOfflinePdfs();
     final pkgs = await OfflineManager.getAllQuestionPackages();
@@ -196,10 +197,19 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
     return true;
   }
-  void _openPdf(OfflinePdfModel item) async {
-    final sessionValid = await _verifySessionIfAuthenticated();
-    if (!sessionValid || !mounted) return;
+  bool _openingPdf = false;
 
+  void _openPdf(OfflinePdfModel item) async {
+    if (_openingPdf) return;
+    _openingPdf = true;
+    try {
+      await _openPdfOnce(item);
+    } finally {
+      _openingPdf = false;
+    }
+  }
+
+  Future<void> _openPdfOnce(OfflinePdfModel item) async {
     final hasAccess = await SubscriptionService.isPdfUnitAccessible(
       item.grade,
       item.unit,
@@ -224,7 +234,7 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     }
 
     if (!mounted) return;
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => PdfViewerScreen(
           pdfUrl: item.pdfUrl,
@@ -774,6 +784,11 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     );
   }
 
+  /// Size of the saved notes and quiz sets.
+  int get _savedBytes =>
+      _allPdfs.fold<int>(0, (sum, p) => sum + p.fileSize) +
+      _allQuestionPkgs.fold<int>(0, (sum, q) => sum + q.payloadSizeBytes);
+
   Widget _buildHubBanner(bool isAm, Color accent, int total) {
     final dark = Color.alphaBlend(Colors.black.withValues(alpha: 0.30), accent);
     return AnimatedContainer(
@@ -824,7 +839,8 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isAm ? '$total የተቀመጡ ፋይሎች' : '$total items saved on this phone',
+                  '${isAm ? '$total የተቀመጡ ፋይሎች' : '$total items saved on this phone'}'
+                  '${_savedBytes > 0 ? ' · ${_formatBytes(_savedBytes)}' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
@@ -1359,291 +1375,31 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
     );
   }
 
-  Widget _buildPdfCard(
-    OfflinePdfModel item,
-    Color cardBg,
-    Color textColor,
-    Color subColor,
-    Color borderColor,
-  ) {
-    final isAm = AppStateProvider.of(context).languageCode == 'am';
-    final bool isExpired = _isPdfExpired(item);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isExpired
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
-              : borderColor,
-          width: isExpired ? 1.3 : 1.0,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _openPdf(item),
-          child: Padding(
-            padding: const EdgeInsets.all(14.0),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: (isExpired
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFFEF4444))
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    isExpired
-                        ? Icons.lock_clock_rounded
-                        : Icons.picture_as_pdf_rounded,
-                    color: isExpired
-                        ? const Color(0xFFD97706)
-                        : const Color(0xFFEF4444),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB)
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Unit ${item.unit}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF2563EB),
-                              ),
-                            ),
-                          ),
-                          if (isExpired) _buildExpiredBadge(isAm),
-                          if (item.fileSize > 0)
-                            Text(
-                              _formatBytes(item.fileSize),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: subColor,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: isExpired ? 'Unlock / Renew' : 'Read Offline',
-                  icon: Icon(
-                    isExpired
-                        ? Icons.lock_open_rounded
-                        : Icons.menu_book_rounded,
-                    color: isExpired
-                        ? const Color(0xFFD97706)
-                        : const Color(0xFF2563EB),
-                    size: 22,
-                  ),
-                  onPressed: () => _openPdf(item),
-                ),
-                IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Color(0xFFEF4444),
-                    size: 20,
-                  ),
-                  onPressed: () => _confirmDeletePdf(item),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+  Widget _buildPdfCard(OfflinePdfModel item) {
+    final app = AppStateProvider.of(context);
+    return OfflinePdfCard(
+      item: item,
+      color: _getSubjectColor(item.subject),
+      isDark: app.isDarkMode,
+      isAm: app.languageCode == 'am',
+      isExpired: _isPdfExpired(item),
+      onOpen: () => _openPdf(item),
+      onDelete: () => _confirmDeletePdf(item),
     );
   }
 
-  Widget _buildQuestionPackageCard(
-    OfflineQuestionPackage pkg,
-    Color cardBg,
-    Color textColor,
-    Color subColor,
-    Color borderColor,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isAm = AppStateProvider.of(context).languageCode == 'am';
-    final themeColor = _getSubjectColor(pkg.subject);
-    final bool isExpired = _isQuestionPkgExpired(pkg);
-
-    final int practiceTotal = (pkg.mcqCount +
-                pkg.trueFalseCount +
-                pkg.blankCount +
-                pkg.matchingCount) >
-            0
-        ? (pkg.mcqCount +
-            pkg.trueFalseCount +
-            pkg.blankCount +
-            pkg.matchingCount)
-        : pkg.totalQuestions;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isExpired
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.55)
-              : borderColor,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: themeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'Unit ${pkg.unit}',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: themeColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (isExpired) _buildExpiredBadge(isAm),
-                const Spacer(),
-                Text(
-                  pkg.formattedSize,
-                  style: TextStyle(fontSize: 10.5, color: subColor),
-                ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: Color(0xFFEF4444), size: 19),
-                  onPressed: () => _confirmDeleteQuestionPackage(pkg),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              pkg.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (practiceTotal > 0)
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _startOfflineQuiz(pkg,
-                          mode: QuizMode.practice, initialType: 'all'),
-                      icon: Icon(
-                        isExpired
-                            ? Icons.lock_open_rounded
-                            : Icons.play_circle_fill_rounded,
-                        size: 16,
-                      ),
-                      label: Text(
-                        isExpired
-                            ? (isAm ? 'ክፈት' : 'Unlock')
-                            : 'Practice ($practiceTotal)',
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isExpired
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF059669),
-                        foregroundColor:
-                            isExpired ? Colors.black : Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ),
-                if (practiceTotal > 0 && pkg.examCount > 0)
-                  const SizedBox(width: 8),
-                if (pkg.examCount > 0)
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _startOfflineQuiz(pkg,
-                          mode: QuizMode.exam, initialType: 'all'),
-                      icon: Icon(
-                        isExpired ? Icons.lock_open_rounded : Icons.timer_rounded,
-                        size: 16,
-                      ),
-                      label: Text(
-                        isExpired
-                            ? (isAm ? 'ክፈት' : 'Unlock')
-                            : 'Exam (${pkg.examCount})',
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isExpired
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF2563EB),
-                        foregroundColor:
-                            isExpired ? Colors.black : Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            if (!isDark && practiceTotal == 0 && pkg.examCount == 0)
-              const SizedBox.shrink(),
-          ],
-        ),
-      ),
+  Widget _buildQuestionPackageCard(OfflineQuestionPackage pkg) {
+    final app = AppStateProvider.of(context);
+    return OfflineQuizCard(
+      pkg: pkg,
+      color: _getSubjectColor(pkg.subject),
+      isDark: app.isDarkMode,
+      isAm: app.languageCode == 'am',
+      isExpired: _isQuestionPkgExpired(pkg),
+      onPractice: (type) => _startOfflineQuiz(pkg,
+          mode: QuizMode.practice, initialType: type),
+      onExam: () => _startOfflineQuiz(pkg, mode: QuizMode.exam),
+      onDelete: () => _confirmDeleteQuestionPackage(pkg),
     );
   }
 
@@ -2121,8 +1877,7 @@ class _OfflineUnitsPage extends StatelessWidget {
                     .toList()
                   ..sort((a, b) => a.unit.compareTo(b.unit));
                 for (final q in pkgs) {
-                  cards.add(hub._buildQuestionPackageCard(
-                      q, cardBg, textColor, subColor, borderColor));
+                  cards.add(hub._buildQuestionPackageCard(q));
                 }
               }
             } else if (tab == 1) {
@@ -2131,8 +1886,7 @@ class _OfflineUnitsPage extends StatelessWidget {
                   .toList()
                 ..sort((a, b) => a.unit.compareTo(b.unit));
               for (final p in pdfs) {
-                cards.add(hub._buildPdfCard(
-                    p, cardBg, textColor, subColor, borderColor));
+                cards.add(hub._buildPdfCard(p));
               }
             } else {
               final vids = hub._allVideos
