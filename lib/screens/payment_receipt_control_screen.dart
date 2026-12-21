@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'price_plans_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
@@ -108,6 +109,16 @@ class _PaymentReceiptControlScreenState
         ),
       );
     }
+  }
+
+  Future<void> _openPlans() async {
+    await PricePlansScreen.open(
+      context,
+      grade: widget.defaultGrade,
+      isLight: !widget.isDarkMode,
+      languageCode: widget.languageCode,
+    );
+    if (mounted) await _syncFromDatabase();
   }
 
   Future<void> _openReceiptUpload({String? defaultPackage, int? grade}) async {
@@ -303,7 +314,9 @@ class _PaymentReceiptControlScreenState
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          isAm ? 'የደረሰኝ እና ጥቅል መቆጣጠሪያ' : 'Receipt & Upgrade Control',
+          _isAdmin
+              ? (isAm ? 'የደረሰኝ እና ጥቅል መቆጣጠሪያ' : 'Receipt & Upgrade Control')
+              : (isAm ? 'ማሻሻያ' : 'Upgrade'),
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16,
             fontWeight: FontWeight.w900,
@@ -383,8 +396,8 @@ class _PaymentReceiptControlScreenState
                           Text(
                             _unlockedPackages.isEmpty
                                 ? (isAm
-                                    ? 'የተከፈተ ጥቅል የለም — የክፍያ ደረሰኝ ሲጸድቅ `students.unlocked_packages` ላይ በራስ-ሰር ይጨመራል።'
-                                    : 'No unlocked packages yet — approving a receipt upgrades `students.unlocked_packages` automatically.')
+                                    ? 'ገና የተከፈተ ጥቅል የለም። ደረሰኝዎ ሲጸድቅ ጥቅሉ በራሱ ይከፈታል።'
+                                    : 'No package unlocked yet. It opens automatically once your receipt is approved.')
                                 : _unlockedPackages.map((p) => '✓ ${_formatPackageLabel(p, isAm)}').join('\n'),
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -400,49 +413,29 @@ class _PaymentReceiptControlScreenState
                               style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w700),
                             ),
                           ],
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () => _openReceiptUpload(
-                                    defaultPackage: 'pkg_exam_12',
-                                    grade: 12,
-                                  ),
-                                  icon: const Icon(Icons.upload_file_rounded, size: 18),
-                                  label: Text(
-                                    isAm ? 'የ12ኛ ፈተና ደረሰኝ ላክ' : 'Upload Exam 12 Receipt',
-                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF0F172A),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: _isSyncing ? null : _syncFromDatabase,
-                                icon: const Icon(Icons.sync_rounded, size: 17),
-                                label: Text(
-                                  isAm ? 'አድስ' : 'Sync',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                                ),
+                          if (!hasExam12) ...[
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: ElevatedButton(
+                                onPressed: _openPlans,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                                  foregroundColor: Colors.white,
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: const Color(0xFF0F172A),
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
+                                child: Text(
+                                  isAm ? 'ፕሪሚየም ክፈት' : 'Unlock Premium',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800, fontSize: 14),
+                                ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -476,6 +469,7 @@ class _PaymentReceiptControlScreenState
 
                     const SizedBox(height: 8),
 
+                    if (_isAdmin)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
