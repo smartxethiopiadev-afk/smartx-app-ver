@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_service.dart';
 import '../../services/screen_security_service.dart';
@@ -27,52 +27,32 @@ class EntranceExamLeaderboardScreen extends StatefulWidget {
 
 class _EntranceExamLeaderboardScreenState
     extends State<EntranceExamLeaderboardScreen> {
-  late String _selectedSubject;
-  String _selectedStream = 'All';
+  late String _subject = widget.initialSubject;
+  /// 'All', 'Natural' or 'Social'.
+  late String _stream = widget.streamFilter ?? 'All';
+  EntranceLeaderboardResult _result = const EntranceLeaderboardResult();
   bool _isLoading = true;
-  bool _isOffline = false;
-  List<EntranceLeaderboardEntry> _entries = [];
-  EntranceLeaderboardEntry? _currentUserEntry;
-  int _totalParticipants = 0;
+  int _request = 0;
 
-  static const List<String> _subjectFilters = [
-    'All',
-    'English',
-    'Mathematics',
-    'SAT-Aptitude',
-    'Physics',
-    'Chemistry',
-    'Biology',
-    'History',
-    'Geography',
-    'Economics',
-  ];
+  static const Color _gold = Color(0xFFF59E0B);
+  static const Color _silver = Color(0xFF94A3B8);
+  static const Color _bronze = Color(0xFFC2763A);
+
+  bool get _isDark => widget.isDarkMode;
+  bool get _isAm => widget.languageCode == 'am';
+  bool get _combined => _subject == 'All';
+  String _t(String en, String am) => _isAm ? am : en;
+
+  Color get _text => _isDark ? Colors.white : const Color(0xFF0F172A);
+  Color get _sub =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _card => _isDark ? const Color(0xFF111827) : Colors.white;
 
   @override
   void initState() {
     super.initState();
     ScreenSecurityService.enable(); // block screenshots & screen recording
-    _selectedSubject = widget.initialSubject;
-    if (widget.streamFilter != null && widget.streamFilter!.isNotEmpty) {
-      _selectedStream = widget.streamFilter!;
-    }
-    _loadLeaderboard();
-  }
-
-  Future<void> _loadLeaderboard() async {
-    setState(() => _isLoading = true);
-    final res = await EntranceExamService.fetchLiveLeaderboard(
-      subject: _selectedSubject,
-      streamFilter: _selectedStream,
-    );
-    if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-      _isOffline = res.isOffline;
-      _entries = res.entries;
-      _currentUserEntry = res.currentUserEntry;
-      _totalParticipants = res.totalParticipants;
-    });
+    _load();
   }
 
   @override
@@ -81,592 +61,478 @@ class _EntranceExamLeaderboardScreenState
     super.dispose();
   }
 
+  Future<void> _load() async {
+    // Only the answer to the newest filter choice is shown.
+    final request = ++_request;
+    setState(() => _isLoading = true);
+    final result = await EntranceExamService.fetchLiveLeaderboard(
+      subject: _subject,
+      streamFilter: _stream,
+    );
+    if (!mounted || request != _request) return;
+    setState(() {
+      _result = result;
+      _isLoading = false;
+    });
+  }
+
+  String _score(EntranceLeaderboardEntry e) =>
+      _combined ? '${e.points}' : '${e.scorePercent}%';
+
+  String _detail(EntranceLeaderboardEntry e) => _combined
+      ? _t('${e.subjectsCount} subject(s) · ${e.formattedTime}',
+          '${e.subjectsCount} ትምህርት · ${e.formattedTime}')
+      : '${e.correctCount}/${e.totalQuestions} · ${e.formattedTime}';
+
   @override
   Widget build(BuildContext context) {
-    final bool isDark = widget.isDarkMode;
-    final bool isAm = widget.languageCode == 'am';
-    final Color bg = isDark ? const Color(0xFF090E1A) : const Color(0xFFF8FAFC);
-    final Color cardBg = isDark ? const Color(0xFF111827) : Colors.white;
-    final Color border = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
-
+    final me = _result.currentUserEntry;
     return Scaffold(
-      backgroundColor: bg,
-      appBar: widget.embedded
-          ? null
-          : AppBar(
-              backgroundColor: cardBg,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              automaticallyImplyLeading: true,
-              leading: IconButton(
-                icon: Icon(Icons.arrow_back_ios_new_rounded, color: textColor, size: 20),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAm ? 'የ12ኛ ክፍል ኢንትራንስ Leaderboard' : 'Entrance 12 Leaderboard',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
-                    ),
-                  ),
-                  Text(
-                    _totalParticipants > 0
-                        ? '$_totalParticipants ${isAm ? "ተወዳዳሪዎች" : "Ranked Students"} · Top Score & Time'
-                        : 'Ranked by highest score % · fastest time',
-                    style: TextStyle(fontSize: 11, color: subColor, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
-                  onPressed: _loadLeaderboard,
-                ),
-              ],
-            ),
+      backgroundColor:
+          _isDark ? const Color(0xFF090E1A) : const Color(0xFFF3F6FB),
       body: SafeArea(
-        top: !widget.embedded,
+        top: false,
+        bottom: false,
         child: Column(
           children: [
-            Container(
-              color: cardBg,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Stream filter + refresh button when embedded
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: ['All', 'Natural', 'Social'].map((s) {
-                              final active = _selectedStream == s;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(s),
-                                  selected: active,
-                                  onSelected: (_) {
-                                    setState(() => _selectedStream = s);
-                                    _loadLeaderboard();
-                                  },
-                                  selectedColor: const Color(0xFF0284C7),
-                                  labelStyle: TextStyle(
-                                    color: active ? Colors.white : textColor,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                  backgroundColor: bg,
-                                  side: BorderSide(color: border),
-                                  showCheckmark: false,
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ),
-                      if (widget.embedded)
-                        IconButton(
-                          icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7), size: 22),
-                          tooltip: isAm ? 'አድስ' : 'Refresh',
-                          onPressed: _loadLeaderboard,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // Subject filter horizontal scroll
-                  SizedBox(
-                    height: 36,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _subjectFilters.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (ctx, idx) {
-                        final subj = _subjectFilters[idx];
-                        final active = _selectedSubject == subj;
-                        return InkWell(
-                          onTap: () {
-                            setState(() => _selectedSubject = subj);
-                            _loadLeaderboard();
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: active ? const Color(0xFF0284C7) : bg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: active ? const Color(0xFF0284C7) : border,
-                              ),
-                            ),
-                            child: Text(
-                              subj,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: active ? Colors.white : textColor,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: border),
+            _header(),
+            _subjectChips(),
             Expanded(
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
-                  : _isOffline
-                      ? _buildOfflineState(textColor, subColor)
-                      : (_entries.isEmpty && _currentUserEntry == null)
-                          ? _buildEmptyState(textColor, subColor)
-                          : ListView(
-                              padding: const EdgeInsets.all(16),
-                              physics: const BouncingScrollPhysics(),
-                              children: [
-                                _buildMyStandingCard(
-                                  isDark: isDark,
-                                  isAm: isAm,
-                                  cardBg: cardBg,
-                                  border: border,
-                                  textColor: textColor,
-                                  subColor: subColor,
-                                ),
-                                const SizedBox(height: 14),
-                                if (_entries.isNotEmpty) ...[
-                                  Row(
-                                    children: [
-                                      Text(
-                                        isAm
-                                            ? 'የሁሉም ተማሪዎች ደረጃ'
-                                            : 'All Participants Ranking',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        '$_totalParticipants ${isAm ? "ተማሪዎች" : "entries"}',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: subColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  ...List.generate(_entries.length, (idx) {
-                                    final entry = _entries[idx];
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 10),
-                                      child: _buildRankRow(
-                                        entry,
-                                        cardBg: cardBg,
-                                        border: border,
-                                        textColor: textColor,
-                                        subColor: subColor,
-                                      ),
-                                    );
-                                  }),
-                                ],
-                              ],
-                            ),
+                  : RefreshIndicator(onRefresh: _load, child: _content()),
             ),
+            if (!_isLoading && me != null) _myBar(me),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMyStandingCard({
-    required bool isDark,
-    required bool isAm,
-    required Color cardBg,
-    required Color border,
-    required Color textColor,
-    required Color subColor,
-  }) {
-    final me = _currentUserEntry;
-    if (me == null) {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF131C31) : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-          ),
+  Widget _header() {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        12,
+        widget.embedded ? 12 : MediaQuery.of(context).padding.top + 6,
+        12,
+        14,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF312E81), Color(0xFF4F46E5), Color(0xFF0284C7)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              if (!widget.embedded)
+                IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white, size: 20),
+                ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _t('Leaderboard', 'የደረጃ ሰንጠረዥ'),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      _combined
+                          ? _t('Total points · ties go to the faster time',
+                              'ጠቅላላ ነጥብ · እኩል ከሆነ ፈጣኑ ይቀድማል')
+                          : _t('Best score · ties go to the faster time',
+                              'ምርጥ ውጤት · እኩል ከሆነ ፈጣኑ ይቀድማል'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.white.withValues(alpha: 0.82),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              child: const Icon(Icons.person_search_rounded,
-                  color: Color(0xFF0284C7), size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAm ? 'የእርስዎ ደረጃ ገና አልተመዘገበም' : 'Your Rank Not Recorded Yet',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: textColor,
+              IconButton(
+                tooltip: _t('Refresh', 'አድስ'),
+                onPressed: _isLoading ? null : _load,
+                icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final s in const ['All', 'Natural', 'Social'])
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: GestureDetector(
+                      onTap: () {
+                        if (s == _stream) return;
+                        _stream = s;
+                        _subject = 'All';
+                        _load();
+                      },
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: s == _stream
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          s == 'All'
+                              ? _t('All', 'ሁሉም')
+                              : s == 'Natural'
+                                  ? _t('Natural', 'ተፈጥሮ')
+                                  : _t('Social', 'ማህበራዊ'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: s == _stream
+                                ? const Color(0xFF312E81)
+                                : Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isAm
-                        ? 'የ $_selectedSubject ፈተናን ሲጨርሱ እዚህ ስንተኛ እንደሆኑ እና ውጤትዎ ይታያል።'
-                        : 'Finish a $_selectedSubject Entrance Exam to see your exact # rank here.',
-                    style: TextStyle(fontSize: 11.5, color: subColor, height: 1.35),
-                  ),
-                ],
-              ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _subjectChips() {
+    final names = <String>{
+      'All',
+      for (final stream in EntranceStream.values)
+        if (_stream == 'All' || stream.key == _stream)
+          ...EntranceSubjectMeta.subjectsForStream(stream).map((s) => s.name),
+    }.toList();
+    return SizedBox(
+      height: 56,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        itemCount: names.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) => ChoiceChip(
+          showCheckmark: false,
+          label: Text(names[i] == 'All' ? _t('All', 'ሁሉም') : names[i]),
+          selected: _subject == names[i],
+          selectedColor: const Color(0xFF4F46E5),
+          backgroundColor: _card,
+          labelStyle: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: _subject == names[i] ? Colors.white : _text,
+          ),
+          onSelected: (_) {
+            _subject = names[i];
+            _load();
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _content() {
+    if (_result.isOffline) {
+      return _message(
+        Icons.wifi_off_rounded,
+        _t('No internet', 'ኢንተርኔት የለም'),
+        _t('Turn on data or Wi-Fi to see the rankings.',
+            'ደረጃውን ለማየት ኢንተርኔት ያብሩ።'),
+      );
+    }
+    if (_result.hasError) {
+      return _message(
+        Icons.cloud_off_rounded,
+        _t('Could not load rankings', 'ደረጃውን ማምጣት አልተቻለም'),
+        _t('Please try again in a moment.', 'ትንሽ ቆይተው ይሞክሩ።'),
+      );
+    }
+    final entries = _result.entries;
+    if (entries.isEmpty) {
+      return _message(
+        Icons.emoji_events_outlined,
+        _t('No scores yet', 'ገና ውጤት የለም'),
+        _t('Take an exam "For Competition" and be the first.',
+            '"ለውድድር" ፈተና ወስደው የመጀመሪያ ይሁኑ።'),
+      );
+    }
+
+    final rest = entries.skip(3).toList();
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
+      itemCount: rest.length + 2,
+      itemBuilder: (_, i) {
+        if (i == 0) return _podium(entries.take(3).toList());
+        if (i == 1) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+            child: Text(
+              _t('${_result.totalParticipants} students ranked',
+                  '${_result.totalParticipants} ተማሪዎች'),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w800, color: _sub),
             ),
-          ],
+          );
+        }
+        return _row(rest[i - 2]);
+      },
+    );
+  }
+
+  Widget _podium(List<EntranceLeaderboardEntry> top) {
+    Widget step(int place, double height, Color color) {
+      if (place >= top.length) return const Expanded(child: SizedBox());
+      final e = top[place];
+      final name = e.studentName.trim();
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: place == 0 ? 30 : 24,
+                backgroundColor: color,
+                child: Text(
+                  name.isEmpty
+                      ? '?'
+                      : String.fromCharCode(name.runes.first).toUpperCase(),
+                  style: TextStyle(
+                    fontSize: place == 0 ? 24 : 19,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                e.isCurrentUser ? _t('You', 'እርስዎ') : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: _text),
+              ),
+              Text(
+                _detail(e),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10, color: _sub),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                height: height,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [color, color.withValues(alpha: 0.25)],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(18)),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      children: [
+                        Text(
+                          '#${e.rank}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white),
+                        ),
+                        Text(
+                          _score(e),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    final String totalLabel =
-        _totalParticipants > 0 ? ' / $_totalParticipants' : '';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        step(1, 84, _silver),
+        step(0, 112, _gold),
+        step(2, 66, _bronze),
+      ],
+    );
+  }
+
+  Widget _row(EntranceLeaderboardEntry e) {
+    const blue = Color(0xFF4F46E5);
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: e.isCurrentUser ? blue.withValues(alpha: 0.14) : _card,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.28),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        border: Border.all(
+          color: e.isCurrentUser ? blue : _sub.withValues(alpha: 0.16),
+        ),
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          SizedBox(
+            width: 42,
+            child: Text(
+              '#${e.rank}',
+              style: TextStyle(fontWeight: FontWeight.w900, color: _sub),
             ),
+          ),
+          Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isAm ? 'ደረጃዎ' : 'YOUR RANK',
-                  style: const TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFE0F2FE),
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '#${me.rank}$totalLabel',
+                  e.isCurrentUser
+                      ? '${e.studentName} (${_t('You', 'እርስዎ')})'
+                      : e.studentName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: _text,
                   ),
                 ),
+                Text(_detail(e), style: TextStyle(fontSize: 11.5, color: _sub)),
               ],
+            ),
+          ),
+          Text(
+            _score(e),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              color: const Color(0xFF10B981),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _myBar(EntranceLeaderboardEntry me) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        12,
+        18,
+        12 + (widget.embedded ? 0 : MediaQuery.of(context).padding.bottom),
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF4F46E5), Color(0xFF0284C7)],
+        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            '#${me.rank}',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 24,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        me.studentName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: me.isPendingLocal
-                            ? const Color(0xFFF59E0B)
-                            : const Color(0xFF10B981),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        me.isPendingLocal ? 'LOCAL' : 'LIVE',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
                 Text(
-                  '${me.subject} · ${me.stream} · Time ${me.formattedTime}',
+                  me.isPendingLocal
+                      ? _t('Your rank (not sent yet)', 'የእርስዎ ደረጃ (ገና አልተላከም)')
+                      : _t('Your rank', 'የእርስዎ ደረጃ'),
                   style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFE0F2FE),
-                  ),
+                      fontWeight: FontWeight.w900, color: Colors.white),
+                ),
+                Text(
+                  _detail(me),
+                  style: const TextStyle(
+                      fontSize: 11.5, color: Color(0xFFE0F2FE)),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${me.scorePercent}%',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (me.totalQuestions > 0)
-                Text(
-                  '${me.correctCount}/${me.totalQuestions} Qs',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFBAE6FD),
-                  ),
-                ),
-            ],
+          Text(
+            _score(me),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildOfflineState(Color textColor, Color subColor) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.wifi_off_rounded,
-                  color: Color(0xFFEF4444), size: 36),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Internet Connection Required',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Viewing the live Grade 12 Leaderboard requires an online sync. Turn on Mobile Data or Wi-Fi to load live rankings.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: subColor, height: 1.45),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: _loadLeaderboard,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text(
-                'Retry Connection',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0284C7),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(180, 46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 0,
-              ),
-            ),
-          ],
+  /// Scrollable so that pull-to-refresh also works on empty and error states.
+  Widget _message(IconData icon, String title, String body) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(32),
+      children: [
+        const SizedBox(height: 30),
+        Icon(icon, size: 60, color: _sub),
+        const SizedBox(height: 14),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+              fontSize: 18, fontWeight: FontWeight.w900, color: _text),
         ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(Color textColor, Color subColor) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.emoji_events_outlined, size: 52, color: subColor),
-            const SizedBox(height: 14),
-            Text(
-              'No Ranked Scores Yet',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Complete a $_selectedSubject Entrance Exam while online to claim Rank #1.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: subColor),
-            ),
-          ],
+        const SizedBox(height: 8),
+        Text(body,
+            textAlign: TextAlign.center, style: TextStyle(color: _sub)),
+        const SizedBox(height: 18),
+        Center(
+          child: ElevatedButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(_t('Try again', 'እንደገና ሞክር')),
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildRankRow(
-    EntranceLeaderboardEntry entry, {
-    required Color cardBg,
-    required Color border,
-    required Color textColor,
-    required Color subColor,
-  }) {
-    Color rankColor = subColor;
-    if (entry.rank == 1) rankColor = const Color(0xFFF59E0B);
-    if (entry.rank == 2) rankColor = const Color(0xFF94A3B8);
-    if (entry.rank == 3) rankColor = const Color(0xFFD97706);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: entry.isCurrentUser
-            ? const Color(0xFF0284C7).withValues(alpha: 0.12)
-            : cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: entry.isCurrentUser ? const Color(0xFF0284C7) : border,
-          width: entry.isCurrentUser ? 1.6 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: rankColor.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '#${entry.rank}',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: entry.rank <= 3 ? rankColor : textColor,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.isCurrentUser ? '${entry.studentName} (You)' : entry.studentName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${entry.subject} · ${entry.stream} · Time ${entry.formattedTime}',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: subColor,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${entry.scorePercent}%',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF10B981),
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (entry.totalQuestions > 0)
-                Text(
-                  '${entry.correctCount}/${entry.totalQuestions}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: subColor,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
