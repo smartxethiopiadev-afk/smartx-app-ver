@@ -36,7 +36,12 @@ class QuestionFlagService {
   }
 }
 
-/// Small Flag + Report buttons shown on top of every question card.
+/// Slim "Flag + Report" strip placed at the END of every question
+/// (after the options / explanation) so it never covers the question itself.
+///
+/// * Practice / unit quizzes: the flag is a personal bookmark stored on the device.
+/// * Entrance exam: pass [isFlagged] + [onToggleFlag] to drive the exam's own
+///   flagged-question navigator instead.
 class QuestionFlagReportBar extends StatefulWidget {
   final String questionKey;
   final String questionPreview;
@@ -46,6 +51,13 @@ class QuestionFlagReportBar extends StatefulWidget {
   final int unit;
   final bool isDarkMode;
   final bool isAmharic;
+
+  /// Optional: externally controlled flag state (entrance exam).
+  final bool? isFlagged;
+  final VoidCallback? onToggleFlag;
+
+  /// Optional extras saved with the report (entrance exam).
+  final String? stream;
 
   const QuestionFlagReportBar({
     super.key,
@@ -57,6 +69,9 @@ class QuestionFlagReportBar extends StatefulWidget {
     required this.unit,
     required this.isDarkMode,
     required this.isAmharic,
+    this.isFlagged,
+    this.onToggleFlag,
+    this.stream,
   });
 
   @override
@@ -66,16 +81,19 @@ class QuestionFlagReportBar extends StatefulWidget {
 class _QuestionFlagReportBarState extends State<QuestionFlagReportBar> {
   bool _flagged = false;
 
+  bool get _external => widget.onToggleFlag != null;
+  bool get _isFlagged => _external ? (widget.isFlagged ?? false) : _flagged;
+
   @override
   void initState() {
     super.initState();
-    _loadFlag();
+    if (!_external) _loadFlag();
   }
 
   @override
   void didUpdateWidget(covariant QuestionFlagReportBar old) {
     super.didUpdateWidget(old);
-    if (old.questionKey != widget.questionKey) _loadFlag();
+    if (!_external && old.questionKey != widget.questionKey) _loadFlag();
   }
 
   Future<void> _loadFlag() async {
@@ -84,9 +102,16 @@ class _QuestionFlagReportBarState extends State<QuestionFlagReportBar> {
   }
 
   Future<void> _toggleFlag() async {
-    final now = await QuestionFlagService.toggle(widget.questionKey);
+    final bool now;
+    if (_external) {
+      widget.onToggleFlag!.call();
+      now = !(widget.isFlagged ?? false);
+    } else {
+      now = await QuestionFlagService.toggle(widget.questionKey);
+      if (!mounted) return;
+      setState(() => _flagged = now);
+    }
     if (!mounted) return;
-    setState(() => _flagged = now);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -112,6 +137,7 @@ class _QuestionFlagReportBarState extends State<QuestionFlagReportBar> {
         grade: widget.grade,
         subject: widget.subject,
         unit: widget.unit,
+        stream: widget.stream,
         isDarkMode: widget.isDarkMode,
         isAmharic: widget.isAmharic,
       ),
@@ -121,37 +147,46 @@ class _QuestionFlagReportBarState extends State<QuestionFlagReportBar> {
   @override
   Widget build(BuildContext context) {
     final bool dark = widget.isDarkMode;
+    final bool am = widget.isAmharic;
     final Color muted = dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    return Row(
+    final bool flagged = _isFlagged;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-          decoration: BoxDecoration(
-            color: (dark ? Colors.white : const Color(0xFF0F172A))
-                .withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            'Q${widget.questionNumber}',
-            style: GoogleFonts.plusJakartaSans(
-                fontSize: 11.5, fontWeight: FontWeight.w800, color: muted),
-          ),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: (dark ? Colors.white : const Color(0xFF0F172A))
+              .withValues(alpha: 0.08),
         ),
-        const Spacer(),
-        _chip(
-          icon: _flagged ? Icons.flag_rounded : Icons.outlined_flag_rounded,
-          label: widget.isAmharic ? 'ምልክት' : 'Flag',
-          color: _flagged ? const Color(0xFFF59E0B) : muted,
-          active: _flagged,
-          onTap: _toggleFlag,
-        ),
-        const SizedBox(width: 6),
-        _chip(
-          icon: Icons.report_gmailerrorred_rounded,
-          label: widget.isAmharic ? 'ሪፖርት' : 'Report',
-          color: muted,
-          active: false,
-          onTap: _openReport,
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                am ? 'በጥያቄው ላይ ስህተት አለ?' : 'Spotted a problem?',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12, fontWeight: FontWeight.w600, color: muted),
+              ),
+            ),
+            _chip(
+              icon: flagged ? Icons.flag_rounded : Icons.outlined_flag_rounded,
+              label: am ? 'ምልክት' : 'Flag',
+              color: flagged ? const Color(0xFFF59E0B) : muted,
+              active: flagged,
+              onTap: _toggleFlag,
+            ),
+            const SizedBox(width: 6),
+            _chip(
+              icon: Icons.report_gmailerrorred_rounded,
+              label: am ? 'ሪፖርት' : 'Report',
+              color: muted,
+              active: false,
+              onTap: _openReport,
+            ),
+          ],
         ),
       ],
     );
@@ -193,6 +228,7 @@ class _ReportQuestionSheet extends StatefulWidget {
   final String grade;
   final String subject;
   final int unit;
+  final String? stream;
   final bool isDarkMode;
   final bool isAmharic;
 
@@ -203,6 +239,7 @@ class _ReportQuestionSheet extends StatefulWidget {
     required this.grade,
     required this.subject,
     required this.unit,
+    this.stream,
     required this.isDarkMode,
     required this.isAmharic,
   });
@@ -240,6 +277,7 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
   }
 
   Future<void> _submit() async {
+    if (_sending) return;
     setState(() => _sending = true);
     String name = 'Student';
     String phone = '';
@@ -248,12 +286,14 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
       name = prefs.getString('user_fullName') ??
           prefs.getString('user_name') ??
           'Student';
-      phone = prefs.getString('user_phoneNumber') ?? '';
+      phone = prefs.getString('user_phoneNumber') ??
+          prefs.getString('phone_number') ??
+          '';
     } catch (_) {}
 
     final reasonLabel = _reasons[_reason]![0] as String;
-    final preview = widget.questionPreview.length > 180
-        ? '${widget.questionPreview.substring(0, 180)}…'
+    final preview = widget.questionPreview.length > 240
+        ? '${widget.questionPreview.substring(0, 237)}...'
         : widget.questionPreview;
 
     final item = FeedbackReportItem(
@@ -264,13 +304,19 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
       subject: widget.subject,
       unitNumber: widget.unit,
       title: 'Q${widget.questionNumber}: $reasonLabel',
-      description:
-          '[question_id: ${widget.questionKey}]\n"$preview"\n\n${_note.text.trim()}',
+      description: _note.text.trim().isEmpty
+          ? reasonLabel
+          : _note.text.trim(),
       authorName: name,
       authorPhone: phone,
       urgency: _reason == 'wrong_answer' ? 'high' : 'normal',
       status: 'under_review',
       createdAt: DateTime.now(),
+      questionId: widget.questionKey,
+      stream: widget.stream,
+      questionNumber: widget.questionNumber,
+      questionExcerpt: preview,
+      reportReason: reasonLabel,
     );
 
     final res = await FeedbackService.submitItemWithStatus(item);
@@ -280,11 +326,15 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
       behavior: SnackBarBehavior.floating,
       backgroundColor:
           res.savedLocally ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-      content: Text(res.savedLocally
+      content: Text(res.syncedToCloud
           ? (widget.isAmharic
               ? 'ሪፖርትዎ ተልኳል፤ እናመሰግናለን!'
               : 'Report sent. Thank you!')
-          : (widget.isAmharic ? 'መላክ አልተቻለም' : 'Could not send report')),
+          : res.savedLocally
+              ? (widget.isAmharic
+                  ? 'ሪፖርቱ ስልክዎ ላይ ተቀምጧል፤ ኢንተርኔት ሲኖር በራሱ ይላካል።'
+                  : 'Saved on your phone. It will be sent when you are online.')
+              : (widget.isAmharic ? 'መላክ አልተቻለም' : 'Could not send report')),
     ));
   }
 
