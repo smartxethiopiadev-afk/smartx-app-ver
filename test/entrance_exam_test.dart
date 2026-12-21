@@ -66,6 +66,47 @@ void main() {
       );
       expect(entry.formattedTime, '03:05');
     });
+
+    test('Leaderboard entry formats times of one hour or more', () {
+      const entry = EntranceLeaderboardEntry(
+        rank: 2,
+        studentPhone: '',
+        studentName: 'Abel',
+        stream: 'Social',
+        subject: 'All',
+        scorePercent: 80,
+        timeSpentSeconds: 3725,
+        correctCount: 100,
+        totalQuestions: 125,
+      );
+      expect(entry.formattedTime, '1:02:05');
+    });
+
+    test('Leaderboard entry parses the get_competition_leaderboard JSON', () {
+      final entry = EntranceLeaderboardEntry.fromRpc({
+        'rank': 3,
+        'name': 'Hana',
+        'stream': 'Natural',
+        'subject': 'All',
+        'score_percent': 72,
+        'time_seconds': 540,
+        'correct_count': 130,
+        'total_questions': 180,
+        'subjects_count': 3,
+        'updated_at': '2026-12-01T10:00:00Z',
+        'is_me': true,
+      });
+      expect(entry.rank, 3);
+      expect(entry.studentName, 'Hana');
+      expect(entry.subjectsCount, 3);
+      expect(entry.isCurrentUser, true);
+      expect(entry.studentPhone, '');
+      expect(entry.formattedTime, '09:00');
+      // Round-trips through the offline cache format.
+      final again = EntranceLeaderboardEntry.fromRpc(entry.toRpcJson());
+      expect(again.scorePercent, 72);
+      expect(again.subjectsCount, 3);
+    });
   });
 
   group('Entrance subject list catalogue', () {
