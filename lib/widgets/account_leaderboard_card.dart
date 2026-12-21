@@ -47,7 +47,7 @@ class _AccountLeaderboardCardState extends State<AccountLeaderboardCard> {
       setState(() {
         _loading = false;
         _offline = res.isOffline;
-        _failed = false;
+        _failed = res.hasError;
         _top = res.entries.take(3).toList();
         _me = res.currentUserEntry;
         _total = res.totalParticipants;
@@ -286,7 +286,7 @@ class _AccountLeaderboardCardState extends State<AccountLeaderboardCard> {
       child: Row(
         children: [
           stat('#${me.rank}', isAm ? 'ደረጃዎ' : 'Your rank'),
-          stat('${me.scorePercent}%', isAm ? 'ውጤት' : 'Score'),
+          stat('${me.points}', isAm ? 'ነጥብ' : 'Points'),
           stat('${me.correctCount}/${me.totalQuestions}',
               isAm ? 'ትክክል' : 'Correct'),
           if (_total > 0) stat('$_total', isAm ? 'ተፈታኞች' : 'Students'),
@@ -335,7 +335,7 @@ class _AccountLeaderboardCardState extends State<AccountLeaderboardCard> {
             ),
           ),
           Text(
-            '${e.scorePercent}%',
+            '${e.points} ${widget.languageCode == 'am' ? 'ነጥብ' : 'pts'}',
             style: GoogleFonts.plusJakartaSans(
                 fontSize: 14, fontWeight: FontWeight.w900, color: c),
           ),
