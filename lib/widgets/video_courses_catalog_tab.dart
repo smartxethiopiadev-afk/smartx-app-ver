@@ -7,7 +7,6 @@ import '../services/cache_services.dart';
 import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
 import '../services/video_service.dart';
-import '../screens/app_tutorials_screen.dart';
 import '../screens/how_to_start_screen.dart';
 import '../screens/unit_video_playlist_screen.dart';
 import '../services/download_service.dart';
@@ -180,10 +179,10 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         setState(() {
           if (cachedTutorials.isNotEmpty) _tutorialVideos = cachedTutorials;
           _gradeVideos = {
-            9: cachedG9,
-            10: cachedG10,
-            11: cachedG11,
-            12: cachedG12,
+            9: cachedG9.where((v) => v.grade > 0).toList(),
+            10: cachedG10.where((v) => v.grade > 0).toList(),
+            11: cachedG11.where((v) => v.grade > 0).toList(),
+            12: cachedG12.where((v) => v.grade > 0).toList(),
           };
           _isLoading = false;
         });
@@ -260,7 +259,7 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
           subject: subject,
           subjectColor: subjectColor,
           unitNumber: 1,
-          unitTitle: 'Unit 1: $subject',
+          unitTitle: subject,
           isDarkMode: !widget.isLight,
           languageCode: widget.languageCode,
           initialVideos: preloaded.isNotEmpty ? preloaded : null,
@@ -690,49 +689,24 @@ class _VideoCoursesCatalogTabState extends State<VideoCoursesCatalogTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isAmharic
-                        ? 'የመተግበሪያ መመሪያዎች'
-                        : 'App Tutorials & Guides',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w900,
-                      color: textColor,
-                    ),
-                  ),
-                ],
-              ),
-              InkWell(
-                onTap: () => AppTutorialsScreen.open(
-                  context,
-                  isDarkMode: !widget.isLight,
-                  languageCode: widget.languageCode,
+              Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text(
-                    isAmharic ? 'ሁሉንም' : 'See All',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0284C7),
-                    ),
-                  ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isAmharic
+                    ? 'የመተግበሪያ መመሪያዎች'
+                    : 'App Tutorials & Guides',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w900,
+                  color: textColor,
                 ),
               ),
             ],
