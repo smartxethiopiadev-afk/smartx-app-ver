@@ -189,7 +189,8 @@ class VideoService {
 
     final offlineVideos = await OfflineManager.getOfflineVideos();
     if (offlineVideos.isNotEmpty) {
-      return filterByType(offlineVideos);
+      // Downloaded grade lessons do not belong in the guides list.
+      return filterByType(offlineVideos.where((v) => v.grade <= 0).toList());
     }
 
     return [];
@@ -345,7 +346,7 @@ class VideoService {
               .map((item) => VideoModel.fromJson(item as Map<String, dynamic>))
               .toList();
 
-          return dbVideos.map((v) {
+          return dbVideos.where((v) => v.grade > 0).map((v) {
             final matching =
                 offlineVideos.where((o) => o.id == v.id).firstOrNull;
             if (matching != null) {
