@@ -66,5 +66,29 @@ void main() {
       );
       expect(entry.formattedTime, '03:05');
     });
+
+    test('Combined leaderboard ranks each student once by total points', () {
+      Map<String, dynamic> row(String phone, String subject, int score) => {
+            'student_phone': phone,
+            'student_name': phone,
+            'subject': subject,
+            'exam_12_stream': 'Natural',
+            'exam_12_score': score,
+            'exam_12_time_seconds': 100,
+          };
+
+      final ranked = EntranceExamService.rankEntries([
+        row('0911000001', 'Physics', 90),
+        row('0911000002', 'Physics', 60),
+        row('0911000002', 'Biology', 70),
+        row('+251911000002', 'Biology', 50), // same student, weaker duplicate
+      ], combineSubjects: true);
+
+      expect(ranked.length, 2);
+      expect(ranked.first.points, 130);
+      expect(ranked.first.subjectsCount, 2);
+      expect(ranked.first.rank, 1);
+      expect(ranked.last.rank, 2);
+    });
   });
 }
