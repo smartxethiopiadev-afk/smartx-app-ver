@@ -71,6 +71,59 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
 
   final PdfViewerController _pdfViewerController = PdfViewerController();
 
+  // Stable viewer: built ONCE per source so that setState() calls (page
+  // counter, controls toggle, connectivity checks) never rebuild or re-layout
+  // the PDF itself. Rebuilding PdfViewer with fresh params on every setState
+  // was the cause of the page "shaking" when the device was online.
+  Widget? _cachedViewer;
+  String? _cachedViewerKey;
+
+  late final PdfViewerParams _viewerParams = PdfViewerParams(
+    onDocumentChanged: (document) {
+      if (document != null && mounted) {
+        final int pages = document.pages.length;
+        if (!_isReady || _totalPages != pages) {
+          setState(() {
+            _totalPages = pages;
+            _isReady = true;
+          });
+        }
+      }
+    },
+    onPageChanged: (pageNumber) {
+      if (pageNumber != null && mounted) {
+        final int idx = pageNumber - 1;
+        if (idx != _currentPage) {
+          setState(() => _currentPage = idx);
+        }
+      }
+    },
+  );
+
+  Widget _stableViewer() {
+    final String key = _localPath != null
+        ? 'file:${_localPath!}'
+        : 'uri:$_effectivePdfUrl';
+    if (_cachedViewer == null || _cachedViewerKey != key) {
+      _cachedViewerKey = key;
+      _cachedViewer = RepaintBoundary(
+        key: ValueKey<String>(key),
+        child: _localPath != null
+            ? PdfViewer.file(
+                _localPath!,
+                controller: _pdfViewerController,
+                params: _viewerParams,
+              )
+            : PdfViewer.uri(
+                Uri.parse(_effectivePdfUrl),
+                controller: _pdfViewerController,
+                params: _viewerParams,
+              ),
+      );
+    }
+    return _cachedViewer!;
+  }
+
 @override
   void initState() {
     super.initState();
@@ -206,20 +259,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       final int unitNum = widget.unitNumber ?? 1;
       final int gradeNum = widget.grade ?? 9;
 
-      // 1. Validate active session (only when authenticated)
-      if (await CredentialAuthService.isAuthenticated()) {
-        if (!mounted) {
-          return;
-        }
-        final sessionOk =
-            await SessionGuard.verifySessionBeforeAccess(context: context);
-        if (!sessionOk) {
-          _setFriendlyError(_PdfErrorType.lockedOrExpired);
-          return;
-        }
-      } 
-
-
       // 2. Enforce Unit 2+ access & expiry lock (without deleting saved file!)
       if (unitNum > 1) {
         final allowed = await SubscriptionService.isPdfUnitAccessible(
@@ -263,6 +302,20 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
           return;
         }
       }
+
+      // Online-only: validate session just before a REMOTE load (never for saved files)
+      if (await CredentialAuthService.isAuthenticated()) {
+        if (!mounted) {
+          return;
+        }
+        final sessionOk =
+            await SessionGuard.verifySessionBeforeAccess(context: context);
+        if (!sessionOk) {
+          _setFriendlyError(_PdfErrorType.lockedOrExpired);
+          return;
+        }
+      } 
+
 
       // 5. Resolve Hugging Face / PDF link from ShortNoteService (uses cached link first)
       String url = _effectivePdfUrl.trim();
@@ -545,16 +598,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       child: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedPadding(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
+            child: Padding(
+              // Constant padding: toggling the controls must NOT resize the
+              // PDF viewport (resizing forced a re-layout = visible flicker).
               padding: EdgeInsets.only(
-                top: _showControls
-                    ? (MediaQuery.of(context).padding.top + 82)
-                    : (MediaQuery.of(context).padding.top + 10),
-                bottom: _showControls
-                    ? (MediaQuery.of(context).padding.bottom + 82)
-                    : MediaQuery.of(context).padding.bottom,
+                top: MediaQuery.of(context).padding.top + 82,
+                bottom: MediaQuery.of(context).padding.bottom + 82,
               ),
               child: ColorFiltered(
                 colorFilter: _isNightMode
@@ -566,45 +615,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
                       ])
                     : const ColorFilter.mode(
                         Colors.transparent, BlendMode.dst),
-                child: _localPath != null
-                    ? PdfViewer.file(
-                        _localPath!,
-                        controller: _pdfViewerController,
-                        params: PdfViewerParams(
-                          onDocumentChanged: (document) {
-                            if (document != null && mounted) {
-                              setState(() {
-                                _totalPages = document.pages.length;
-                                _isReady = true;
-                              });
-                            }
-                          },
-                          onPageChanged: (pageNumber) {
-                            if (pageNumber != null && mounted) {
-                              setState(() => _currentPage = pageNumber - 1);
-                            }
-                          },
-                        ),
-                      )
-                    : PdfViewer.uri(
-                        Uri.parse(_effectivePdfUrl),
-                        controller: _pdfViewerController,
-                        params: PdfViewerParams(
-                          onDocumentChanged: (document) {
-                            if (document != null && mounted) {
-                              setState(() {
-                                _totalPages = document.pages.length;
-                                _isReady = true;
-                              });
-                            }
-                          },
-                          onPageChanged: (pageNumber) {
-                            if (pageNumber != null && mounted) {
-                              setState(() => _currentPage = pageNumber - 1);
-                            }
-                          },
-                        ),
-                      ),
+                child: _stableViewer(),
               ),
             ),
           ),
