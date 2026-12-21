@@ -31,6 +31,9 @@ class _EntranceExamLeaderboardScreenState
   String _selectedStream = 'All';
   bool _isLoading = true;
   bool _isOffline = false;
+  bool _hasError = false;
+  bool _isCached = false;
+  DateTime? _cachedAt;
   List<EntranceLeaderboardEntry> _entries = [];
   EntranceLeaderboardEntry? _currentUserEntry;
   int _totalParticipants = 0;
@@ -59,20 +62,41 @@ class _EntranceExamLeaderboardScreenState
     _loadLeaderboard();
   }
 
-  Future<void> _loadLeaderboard() async {
-    setState(() => _isLoading = true);
+  int _loadToken = 0;
+
+  Future<void> _loadLeaderboard({bool silent = false}) async {
+    final int token = ++_loadToken;
+    if (!silent) setState(() => _isLoading = true);
     final res = await EntranceExamService.fetchLiveLeaderboard(
       subject: _selectedSubject,
       streamFilter: _selectedStream,
     );
-    if (!mounted) return;
+    // Ignore stale answers when the student switched filters quickly.
+    if (!mounted || token != _loadToken) return;
     setState(() {
       _isLoading = false;
       _isOffline = res.isOffline;
+      _hasError = res.hasError;
+      _isCached = res.isCached;
+      _cachedAt = res.cachedAt;
       _entries = res.entries;
       _currentUserEntry = res.currentUserEntry;
       _totalParticipants = res.totalParticipants;
     });
+  }
+
+  String _cachedAgo(bool isAm) {
+    final at = _cachedAt;
+    if (at == null) return '';
+    final diff = DateTime.now().difference(at.toLocal());
+    if (diff.inMinutes < 1) return isAm ? 'አሁን' : 'just now';
+    if (diff.inMinutes < 60) {
+      return isAm ? 'ከ${diff.inMinutes} ደቂቃ በፊት' : '${diff.inMinutes} min ago';
+    }
+    if (diff.inHours < 24) {
+      return isAm ? 'ከ${diff.inHours} ሰዓት በፊት' : '${diff.inHours} h ago';
+    }
+    return isAm ? 'ከ${diff.inDays} ቀን በፊት' : '${diff.inDays} d ago';
   }
 
   @override
@@ -126,7 +150,7 @@ class _EntranceExamLeaderboardScreenState
               actions: [
                 IconButton(
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
-                  onPressed: _loadLeaderboard,
+                  onPressed: () => _loadLeaderboard(),
                 ),
               ],
             ),
@@ -177,7 +201,7 @@ class _EntranceExamLeaderboardScreenState
                         IconButton(
                           icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7), size: 22),
                           tooltip: isAm ? 'አድስ' : 'Refresh',
-                          onPressed: _loadLeaderboard,
+                          onPressed: () => _loadLeaderboard(),
                         ),
                     ],
                   ),
@@ -230,62 +254,184 @@ class _EntranceExamLeaderboardScreenState
                   ? const Center(child: CircularProgressIndicator())
                   : _isOffline
                       ? _buildOfflineState(textColor, subColor)
-                      : (_entries.isEmpty && _currentUserEntry == null)
-                          ? _buildEmptyState(textColor, subColor)
-                          : ListView(
-                              padding: const EdgeInsets.all(16),
-                              physics: const BouncingScrollPhysics(),
-                              children: [
-                                _buildMyStandingCard(
-                                  isDark: isDark,
-                                  isAm: isAm,
-                                  cardBg: cardBg,
-                                  border: border,
-                                  textColor: textColor,
-                                  subColor: subColor,
-                                ),
-                                const SizedBox(height: 14),
-                                if (_entries.isNotEmpty) ...[
-                                  Row(
+                      : _hasError
+                          ? _buildErrorState(textColor, subColor, isAm)
+                          : (_entries.isEmpty && _currentUserEntry == null)
+                              ? _buildEmptyState(textColor, subColor)
+                              : RefreshIndicator(
+                                  onRefresh: () => _loadLeaderboard(silent: true),
+                                  child: ListView(
+                                    padding: const EdgeInsets.all(16),
+                                    physics: const AlwaysScrollableScrollPhysics(
+                                      parent: BouncingScrollPhysics(),
+                                    ),
                                     children: [
-                                      Text(
-                                        isAm
-                                            ? 'የሁሉም ተማሪዎች ደረጃ'
-                                            : 'All Participants Ranking',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: textColor,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Text(
-                                        '$_totalParticipants ${isAm ? "ተማሪዎች" : "entries"}',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: subColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  ...List.generate(_entries.length, (idx) {
-                                    final entry = _entries[idx];
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 10),
-                                      child: _buildRankRow(
-                                        entry,
+                                      if (_isCached) ...[
+                                        _buildCachedBanner(isAm),
+                                        const SizedBox(height: 12),
+                                      ],
+                                      _buildMyStandingCard(
+                                        isDark: isDark,
+                                        isAm: isAm,
                                         cardBg: cardBg,
                                         border: border,
                                         textColor: textColor,
                                         subColor: subColor,
                                       ),
-                                    );
-                                  }),
-                                ],
-                              ],
-                            ),
+                                      const SizedBox(height: 14),
+                                      if (_entries.isNotEmpty) ...[
+                                        Row(
+                                          children: [
+                                            Text(
+                                              isAm
+                                                  ? 'የሁሉም ተማሪዎች ደረጃ'
+                                                  : 'All Participants Ranking',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: textColor,
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            Text(
+                                              '$_totalParticipants ${isAm ? "ተማሪዎች" : "students"}',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: subColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (_selectedSubject == 'All') ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            isAm
+                                                ? 'ደረጃው የሁሉም የተፈተኑ የትምህርት ዓይነቶች ድምር ነጥብ ነው።'
+                                                : 'Ranked by the combined best score of every subject taken.',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: subColor,
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 10),
+                                        ...List.generate(_entries.length, (idx) {
+                                          final entry = _entries[idx];
+                                          return Padding(
+                                            padding: const EdgeInsets.only(bottom: 10),
+                                            child: _buildRankRow(
+                                              entry,
+                                              cardBg: cardBg,
+                                              border: border,
+                                              textColor: textColor,
+                                              subColor: subColor,
+                                            ),
+                                          );
+                                        }),
+                                        if (_totalParticipants > _entries.length)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 4),
+                                            child: Center(
+                                              child: Text(
+                                                isAm
+                                                    ? 'የመጀመሪያዎቹ ${_entries.length} ተማሪዎች ብቻ ይታያሉ'
+                                                    : 'Showing the top ${_entries.length} students',
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: subColor,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCachedBanner(bool isAm) {
+    final ago = _cachedAgo(isAm);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_rounded, size: 16, color: Color(0xFFF59E0B)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isAm
+                  ? 'የተቀመጠ ደረጃ እያዩ ነው${ago.isEmpty ? '' : ' ($ago)'}። ለአዲስ ደረጃ ኢንተርኔት ያብሩ።'
+                  : 'Showing saved ranking${ago.isEmpty ? '' : ' ($ago)'}. Go online for live results.',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFF59E0B),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _loadLeaderboard(),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(isAm ? 'አድስ' : 'Retry',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState(Color textColor, Color subColor, bool isAm) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_sync_rounded, size: 52, color: Color(0xFFF59E0B)),
+            const SizedBox(height: 14),
+            Text(
+              isAm ? 'ደረጃውን መጫን አልተቻለም' : 'Could not load the leaderboard',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isAm
+                  ? 'አገልጋዩ ጊዜያዊ ችግር አጋጥሞታል። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።'
+                  : 'The server had a temporary problem. Please try again in a moment.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: subColor, height: 1.45),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: () => _loadLeaderboard(),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(isAm ? 'እንደገና ሞክር' : 'Try again',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0284C7),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(170, 46),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
+              ),
             ),
           ],
         ),
@@ -446,7 +592,9 @@ class _EntranceExamLeaderboardScreenState
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${me.subject} · ${me.stream} · Time ${me.formattedTime}',
+                  me.subjectsCount > 1
+                      ? '${me.subjectsCount} subjects · ${me.stream} · Time ${me.formattedTime}'
+                      : '${me.subject} · ${me.stream} · Time ${me.formattedTime}',
                   style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -519,7 +667,7 @@ class _EntranceExamLeaderboardScreenState
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: _loadLeaderboard,
+              onPressed: () => _loadLeaderboard(),
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text(
                 'Retry Connection',
@@ -631,7 +779,9 @@ class _EntranceExamLeaderboardScreenState
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${entry.subject} · ${entry.stream} · Time ${entry.formattedTime}',
+                  entry.subjectsCount > 1
+                      ? '${entry.subjectsCount} subjects · ${entry.stream} · Time ${entry.formattedTime}'
+                      : '${entry.subject} · ${entry.stream} · Time ${entry.formattedTime}',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: subColor,
