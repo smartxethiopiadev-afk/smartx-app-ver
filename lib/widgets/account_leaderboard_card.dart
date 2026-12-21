@@ -47,7 +47,7 @@ class _AccountLeaderboardCardState extends State<AccountLeaderboardCard> {
       setState(() {
         _loading = false;
         _offline = res.isOffline;
-        _failed = false;
+        _failed = res.hasError && res.entries.isEmpty;
         _top = res.entries.take(3).toList();
         _me = res.currentUserEntry;
         _total = res.totalParticipants;
