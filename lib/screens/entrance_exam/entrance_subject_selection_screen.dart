@@ -8,7 +8,6 @@ import '../../services/offline_manager.dart';
 import '../../services/screen_security_service.dart';
 import '../../services/subscription_service.dart';
 import '../../widgets/entrance_mode_sheet.dart';
-import '../price_plans_screen.dart';
 import 'entrance_exam_leaderboard_screen.dart';
 import 'entrance_exam_screen.dart';
 
@@ -210,16 +209,6 @@ class _EntranceSubjectSelectionScreenState
     );
   }
 
-  Future<void> _openPlans() async {
-    await PricePlansScreen.open(
-      context,
-      grade: 12,
-      isLight: !_isDark,
-      languageCode: widget.languageCode,
-    );
-    if (mounted) _loadStatuses();
-  }
-
   @override
   Widget build(BuildContext context) {
     final subjects = EntranceSubjectMeta.subjectsForStream(_stream);
@@ -247,26 +236,28 @@ class _EntranceSubjectSelectionScreenState
                   ),
                   const SizedBox(height: 12),
                 ],
-                if (!_hasPass) ...[
-                  _banner(
-                    icon: Icons.workspace_premium_rounded,
-                    title: _t(
-                        'Free preview: first 10 questions per subject',
-                        'ነፃ ቅድመ እይታ፦ የመጀመሪያ 10 ጥያቄዎች'),
-                    action: _t('Plans', 'ፓኬጆች'),
-                    onTap: _openPlans,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Text(
-                  _t('Choose a subject', 'ትምህርት ይምረጡ'),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: _text,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: _stream.accentColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      _t('Choose a subject', 'ትምህርት ይምረጡ'),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: _text,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 for (int i = 0; i < subjects.length; i += 2)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -442,6 +433,7 @@ class _EntranceSubjectSelectionScreenState
     final status = _statuses[meta.name];
     final selected = _selected?.name == meta.name;
     final c = meta.accentColor;
+    final dark = Color.lerp(c, Colors.black, 0.32)!;
     final fg = selected ? Colors.white : _text;
 
     return Semantics(
@@ -449,105 +441,132 @@ class _EntranceSubjectSelectionScreenState
       selected: selected,
       child: GestureDetector(
         onTap: () => setState(() => _selected = selected ? null : meta),
-        child: AnimatedContainer(
+        child: AnimatedScale(
+          scale: selected ? 1.03 : 1,
           duration: const Duration(milliseconds: 220),
-          constraints: const BoxConstraints(minHeight: 154),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: selected ? null : _card,
-            gradient: selected
-                ? LinearGradient(
-                    colors: [c, Color.lerp(c, Colors.black, 0.3)!],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: c.withValues(alpha: selected ? 1 : 0.25),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: c.withValues(alpha: selected ? 0.4 : 0.1),
-                blurRadius: selected ? 20 : 12,
-                offset: const Offset(0, 6),
+          curve: Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            constraints: const BoxConstraints(minHeight: 166),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: selected
+                    ? [c, dark]
+                    : [_card, Color.alphaBlend(c.withValues(alpha: 0.13), _card)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? Colors.white.withValues(alpha: 0.2)
-                          : c.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(meta.icon,
-                        color: selected ? Colors.white : c, size: 27),
-                  ),
-                  const Spacer(),
-                  if (selected)
-                    const Icon(Icons.check_circle_rounded,
-                        color: Colors.white)
-                  else if (status?.bestLocalScore != null)
-                    Text(
-                      '${status!.bestLocalScore}%',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: c,
-                      ),
-                    ),
-                ],
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: selected
+                    ? Colors.white.withValues(alpha: 0.5)
+                    : c.withValues(alpha: 0.22),
+                width: 1.5,
               ),
-              const SizedBox(height: 12),
-              Text(
-                _isAm ? meta.amharicName : meta.name,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: fg,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                meta.subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.3,
-                  color: selected
-                      ? Colors.white.withValues(alpha: 0.85)
-                      : _sub,
-                ),
-              ),
-              if (status?.isDownloaded ?? false) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(Icons.offline_pin_rounded,
-                        size: 13,
-                        color: selected
-                            ? Colors.white
-                            : const Color(0xFF10B981)),
-                    const SizedBox(width: 4),
-                    Text(
-                      _t('${status!.questionCount} Qs offline',
-                          '${status.questionCount} ጥያቄ ወርዷል'),
-                      style: TextStyle(fontSize: 10.5, color: fg),
-                    ),
-                  ],
+              boxShadow: [
+                BoxShadow(
+                  color: c.withValues(alpha: selected ? 0.45 : 0.14),
+                  blurRadius: selected ? 22 : 14,
+                  offset: const Offset(0, 8),
                 ),
               ],
-            ],
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -18,
+                  bottom: -18,
+                  child: Icon(
+                    meta.icon,
+                    size: 96,
+                    color: (selected ? Colors.white : c)
+                        .withValues(alpha: selected ? 0.16 : 0.09),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: selected ? Colors.white : null,
+                              gradient: selected
+                                  ? null
+                                  : LinearGradient(colors: [c, dark]),
+                              borderRadius: BorderRadius.circular(17),
+                            ),
+                            child: Icon(meta.icon,
+                                color: selected ? c : Colors.white, size: 27),
+                          ),
+                          const Spacer(),
+                          if (selected)
+                            const Icon(Icons.check_circle_rounded,
+                                color: Colors.white, size: 28)
+                          else if (status?.bestLocalScore != null)
+                            Text(
+                              '${status!.bestLocalScore}%',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: c,
+                              ),
+                            )
+                          else
+                            Icon(Icons.arrow_forward_rounded,
+                                color: c, size: 21),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        _isAm ? meta.amharicName : meta.name,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        meta.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.3,
+                          color: selected
+                              ? Colors.white.withValues(alpha: 0.85)
+                              : _sub,
+                        ),
+                      ),
+                      if (status?.isDownloaded ?? false) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.offline_pin_rounded,
+                                size: 13,
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFF10B981)),
+                            const SizedBox(width: 4),
+                            Text(
+                              _t('${status!.questionCount} Qs offline',
+                                  '${status.questionCount} ጥያቄ ወርዷል'),
+                              style: TextStyle(fontSize: 10.5, color: fg),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
