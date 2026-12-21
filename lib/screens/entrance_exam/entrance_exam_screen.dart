@@ -17,9 +17,8 @@ class EntranceExamScreen extends StatefulWidget {
   final String languageCode;
   final bool preferOffline;
 
-  /// true = Competition (score is saved to the database + leaderboard),
-  /// false = Practice (nothing is saved online).
-  final bool isCompetition;
+  /// Competition or practice, plus the practice options.
+  final EntranceExamConfig config;
 
   const EntranceExamScreen({
     super.key,
@@ -28,7 +27,7 @@ class EntranceExamScreen extends StatefulWidget {
     required this.isDarkMode,
     required this.languageCode,
     this.preferOffline = false,
-    this.isCompetition = true,
+    this.config = const EntranceExamConfig.competition(),
   });
 
   @override
@@ -59,8 +58,82 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   EntranceExamSubmission? _submission;
   bool _reviewMode = false;
 
-  // Break (pause) state
+  // Break (pause) state: practice only
   bool _isPaused = false;
+  Timer? _breakTimer;
+  int? _breakSecondsLeft;
+  static const int _breakReminderEvery = 25 * 60;
+  int _nextBreakReminder = _breakReminderEvery;
+
+  // Time is measured from the wall clock, so leaving the app never stops
+  // a competition timer.
+  Duration _spentBeforeRun = Duration.zero;
+  DateTime? _runStartedAt;
+
+  bool get _isCompetition => widget.config.isCompetition;
+
+  int get _elapsedSeconds {
+    final running = _runStartedAt == null
+        ? Duration.zero
+        : DateTime.now().difference(_runStartedAt!);
+    return (_spentBeforeRun + running).inSeconds;
+  }
+
+  void _stopClock() {
+    _timer?.cancel();
+    if (_runStartedAt == null) return;
+    _spentBeforeRun += DateTime.now().difference(_runStartedAt!);
+    _runStartedAt = null;
+  }
+
+  void _resetAttempt(List<QuestionModel> questions) {
+    _stopClock();
+    _questions = questions;
+    _currentIndex = 0;
+    _selectedAnswers.clear();
+    _flaggedIndices.clear();
+    _isCompleted = false;
+    _reviewMode = false;
+    _isPaused = false;
+    _submission = null;
+    _spentBeforeRun = Duration.zero;
+    _nextBreakReminder = _breakReminderEvery;
+    _totalDurationSeconds =
+        questions.length * EntranceExamService.secondsPerQuestion;
+    _remainingSeconds = _totalDurationSeconds;
+  }
+
+  /// Applies practice options. Free preview keeps the original first questions.
+  List<QuestionModel> _prepareQuestions(
+      List<QuestionModel> all, bool fullAccess) {
+    if (_isCompetition || !fullAccess) return all;
+    final list = List<QuestionModel>.from(all);
+    if (widget.config.shuffle) list.shuffle();
+    final limit = widget.config.questionLimit;
+    return limit == null ? list : list.take(limit).toList();
+  }
+
+  /// Practice: try again with only the questions that were missed.
+  List<QuestionModel> get _missedQuestions => [
+        for (int i = 0; i < _questions.length; i++)
+          if (!_isAnsweredCorrectly(i)) _questions[i],
+      ];
+
+  bool _isAnsweredCorrectly(int index) {
+    final picked = _selectedAnswers[index];
+    final options = _questions[index].options;
+    return picked != null &&
+        picked >= 0 &&
+        picked < options.length &&
+        options[picked].isCorrect;
+  }
+
+  void _retryMissed() {
+    final missed = _missedQuestions;
+    if (missed.isEmpty) return;
+    setState(() => _resetAttempt(missed));
+    _startCountdownTimer();
+  }
 
   @override
   void initState() {
@@ -82,6 +155,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   void dispose() {
     ScreenSecurityService.disable();
     _timer?.cancel();
+    _breakTimer?.cancel();
     super.dispose();
   }
 
@@ -99,12 +173,9 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
 
     setState(() {
       _hasFullAccess = access;
-      _questions = loaded.questions;
       _fromOfflineCache = loaded.fromOfflineCache;
       _isLoading = false;
-      _totalDurationSeconds =
-          _questions.length * EntranceExamService.secondsPerQuestion;
-      _remainingSeconds = _totalDurationSeconds;
+      _resetAttempt(_prepareQuestions(loaded.questions, access));
     });
 
     if (_questions.isNotEmpty) {
@@ -114,34 +185,76 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
 
   void _startCountdownTimer() {
     _timer?.cancel();
+    _runStartedAt = DateTime.now();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted || _isCompleted) {
         t.cancel();
         return;
       }
-      if (_isPaused) return;
-      if (_remainingSeconds <= 1) {
-        t.cancel();
+      final elapsed = _elapsedSeconds;
+      final left = _totalDurationSeconds - elapsed;
+      if (widget.config.timed && left <= 0) {
+        _stopClock();
         setState(() => _remainingSeconds = 0);
         _handleFinishExam(fromTimeout: true);
-      } else {
-        setState(() => _remainingSeconds--);
+        return;
+      }
+      setState(() => _remainingSeconds = left > 0 ? left : 0);
+      if (!_isCompetition && elapsed >= _nextBreakReminder) {
+        _nextBreakReminder += _breakReminderEvery;
+        _suggestBreak();
       }
     });
   }
 
+  void _suggestBreak() {
+    final isAm = widget.languageCode == 'am';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        content: Text(isAm
+            ? '25 ደቂቃ ሠርተዋል። ትንሽ እረፍት ይውሰዱ።'
+            : 'You have studied for 25 minutes. Take a short break.'),
+        action: SnackBarAction(
+          label: isAm ? 'እረፍት' : 'Break',
+          onPressed: _pauseExam,
+        ),
+      ),
+    );
+  }
+
   void _pauseExam() {
-    if (_isCompleted || _isPaused || _questions.isEmpty) return;
-    _timer?.cancel();
-    setState(() => _isPaused = true);
+    if (_isCompetition || _isCompleted || _isPaused || _questions.isEmpty) {
+      return;
+    }
+    _stopClock();
+    setState(() {
+      _isPaused = true;
+      _breakSecondsLeft = null;
+    });
+  }
+
+  void _startBreakCountdown(int minutes) {
+    _breakTimer?.cancel();
+    final endsAt = DateTime.now().add(Duration(minutes: minutes));
+    setState(() => _breakSecondsLeft = minutes * 60);
+    _breakTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || !_isPaused) {
+        t.cancel();
+        return;
+      }
+      final left = endsAt.difference(DateTime.now()).inSeconds;
+      setState(() => _breakSecondsLeft = left > 0 ? left : 0);
+      if (left <= 0) t.cancel();
+    });
   }
 
   void _resumeExam() {
     if (!_isPaused) return;
+    _breakTimer?.cancel();
     setState(() => _isPaused = false);
-    if (!_isCompleted && _remainingSeconds > 0) {
-      _startCountdownTimer();
-    }
+    if (!_isCompleted) _startCountdownTimer();
   }
 
   bool _isQuestionLocked(int index) {
@@ -184,11 +297,11 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
       _hasFullAccess = true;
     });
 
-    if (triggeredByCompletion) {
-      await _finalizeAndSubmitScore();
-    } else if (targetIndexAfterUnlock != null &&
+    if (targetIndexAfterUnlock != null &&
         targetIndexAfterUnlock < _questions.length) {
       setState(() => _currentIndex = targetIndexAfterUnlock);
+    } else if (triggeredByCompletion) {
+      await _finalizeAndSubmitScore();
     }
   }
 
@@ -227,6 +340,10 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
     // Freemium gate: free users must upgrade before viewing results
     if (!_hasFullAccess) {
       await _openPaywallPrompt(triggeredByCompletion: true);
+      // Time is up and no plan was bought: leave instead of a frozen exam.
+      if (fromTimeout && mounted && !_hasFullAccess) {
+        Navigator.of(context).pop();
+      }
       return;
     }
 
@@ -276,7 +393,8 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   }
 
   Future<void> _finalizeAndSubmitScore() async {
-    _timer?.cancel();
+    if (_isCompleted || _isSubmitting) return;
+    _stopClock();
     setState(() => _isSubmitting = true);
 
     int correct = 0;
@@ -290,8 +408,10 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
       }
     }
 
-    final int spent = (_totalDurationSeconds - _remainingSeconds)
-        .clamp(1, _totalDurationSeconds > 0 ? _totalDurationSeconds : 1);
+    int spent = _elapsedSeconds < 1 ? 1 : _elapsedSeconds;
+    if (widget.config.timed && spent > _totalDurationSeconds) {
+      spent = _totalDurationSeconds;
+    }
 
     final submission = await EntranceExamService.submitExamScore(
       subjectMeta: widget.subjectMeta,
@@ -299,7 +419,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
       correctCount: correct,
       totalQuestions: _questions.length,
       timeSpentSeconds: spent,
-      saveOnline: widget.isCompetition,
+      saveOnline: _isCompetition,
     );
 
     if (!mounted) return;
@@ -488,7 +608,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
               ),
               if (_questions.isNotEmpty)
                 Text(
-                  'Q ${_currentIndex + 1} / ${_questions.length} · ${widget.isCompetition ? 'Competition' : 'Practice'}${_fromOfflineCache ? ' · Offline' : ''}',
+                  'Q ${_currentIndex + 1} / ${_questions.length} · ${_isCompetition ? 'Competition' : 'Practice'}${_fromOfflineCache ? ' · Offline' : ''}',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -501,7 +621,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
           actions: [
             if (_questions.isNotEmpty && !_isCompleted)
               _buildTimerBadge(),
-            if (_questions.isNotEmpty && !_isCompleted)
+            if (!_isCompetition && _questions.isNotEmpty && !_isCompleted)
               IconButton(
                 tooltip: 'Take a break',
                 icon: Icon(Icons.free_breakfast_rounded,
@@ -548,7 +668,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   Widget _buildBreakView(Color textColor, Color subColor) {
     final bool isAm = widget.languageCode == 'am';
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -588,13 +708,40 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '${isAm ? 'የቀረ ሰዓት' : 'Time left'}  ${_formatCountdown(_remainingSeconds)}',
+                widget.config.timed
+                    ? '${isAm ? 'የቀረ ሰዓት' : 'Time left'}  ${_formatCountdown(_remainingSeconds)}'
+                    : '${isAm ? 'የሠሩበት ሰዓት' : 'Studied'}  ${_formatCountdown(_elapsedSeconds)}',
                 style: GoogleFonts.jetBrainsMono(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: const Color(0xFF38BDF8),
                 ),
               ),
+            ),
+            const SizedBox(height: 18),
+            if (_breakSecondsLeft != null) ...[
+              Text(
+                _breakSecondsLeft == 0
+                    ? (isAm ? 'እረፍቱ አልቋል!' : 'Break is over!')
+                    : _formatCountdown(_breakSecondsLeft!),
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final minutes in const [5, 10, 15])
+                  ActionChip(
+                    avatar: const Icon(Icons.hourglass_bottom_rounded, size: 16),
+                    label: Text(isAm ? '$minutes ደቂቃ' : '$minutes min'),
+                    onPressed: () => _startBreakCountdown(minutes),
+                  ),
+              ],
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -624,9 +771,11 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
   }
 
   Widget _buildTimerBadge() {
-    final bool critical = _remainingSeconds <= 60;
-    final bool low =
-        _totalDurationSeconds > 0 && _remainingSeconds <= (_totalDurationSeconds * 0.2);
+    final bool timed = widget.config.timed;
+    final bool critical = timed && _remainingSeconds <= 60;
+    final bool low = timed &&
+        _totalDurationSeconds > 0 &&
+        _remainingSeconds <= (_totalDurationSeconds * 0.2);
 
     final Color fg = critical
         ? const Color(0xFFEF4444)
@@ -646,7 +795,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
           Icon(Icons.timer_outlined, size: 15, color: fg),
           const SizedBox(width: 5),
           Text(
-            _formatCountdown(_remainingSeconds),
+            _formatCountdown(timed ? _remainingSeconds : _elapsedSeconds),
             style: GoogleFonts.jetBrainsMono(
               fontSize: 13,
               fontWeight: FontWeight.w800,
@@ -718,6 +867,8 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
     final q = _questions[_currentIndex];
     final bool isFlagged = _flaggedIndices.contains(_currentIndex);
     final int? chosenOpt = _selectedAnswers[_currentIndex];
+    final bool reveal = _reviewMode ||
+        (widget.config.instantFeedback && chosenOpt != null);
     final bool isAtFreeBoundary = !_hasFullAccess &&
         _currentIndex + 1 >= EntranceExamService.freeQuestionLimit;
 
@@ -885,7 +1036,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                       : const Color(0xFFE2E8F0);
                   Color badgeFg = textColor;
 
-                  if (_reviewMode) {
+                  if (reveal) {
                     if (isCorrect) {
                       optBg = const Color(0xFF10B981).withValues(alpha: 0.16);
                       optBorder = const Color(0xFF10B981);
@@ -910,7 +1061,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                       color: optBg,
                       borderRadius: BorderRadius.circular(15),
                       child: InkWell(
-                        onTap: _reviewMode
+                        onTap: reveal
                             ? null
                             : () {
                                 setState(() {
@@ -926,7 +1077,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                             borderRadius: BorderRadius.circular(15),
                             border: Border.all(
                               color: optBorder,
-                              width: (isSelected || (_reviewMode && isCorrect))
+                              width: (isSelected || (reveal && isCorrect))
                                   ? 1.8
                                   : 1.2,
                             ),
@@ -963,10 +1114,10 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                                   ),
                                 ),
                               ),
-                              if (_reviewMode && isCorrect)
+                              if (reveal && isCorrect)
                                 const Icon(Icons.check_circle_rounded,
                                     color: Color(0xFF10B981), size: 20),
-                              if (_reviewMode && isSelected && !isCorrect)
+                              if (reveal && isSelected && !isCorrect)
                                 const Icon(Icons.cancel_rounded,
                                     color: Color(0xFFEF4444), size: 20),
                             ],
@@ -977,7 +1128,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                   );
                 }),
 
-                if (_reviewMode &&
+                if (reveal &&
                     q.explanation != null &&
                     q.explanation!.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -1227,7 +1378,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
           const SizedBox(height: 14),
 
           // Practice mode info OR sync status (competition only)
-          if (!widget.isCompetition)
+          if (!_isCompetition)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -1285,7 +1436,7 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                 Expanded(
                   child: Text(
                     sub.isSynced
-                        ? 'Score synced to Supabase (exam_12_score) and Leaderboard.'
+                        ? 'Your score is on the Leaderboard.'
                         : 'Saved locally. Online sync is required to submit your score to the Leaderboard.',
                     style: TextStyle(
                       fontSize: 12.5,
@@ -1304,6 +1455,31 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
           ),
 
           const SizedBox(height: 18),
+
+          if (!_isCompetition && _missedQuestions.isNotEmpty) ...[
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _retryMissed,
+                icon: const Icon(Icons.replay_rounded, size: 20),
+                label: Text(
+                  widget.languageCode == 'am'
+                      ? 'የተሳሳቱትን ${_missedQuestions.length} ደግመው ይሥሩ'
+                      : 'Retry ${_missedQuestions.length} missed question(s)',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF59E0B),
+                  foregroundColor: const Color(0xFF3B2300),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
 
           SizedBox(
             height: 50,
