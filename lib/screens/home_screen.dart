@@ -1803,7 +1803,18 @@ class _HomeScreenState extends State<HomeScreen>
                 // 4. Entrance Exam 12 (Natural & Social streams)
                 _animateItem(
                   index: 7,
-                  child: HomeSectionTitle(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EntranceSubjectSelectionScreen(
+                          stream: EntranceStream.natural,
+                          isDarkMode: widget.isDarkMode,
+                          languageCode: widget.languageCode,
+                        ),
+                      ),
+                    ),
+                    child: HomeSectionTitle(
                     isLight: isLight,
                     title: isAm ? 'የመግቢያ ፈተና ይምረጡ' : 'Select Entrance Exam',
                     trailing: Container(
@@ -1816,7 +1827,7 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                       child: Text(
-                        isAm ? 'ክፍል 12' : 'GRADE 12',
+                        isAm ? 'ክፍል 12  ›' : 'GRADE 12  ›',
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w900,
@@ -1825,6 +1836,7 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                     ),
+                  ),
                   ),
                 ),
 
