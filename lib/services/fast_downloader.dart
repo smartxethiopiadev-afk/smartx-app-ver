@@ -162,7 +162,7 @@ class FastDownloader {
               received += chunk.length;
               tick();
             }
-            if (pos != end + 1) throw HttpException('Chunk ended early');
+            if (pos != end + 1) throw const HttpException('Chunk ended early');
             break;
           } catch (e) {
             attempt++;
