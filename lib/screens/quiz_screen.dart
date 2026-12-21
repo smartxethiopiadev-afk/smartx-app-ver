@@ -1779,18 +1779,6 @@ String _getUnitId() {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Flag (personal review mark) + Report (send to admin)
-                    QuestionFlagReportBar(
-                      questionKey: q.uniqueKey,
-                      questionPreview: q.questionText,
-                      questionNumber: index + 1,
-                      grade: 'Grade ${widget.grade}',
-                      subject: widget.subject ?? 'General',
-                      unit: widget.unit ?? 1,
-                      isDarkMode: !isLight,
-                      isAmharic: isAm,
-                    ),
-                    const SizedBox(height: 10),
                     // Question text with bold, clear, 8% enlarged modern typography
                     _buildMathText(
                       q.questionText,
@@ -1850,6 +1838,19 @@ String _getUnitId() {
                     else if (q.questionType == QuestionType.matching)
                       _buildMatchingContent(
                           q, index, isActive, showFeedback, isLight, isAm),
+
+                    // Flag + Report: slim strip at the END of the question
+                    const SizedBox(height: 16),
+                    QuestionFlagReportBar(
+                      questionKey: q.uniqueKey,
+                      questionPreview: q.questionText,
+                      questionNumber: index + 1,
+                      grade: 'Grade ${widget.grade}',
+                      subject: widget.subject ?? 'General',
+                      unit: widget.unit ?? 1,
+                      isDarkMode: !isLight,
+                      isAmharic: isAm,
+                    ),
                   ],
                 ),
               ),
