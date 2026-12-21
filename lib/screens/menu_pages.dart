@@ -83,33 +83,39 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'ስለ ገንቢው (Developer)' : 'Developer Profile', subtitle: 'Ethio Concept Center'),
+      appBar: buildModernAppBar(
+        context,
+        isLight: isLight,
+        title: isAm ? 'ስለ ገንቢው (Developer)' : 'Developer Profile',
+        subtitle: 'Ethio Concept Center',
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ---------------------------------------------------------------
-              // 1. HERO DEVELOPER PROFILE CARD
+              // 1. HERO PROFILE CARD
               // ---------------------------------------------------------------
               Container(
                 width: double.infinity,
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color(0xFF1E3A8A),
-                      Color(0xFF2563EB),
+                      Color(0xFF0D2353),
+                      Color(0xFF1D4ED8),
                       Color(0xFF4F46E5),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(28),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.28),
+                      color: primaryBlue.withValues(alpha: 0.30),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),
@@ -118,11 +124,11 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                 child: Stack(
                   children: [
                     Positioned(
-                      right: -26,
-                      top: -28,
+                      right: -30,
+                      top: -34,
                       child: Container(
-                        width: 132,
-                        height: 132,
+                        width: 140,
+                        height: 140,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.08),
@@ -130,11 +136,11 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                       ),
                     ),
                     Positioned(
-                      left: -34,
-                      bottom: -36,
+                      left: -38,
+                      bottom: -40,
                       child: Container(
-                        width: 110,
-                        height: 110,
+                        width: 120,
+                        height: 120,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.06),
@@ -142,115 +148,128 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Stack(
+                            clipBehavior: Clip.none,
                             children: [
-                              Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Container(
-                                    width: 68,
-                                    height: 68,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color:
-                                          Colors.white.withValues(alpha: 0.16),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.45),
-                                        width: 2,
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        'HY',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          color: Colors.white,
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
+                              Container(
+                                width: 92,
+                                height: 92,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                    width: 2.5,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'HY',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: Colors.white,
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
-                                  Positioned(
-                                    right: -1,
-                                    bottom: -1,
-                                    child: Container(
-                                      width: 22,
-                                      height: 22,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF10B981),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: const Color(0xFF1E3A8A),
-                                          width: 2.2,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.verified_rounded,
-                                        size: 13,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _developerName,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        letterSpacing: -0.3,
-                                      ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: const Color(0xFF1D4ED8),
+                                      width: 2.6,
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      isAm
-                                          ? 'የመተግበሪያው ዋና ገንቢ • Ethio Concept Center'
-                                          : 'Lead Developer • Ethio Concept Center',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.white
-                                            .withValues(alpha: 0.88),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.verified_rounded,
+                                    size: 15,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
+                          Text(
+                            _developerName,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 5),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.18),
-                              ),
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               isAm
-                                  ? 'ለ9ኛ እስከ 12ኛ ክፍል ኢትዮጵያውያን ተማሪዎች ፈጣን፣ ዘመናዊ እና ያለ ኢንተርኔትም (Offline) በቀላሉ የሚሰራ የጥናት እና የፈተና መዘጋጃ መተግበሪያ።'
-                                  : 'Crafting a fast, modern, and offline-friendly digital study and national exam preparation platform for Ethiopian Grade 9–12 students.',
-                              style: GoogleFonts.notoSansEthiopic(
-                                fontSize: 13,
-                                height: 1.6,
+                                  ? 'የመተግበሪያው ዋና ገንቢ'
+                                  : 'Lead Developer • Ethio Concept Center',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white.withValues(alpha: 0.95),
                               ),
                             ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            isAm
+                                ? 'ለ9ኛ እስከ 12ኛ ክፍል ኢትዮጵያውያን ተማሪዎች ፈጣን፣ ዘመናዊ እና ያለ ኢንተርኔትም (Offline) በቀላሉ የሚሰራ የጥናት እና የፈተና መዘጋጃ መተግበሪያ።'
+                                : 'Crafting a fast, modern, and offline-friendly digital study and national exam preparation platform for Ethiopian Grade 9–12 students.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.notoSansEthiopic(
+                              fontSize: 13,
+                              height: 1.6,
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _HeroStat(
+                                  icon: Icons.new_releases_rounded,
+                                  value: _kAppVersion.split(' ').first,
+                                  label: isAm ? 'ስሪት' : 'Version',
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _HeroStat(
+                                  icon: Icons.layers_rounded,
+                                  value: '9–12',
+                                  label: isAm ? 'ክፍሎች' : 'Grades',
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _HeroStat(
+                                  icon: Icons.wifi_off_rounded,
+                                  value: 'Offline',
+                                  label: isAm ? 'ጥናት' : 'Study',
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -259,7 +278,7 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
               // ---------------------------------------------------------------
               // 2. QUICK DIRECT ACTIONS (CALL & TELEGRAM)
@@ -296,38 +315,35 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                 ],
               ),
 
-              const SizedBox(height: 22),
+              const SizedBox(height: 26),
 
               // ---------------------------------------------------------------
               // 3. DETAILED CONTACT CARD
               // ---------------------------------------------------------------
-              Text(
-                isAm ? 'የገንቢው መገናኛ መረጃ' : 'DEVELOPER CONTACT DETAILS',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: subColor,
-                  letterSpacing: 0.8,
-                ),
+              _SectionHeading(
+                text: isAm ? 'የገንቢው መገናኛ መረጃ' : 'CONTACT DETAILS',
+                accent: primaryBlue,
+                textColor: subColor,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: borderColor),
                   boxShadow: isLight
                       ? [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 14,
+                            offset: const Offset(0, 5),
                           ),
                         ]
                       : null,
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     _DeveloperContactTile(
@@ -414,17 +430,23 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                 ),
               ),
 
-              const SizedBox(height: 18),
+              const SizedBox(height: 26),
 
               // ---------------------------------------------------------------
               // 4. IN-APP FEEDBACK & COLLABORATION CARD
               // ---------------------------------------------------------------
+              _SectionHeading(
+                text: isAm ? 'አስተያየት እና ድጋፍ' : 'FEEDBACK & SUPPORT',
+                accent: const Color(0xFFD97706),
+                textColor: subColor,
+              ),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: borderColor),
                 ),
                 child: Column(
@@ -435,12 +457,12 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: primaryBlue.withValues(alpha: 0.1),
+                            color: primaryBlue.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.lightbulb_outline_rounded,
-                            size: 20,
+                            size: 21,
                             color: primaryBlue,
                           ),
                         ),
@@ -459,21 +481,21 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Text(
                       isAm
                           ? 'አዳዲስ ሀሳቦች፣ የመተግበሪያ ማሻሻያ ጥቆማዎች ወይም የቴክኒክ ጥያቄዎች ካሉዎት ከላይ በስልክ ወይም በቴሌግራም (@HabIT_Dev) እንዲሁም ከታች በውስጥ የሪፖርት ገጽ መላክ ይችላሉ።'
                           : 'Have feature ideas, content suggestions, or technical questions? Reach out directly via phone or Telegram (@HabIT_Dev), or submit a report in-app below.',
                       style: GoogleFonts.notoSansEthiopic(
                         fontSize: 12.8,
-                        height: 1.55,
+                        height: 1.6,
                         color: subColor,
                       ),
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
-                      child: OutlinedButton.icon(
+                      child: ElevatedButton.icon(
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -493,14 +515,13 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                               : 'Open Feedback & Reports',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: primaryBlue,
-                          side: BorderSide(
-                            color: primaryBlue.withValues(alpha: 0.45),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                       ),
@@ -508,54 +529,50 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+
+              const SizedBox(height: 26),
+
+              // ---------------------------------------------------------------
+              // 5. WHAT THE APP FOCUSES ON
+              // ---------------------------------------------------------------
+              _SectionHeading(
+                text: isAm ? 'ምን ላይ ነው የሚሰራው' : 'WHAT THIS APP FOCUSES ON',
+                accent: const Color(0xFF7C3AED),
+                textColor: subColor,
+              ),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: cardBg,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: borderColor),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Text(
-                      isAm ? 'ምን ላይ ነው የሚሰራው' : 'WHAT THIS APP FOCUSES ON',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: subColor,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _FocusChip(
-                            icon: Icons.school_rounded,
-                            label: isAm ? 'ሥርዓተ-ትምህርት' : 'Curriculum',
-                            color: primaryBlue),
-                        _FocusChip(
-                            icon: Icons.wifi_off_rounded,
-                            label: isAm ? 'ያለ ኢንተርኔት' : 'Offline study',
-                            color: phoneGreen),
-                        _FocusChip(
-                            icon: Icons.data_saver_on_rounded,
-                            label: isAm ? 'ዝቅተኛ ዳታ' : 'Low bandwidth',
-                            color: const Color(0xFFD97706)),
-                        _FocusChip(
-                            icon: Icons.lock_rounded,
-                            label: isAm ? 'የተማሪ ደህንነት' : 'Student privacy',
-                            color: const Color(0xFF7C3AED)),
-                      ],
-                    ),
+                    _FocusChip(
+                        icon: Icons.school_rounded,
+                        label: isAm ? 'ሥርዓተ-ትምህርት' : 'Curriculum',
+                        color: primaryBlue),
+                    _FocusChip(
+                        icon: Icons.wifi_off_rounded,
+                        label: isAm ? 'ያለ ኢንተርኔት' : 'Offline study',
+                        color: phoneGreen),
+                    _FocusChip(
+                        icon: Icons.data_saver_on_rounded,
+                        label: isAm ? 'ዝቅተኛ ዳታ' : 'Low bandwidth',
+                        color: const Color(0xFFD97706)),
+                    _FocusChip(
+                        icon: Icons.lock_rounded,
+                        label: isAm ? 'የተማሪ ደህንነት' : 'Student privacy',
+                        color: const Color(0xFF7C3AED)),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
               Center(
                 child: Text(
                   'Ethio Concept Center • $_kAppVersion',
@@ -570,6 +587,99 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Small glass pill used inside the developer hero card.
+class _HeroStat extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+
+  const _HeroStat({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Colors.white.withValues(alpha: 0.9)),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: 0.78),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Section title with a small colored accent bar.
+class _SectionHeading extends StatelessWidget {
+  final String text;
+  final Color accent;
+  final Color textColor;
+
+  const _SectionHeading({
+    required this.text,
+    required this.accent,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+            color: accent,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
