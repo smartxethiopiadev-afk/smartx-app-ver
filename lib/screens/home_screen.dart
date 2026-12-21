@@ -1,3 +1,5 @@
+import 'entrance_exam/entrance_exam_leaderboard_screen.dart';
+import 'package:flutter/services.dart';
 // ignore_for_file: deprecated_member_use, overridden_fields, prefer_const_declarations, use_build_context_synchronously
 import 'package:material_ui/material_ui.dart';
 import 'dart:async';
@@ -508,103 +510,70 @@ class _HomeScreenState extends State<HomeScreen>
         width: (MediaQuery.of(context).size.width * 0.86).clamp(300.0, 380.0),
         child: Column(
           children: [
-            // 1. Clean Top Header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(
-                  top: 46, bottom: 20, left: 20, right: 20),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.only(
-                  bottomRight: Radius.circular(32),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.school_rounded,
-                            size: 24,
-                            color: Colors.white,
+            // 1. Simple, soft header
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: isLight
+                  ? SystemUiOverlayStyle.dark
+                  : SystemUiOverlayStyle.light,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 50, 16, 16),
+                color: isLight
+                    ? const Color(0xFFEEF4FB)
+                    : const Color(0xFF162033),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor:
+                          const Color(0xFF5B8DEF).withValues(alpha: 0.15),
+                      child: const Icon(Icons.school_rounded,
+                          size: 23, color: Color(0xFF5B8DEF)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ethio Concept Center',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: isLight
+                                  ? const Color(0xFF1E293B)
+                                  : Colors.white,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _userPhoneNumber.trim().isNotEmpty
+                                ? _userPhoneNumber
+                                : (_userName.trim().isNotEmpty
+                                    ? _userName
+                                    : '09xxxxxxxx'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Color(0xFF7C8AA0)),
+                          ),
+                        ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF065F46).withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF34D399),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              widget.languageCode == 'am' ? 'ንቁ' : 'Active',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Ethio Concept Center',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.2,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _userPhoneNumber.trim().isNotEmpty
-                        ? _userPhoneNumber
-                        : (_userName.trim().isNotEmpty
-                            ? _userName
-                            : '09xxxxxxxx'),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.85),
+                    const CircleAvatar(
+                        radius: 3.5, backgroundColor: Color(0xFF4DBA8B)),
+                    const SizedBox(width: 5),
+                    Text(
+                      widget.languageCode == 'am' ? 'ንቁ' : 'Active',
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF4DBA8B)),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
@@ -696,6 +665,26 @@ class _HomeScreenState extends State<HomeScreen>
                             MaterialPageRoute(
                               builder: (_) => StudentProgressScreen(
                                 initialGrade: _selectedGradeForLibraryTab,
+                                isDarkMode: widget.isDarkMode,
+                                languageCode: widget.languageCode,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _buildSimpleDrawerRow(
+                        icon: Icons.leaderboard_rounded,
+                        title: widget.languageCode == 'am'
+                            ? 'የደረጃ ሰንጠረዥ'
+                            : 'Leaderboard',
+                        isLight: isLight,
+                        onTap: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => EntranceExamLeaderboardScreen(
+                                initialSubject: 'All',
                                 isDarkMode: widget.isDarkMode,
                                 languageCode: widget.languageCode,
                               ),
