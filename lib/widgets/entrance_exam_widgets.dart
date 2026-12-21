@@ -103,6 +103,15 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
     final bool isAm = widget.languageCode == 'am';
     final bool isDark = widget.isHighContrastDark;
 
+    // Already paid or approved? Unlock straight away.
+    await _recheckSubscription();
+    if (!mounted) return;
+    final bool hasAccess = await EntranceExamService.hasGrade12Access(
+      stream: widget.stream,
+    );
+    if (!mounted || hasAccess) return;
+    setState(() => _statusMessage = null);
+
     final String? choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: isDark ? const Color(0xFF111827) : Colors.white,
@@ -128,21 +137,11 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
               ),
               const SizedBox(height: 16),
               Text(
-                isAm ? 'የ12ኛ ክፍል ኢንትራንስ ፈተና ጥቅል ይክፈቱ' : 'Unlock Grade 12 Exam Mode',
+                isAm ? 'ፈተናውን ይክፈቱ' : 'Unlock the exam',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                isAm
-                    ? 'የክፍል 12 ኢንትራንስ (Exam Mode) ወይም የሁሉም ክፍሎች ፓኬጅ ሲከፈት ጥያቄ 11+ እና ውጤትዎ ወዲያውኑ ይከፈታል።'
-                    : 'Grade 12 Exam Mode, Grade 12, or All-Grades pass unlocks Q11+ and reveals your Entrance Exam results.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                 ),
               ),
               const SizedBox(height: 16),
@@ -150,7 +149,7 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
                 onPressed: () => Navigator.of(ctx).pop('receipt'),
                 icon: const Icon(Icons.receipt_long_rounded, size: 20),
                 label: Text(
-                  isAm ? 'የክፍያ ደረሰኝ ላክ (Exam Mode)' : 'Upload Exam Mode Receipt',
+                  isAm ? 'ደረሰኝ ላክ' : 'Send receipt',
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -163,43 +162,22 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
                   elevation: 0,
                 ),
               ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(ctx).pop('plans'),
-                icon: const Icon(Icons.payments_rounded, size: 19, color: Color(0xFF0284C7)),
-                label: Text(
-                  isAm ? 'የዋጋ ዝርዝርና ባንኮች (Price Plans)' : 'View Price Plans & Banks',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0284C7)),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF0284C7)),
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop('plans'),
+                      child: Text(isAm ? 'ዋጋዎች' : 'Prices'),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(ctx).pop('login'),
-                icon: const Icon(Icons.login_rounded, size: 19),
-                label: Text(
-                  isAm ? 'መለያ አለኝ · በመለያ ግባ (Login)' : 'Have an Account? Sign In',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(ctx).pop('login'),
+                      child: Text(isAm ? 'ግባ' : 'Sign in'),
+                    ),
                   ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(
-                    color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
-                  ),
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                ],
               ),
             ],
           ),
@@ -251,7 +229,6 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
     final bool isDark = widget.isHighContrastDark;
     final bool isAm = widget.languageCode == 'am';
     final Color surface = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final Color cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
     final Color textColor = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color subColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
@@ -259,222 +236,87 @@ class _EntranceExamPaywallPromptState extends State<EntranceExamPaywallPrompt> {
       decoration: BoxDecoration(
         color: surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-        ),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 14),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF64748B).withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(4),
-                ),
+            Icon(
+              widget.triggeredByCompletion
+                  ? Icons.emoji_events_rounded
+                  : Icons.lock_rounded,
+              color: const Color(0xFFF59E0B),
+              size: 46,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              widget.triggeredByCompletion
+                  ? (isAm ? 'ጎበዝ!' : 'Well done!')
+                  : (isAm ? 'ጥያቄው ተቆልፏል' : 'Question locked'),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+                color: textColor,
               ),
             ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.lock_rounded,
-                    color: Color(0xFFF59E0B),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.triggeredByCompletion
-                            ? (isAm ? 'የነፃ 10 ጥያቄዎች ሙከራ ተጠናቋል' : 'Free 10 Questions Completed')
-                            : (isAm ? 'ጥያቄ 11+ እና ውጤቶች ተቆልፈዋል' : 'Questions 11+ Locked'),
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${widget.subjectName} · Grade 12 Entrance Exam',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: subColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.check_circle_rounded,
-                          color: Color(0xFF10B981), size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          isAm
-                              ? 'ከመጀመሪያዎቹ 10 ነፃ ጥያቄዎች ${widget.answeredFreeCount} መልሰዋል'
-                              : 'Answered ${widget.answeredFreeCount} of 10 free preview questions',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.workspace_premium_rounded,
-                          color: Color(0xFFF59E0B), size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          isAm
-                              ? 'ውጤትዎን ለማየት እና ከጥያቄ 11-${widget.totalQuestions} ለመቀጠል Grade 12 ወይም All-Grades ፓኬጅ ያግብሩ።'
-                              : 'Activate Grade 12 or All-Grades pass to reveal your final score and unlock Q11–Q${widget.totalQuestions}.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: subColor,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            const SizedBox(height: 6),
+            Text(
+              isAm
+                  ? 'ውጤትዎን ለማየት እና ለመቀጠል ይክፈቱ።'
+                  : 'Unlock to see your result and continue.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.5, color: subColor),
             ),
             if (_statusMessage != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded,
-                        color: Color(0xFFEF4444), size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _statusMessage!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFEF4444),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 10),
+              Text(
+                _statusMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: Color(0xFFEF4444)),
               ),
             ],
             const SizedBox(height: 18),
             SizedBox(
               height: 52,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: _checking ? null : _startUpgradeAndVerifyFlow,
-                icon: _checking
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: _checking
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
+                        width: 20,
+                        height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(Icons.lock_open_rounded, size: 20),
-                label: Text(
-                  'Upgrade and View My Results',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
+                    : Text(
+                        isAm ? 'ክፈት' : 'Unlock',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
               ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: _checking ? null : _recheckSubscription,
-                    child: Text(
-                      isAm ? 'ፓኬጅ አድስ / Refresh Status' : 'Refresh Unlock Status',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF38BDF8),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      isAm ? 'ወደ Q1–Q10 ተመለስ' : 'Review Q1–Q10',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: subColor,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                isAm ? 'ተመለስ' : 'Back',
+                style: TextStyle(fontWeight: FontWeight.w700, color: subColor),
+              ),
             ),
           ],
         ),
