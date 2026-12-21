@@ -1,3 +1,4 @@
+import '../widgets/modern_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -82,27 +83,7 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          isAm ? 'ስለ ገንቢው (Developer)' : 'Developer Profile',
-          style: GoogleFonts.plusJakartaSans(
-            color: textColor,
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: borderColor, height: 1),
-        ),
-      ),
+      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'ስለ ገንቢው (Developer)' : 'Developer Profile', subtitle: 'Ethio Concept Center'),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -834,27 +815,7 @@ class AboutAppPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          isAm ? 'ስለ መተግበሪያው' : 'About App',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: borderColor, height: 1),
-        ),
-      ),
+      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'ስለ መተግበሪያው' : 'About App', subtitle: 'Ethio Concept Center'),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -1217,27 +1178,7 @@ class PrivacyPolicyPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          isAm ? 'የግላዊነት መመሪያ (Privacy Policy)' : 'Privacy Policy',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: borderColor, height: 1),
-        ),
-      ),
+      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'የግላዊነት መመሪያ (Privacy Policy)' : 'Privacy Policy'),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -1457,27 +1398,7 @@ class TermsPoliciesPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          isAm ? 'ህግጋት እና ደንቦች' : 'Terms & Policies',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            color: textColor,
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: borderColor, height: 1),
-        ),
-      ),
+      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'ህግጋት እና ደንቦች' : 'Terms & Policies'),
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
