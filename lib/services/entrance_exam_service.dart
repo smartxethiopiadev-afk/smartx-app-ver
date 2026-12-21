@@ -401,15 +401,25 @@ class EntranceExamService {
     return syncedCount;
   }
 
+  /// The id this student is ranked under. Guests get their own persistent id
+  /// so that they never overwrite each other's scores.
+  static Future<String> _studentId(SharedPreferences prefs) async {
+    for (final key in ['user_phoneNumber', 'phone_number', 'device_unique_id']) {
+      final value = _normalizeIdentityKey(prefs.getString(key) ?? '');
+      if (value.isNotEmpty) return value;
+    }
+    var guest = prefs.getString('ee_guest_id');
+    if (guest == null || guest.isEmpty) {
+      guest = 'guest_${DateTime.now().microsecondsSinceEpoch}';
+      await prefs.setString('ee_guest_id', guest);
+    }
+    return guest;
+  }
+
   static Future<bool> _upsertScoreToSupabase(EntranceExamSubmission sub) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawPhone = prefs.getString('user_phoneNumber') ??
-          prefs.getString('phone_number') ??
-          prefs.getString('device_unique_id') ??
-          'guest_student';
-      final normPhone = _normalizeIdentityKey(rawPhone);
-      final phone = normPhone.isNotEmpty ? normPhone : rawPhone;
+      final phone = await _studentId(prefs);
       final name = prefs.getString('user_fullName') ??
           prefs.getString('user_name') ??
           'Student';
@@ -423,34 +433,33 @@ class EntranceExamService {
       int bestTotal = sub.totalQuestions;
       int prevExamAttempts = 0;
 
-      try {
-        final existing = await _supabase
-            .from('student_progress')
-            .select(
-                'exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_attempts')
-            .eq('id', rowId)
-            .eq('record_type', 'progress')
-            .maybeSingle()
-            .timeout(const Duration(seconds: 5));
+      // If this read fails we stop (and retry later) so that a weaker attempt
+      // can never overwrite a better score already on the server.
+      final existing = await _supabase
+          .from('student_progress')
+          .select(
+              'exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_attempts')
+          .eq('id', rowId)
+          .eq('record_type', 'progress')
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
 
-        if (existing != null) {
-          prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
-          final prevScore = (existing['exam_12_score'] as num?)?.toInt() ?? 0;
-          final prevTime =
-              (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
-          if (prevScore > bestScore ||
-              (prevScore == bestScore && prevTime > 0 && prevTime < bestTime)) {
-            bestScore = prevScore;
-            bestTime = prevTime;
-            bestCorrect =
-                (existing['exam_12_correct_count'] as num?)?.toInt() ??
-                    bestCorrect;
-            bestTotal =
-                (existing['exam_12_total_questions'] as num?)?.toInt() ??
-                    bestTotal;
-          }
+      if (existing != null) {
+        prevExamAttempts = (existing['exam_attempts'] as num?)?.toInt() ?? 0;
+        final prevScore = (existing['exam_12_score'] as num?)?.toInt() ?? 0;
+        final prevTime =
+            (existing['exam_12_time_seconds'] as num?)?.toInt() ?? 0;
+        if (prevScore > bestScore ||
+            (prevScore == bestScore && prevTime > 0 && prevTime < bestTime)) {
+          bestScore = prevScore;
+          bestTime = prevTime;
+          bestCorrect = (existing['exam_12_correct_count'] as num?)?.toInt() ??
+              bestCorrect;
+          bestTotal =
+              (existing['exam_12_total_questions'] as num?)?.toInt() ??
+                  bestTotal;
         }
-      } catch (_) {}
+      }
 
       final nowIso = DateTime.now().toUtc().toIso8601String();
       await _supabase.from('student_progress').upsert({
@@ -534,6 +543,107 @@ class EntranceExamService {
     }
   }
 
+  static int _asInt(Object? v) => (v as num?)?.toInt() ?? 0;
+
+  /// Turns raw `student_progress` rows into a ranked list.
+  ///
+  /// With [combineSubjects] every student appears once: subject percentages are
+  /// added up, then less time wins. Otherwise each student's best result for
+  /// the subject is ranked. Exact ties share the same rank.
+  static List<EntranceLeaderboardEntry> rankEntries(
+    List<Map<String, dynamic>> rows, {
+    required bool combineSubjects,
+    Set<String> identityKeys = const {},
+  }) {
+    // student -> subject -> best row
+    final grouped = <String, Map<String, Map<String, dynamic>>>{};
+    for (final row in rows) {
+      final phone = row['student_phone']?.toString() ?? '';
+      final stream = (row['exam_12_stream']?.toString() ?? '').toLowerCase();
+      final subject = (row['subject']?.toString() ?? '').toLowerCase();
+      final student = '${_normalizeIdentityKey(phone)}|$stream';
+      final key = combineSubjects ? student : '$student|$subject';
+      final subjects = grouped.putIfAbsent(key, () => {});
+      final old = subjects[subject];
+      final score = _asInt(row['exam_12_score']);
+      final time = _asInt(row['exam_12_time_seconds']);
+      if (old == null ||
+          score > _asInt(old['exam_12_score']) ||
+          (score == _asInt(old['exam_12_score']) &&
+              time > 0 &&
+              time < _asInt(old['exam_12_time_seconds']))) {
+        subjects[subject] = row;
+      }
+    }
+
+    final unranked = grouped.values.map((subjects) {
+      final list = subjects.values.toList();
+      final first = list.first;
+      int sum(String column) =>
+          list.fold(0, (total, r) => total + _asInt(r[column]));
+      final points = sum('exam_12_score');
+      final phone = first['student_phone']?.toString() ?? '';
+      return EntranceLeaderboardEntry(
+        rank: 0,
+        studentPhone: phone,
+        studentName: first['student_name']?.toString() ?? 'Student',
+        stream: first['exam_12_stream']?.toString() ?? 'Natural',
+        subject: list.length == 1
+            ? (first['subject']?.toString() ?? '')
+            : 'All',
+        points: points,
+        subjectsCount: list.length,
+        scorePercent: (points / list.length).round(),
+        timeSpentSeconds: sum('exam_12_time_seconds'),
+        correctCount: sum('exam_12_correct_count'),
+        totalQuestions: sum('exam_12_total_questions'),
+        isCurrentUser: identityKeys.contains(phone.trim().toLowerCase()) ||
+            identityKeys.contains(_normalizeIdentityKey(phone)),
+        isPendingLocal: list.any((r) => r['pending'] == true),
+      );
+    }).toList();
+
+    int time(EntranceLeaderboardEntry e) =>
+        e.timeSpentSeconds > 0 ? e.timeSpentSeconds : 1 << 30;
+    unranked.sort((a, b) {
+      if (a.points != b.points) return b.points.compareTo(a.points);
+      if (time(a) != time(b)) return time(a).compareTo(time(b));
+      return a.studentName.compareTo(b.studentName);
+    });
+
+    final ranked = <EntranceLeaderboardEntry>[];
+    for (var i = 0; i < unranked.length; i++) {
+      final e = unranked[i];
+      final tied = i > 0 &&
+          ranked[i - 1].points == e.points &&
+          ranked[i - 1].timeSpentSeconds == e.timeSpentSeconds;
+      ranked.add(EntranceLeaderboardEntry(
+        rank: tied ? ranked[i - 1].rank : i + 1,
+        studentPhone: e.studentPhone,
+        studentName: e.studentName,
+        stream: e.stream,
+        subject: e.subject,
+        points: e.points,
+        subjectsCount: e.subjectsCount,
+        scorePercent: e.scorePercent,
+        timeSpentSeconds: e.timeSpentSeconds,
+        correctCount: e.correctCount,
+        totalQuestions: e.totalQuestions,
+        isCurrentUser: e.isCurrentUser,
+        isPendingLocal: e.isPendingLocal,
+      ));
+    }
+    return ranked;
+  }
+
+  static EntranceLeaderboardEntry? _currentUserOf(
+      List<EntranceLeaderboardEntry> entries) {
+    for (final e in entries) {
+      if (e.isCurrentUser) return e;
+    }
+    return null;
+  }
+
   /// Fetches live Grade 12 Entrance Exam Leaderboard.
   static Future<EntranceLeaderboardResult> fetchLiveLeaderboard({
     required String subject,
@@ -547,117 +657,84 @@ class EntranceExamService {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final identityKeys = _buildUserIdentityKeys(prefs);
-      final userName = (prefs.getString('user_fullName') ??
-              prefs.getString('user_name') ??
-              'You')
-          .trim();
+      final studentId = await _studentId(prefs);
+      final identityKeys = {
+        ..._buildUserIdentityKeys(prefs),
+        studentId.toLowerCase(),
+      };
+      final combine = subject.isEmpty || subject == 'All';
+      final allStreams = streamFilter == null ||
+          streamFilter.isEmpty ||
+          streamFilter == 'All';
+      final String wantedStream = streamFilter ?? '';
 
-      var query = _supabase
-          .from('student_progress')
-          .select(
-              'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream, exam_12_updated_at')
-          .eq('record_type', 'progress')
-          .eq('grade', 12)
-          .gt('exam_12_score', 0);
+      // Read in pages: one request returns at most 1000 rows.
+      const pageSize = 1000;
+      const maxPages = 10;
+      final rows = <Map<String, dynamic>>[];
+      for (var page = 0; page < maxPages; page++) {
+        var query = _supabase
+            .from('student_progress')
+            .select(
+                'student_phone, student_name, subject, exam_12_score, exam_12_time_seconds, exam_12_correct_count, exam_12_total_questions, exam_12_stream')
+            .eq('record_type', 'progress')
+            .eq('grade', 12)
+            .gt('exam_12_score', 0);
+        if (!combine) query = query.ilike('subject', subject);
+        if (!allStreams) query = query.ilike('exam_12_stream', wantedStream);
 
-      if (subject.isNotEmpty && subject != 'All') {
-        query = query.ilike('subject', '%$subject%');
+        final batch = await query
+            .order('id', ascending: true)
+            .range(page * pageSize, (page + 1) * pageSize - 1)
+            .timeout(const Duration(seconds: 10));
+        rows.addAll(batch);
+        if (batch.length < pageSize) break;
       }
 
-      if (streamFilter != null &&
-          streamFilter.isNotEmpty &&
-          streamFilter != 'All') {
-        query = query.ilike('exam_12_stream', '%$streamFilter%');
-      }
+      final ranked = rankEntries(rows,
+          combineSubjects: combine, identityKeys: identityKeys);
+      EntranceLeaderboardEntry? mine = _currentUserOf(ranked);
 
-      final response = await query
-          .order('exam_12_score', ascending: false)
-          .order('exam_12_time_seconds', ascending: true)
-          .limit(500)
-          .timeout(const Duration(seconds: 10));
-
-      final List<EntranceLeaderboardEntry> allRanked = [];
-      EntranceLeaderboardEntry? currentUserEntry;
-
-      int rank = 1;
-      for (final row in response) {
-        final phone = row['student_phone']?.toString() ?? '';
-        final normPhone = _normalizeIdentityKey(phone);
-        final isMe = identityKeys.isNotEmpty &&
-            (identityKeys.contains(phone.trim().toLowerCase()) ||
-                (normPhone.isNotEmpty && identityKeys.contains(normPhone)));
-
-        final entry = EntranceLeaderboardEntry(
-          rank: rank++,
-          studentPhone: phone,
-          studentName: row['student_name']?.toString() ?? 'Student',
-          stream: row['exam_12_stream']?.toString() ?? 'Natural',
-          subject: row['subject']?.toString() ?? subject,
-          scorePercent: (row['exam_12_score'] as num?)?.toInt() ?? 0,
-          timeSpentSeconds: (row['exam_12_time_seconds'] as num?)?.toInt() ?? 0,
-          correctCount: (row['exam_12_correct_count'] as num?)?.toInt() ?? 0,
-          totalQuestions:
-              (row['exam_12_total_questions'] as num?)?.toInt() ?? 0,
-          updatedAt:
-              DateTime.tryParse(row['exam_12_updated_at']?.toString() ?? ''),
-          isCurrentUser: isMe,
+      // Scores still waiting to sync only affect the student's own card.
+      final pending = (await EntranceExamDb.getPendingSyncSubmissions())
+          .where((p) =>
+              (combine || p.subject.toLowerCase() == subject.toLowerCase()) &&
+              (allStreams ||
+                  p.stream.toLowerCase() == wantedStream.toLowerCase()))
+          .toList();
+      if (pending.isNotEmpty) {
+        final withLocal = rankEntries(
+          [
+            ...rows,
+            for (final p in pending)
+              {
+                'student_phone': studentId,
+                'student_name': prefs.getString('user_fullName') ??
+                    prefs.getString('user_name') ??
+                    'Student',
+                'subject': p.subject,
+                'exam_12_stream': p.stream,
+                'exam_12_score': p.scorePercent,
+                'exam_12_time_seconds': p.timeSpentSeconds,
+                'exam_12_correct_count': p.correctCount,
+                'exam_12_total_questions': p.totalQuestions,
+                'pending': true,
+              },
+          ],
+          combineSubjects: combine,
+          identityKeys: identityKeys,
         );
-        allRanked.add(entry);
-        if (isMe && currentUserEntry == null) {
-          currentUserEntry = entry;
-        }
+        mine = _currentUserOf(withLocal) ?? mine;
       }
-
-      if (currentUserEntry == null) {
-        final localBest = await EntranceExamDb.getBestLocalSubmission(
-          subject: subject,
-          streamFilter: streamFilter,
-        );
-        if (localBest != null && localBest.scorePercent > 0) {
-          int estimatedRank = 1;
-          for (final e in allRanked) {
-            if (e.scorePercent > localBest.scorePercent ||
-                (e.scorePercent == localBest.scorePercent &&
-                    e.timeSpentSeconds > 0 &&
-                    localBest.timeSpentSeconds > 0 &&
-                    e.timeSpentSeconds < localBest.timeSpentSeconds)) {
-              estimatedRank++;
-            }
-          }
-          currentUserEntry = EntranceLeaderboardEntry(
-            rank: estimatedRank,
-            studentPhone: prefs.getString('user_phoneNumber') ??
-                prefs.getString('device_unique_id') ??
-                '',
-            studentName: userName.isEmpty ? 'You' : userName,
-            stream: localBest.stream,
-            subject: localBest.subject,
-            scorePercent: localBest.scorePercent,
-            timeSpentSeconds: localBest.timeSpentSeconds,
-            correctCount: localBest.correctCount,
-            totalQuestions: localBest.totalQuestions,
-            updatedAt: localBest.submittedAt,
-            isCurrentUser: true,
-            isPendingLocal: !localBest.isSynced,
-          );
-        }
-      }
-
-      final visibleEntries =
-          allRanked.length > limit ? allRanked.sublist(0, limit) : allRanked;
 
       return EntranceLeaderboardResult(
-        entries: visibleEntries,
-        currentUserEntry: currentUserEntry,
-        totalParticipants: allRanked.length,
-        isOffline: false,
+        entries: ranked.take(limit).toList(),
+        currentUserEntry: mine,
+        totalParticipants: ranked.length,
       );
     } catch (e) {
       debugPrint('[EntranceExamService] fetchLiveLeaderboard error: $e');
-      return const EntranceLeaderboardResult(isOffline: false);
+      return const EntranceLeaderboardResult(hasError: true);
     }
   }
 }
-
-
