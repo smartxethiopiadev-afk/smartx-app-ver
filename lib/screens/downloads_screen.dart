@@ -13,6 +13,7 @@ import '../services/quiz_service.dart';
 import '../services/screen_security_service.dart';
 import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
+import '../widgets/entrance_mode_sheet.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import 'entrance_exam/entrance_exam_screen.dart';
 import 'how_to_start_screen.dart';
@@ -301,9 +302,20 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
         stream: stream,
       ),
     );
+    final config = await showEntranceModeSheet(
+      context,
+      subject: meta,
+      isDarkMode: appConfig.isDarkMode,
+      languageCode: appConfig.languageCode,
+      hasFullAccess: SubscriptionService.hasExamMode12AccessSync(
+        stream: stream.key,
+      ),
+    );
+    if (config == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => EntranceExamScreen(
+          config: config,
           stream: stream,
           subjectMeta: meta,
           isDarkMode: appConfig.isDarkMode,
