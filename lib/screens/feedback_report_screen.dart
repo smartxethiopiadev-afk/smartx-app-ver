@@ -1,3 +1,4 @@
+import '../widgets/modern_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -383,24 +384,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
 
     return Scaffold(
       backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          isAm ? 'አስተያየትና ሪፖርት' : 'Feedback & Report',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-            color: textColor,
-          ),
-        ),
-      ),
+      appBar: buildModernAppBar(context, isLight: isLight, title: isAm ? 'አስተያየትና ሪፖርት' : 'Feedback & Report'),
       body: SafeArea(
         child: Column(
           children: [
