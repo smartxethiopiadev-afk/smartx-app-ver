@@ -8,6 +8,7 @@ import '../../services/screen_security_service.dart';
 import '../../services/offline_manager.dart';
 import '../../widgets/entrance_exam_widgets.dart';
 import '../../widgets/math_text.dart';
+import '../../widgets/question_flag_report.dart';
 import 'entrance_exam_leaderboard_screen.dart';
 
 class EntranceExamScreen extends StatefulWidget {
@@ -363,19 +364,6 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
         _flaggedIndices.add(_currentIndex);
       }
     });
-  }
-
-  void _openReportErrorSheet() {
-    if (_questions.isEmpty || _currentIndex >= _questions.length) return;
-    ReportErrorBottomSheet.show(
-      context,
-      question: _questions[_currentIndex],
-      questionDisplayNumber: _currentIndex + 1,
-      subjectName: widget.subjectMeta.name,
-      streamName: widget.stream.key,
-      isHighContrastDark: _isHighContrastDark,
-      languageCode: widget.languageCode,
-    );
   }
 
   Future<bool> _confirmExitExam() async {
@@ -756,72 +744,6 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                   ),
                 ),
               ),
-              InkWell(
-                onTap: _toggleFlag,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isFlagged
-                        ? const Color(0xFFF59E0B).withValues(alpha: 0.16)
-                        : cardBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isFlagged ? const Color(0xFFF59E0B) : border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isFlagged ? Icons.flag_rounded : Icons.outlined_flag_rounded,
-                        size: 16,
-                        color: isFlagged ? const Color(0xFFF59E0B) : subColor,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        isFlagged ? 'Flagged' : 'Flag',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isFlagged ? const Color(0xFFF59E0B) : textColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: _openReportErrorSheet,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.report_problem_outlined,
-                          size: 16, color: subColor),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Report Error',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: textColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -1021,6 +943,22 @@ class _EntranceExamScreenState extends State<EntranceExamScreen> {
                     ),
                   ),
                 ],
+
+                // Flag + Report: slim strip at the END of the question
+                const SizedBox(height: 18),
+                QuestionFlagReportBar(
+                  questionKey: q.id,
+                  questionPreview: q.questionText,
+                  questionNumber: _currentIndex + 1,
+                  grade: 'Grade 12',
+                  subject: widget.subjectMeta.name,
+                  unit: 0,
+                  stream: widget.stream.key,
+                  isDarkMode: _isHighContrastDark,
+                  isAmharic: widget.languageCode == 'am',
+                  isFlagged: isFlagged,
+                  onToggleFlag: _toggleFlag,
+                ),
               ],
             ),
           ),
