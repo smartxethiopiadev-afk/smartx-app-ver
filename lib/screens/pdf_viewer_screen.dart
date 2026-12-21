@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,14 +61,17 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
   String _friendlyErrorTitle = '';
   String _friendlyErrorMessage = '';
 
-  int _totalPages = 0;
-  int _currentPage = 0;
-  bool _isReady = false;
+  // Page numbers live in notifiers so that scrolling only rebuilds the bars,
+  // never the PDF view itself.
+  final ValueNotifier<int> _totalPages = ValueNotifier<int>(0);
+  final ValueNotifier<int> _currentPage = ValueNotifier<int>(0);
+  Widget? _viewer;
+  String? _viewerSource;
   bool _isNightMode = false;
   bool _nightModeExplicitlySet = false;
   bool _isSavingOffline = false;
   bool _isDownloaded = false;
-  bool _showControls = true;
+  bool _fullScreen = false;
 
   final PdfViewerController _pdfViewerController = PdfViewerController();
 
@@ -83,6 +87,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
   @override
   void dispose() {
     ScreenSecurityService.disable();
+    _totalPages.dispose();
+    _currentPage.dispose();
     super.dispose();
   }
 
@@ -192,6 +198,49 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       client.close();
     }
   }
+  Future<String?> _findSavedCopy() async {
+    if (kIsWeb) return null;
+    final passed = widget.localFilePath;
+    if (passed != null && passed.isNotEmpty && await File(passed).exists()) {
+      return passed;
+    }
+    final model = await OfflineManager.getOfflinePdfModel(_cleanUnitId);
+    if (model != null &&
+        model.localPath.isNotEmpty &&
+        await File(model.localPath).exists()) {
+      return model.localPath;
+    }
+    return null;
+  }
+
+  Future<bool> _isSessionOk() async {
+    if (!await CredentialAuthService.isAuthenticated()) return true;
+    if (!mounted) return false;
+    return SessionGuard.verifySessionBeforeAccess(context: context);
+  }
+
+  /// Runs while the saved note is already on screen; closes access only if the
+  /// server says this device may no longer read it.
+  Future<void> _verifySessionInBackground() async {
+    try {
+      final sessionOk = await _isSessionOk();
+      // The server check can also refresh the plan, so look at it again.
+      final unit = widget.unitNumber ?? 1;
+      final allowed = sessionOk &&
+          (unit <= 1 ||
+              await SubscriptionService.isPdfUnitAccessible(
+                widget.grade ?? 9,
+                unit,
+                subject: widget.subject,
+              ));
+      if (!allowed && mounted) {
+        _setFriendlyError(_PdfErrorType.lockedOrExpired);
+      }
+    } catch (e) {
+      debugPrint('[PdfViewerScreen] Session check notice: $e');
+    }
+  }
+
   Future<void> _loadPdf() async {
     setState(() {
       _isLoading = true;
@@ -199,28 +248,15 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       _friendlyErrorTitle = '';
       _friendlyErrorMessage = '';
     });
+    _viewer = null;
+    _totalPages.value = 0;
+    _currentPage.value = 0;
 
-  
-  
-  try {
+    try {
       final int unitNum = widget.unitNumber ?? 1;
       final int gradeNum = widget.grade ?? 9;
 
-      // 1. Validate active session (only when authenticated)
-      if (await CredentialAuthService.isAuthenticated()) {
-        if (!mounted) {
-          return;
-        }
-        final sessionOk =
-            await SessionGuard.verifySessionBeforeAccess(context: context);
-        if (!sessionOk) {
-          _setFriendlyError(_PdfErrorType.lockedOrExpired);
-          return;
-        }
-      } 
-
-
-      // 2. Enforce Unit 2+ access & expiry lock (without deleting saved file!)
+      // 1. Enforce Unit 2+ access & expiry lock (without deleting saved file!)
       if (unitNum > 1) {
         final allowed = await SubscriptionService.isPdfUnitAccessible(
           gradeNum,
@@ -233,35 +269,24 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
         }
       }
 
-      // 3. Check explicit local file path passed from Downloads Hub
-      if (widget.localFilePath != null && widget.localFilePath!.isNotEmpty) {
-        final file = File(widget.localFilePath!);
-        if (await file.exists()) {
-          if (mounted) {
-            setState(() {
-              _localPath = file.path;
-              _isDownloaded = true;
-              _isLoading = false;
-            });
-          }
-          return;
-        }
+      // 2. A saved copy (path from the Downloads Hub, or protected storage)
+      // opens immediately, with or without internet.
+      final savedPath = await _findSavedCopy();
+      if (savedPath != null) {
+        if (!mounted) return;
+        setState(() {
+          _localPath = savedPath;
+          _isDownloaded = true;
+          _isLoading = false;
+        });
+        unawaited(_verifySessionInBackground());
+        return;
       }
 
-      // 4. Check protected offline storage
-      final offlineModel = await OfflineManager.getOfflinePdfModel(_cleanUnitId);
-      if (offlineModel != null && offlineModel.localPath.isNotEmpty) {
-        final cachedFile = File(offlineModel.localPath);
-        if (await cachedFile.exists()) {
-          if (mounted) {
-            setState(() {
-              _localPath = cachedFile.path;
-              _isDownloaded = true;
-              _isLoading = false;
-            });
-          }
-          return;
-        }
+      // 3. Nothing saved: the session is checked before going online.
+      if (!await _isSessionOk()) {
+        _setFriendlyError(_PdfErrorType.lockedOrExpired);
+        return;
       }
 
       // 5. Resolve Hugging Face / PDF link from ShortNoteService (uses cached link first)
@@ -409,13 +434,11 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
     }
   }
 
-  void _toggleControls() {
-    setState(() => _showControls = !_showControls);
-  }
-
   void _jumpToPageDialog() {
-    if (_totalPages <= 1) return;
-    final controller = TextEditingController(text: '${_currentPage + 1}');
+    final total = _totalPages.value;
+    if (total <= 1) return;
+    final controller =
+        TextEditingController(text: '${_currentPage.value + 1}');
 
     showDialog(
       context: context,
@@ -438,7 +461,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
           keyboardType: TextInputType.number,
           autofocus: true,
           decoration: InputDecoration(
-            labelText: 'Page (1 - $_totalPages)',
+            labelText: 'Page (1 - $total)',
             hintText: 'e.g. 5',
             prefixIcon: const Icon(Icons.numbers_rounded),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -454,7 +477,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
           ElevatedButton(
             onPressed: () {
               final val = int.tryParse(controller.text.trim());
-              if (val != null && val >= 1 && val <= _totalPages) {
+              if (val != null && val >= 1 && val <= total) {
                 _pdfViewerController.goToPage(pageNumber: val);
                 Navigator.of(ctx).pop();
               }
@@ -485,7 +508,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
 
     return Scaffold(
       backgroundColor: bgColor,
-      extendBodyBehindAppBar: true,
       body: SafeArea(
         top: false,
         bottom: false,
@@ -539,199 +561,103 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
       return const SizedBox.shrink();
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: _toggleControls,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedPadding(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              padding: EdgeInsets.only(
-                top: _showControls
-                    ? (MediaQuery.of(context).padding.top + 82)
-                    : (MediaQuery.of(context).padding.top + 10),
-                bottom: _showControls
-                    ? (MediaQuery.of(context).padding.bottom + 82)
-                    : MediaQuery.of(context).padding.bottom,
-              ),
-              child: ColorFiltered(
-                colorFilter: _isNightMode
-                    ? const ColorFilter.matrix(<double>[
-                        -1, 0, 0, 0, 255,
-                        0, -1, 0, 0, 255,
-                        0, 0, -1, 0, 255,
-                        0, 0, 0, 1, 0,
-                      ])
-                    : const ColorFilter.mode(
-                        Colors.transparent, BlendMode.dst),
-                child: _localPath != null
-                    ? PdfViewer.file(
-                        _localPath!,
-                        controller: _pdfViewerController,
-                        params: PdfViewerParams(
-                          onDocumentChanged: (document) {
-                            if (document != null && mounted) {
-                              setState(() {
-                                _totalPages = document.pages.length;
-                                _isReady = true;
-                              });
-                            }
-                          },
-                          onPageChanged: (pageNumber) {
-                            if (pageNumber != null && mounted) {
-                              setState(() => _currentPage = pageNumber - 1);
-                            }
-                          },
-                        ),
-                      )
-                    : PdfViewer.uri(
-                        Uri.parse(_effectivePdfUrl),
-                        controller: _pdfViewerController,
-                        params: PdfViewerParams(
-                          onDocumentChanged: (document) {
-                            if (document != null && mounted) {
-                              setState(() {
-                                _totalPages = document.pages.length;
-                                _isReady = true;
-                              });
-                            }
-                          },
-                          onPageChanged: (pageNumber) {
-                            if (pageNumber != null && mounted) {
-                              setState(() => _currentPage = pageNumber - 1);
-                            }
-                          },
-                        ),
-                      ),
-              ),
-            ),
-          ),
-          if (!_isReady)
-            Container(
-              color: bgColor,
-              child: const Center(
-                child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0284C7)),
+    // Fixed layout: the PDF view keeps its size while reading, so it cannot
+    // jump or shake. Full screen is an explicit button, without animation.
+    return Column(
+      children: [
+        if (!_fullScreen) _buildTopBar(),
+        Expanded(
+          key: const ValueKey('pdf-area'),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ColorFiltered(
+                  colorFilter: _isNightMode
+                      ? const ColorFilter.matrix(<double>[
+                          -1, 0, 0, 0, 255,
+                          0, -1, 0, 0, 255,
+                          0, 0, -1, 0, 255,
+                          0, 0, 0, 1, 0,
+                        ])
+                      : const ColorFilter.mode(
+                          Colors.transparent, BlendMode.dst),
+                  child: _pdfView(),
                 ),
               ),
-            ),
-          if (!_showControls && _isReady && _totalPages > 0)
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 12,
-              right: 16,
-              child: GestureDetector(
-                onTap: _toggleControls,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.75),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.touch_app_rounded,
-                          color: Colors.white, size: 13),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${_currentPage + 1} / $_totalPages',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
+              Positioned.fill(
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _totalPages,
+                  builder: (_, total, __) => total > 0
+                      ? const SizedBox.shrink()
+                      : ColoredBox(
+                          color: bgColor,
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF0284C7),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
-            ),
-          if (_showControls && _isReady && _totalPages > 1) ...[
-            Positioned(
-              left: 12,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: AnimatedOpacity(
-                  opacity: _currentPage > 0 ? 1.0 : 0.3,
-                  duration: const Duration(milliseconds: 200),
-                  child: Material(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _currentPage > 0
-                          ? () => _pdfViewerController.goToPage(
-                              pageNumber: _currentPage)
-                          : null,
-                      child: const Padding(
-                        padding: EdgeInsets.all(10.0),
-                        child: Icon(Icons.chevron_left_rounded,
-                            color: Colors.white, size: 28),
-                      ),
+              if (_fullScreen)
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 8,
+                  right: 12,
+                  child: IconButton.filled(
+                    tooltip: 'Exit full screen',
+                    onPressed: () => setState(() => _fullScreen = false),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.65),
+                      foregroundColor: Colors.white,
                     ),
+                    icon: const Icon(Icons.fullscreen_exit_rounded),
                   ),
                 ),
-              ),
-            ),
-            Positioned(
-              right: 12,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: AnimatedOpacity(
-                  opacity: _currentPage < _totalPages - 1 ? 1.0 : 0.3,
-                  duration: const Duration(milliseconds: 200),
-                  child: Material(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: _currentPage < _totalPages - 1
-                          ? () => _pdfViewerController.goToPage(
-                              pageNumber: _currentPage + 2)
-                          : null,
-                      child: const Padding(
-                        padding: EdgeInsets.all(10.0),
-                        child: Icon(Icons.chevron_right_rounded,
-                            color: Colors.white, size: 28),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-            top: _showControls ? 0 : -130,
-            left: 0,
-            right: 0,
-            child: _buildFloatingTopBar(),
+            ],
           ),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeInOut,
-            bottom: _showControls ? 0 : -130,
-            left: 0,
-            right: 0,
-            child: _buildFloatingBottomToolbar(),
-          ),
-        ],
-      ),
+        ),
+        if (!_fullScreen) _buildBottomBar(),
+      ],
     );
   }
 
-  Widget _buildFloatingTopBar() {
+  /// The same widget instance is reused across rebuilds.
+  Widget _pdfView() {
+    final source = _localPath ?? _effectivePdfUrl;
+    final cached = _viewer;
+    if (cached != null && _viewerSource == source) return cached;
+
+    final params = PdfViewerParams(
+      onDocumentChanged: (document) {
+        if (document != null && mounted) {
+          _totalPages.value = document.pages.length;
+        }
+      },
+      onPageChanged: (pageNumber) {
+        if (pageNumber != null && mounted) {
+          _currentPage.value = pageNumber - 1;
+        }
+      },
+    );
+    _viewerSource = source;
+    return _viewer = _localPath != null
+        ? PdfViewer.file(
+            _localPath!,
+            controller: _pdfViewerController,
+            params: params,
+          )
+        : PdfViewer.uri(
+            Uri.parse(_effectivePdfUrl),
+            controller: _pdfViewerController,
+            params: params,
+          );
+  }
+
+  Widget _buildTopBar() {
     final topPadding = MediaQuery.of(context).padding.top;
 
     return Container(
-      padding: EdgeInsets.fromLTRB(12, topPadding + 12, 12, 12),
+      padding: EdgeInsets.fromLTRB(6, topPadding + 8, 6, 8),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A).withValues(alpha: 0.96),
         border: const Border(
@@ -783,10 +709,18 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
             ),
           ),
           IconButton(
+            tooltip: 'Full screen',
+            icon: const Icon(Icons.fullscreen_rounded,
+                color: Colors.white, size: 23),
+            onPressed: () => setState(() => _fullScreen = true),
+          ),
+          IconButton(
             tooltip: 'Zoom In',
             icon: const Icon(Icons.zoom_in_rounded,
                 color: Color(0xFF38BDF8), size: 21),
-            onPressed: _pdfViewerController.zoomUp,
+            onPressed: () {
+              if (_pdfViewerController.isReady) _pdfViewerController.zoomUp();
+            },
           ),
           IconButton(
             tooltip:
@@ -836,105 +770,76 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
     );
   }
 
-  Widget _buildFloatingBottomToolbar() {
+  /// Always takes the same height, also before the document is ready.
+  Widget _buildBottomBar() {
+    const blue = Color(0xFF38BDF8);
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    if (!_isReady || _totalPages <= 0) return const SizedBox.shrink();
 
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPadding + 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.96),
-        border: const Border(
-          top: BorderSide(color: Color(0xFF334155), width: 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          ElevatedButton.icon(
-            onPressed: _currentPage > 0
-                ? () => _pdfViewerController.goToPage(pageNumber: _currentPage)
-                : null,
-            icon: const Icon(Icons.chevron_left_rounded, size: 20),
-            label: Text(
-              'Prev',
-              style: GoogleFonts.plusJakartaSans(
-                  fontWeight: FontWeight.w800, fontSize: 12.5),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          GestureDetector(
-            onTap: _jumpToPageDialog,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.menu_book_rounded,
-                      size: 16, color: Color(0xFF0284C7)),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Page ${_currentPage + 1} of $_totalPages',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0284C7),
+      color: const Color(0xFF0F172A),
+      padding: EdgeInsets.fromLTRB(10, 6, 10, bottomPadding + 6),
+      child: SizedBox(
+        height: 48,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_currentPage, _totalPages]),
+          builder: (context, _) {
+            final page = _currentPage.value;
+            final total = _totalPages.value;
+            if (total <= 0) return const SizedBox.shrink();
+            return Row(
+              children: [
+                IconButton(
+                  tooltip: 'Previous page',
+                  onPressed: page > 0
+                      ? () => _pdfViewerController.goToPage(pageNumber: page)
+                      : null,
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                  icon: const Icon(Icons.chevron_left_rounded, size: 30),
+                ),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _jumpToPageDialog,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${page + 1} / $total',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: LinearProgressIndicator(
+                            value: ((page + 1) / total).clamp(0.0, 1.0),
+                            minHeight: 4,
+                            color: blue,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.edit_rounded,
-                      size: 14, color: Color(0xFF0284C7)),
-                ],
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: _currentPage < _totalPages - 1
-                ? () =>
-                    _pdfViewerController.goToPage(pageNumber: _currentPage + 2)
-                : null,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Next',
-                  style: GoogleFonts.plusJakartaSans(
-                      fontWeight: FontWeight.w800, fontSize: 12.5),
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right_rounded, size: 20),
+                IconButton(
+                  tooltip: 'Next page',
+                  onPressed: page < total - 1
+                      ? () =>
+                          _pdfViewerController.goToPage(pageNumber: page + 2)
+                      : null,
+                  color: Colors.white,
+                  disabledColor: Colors.white24,
+                  icon: const Icon(Icons.chevron_right_rounded, size: 30),
+                ),
               ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
