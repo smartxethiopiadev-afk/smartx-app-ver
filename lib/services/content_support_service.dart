@@ -177,6 +177,8 @@ class ContentLinkCache {
     final normTargetType = contentType.trim().toLowerCase();
     final normTargetStream = (stream ?? '').trim().toLowerCase();
 
+    // A link for the exact stream wins over a 'General' one.
+    String? generalUrl;
     for (final row in rows) {
       final rowType =
           (row['content_type'] ?? '').toString().trim().toLowerCase();
@@ -204,9 +206,16 @@ class ContentLinkCache {
       }
 
       final url = extractBestFileUrl(row);
-      if (url.isNotEmpty) return url;
+      if (url.isEmpty) continue;
+      final rowStream = (row['stream'] ?? '').toString().trim().toLowerCase();
+      if (normTargetStream.isEmpty ||
+          normTargetStream == 'general' ||
+          rowStream == normTargetStream) {
+        return url;
+      }
+      generalUrl ??= url;
     }
-    return null;
+    return generalUrl;
   }
 
   static Future<void> clearAll() async {
