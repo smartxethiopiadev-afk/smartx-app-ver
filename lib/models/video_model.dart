@@ -102,6 +102,16 @@ class VideoModel {
     return '';
   }
 
+  /// Subjects used by app guide / motivation videos (not school subjects).
+  static bool isAppContentSubject(String subject) {
+    final s = subject.toLowerCase();
+    return s.contains('motivation') ||
+        s.contains('ተነሳሽነት') ||
+        s.contains('tutorial') ||
+        s.contains('መተግበሪያ') ||
+        s.contains('አጠቃቀም');
+  }
+
   factory VideoModel.fromJson(Map<String, dynamic> json) {
     final String ytid = _cleanNullableUrl(json['youtube_video_id']) ?? '';
     final String? sPath = _cleanNullableUrl(json['storage_path']);
@@ -136,10 +146,23 @@ class VideoModel {
     final String? description = json['description']?.toString() ??
         json['desc']?.toString() ??
         json['details']?.toString();
-    final String parsedType = json['video_type']?.toString() ??
+    final String subjectStr = json['subject']?.toString() ?? '';
+    // App guide / motivation videos must never be treated as grade lessons,
+    // even when the database row carries a grade number.
+    const appTypes = {'how_to_start', 'motivation', 'app_tutorial'};
+    final String contentType =
+        json['content_type']?.toString().toLowerCase().trim() ?? '';
+    final bool isAppContent =
+        appTypes.contains(contentType) || isAppContentSubject(subjectStr);
+
+    final String parsedType = (appTypes.contains(contentType)
+            ? contentType
+            : null) ??
+        json['video_type']?.toString() ??
         json['material_type']?.toString() ??
         json['type']?.toString() ??
         json['category']?.toString() ??
+        (contentType == 'video' && !isAppContent ? 'video' : null) ??
         (title.toLowerCase().contains('start') ||
                 title.toLowerCase().contains('እንዴት')
             ? 'how_to_start'
@@ -148,7 +171,6 @@ class VideoModel {
                 ? 'motivation'
                 : 'how_to_start'));
 
-    final String subjectStr = json['subject']?.toString() ?? '';
     final String subjectLower = subjectStr.toLowerCase();
     final bool isTutorialOrMotivation = parsedType == 'how_to_start' ||
         parsedType == 'motivation' ||
@@ -157,7 +179,9 @@ class VideoModel {
         subjectLower.contains('አጠቃቀም');
 
     int resolvedGrade;
-    if (json['grade'] is int) {
+    if (isAppContent) {
+      resolvedGrade = 0;
+    } else if (json['grade'] is int) {
       resolvedGrade = json['grade'] as int;
     } else if (json['grade'] != null &&
         int.tryParse(json['grade'].toString()) != null) {
