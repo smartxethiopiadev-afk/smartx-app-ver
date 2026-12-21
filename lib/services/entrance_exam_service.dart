@@ -193,6 +193,28 @@ class EntranceExamService {
     }).toList();
   }
 
+  /// Stream rule for question rows of one subject:
+  /// * rows tagged with the student's stream win;
+  /// * otherwise 'General' (or blank) rows are shown to both streams;
+  /// * rows tagged only for the other stream are never shown.
+  static List<Map<String, dynamic>> pickStreamRows(
+    List<Map<String, dynamic>> rows,
+    EntranceStream stream,
+  ) {
+    final wanted = stream.key.toLowerCase();
+    final specific = <Map<String, dynamic>>[];
+    final general = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final value = (row['stream'] ?? '').toString().toLowerCase();
+      if (value.contains(wanted)) {
+        specific.add(row);
+      } else if (!value.contains('natural') && !value.contains('social')) {
+        general.add(row);
+      }
+    }
+    return specific.isNotEmpty ? specific : general;
+  }
+
   /// Fetches Grade 12 Entrance Exam questions:
   /// 1) Hugging Face JSON via cached `learning_contents` (`content_type = 'entrance_json'`)
   /// 2) Fallback to Supabase `questions` table (via Failover)
@@ -200,9 +222,6 @@ class EntranceExamService {
     EntranceSubjectMeta subjectMeta, {
     required EntranceStream stream,
   }) async {
-    final String streamKey = stream.key.toLowerCase();
-    final String oppositeStream =
-        stream == EntranceStream.natural ? 'social' : 'natural';
     final List<Map<String, dynamic>> rawRows = [];
 
     // 1. Try Hugging Face JSON first (0 Supabase question rows transferred!)
@@ -222,9 +241,10 @@ class EntranceExamService {
         if (resp.statusCode >= 200 &&
             resp.statusCode < 300 &&
             resp.body.trim().isNotEmpty) {
-          rawRows.addAll(
+          rawRows.addAll(pickStreamRows(
             _parseEntranceJsonRows(resp.body, subjectName: subjectMeta.name),
-          );
+            stream,
+          ));
         }
       }
     } catch (e) {
@@ -236,45 +256,24 @@ class EntranceExamService {
       for (final stem in subjectMeta.queryStems) {
         if (rawRows.isNotEmpty) break;
         try {
-          final streamResponse = await _supabase
+          final response = await _supabase
               .from('questions')
               .select('*')
               .inFilter('question_category', ['entrance_12', 'exam'])
               .eq('grade', 12)
-              .ilike('subject', '%$stem%')
-              .ilike('stream', '%$streamKey%')
-              .order('order_index', ascending: true)
-              .order('question_number', ascending: true)
-              .timeout(const Duration(seconds: 8));
-
-          if (streamResponse.isNotEmpty) {
-            for (final item in streamResponse) {
-              rawRows.add(Map<String, dynamic>.from(item));
-            }
-            break;
-          }
-
-          final allResponse = await _supabase
-              .from('questions')
-              .select('*')
-              .inFilter('question_category', ['entrance_12', 'exam'])
-              .eq('grade', 12)
+              .eq('is_active', true)
               .ilike('subject', '%$stem%')
               .order('order_index', ascending: true)
               .order('question_number', ascending: true)
               .timeout(const Duration(seconds: 8));
 
-          for (final item in allResponse) {
-            final map = Map<String, dynamic>.from(item);
-            final rowStream =
-                (map['stream'] ?? '').toString().trim().toLowerCase();
-            if (rowStream.contains(oppositeStream)) continue;
-            rawRows.add(map);
-          }
-          if (rawRows.isNotEmpty) break;
+          rawRows.addAll(pickStreamRows(
+            [for (final item in response) Map<String, dynamic>.from(item)],
+            stream,
+          ));
         } catch (e) {
           debugPrint(
-              '[EntranceExamService] Query fallback for $stem ($streamKey): $e');
+              '[EntranceExamService] Query fallback for $stem (${stream.key}): $e');
         }
       }
     }
