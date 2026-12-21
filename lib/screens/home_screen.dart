@@ -35,8 +35,7 @@ import '../widgets/register_student_dialog.dart';
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
-import '../models/entrance_exam_models.dart';
-import 'entrance_exam/entrance_subject_selection_screen.dart';
+import '../widgets/entrance_subject_list_section.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -101,7 +100,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
-  final Set<String> _openDrawerGroups = <String>{'learning'};
   bool _libraryLocked = false;
 
   /// Blocks screenshots / screen recording while the Library tab is visible.
@@ -504,366 +502,280 @@ class _HomeScreenState extends State<HomeScreen>
       ),
       drawer: Drawer(
         backgroundColor:
-            isLight ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-        width: (MediaQuery.of(context).size.width * 0.86).clamp(300.0, 380.0),
+            isLight ? const Color(0xFFF4F7FB) : const Color(0xFF0B1220),
+        width: (MediaQuery.of(context).size.width * 0.82).clamp(280.0, 360.0),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.only(
+            topRight: Radius.circular(28),
+            bottomRight: Radius.circular(28),
+          ),
+        ),
         child: Column(
           children: [
-            // 1. Clean Top Header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(
-                  top: 46, bottom: 20, left: 20, right: 20),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF0D2353), Color(0xFF1E3A8A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.only(
-                  bottomRight: Radius.circular(32),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.school_rounded,
-                            size: 24,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF065F46).withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF34D399),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              widget.languageCode == 'am' ? 'ንቁ' : 'Active',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Ethio Concept Center',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -0.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    _userPhoneNumber.trim().isNotEmpty
-                        ? _userPhoneNumber
-                        : (_userName.trim().isNotEmpty
-                            ? _userName
-                            : '09xxxxxxxx'),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
+            // 1. Header: brand + live "Active" status bar
+            _buildDrawerHeader(),
 
-            // 2. Grade Quick Switcher: G9 | G10 | G11 | G12
-            Container(
-              margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isLight ? Colors.white : const Color(0xFF1E293B),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isLight
-                      ? const Color(0xFFE2E8F0)
-                      : const Color(0xFF334155),
-                  width: 1,
+            // 2. Grade quick switcher (compact segmented pill)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: isLight ? const Color(0xFFE6ECF5) : const Color(0xFF1A2438),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ),
-              child: Row(
-                children: [9, 10, 11, 12].map((g) {
-                  final bool isSel = _selectedGradeForLibraryTab == g;
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedGradeForLibraryTab = g;
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSel
-                              ? (isLight
-                                  ? const Color(0xFFEFF6FF)
-                                  : const Color(0xFF0F172A))
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'G$g',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight:
-                                  isSel ? FontWeight.w900 : FontWeight.w600,
-                              color: isSel
-                                  ? const Color(0xFF2563EB)
-                                  : (isLight
-                                      ? const Color(0xFF64748B)
-                                      : const Color(0xFF94A3B8)),
+                child: Row(
+                  children: [9, 10, 11, 12].map((g) {
+                    final bool isSel = _selectedGradeForLibraryTab == g;
+                    return Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () =>
+                            setState(() => _selectedGradeForLibraryTab = g),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? const Color(0xFF2563EB)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: isSel
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFF2563EB)
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'G$g',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight:
+                                    isSel ? FontWeight.w900 : FontWeight.w700,
+                                color: isSel
+                                    ? Colors.white
+                                    : (isLight
+                                        ? const Color(0xFF64748B)
+                                        : const Color(0xFF94A3B8)),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
 
-            // 3. Menu: dark-mode card first, then simple icon + text rows
+            // 3. Menu (compact, no big gaps)
             Expanded(
               child: ListView(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 4.0, horizontal: 12.0),
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
                 physics: const BouncingScrollPhysics(),
                 children: [
-                  const SizedBox(height: 10),
                   _buildDarkModeCard(isLight),
-                  const SizedBox(height: 14),
 
-                  // ---- Group 1: My Learning ----
-                  _buildDrawerGroup(
-                    id: 'learning',
-                    icon: Icons.school_outlined,
-                    title: widget.languageCode == 'am' ? 'የእኔ ትምህርት' : 'My Learning',
+                  _drawerSectionLabel(
+                      widget.languageCode == 'am' ? 'ትምህርት' : 'LEARNING',
+                      isLight),
+                  _buildDrawerItem(
+                    icon: Icons.insights_rounded,
+                    color: const Color(0xFF2563EB),
+                    title: widget.languageCode == 'am'
+                        ? 'የትምህርት እድገት'
+                        : 'Student Progress',
                     isLight: isLight,
-                    children: [
-                      _buildSimpleDrawerRow(
-                        icon: Icons.insights_rounded,
-                        title: widget.languageCode == 'am'
-                            ? 'የትምህርት እድገት'
-                            : 'Student Progress',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => StudentProgressScreen(
-                                initialGrade: _selectedGradeForLibraryTab,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSimpleDrawerRow(
-                        icon: Icons.receipt_long_outlined,
-                        title: widget.languageCode == 'am'
-                            ? 'የክፍያ ፓኬጆች'
-                            : 'Price Plans',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          PricePlansScreen.open(
-                            context,
-                            isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StudentProgressScreen(
+                            initialGrade: _selectedGradeForLibraryTab,
+                            isDarkMode: widget.isDarkMode,
                             languageCode: widget.languageCode,
-                          );
-                        },
-                      ),
-                    ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.workspace_premium_rounded,
+                    color: const Color(0xFFF59E0B),
+                    title: widget.languageCode == 'am'
+                        ? 'የክፍያ ፓኬጆች'
+                        : 'Price Plans',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      PricePlansScreen.open(
+                        context,
+                        isLight: isLight,
+                        languageCode: widget.languageCode,
+                      );
+                    },
                   ),
 
-                  // ---- Group 2: Support ----
-                  _buildDrawerGroup(
-                    id: 'support',
-                    icon: Icons.support_agent_rounded,
-                    title: widget.languageCode == 'am' ? 'ድጋፍ' : 'Support',
+                  _drawerSectionLabel(
+                      widget.languageCode == 'am' ? 'ድጋፍ' : 'SUPPORT',
+                      isLight),
+                  _buildDrawerItem(
+                    icon: Icons.rate_review_rounded,
+                    color: const Color(0xFF10B981),
+                    title: widget.languageCode == 'am'
+                        ? 'አስተያየት እና ሪፖርት'
+                        : 'Feedback & Report',
                     isLight: isLight,
-                    children: [
-                      _buildSimpleDrawerRow(
-                        icon: Icons.rate_review_outlined,
-                        title: widget.languageCode == 'am'
-                            ? 'አስተያየት እና ሪፖርት'
-                            : 'Feedback & Report',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FeedbackReportScreen(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                                initialTabIndex: 0,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => FeedbackReportScreen(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                            initialTabIndex: 0,
+                          ),
+                        ),
+                      );
+                    },
                   ),
 
-                  // ---- Group 3: About ----
-                  _buildDrawerGroup(
-                    id: 'about',
-                    icon: Icons.info_outline_rounded,
-                    title: widget.languageCode == 'am' ? 'ስለ እኛ' : 'About',
+                  _drawerSectionLabel(
+                      widget.languageCode == 'am' ? 'ስለ እኛ' : 'ABOUT',
+                      isLight),
+                  _buildDrawerItem(
+                    icon: Icons.apps_rounded,
+                    color: const Color(0xFF6366F1),
+                    title: widget.languageCode == 'am'
+                        ? 'ስለ መተግበሪያው'
+                        : 'About App',
                     isLight: isLight,
-                    children: [
-                      _buildSimpleDrawerRow(
-                        icon: Icons.apps_rounded,
-                        title: widget.languageCode == 'am'
-                            ? 'ስለ መተግበሪያው'
-                            : 'About App',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => AboutAppPage(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSimpleDrawerRow(
-                        icon: Icons.person_outline_rounded,
-                        title: widget.languageCode == 'am'
-                            ? 'ስለ ገንቢው (Habtamu Yifiru)'
-                            : 'Developer (Habtamu Yifiru)',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => DeveloperProfilePage(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSimpleDrawerRow(
-                        icon: Icons.privacy_tip_outlined,
-                        title: widget.languageCode == 'am'
-                            ? 'የግላዊነት መመሪያ'
-                            : 'Privacy Policy',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PrivacyPolicyPage(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSimpleDrawerRow(
-                        icon: Icons.verified_user_outlined,
-                        title: widget.languageCode == 'am'
-                            ? 'ህግጋት እና ደንቦች'
-                            : 'Terms & Policies',
-                        isLight: isLight,
-                        onTap: () {
-                          Navigator.pop(context);
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => TermsPoliciesPage(
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AboutAppPage(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
+                  _buildDrawerItem(
+                    icon: Icons.code_rounded,
+                    color: const Color(0xFF0EA5E9),
+                    title: widget.languageCode == 'am'
+                        ? 'ስለ ገንቢው'
+                        : 'Developer',
+                    subtitle: 'Habtamu Yifiru',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DeveloperProfilePage(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.privacy_tip_rounded,
+                    color: const Color(0xFF8B5CF6),
+                    title: widget.languageCode == 'am'
+                        ? 'የግላዊነት መመሪያ'
+                        : 'Privacy Policy',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PrivacyPolicyPage(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildDrawerItem(
+                    icon: Icons.verified_user_rounded,
+                    color: const Color(0xFF14B8A6),
+                    title: widget.languageCode == 'am'
+                        ? 'ህግጋት እና ደንቦች'
+                        : 'Terms & Policies',
+                    isLight: isLight,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => TermsPoliciesPage(
+                            isDarkMode: widget.isDarkMode,
+                            languageCode: widget.languageCode,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 6),
                 ],
               ),
             ),
 
-            // 4. Footer: Divider + Log Out
-            Divider(
-              color:
-                  isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
-              height: 1.0,
-            ),
+            // 4. Footer: Log Out
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
-              child: _buildDrawerMenuRow(
-                icon: Icons.logout_rounded,
-                iconBg: const Color(0xFFFEE2E2),
-                iconColor: const Color(0xFFEF4444),
-                title: widget.languageCode == 'am' ? 'ውጣ (Log Out)' : 'Log Out',
-                subtitle: null,
-                isLight: isLight,
-                onTap: () {
-                  Navigator.pop(context);
-                  _showLogOutConfirmationDialog();
-                },
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+              child: SafeArea(
+                top: false,
+                child: Material(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showLogOutConfirmationDialog();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.logout_rounded,
+                              size: 19, color: Color(0xFFEF4444)),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.languageCode == 'am'
+                                ? 'ውጣ (Log Out)'
+                                : 'Log Out',
+                            style: const TextStyle(
+                              color: Color(0xFFEF4444),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 6),
           ],
         ),
       ),
@@ -893,36 +805,25 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       ),
       bottomNavigationBar: Container(
-        width: double.infinity,
         decoration: BoxDecoration(
           color: isLight ? Colors.white : const Color(0xFF0F172A),
-          border: Border(
-            top: BorderSide(
-              color: isLight
-                  ? const Color(0xFFE2E8F0)
-                  : const Color(0xFF334155).withValues(alpha: 0.85),
-              width: 1.0,
-            ),
-          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
           boxShadow: [
             BoxShadow(
-              color: (isLight ? const Color(0xFF0F1B2B) : Colors.black)
-                  .withValues(alpha: isLight ? 0.07 : 0.35),
-              blurRadius: 16.0,
-              offset: const Offset(0, -4),
+              color: (isLight ? const Color(0xFF1E3A8A) : Colors.black)
+                  .withValues(alpha: isLight ? 0.10 : 0.45),
+              blurRadius: 22.0,
+              offset: const Offset(0, -6),
             ),
           ],
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 64.0,
-            width: double.infinity,
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6.0, vertical: 3.0),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8.0, 8.0, 8.0, 8.0),
+            child: SizedBox(
+              height: 56.0,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _buildBottomNavItem(
                     index: 0,
@@ -1428,170 +1329,185 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  /// Collapsible menu group: a title row; its sub-items slide in underneath.
-  Widget _buildDrawerGroup({
-    required String id,
-    required IconData icon,
-    required String title,
-    required bool isLight,
-    required List<Widget> children,
-  }) {
-    final bool open = _openDrawerGroups.contains(id);
-    final Color fg = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color sub = isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
-    final Color cardBg = isLight ? Colors.white : const Color(0xFF1E293B);
-    final Color border =
-        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF334155);
+  /// Drawer header: brand row + a full-width "Ethio Concept Center · Active"
+  /// status bar with a softly pulsing green dot.
+  Widget _buildDrawerHeader() {
+    final bool am = widget.languageCode == 'am';
+    final String who = _userName.trim().isNotEmpty
+        ? _userName
+        : (_userPhoneNumber.trim().isNotEmpty ? _userPhoneNumber : '09xxxxxxxx');
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+          18, MediaQuery.of(context).padding.top + 18, 18, 18),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0B1F4D), Color(0xFF1D4ED8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(bottomRight: Radius.circular(34)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => setState(() {
-                if (open) {
-                  _openDrawerGroups.remove(id);
-                } else {
-                  _openDrawerGroups.add(id);
-                }
-              }),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Row(
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(17),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 12,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Image.asset(
+                  'assets/images/app_logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.school_rounded,
+                    color: Color(0xFF1D4ED8),
+                    size: 28,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icon, size: 21, color: const Color(0xFF0284C7)),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          color: fg,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15.5,
-                        ),
+                    Text(
+                      who,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
                       ),
                     ),
-                    AnimatedRotation(
-                      turns: open ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      child: Icon(Icons.keyboard_arrow_down_rounded,
-                          size: 26, color: sub),
+                    const SizedBox(height: 2),
+                    Text(
+                      _userPhoneNumber.trim().isNotEmpty && _userName.trim().isNotEmpty
+                          ? _userPhoneNumber
+                          : (am ? 'ተማሪ' : 'Student'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.80),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: open
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    child: Column(children: children),
-                  )
-                : const SizedBox(width: double.infinity),
+          const SizedBox(height: 16),
+          // ── Status bar ──
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: Row(
+              children: [
+                const _PulseDot(color: Color(0xFF34D399)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Ethio Concept Center',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    am ? 'ንቁ' : 'Active',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  /// Plain menu row: just an icon and a short title.
-  Widget _buildSimpleDrawerRow({
-    required IconData icon,
-    required String title,
-    required bool isLight,
-    Widget? trailing,
-    required VoidCallback onTap,
-  }) {
-    final Color fg = isLight ? const Color(0xFF0F172A) : Colors.white;
-    final Color ic = isLight ? const Color(0xFF475569) : const Color(0xFF94A3B8);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-          child: Row(
-            children: [
-              Icon(icon, size: 22, color: ic),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              if (trailing != null) trailing,
-            ],
-          ),
+  Widget _drawerSectionLabel(String text, bool isLight) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.1,
+          color: isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
         ),
       ),
     );
   }
 
-  Widget _buildDrawerMenuRow({
+  /// Compact menu row: colored icon chip + title (+ optional subtitle).
+  Widget _buildDrawerItem({
     required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
+    required Color color,
     required String title,
     String? subtitle,
     required bool isLight,
-    Widget? trailing,
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.0),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Material(
-        color: Colors.transparent,
+        color: isLight ? Colors.white : const Color(0xFF131C30),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 7.0),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             child: Row(
               children: [
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: iconBg,
-                    borderRadius: BorderRadius.circular(12),
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  child: Center(
-                    child: Icon(
-                      icon,
-                      color: iconColor,
-                      size: 21,
-                    ),
-                  ),
+                  child: Icon(icon, size: 19, color: color),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1599,32 +1515,36 @@ class _HomeScreenState extends State<HomeScreen>
                     children: [
                       Text(
                         title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color:
                               isLight ? const Color(0xFF0F172A) : Colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: 14.0,
+                          fontSize: 14,
                         ),
                       ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+                      if (subtitle != null)
                         Text(
                           subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                             color: isLight
                                 ? const Color(0xFF64748B)
                                 : const Color(0xFF94A3B8),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
                     ],
                   ),
                 ),
-                if (trailing != null) trailing,
+                Icon(Icons.chevron_right_rounded,
+                    size: 20,
+                    color: isLight
+                        ? const Color(0xFFCBD5E1)
+                        : const Color(0xFF475569)),
               ],
             ),
           ),
@@ -1805,7 +1725,7 @@ class _HomeScreenState extends State<HomeScreen>
                   index: 7,
                   child: HomeSectionTitle(
                     isLight: isLight,
-                    title: isAm ? 'የመግቢያ ፈተና ይምረጡ' : 'Select Entrance Exam',
+                    title: isAm ? 'የ12ኛ ክፍል ኢንትራንስ ትምህርቶች' : 'Entrance Exam Subjects',
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10.0, vertical: 5.0),
@@ -1830,73 +1750,14 @@ class _HomeScreenState extends State<HomeScreen>
 
                 const SizedBox(height: 12.0),
 
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 14.0,
-                  mainAxisSpacing: 14.0,
-                  childAspectRatio: 0.92,
-                  children: [
-                    _animateItem(
-                      index: 8,
-                      child: PremiumGradeCard(
-                        title: isAm
-                            ? EntranceStream.natural.amharicName
-                            : EntranceStream.natural.displayName,
-                        subtitle: isAm
-                            ? 'ሒሳብ፣ ፊዚክስ፣ ኬሚስትሪ፣ ባዮሎጂ'
-                            : 'Maths, Physics, Chem, Bio',
-                        icon: Icons.biotech_rounded,
-                        primaryColor: const Color(0xFF06B6D4),
-                        secondaryColor: const Color(0xFF0E7490),
-                        isLight: isLight,
-                        variant: 4,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => EntranceSubjectSelectionScreen(
-                                stream: EntranceStream.natural,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                        isUnlocked: SubscriptionService.hasExamMode12AccessSync(
-                            stream: 'Natural'),
-                      ),
-                    ),
-                    _animateItem(
-                      index: 9,
-                      child: PremiumGradeCard(
-                        title: isAm
-                            ? EntranceStream.social.amharicName
-                            : EntranceStream.social.displayName,
-                        subtitle: isAm
-                            ? 'ታሪክ፣ ጂኦግራፊ፣ ኢኮኖሚክስ'
-                            : 'History, Geo, Economics',
-                        icon: Icons.public_rounded,
-                        primaryColor: const Color(0xFFF43F5E),
-                        secondaryColor: const Color(0xFF9F1239),
-                        isLight: isLight,
-                        variant: 5,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => EntranceSubjectSelectionScreen(
-                                stream: EntranceStream.social,
-                                isDarkMode: widget.isDarkMode,
-                                languageCode: widget.languageCode,
-                              ),
-                            ),
-                          );
-                        },
-                        isUnlocked: SubscriptionService.hasExamMode12AccessSync(
-                            stream: 'Social'),
-                      ),
-                    ),
-                  ],
+                // Plain subject list (For Competition / For Practice).
+                _animateItem(
+                  index: 8,
+                  child: EntranceSubjectListSection(
+                    isLight: isLight,
+                    isDarkMode: widget.isDarkMode,
+                    languageCode: widget.languageCode,
+                  ),
                 ),
 
                 const SizedBox(height: 24.0),
@@ -2219,16 +2080,18 @@ class _HomeScreenState extends State<HomeScreen>
     required bool isLight,
   }) {
     final bool isSelected = _currentIndex == index;
-    final Color activeColor =
-        isLight ? const Color(0xFF2563EB) : const Color(0xFF38BDF8);
-    final Color inactiveColor = isLight
-        ? const Color(0xFF64748B)
-        : Colors.white.withValues(alpha: 0.70);
+    final List<Color> gradient = isLight
+        ? const [Color(0xFF2563EB), Color(0xFF1D4ED8)]
+        : const [Color(0xFF38BDF8), Color(0xFF0284C7)];
+    final Color inactiveColor =
+        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
 
     return Expanded(
+      flex: isSelected ? 2 : 1,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          if (_currentIndex == index) return;
           setState(() {
             _currentIndex = index;
           });
@@ -2250,100 +2113,58 @@ class _HomeScreenState extends State<HomeScreen>
               break;
           }
         },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Elegant glowing capsule indicator behind active icon
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              padding: EdgeInsets.symmetric(
-                horizontal: isSelected ? 12.0 : 8.0,
-                vertical: 4.0,
-              ),
-              decoration: BoxDecoration(
-                gradient: isSelected
-                    ? LinearGradient(
-                        colors: isLight
-                            ? [
-                                const Color(0xFF2563EB).withValues(alpha: 0.12),
-                                const Color(0xFF3B82F6).withValues(alpha: 0.08),
-                              ]
-                            : [
-                                const Color(0xFF38BDF8).withValues(alpha: 0.26),
-                                const Color(0xFF0284C7).withValues(alpha: 0.16),
-                              ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : null,
-                color: isSelected ? null : Colors.transparent,
-                borderRadius: BorderRadius.circular(22.0),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: (isLight
-                                  ? const Color(0xFF2563EB)
-                                  : const Color(0xFF38BDF8))
-                              .withValues(alpha: 0.15),
-                          blurRadius: 8.0,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: AnimatedScale(
-                scale: isSelected ? 1.08 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutBack,
-                child: Icon(
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            height: 46,
+            padding: EdgeInsets.symmetric(horizontal: isSelected ? 14 : 0),
+            decoration: BoxDecoration(
+              gradient: isSelected
+                  ? LinearGradient(
+                      colors: gradient,
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(23),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: gradient.last.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
                   isSelected ? iconActive : iconInactive,
-                  color: isSelected ? activeColor : inactiveColor,
-                  size: 22.0,
+                  size: 24,
+                  color: isSelected ? Colors.white : inactiveColor,
                 ),
-              ),
-            ),
-            const SizedBox(height: 2.0),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2.0),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: isSelected ? 10.5 : 10.0,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? activeColor : inactiveColor,
-                    letterSpacing: -0.15,
+                if (isSelected) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                ],
+              ],
             ),
-            const SizedBox(height: 2.0),
-            // Luminous tiny dot indicator for active tab
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              width: isSelected ? 4.5 : 0.0,
-              height: isSelected ? 4.5 : 0.0,
-              decoration: BoxDecoration(
-                color: activeColor,
-                shape: BoxShape.circle,
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: activeColor.withValues(alpha: 0.6),
-                          blurRadius: 4.0,
-                          spreadRadius: 0.5,
-                        ),
-                      ]
-                    : null,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2766,6 +2587,65 @@ void _showLogOutConfirmationDialog() {
           ],
         );
       },
+    );
+  }
+}
+
+
+/// Small green status dot with a soft pulsing halo.
+class _PulseDot extends StatefulWidget {
+  final Color color;
+  const _PulseDot({required this.color});
+
+  @override
+  State<_PulseDot> createState() => _PulseDotState();
+}
+
+class _PulseDotState extends State<_PulseDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 22,
+      height: 22,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 10 + 12 * t,
+                height: 10 + 12 * t,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color.withValues(alpha: 0.45 * (1 - t)),
+                ),
+              ),
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.color,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
