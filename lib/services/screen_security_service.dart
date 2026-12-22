@@ -7,13 +7,14 @@ class ScreenSecurityService {
   static const MethodChannel _channel =
       MethodChannel('ethio_concept_center/screen_security');
   static int _activeLocks = 0;
+  static const bool allowCapture = true; // false = block again
 
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   static Future<void> enable() async {
     _activeLocks++;
-    if (_activeLocks == 1 && _isAndroid) {
+    if (_activeLocks == 1 && _isAndroid && !allowCapture) {
       try {
         await _channel.invokeMethod<bool>('enableSecure');
       } catch (e) {
