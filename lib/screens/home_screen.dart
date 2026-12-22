@@ -512,68 +512,27 @@ class _HomeScreenState extends State<HomeScreen>
           children: [
             // 1. Simple, soft header
             AnnotatedRegion<SystemUiOverlayStyle>(
-              value: isLight
-                  ? SystemUiOverlayStyle.dark
-                  : SystemUiOverlayStyle.light,
+              value: SystemUiOverlayStyle.light,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 50, 16, 16),
-                color: isLight
-                    ? const Color(0xFFEEF4FB)
-                    : const Color(0xFF162033),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor:
-                          const Color(0xFF5B8DEF).withValues(alpha: 0.15),
-                      child: const Icon(Icons.school_rounded,
-                          size: 23, color: Color(0xFF5B8DEF)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Ethio Concept Center',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: isLight
-                                  ? const Color(0xFF1E293B)
-                                  : Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _userPhoneNumber.trim().isNotEmpty
-                                ? _userPhoneNumber
-                                : (_userName.trim().isNotEmpty
-                                    ? _userName
-                                    : '09xxxxxxxx'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12.5, color: Color(0xFF7C8AA0)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const CircleAvatar(
-                        radius: 3.5, backgroundColor: Color(0xFF4DBA8B)),
-                    const SizedBox(width: 5),
-                    Text(
-                      widget.languageCode == 'am' ? 'ንቁ' : 'Active',
-                      style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF4DBA8B)),
-                    ),
-                  ],
+                padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 18, 20, 20),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2563EB), Color(0xFF5B8DEF)]),
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
                 ),
+                child: Row(children: [
+                  const CircleAvatar(radius: 24, backgroundColor: Colors.white, child: Icon(Icons.school_rounded, color: Color(0xFF2563EB))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Ethio Concept Center', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                      const SizedBox(height: 3),
+                      Text(_userPhoneNumber.trim().isNotEmpty ? _userPhoneNumber : (_userName.trim().isNotEmpty ? _userName : '09xxxxxxxx'),
+                          style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85))),
+                    ]),
+                  ),
+                ]),
               ),
             ),
 
@@ -2730,7 +2689,7 @@ void _showLogOutConfirmationDialog() {
               onPressed: () async {
                 Navigator.pop(dialogCtx);
                 await CredentialAuthService.logout();
-                await _loadProfileData();
+                
 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -2748,7 +2707,7 @@ void _showLogOutConfirmationDialog() {
 
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(
-                      builder: (context) => SplashScreen(
+                      builder: (context) => HomeScreen(
                         isDarkMode: widget.isDarkMode,
                         languageCode: widget.languageCode,
                         onToggleTheme: widget.onToggleTheme,

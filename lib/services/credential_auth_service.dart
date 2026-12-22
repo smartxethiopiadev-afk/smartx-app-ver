@@ -1044,15 +1044,9 @@ static Future<void> logout() async {
     final isDemo = prefs.getBool(_keyDemoReviewer) == true;
 
     if (phone.isNotEmpty && !isDemo) {
-      try {
-        await SessionService.clearRemoteSession(
-          phone,
-          sessionToken: token,
-          deviceId: deviceId,
-        );
-      } catch (e) {
-        debugPrint('[Auth] clearRemoteSession notice during logout: $e');
-      }
+      // Runs in the background so a slow network never delays logout.
+      SessionService.clearRemoteSession(phone, sessionToken: token, deviceId: deviceId).then((_) {},
+          onError: (e) => debugPrint('[Auth] clearRemoteSession notice during logout: $e'));
     }
 
     await prefs.setBool(_keyIsAuth, false);
