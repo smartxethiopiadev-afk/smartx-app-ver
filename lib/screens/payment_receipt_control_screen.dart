@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/payment_receipt_dialog.dart';
+import '../widgets/start_package_card.dart';
 
 /// Receipt Upload & Student Package Upgrade Control Screen.
 /// Shows unlocked `students` packages (including Grade 12 Exam Mode), receipt status history,
@@ -333,6 +334,10 @@ class _PaymentReceiptControlScreenState
                   padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
+                    StartPackageCard(
+                      languageCode: widget.languageCode,
+                      onStarted: _loadControlState,
+                    ),
                     // 1. Active `students` Package & Exam Mode 12 Status Card
                     Container(
                       padding: const EdgeInsets.all(16),

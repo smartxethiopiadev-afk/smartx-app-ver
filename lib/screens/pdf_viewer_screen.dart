@@ -628,6 +628,12 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
     if (cached != null && _viewerSource == source) return cached;
 
     final params = PdfViewerParams(
+      // Sharper text: render above screen resolution, capped to save memory.
+      getPageRenderingScale: (context, page, controller, estimatedScale) {
+        final longest = page.width > page.height ? page.width : page.height;
+        final scale = estimatedScale * 1.25;
+        return scale * longest > 4096 ? 4096 / longest : scale;
+      },
       onDocumentChanged: (document) {
         if (document != null && mounted) {
           _totalPages.value = document.pages.length;
