@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/student_progress_service.dart';
-import 'unit_selection_screen.dart';
 
 class StudentProgressScreen extends StatefulWidget {
   final int initialGrade;
@@ -21,14 +20,11 @@ class StudentProgressScreen extends StatefulWidget {
 
 class _StudentProgressScreenState extends State<StudentProgressScreen> {
   late int _grade = widget.initialGrade;
-  Map<String, dynamic> _data = {};
   List<SubjectProgressModel> _subjects = [];
   bool _loading = true;
 
   static const _blue = Color(0xFF5B8DEF);
   static const _green = Color(0xFF4DBA8B);
-  static const _amber = Color(0xFFE9A94F);
-  static const _purple = Color(0xFF9B87E0);
 
   bool get _dark => widget.isDarkMode;
   String _t(String en, String am) => widget.languageCode == 'am' ? am : en;
@@ -50,7 +46,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
       final data = await StudentProgressService.loadFullStudentProgress(grade);
       if (!mounted || grade != _grade) return;
       setState(() {
-        _data = data;
         _subjects =
             data['subjectProgressList'] as List<SubjectProgressModel>? ?? [];
       });
@@ -59,8 +54,6 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
     }
     if (mounted && grade == _grade) setState(() => _loading = false);
   }
-
-  int _n(String key) => (_data[key] as num?)?.toInt() ?? 0;
 
   @override
   Widget build(BuildContext context) {
