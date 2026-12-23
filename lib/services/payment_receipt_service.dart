@@ -348,7 +348,7 @@ class PaymentReceiptService {
       return PaymentSubmitResult(
         success: true,
         message:
-            'ደረሰኝዎ በተሳካ ሁኔታ ወደ Telegram ድጋፍ ቡድናችን ተልኳል! አድሚኑ እንዳጸደቀው በ "Upgraded Packages" ውስጥ "🚀 Start Your Package" የሚል ቁልፍ ይመጣልዎታል።',
+            'ደረሰኝዎ በተሳካ ሁኔታ ወደ Telegram ድጋፍ ቡድናችን ተልኳል! አድሚኑ እንዳጸደቀው በ Account → ክፍያ እና ፓኬጅ ገጽ ላይ "🚀 Start Your Package" የሚል ቁልፍ ይመጣልዎታል።',
         submission: submission,
       );
     } catch (e) {

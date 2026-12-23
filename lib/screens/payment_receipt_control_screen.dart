@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
 import '../widgets/payment_receipt_dialog.dart';
+import '../widgets/start_package_section.dart';
 
 /// Receipt Upload & Student Package Upgrade Control Screen.
 /// Shows unlocked `students` packages (including Grade 12 Exam Mode), receipt status history,
@@ -50,22 +55,52 @@ class _PaymentReceiptControlScreenState
   bool _isAdmin = false;
   String _statusFilter = 'all'; // 'all', 'pending', 'approved', 'rejected'
   Set<String> _unlockedPackages = {};
-  DateTime? _expiresAt;
   List<PaymentSubmissionModel> _submissions = [];
+
+  Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
-    _loadControlState();
+    SubscriptionService.addListener(_onSubscriptionChanged);
+    // Keeps the remaining-time countdown fresh while the page is open.
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+    _openPage();
   }
 
-  Future<void> _loadControlState() async {
-    if (mounted) setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    SubscriptionService.removeListener(_onSubscriptionChanged);
+    super.dispose();
+  }
+
+  void _onSubscriptionChanged() {
+    if (!mounted) return;
+    setState(() {
+      _unlockedPackages = SubscriptionService.getUnlockedPackagesSync();
+    });
+  }
+
+  /// Shows local data first, then pulls newly approved packages from the server.
+  Future<void> _openPage() async {
+    await _loadControlState();
+    try {
+      await SubscriptionService.validateAndSyncWithDatabase();
+    } catch (_) {}
+    if (mounted) await _loadControlState(silent: true);
+  }
+
+  Future<void> _loadControlState({bool silent = false}) async {
+    if (mounted && !silent) setState(() => _isLoading = true);
 
     await SubscriptionService.init();
     final isAdmin = await SubscriptionService.isAdmin();
     final packages = await SubscriptionService.getUnlockedPackages();
-    final expiresAt = await SubscriptionService.getSubscriptionExpiresAt();
+    final prefs = await SharedPreferences.getInstance();
+    final phone = prefs.getString('user_phoneNumber');
 
     List<PaymentSubmissionModel> subs = [];
     if (isAdmin) {
@@ -73,17 +108,18 @@ class _PaymentReceiptControlScreenState
         filterStatus: _statusFilter,
       );
       if (subs.isEmpty) {
-        subs = await PaymentReceiptService.getStudentSubmissions();
+        subs = await PaymentReceiptService.getStudentSubmissions(
+            filterPhone: phone);
       }
     } else {
-      subs = await PaymentReceiptService.getStudentSubmissions();
+      subs = await PaymentReceiptService.getStudentSubmissions(
+          filterPhone: phone);
     }
 
     if (mounted) {
       setState(() {
         _isAdmin = isAdmin;
         _unlockedPackages = packages;
-        _expiresAt = expiresAt;
         _submissions = subs;
         _isLoading = false;
       });
@@ -91,19 +127,30 @@ class _PaymentReceiptControlScreenState
   }
 
   Future<void> _syncFromDatabase() async {
+    if (!mounted || _isSyncing) return;
     setState(() => _isSyncing = true);
-    await SubscriptionService.validateAndSyncWithDatabase();
-    await _loadControlState();
+    bool failed = false;
+    try {
+      await SubscriptionService.validateAndSyncWithDatabase();
+      await _loadControlState(silent: true);
+    } catch (_) {
+      failed = true;
+    }
     if (mounted) {
       setState(() => _isSyncing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.languageCode == 'am'
-                ? 'የጥቅል እና የደረሰኝ ሁኔታ ከዳታቤዝ ጋር ታድሷል!'
-                : 'Synced student packages & receipts from database!',
+            failed
+                ? (widget.languageCode == 'am'
+                    ? 'ማደስ አልተቻለም። ኢንተርኔትዎን ያረጋግጡ።'
+                    : 'Could not refresh. Check your internet connection.')
+                : (widget.languageCode == 'am'
+                    ? 'ሁኔታው ታድሷል!'
+                    : 'Status refreshed!'),
           ),
-          backgroundColor: const Color(0xFF10B981),
+          backgroundColor:
+              failed ? const Color(0xFFEF4444) : const Color(0xFF10B981),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -111,6 +158,19 @@ class _PaymentReceiptControlScreenState
   }
 
   Future<void> _openReceiptUpload({String? defaultPackage, int? grade}) async {
+    if (!await CredentialAuthService.isAuthenticated()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(widget.languageCode == 'am'
+              ? 'ደረሰኝ ለመላክ መጀመሪያ ይግቡ (Login)።'
+              : 'Please log in before uploading a receipt.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     await PaymentReceiptDialog.show(
       context,
       isDarkMode: widget.isDarkMode,
@@ -118,7 +178,7 @@ class _PaymentReceiptControlScreenState
       defaultGrade: grade ?? widget.defaultGrade,
       defaultPackage: defaultPackage,
     );
-    await _syncFromDatabase();
+    if (mounted) await _openPage();
   }
 
   Future<void> _adminUpdateStatus(
@@ -250,6 +310,12 @@ class _PaymentReceiptControlScreenState
   }
 
   String _formatPackageLabel(String pkgId, bool isAm) {
+    if (pkgId.endsWith('_note')) {
+      return isAm ? 'የShort Note ፓኬጅ' : 'Short Notes Pack';
+    }
+    if (pkgId.endsWith('_quiz')) {
+      return isAm ? 'የQuiz እና ፈተና ፓኬጅ' : 'Quiz & Practice Pack';
+    }
     switch (pkgId) {
       case 'pkg_all_grades':
       case 'all_grades':
@@ -286,7 +352,6 @@ class _PaymentReceiptControlScreenState
     final Color subColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     final Color borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
 
-    final bool hasExam12 = SubscriptionService.hasAnyExamMode12AccessSync();
     final List<PaymentSubmissionModel> visibleList = _submissions.where((s) {
       if (_statusFilter == 'all') return true;
       return s.status.toLowerCase() == _statusFilter;
@@ -303,7 +368,7 @@ class _PaymentReceiptControlScreenState
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          isAm ? 'የደረሰኝ እና ጥቅል መቆጣጠሪያ' : 'Receipt & Upgrade Control',
+          isAm ? 'ክፍያ እና ፓኬጅ' : 'Payment & Packages',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16,
             fontWeight: FontWeight.w900,
@@ -333,145 +398,27 @@ class _PaymentReceiptControlScreenState
                   padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    // 1. Active `students` Package & Exam Mode 12 Status Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: hasExam12
-                              ? const [Color(0xFF065F46), Color(0xFF10B981)]
-                              : const [Color(0xFF1E3A8A), Color(0xFF2563EB)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (hasExam12 ? const Color(0xFF10B981) : const Color(0xFF2563EB))
-                                .withValues(alpha: 0.3),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                hasExam12 ? Icons.verified_rounded : Icons.lock_clock_rounded,
-                                color: Colors.white,
-                                size: 26,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  hasExam12
-                                      ? (isAm ? 'የ12ኛ ክፍል ኢንትራንስ ፈተና (Exam Mode) ክፍት ነው' : 'Grade 12 Exam Mode Active')
-                                      : (isAm ? 'የነፃ 10 ጥያቄዎች ሙከራ ላይ ነዎት' : 'Free 10-Question Trial Active'),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _unlockedPackages.isEmpty
-                                ? (isAm
-                                    ? 'የተከፈተ ጥቅል የለም — የክፍያ ደረሰኝ ሲጸድቅ `students.unlocked_packages` ላይ በራስ-ሰር ይጨመራል።'
-                                    : 'No unlocked packages yet — approving a receipt upgrades `students.unlocked_packages` automatically.')
-                                : _unlockedPackages.map((p) => '✓ ${_formatPackageLabel(p, isAm)}').join('\n'),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: Colors.white,
-                              height: 1.45,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (_expiresAt != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              '${isAm ? 'የሚያበቃበት ቀን' : 'Expires'}: ${_expiresAt!.toLocal().toString().split(' ').first}',
-                              style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w700),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () => _openReceiptUpload(
-                                    defaultPackage: 'pkg_exam_12',
-                                    grade: 12,
-                                  ),
-                                  icon: const Icon(Icons.upload_file_rounded, size: 18),
-                                  label: Text(
-                                    isAm ? 'የ12ኛ ፈተና ደረሰኝ ላክ' : 'Upload Exam 12 Receipt',
-                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF0F172A),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: _isSyncing ? null : _syncFromDatabase,
-                                icon: const Icon(Icons.sync_rounded, size: 17),
-                                label: Text(
-                                  isAm ? 'አድስ' : 'Sync',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                    // 1. Start Your Package + active packages + upload
+                    StartPackageSection(
+                      isDarkMode: widget.isDarkMode,
+                      languageCode: widget.languageCode,
+                      packageLabel: (id) => _formatPackageLabel(id, isAm),
+                      onUploadReceipt: () => _openReceiptUpload(),
+                      onChanged: () => _loadControlState(silent: true),
                     ),
 
                     const SizedBox(height: 18),
 
                     // 2. Filter Bar
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _isAdmin
-                              ? (isAm ? 'የሁሉም ተማሪዎች ደረሰኝ (Admin Control)' : 'All Payment Submissions (Admin)')
-                              : (isAm ? 'የተላኩ ደረሰኞች ታሪክ' : 'Submitted Receipts'),
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
-                            color: textColor,
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => _openReceiptUpload(),
-                          icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                          label: Text(
-                            isAm ? 'አዲስ ደረሰኝ' : 'New Receipt',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      _isAdmin
+                          ? (isAm ? 'የሁሉም ተማሪዎች ደረሰኝ (Admin Control)' : 'All Payment Submissions (Admin)')
+                          : (isAm ? 'የተላኩ ደረሰኞች ታሪክ' : 'Submitted Receipts'),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                        color: textColor,
+                      ),
                     ),
 
                     const SizedBox(height: 8),
@@ -573,7 +520,7 @@ class _PaymentReceiptControlScreenState
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${sub.packageType} • Grade ${sub.grade} • ${sub.amountPaid.toStringAsFixed(0)} ETB (${sub.paymentMethod.toUpperCase()})',
+                                '${_formatPackageLabel(sub.packageType, isAm)}${sub.amountPaid > 0 ? ' • ${sub.amountPaid.toStringAsFixed(0)} ETB' : ''}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -592,6 +539,15 @@ class _PaymentReceiptControlScreenState
                                   style: TextStyle(fontSize: 11.5, color: textColor, fontWeight: FontWeight.w500),
                                 ),
                               ],
+                              if (!_isAdmin && !isApproved)
+                                TextButton.icon(
+                                  onPressed: () => launchUrl(
+                                    Uri.parse('https://t.me/Ethioconcept_centerteam'),
+                                    mode: LaunchMode.externalApplication,
+                                  ),
+                                  icon: const Icon(Icons.send_rounded, size: 15),
+                                  label: Text(isAm ? 'በቴሌግራም ያውሩን' : 'Chat on Telegram'),
+                                ),
                               const SizedBox(height: 10),
                               Row(
                                 children: [

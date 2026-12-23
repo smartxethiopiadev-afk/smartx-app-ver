@@ -10,12 +10,10 @@ import 'unit_selection_screen.dart';
 import 'unit_video_playlist_screen.dart';
 import 'downloads_screen.dart';
 import '../widgets/library_mode_switch.dart';
-import '../widgets/account_leaderboard_card.dart';
 import '../services/screen_security_service.dart';
-import '../widgets/account_payment_status_card.dart';
+import '../widgets/account_package_entry_card.dart';
 import '../services/offline_manager.dart';
 import 'menu_pages.dart';
-import 'payment_receipt_control_screen.dart';
 import 'how_to_start_screen.dart';
 import 'price_plans_screen.dart';
 import '../models/video_model.dart';
@@ -2339,15 +2337,6 @@ class _HomeScreenState extends State<HomeScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Grade 12 results + ranking
-            AccountLeaderboardCard(
-              key: ValueKey('acct_leaderboard_$_userPhoneNumber'),
-              isDarkMode: widget.isDarkMode,
-              languageCode: widget.languageCode,
-            ),
-
-            const SizedBox(height: 18),
-
             // Clean Student Profile Header Card with Register (includes Receipt Upload) & Login
             Container(
               padding: const EdgeInsets.all(18.0),
@@ -2432,48 +2421,7 @@ class _HomeScreenState extends State<HomeScreen>
                     children: _isLoggedIn
                         ? [
                             Expanded(
-                              flex: 6,
-                              child: SizedBox(
-                                height: 46,
-                                child: ElevatedButton.icon(
-                                  onPressed: () async {
-                                    await PaymentReceiptControlScreen.open(
-                                      context,
-                                      isDarkMode: widget.isDarkMode,
-                                      languageCode: widget.languageCode,
-                                      defaultGrade:
-                                          _selectedGradeForLibraryTab,
-                                    );
-                                    await _loadProfileData();
-                                    if (mounted) setState(() {});
-                                  },
-                                  icon: const Icon(
-                                    Icons.workspace_premium_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  label: Text(
-                                    isAmharic ? 'አሻሽል (Upgrade)' : 'Upgrade',
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0284C7),
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 4,
+                              flex: 1,
                               child: SizedBox(
                                 height: 46,
                                 child: OutlinedButton.icon(
@@ -2594,13 +2542,11 @@ class _HomeScreenState extends State<HomeScreen>
 
             const SizedBox(height: 18),
 
-            // Payment Receipt & Subscription Status Card
-            AccountPaymentStatusCard(
+            // One entry to the merged payment receipt + start package page
+            AccountPackageEntryCard(
               isDarkMode: widget.isDarkMode,
               languageCode: widget.languageCode,
               isRegistered: _isLoggedIn,
-              studentPhone: _isLoggedIn ? _userPhoneNumber : null,
-              studentName: _isLoggedIn ? _userName : null,
               defaultGrade: _selectedGradeForLibraryTab,
               onStatusChanged: () async {
                 await _loadProfileData();
