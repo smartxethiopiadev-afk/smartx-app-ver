@@ -168,6 +168,19 @@ class _StartPackageCardState extends State<StartPackageCard> {
                         fontWeight: FontWeight.w800,
                         color: dark ? Colors.white : const Color(0xFF0D2353))),
               ),
+              if (widget.onUpload != null)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    visualDensity: VisualDensity.compact,
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: widget.onUpload,
+                  icon: const Icon(Icons.upload_rounded, size: 18),
+                  label: Text(_t('Upload receipt', 'ደረሰኝ ላክ')),
+                ),
             ],
           ),
           for (final id in pending) _row(id, ready: true),
@@ -180,22 +193,6 @@ class _StartPackageCardState extends State<StartPackageCard> {
                   _t('Pay, upload your receipt, then tap Start here once it is approved.',
                       'ከፍለው ደረሰኝ ይላኩ፤ ሲጸድቅ እዚህ "ጀምር" የሚለውን ይጫኑ።'),
                   style: TextStyle(color: muted, height: 1.4)),
-            ),
-          if (widget.onUpload != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D2353),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                ),
-                onPressed: widget.onUpload,
-                icon: const Icon(Icons.upload_file_rounded),
-                label: Text(_t('Upload payment receipt', 'የክፍያ ደረሰኝ ላክ')),
-              ),
             ),
         ],
       ),

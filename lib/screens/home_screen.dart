@@ -33,6 +33,7 @@ import '../widgets/account_upgrade_dialog.dart';
 import '../widgets/video_courses_catalog_tab.dart';
 import 'student_progress_screen.dart';
 import 'feedback_report_screen.dart';
+import '../services/feedback_service.dart';
 import '../models/entrance_exam_models.dart';
 import 'entrance_exam/entrance_subject_selection_screen.dart';
 
@@ -220,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     _loadProfileData();
     SubscriptionService.addListener(_onSubscriptionChanged);
+    FeedbackService.getSubmittedItems(); // retries reports saved offline
     _fadeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
@@ -361,11 +363,6 @@ class _HomeScreenState extends State<HomeScreen>
             ? (isLight ? const Color(0xFF0D2353) : const Color(0xFF0F172A))
             : (isLight ? Colors.white : const Color(0xFF1F2937)),
         elevation: 0,
-        shape: isAccountActive
-            ? const RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.vertical(bottom: Radius.circular(22)))
-            : null,
         centerTitle: true,
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0, top: 6.0, bottom: 6.0),

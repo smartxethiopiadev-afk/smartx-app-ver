@@ -288,7 +288,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     final result = await PaymentReceiptService.submitPaymentReceipt(
       userPhone: phone,
       studentName: name.isNotEmpty ? name : 'Student ($phone)',
-      grade: _selectedGrade,
+      // An Exam 12 receipt is always Grade 12, whatever grade was preselected.
+      grade: _selectedPackage.contains('exam_12') ? 12 : _selectedGrade,
       packageType: _selectedPackage,
       paymentMethod: 'telegram_receipt',
       transactionRef: 'REC_${DateTime.now().millisecondsSinceEpoch}',

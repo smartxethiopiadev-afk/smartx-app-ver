@@ -114,65 +114,69 @@ class _AccountScreenState extends State<AccountScreen>
           ]),
         );
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0D2353), Color(0xFF2563EB)]),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x441E40AF), blurRadius: 20, offset: Offset(0, 10)),
-        ],
+        color: isDarkMode ? const Color(0xFF0F172A) : const Color(0xFF0D2353),
+        borderRadius:
+            const BorderRadius.vertical(bottom: Radius.circular(34)),
       ),
-      child: Column(
+      child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                  color: premium ? const Color(0xFFFBBF24) : Colors.white54,
-                  width: 3),
+                  color: premium ? const Color(0xFFFBBF24) : Colors.white38,
+                  width: 2),
             ),
             child: CircleAvatar(
-              radius: 36,
+              radius: 27,
               backgroundColor: Colors.white,
               child: Text(
                 isLoggedIn && name.trim().isNotEmpty
                     ? name.trim().characters.first.toUpperCase()
                     : '?',
                 style: const TextStyle(
-                    fontSize: 32,
+                    fontSize: 23,
                     fontWeight: FontWeight.w900,
                     color: Color(0xFF0D2353)),
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            isLoggedIn && name.isNotEmpty ? name : _t('Guest', 'እንግዳ'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                color: Colors.white),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isLoggedIn && name.isNotEmpty ? name : _t('Guest', 'እንግዳ'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white),
+                ),
+                if (isLoggedIn) ...[
+                  if (phone.isNotEmpty)
+                    Text(phone,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12.5)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    chip(Icons.school_rounded,
+                        '${_t('Grade', 'ክፍል')} $grade', Colors.white),
+                    chip(
+                        premium ? Icons.star_rounded : Icons.person_rounded,
+                        premium ? _t('Premium', 'ፕሪሚየም') : _t('Free', 'ነፃ'),
+                        premium ? const Color(0xFFFBBF24) : Colors.white),
+                  ]),
+                ],
+              ],
+            ),
           ),
-          if (isLoggedIn && phone.isNotEmpty)
-            Text(phone, style: const TextStyle(color: Colors.white70)),
-          if (isLoggedIn) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              chip(Icons.school_rounded, '${_t('Grade', 'ክፍል')} $grade',
-                  Colors.white),
-              chip(
-                  premium ? Icons.star_rounded : Icons.person_rounded,
-                  premium ? _t('Premium', 'ፕሪሚየም') : _t('Free', 'ነፃ'),
-                  premium ? const Color(0xFFFBBF24) : Colors.white),
-            ]),
-          ],
         ],
       ),
     );
@@ -242,9 +246,14 @@ class _AccountScreenState extends State<AccountScreen>
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: const EdgeInsets.only(bottom: 32),
       children: [
         _header(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         if (isLoggedIn) ...[
           const SizedBox(height: 14),
           StartPackageCard(
@@ -277,6 +286,9 @@ class _AccountScreenState extends State<AccountScreen>
         const Center(
           child: Text('v1.0.17 (17)',
               style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+        ),
+            ],
+          ),
         ),
       ],
     );

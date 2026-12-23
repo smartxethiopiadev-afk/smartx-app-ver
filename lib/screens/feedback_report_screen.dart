@@ -384,12 +384,15 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
     return Scaffold(
       backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: bgColor,
+        backgroundColor:
+            widget.isDarkMode ? const Color(0xFF1E293B) : const Color(0xFF0D2353),
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textColor),
+          icon: Icon(Icons.arrow_back_rounded, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
@@ -397,7 +400,7 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
           style: GoogleFonts.plusJakartaSans(
             fontSize: 18,
             fontWeight: FontWeight.w900,
-            color: textColor,
+            color: Colors.white,
           ),
         ),
       ),
