@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,34 +53,24 @@ class _PaymentReceiptControlScreenState
   bool _isSyncing = false;
   bool _isAdmin = false;
   String _statusFilter = 'all'; // 'all', 'pending', 'approved', 'rejected'
-  Set<String> _unlockedPackages = {};
   List<PaymentSubmissionModel> _submissions = [];
-
-  Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
     SubscriptionService.addListener(_onSubscriptionChanged);
-    // Keeps the remaining-time countdown fresh while the page is open.
-    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
     _openPage();
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
     SubscriptionService.removeListener(_onSubscriptionChanged);
     super.dispose();
   }
 
   void _onSubscriptionChanged() {
     if (!mounted) return;
-    setState(() {
-      _unlockedPackages = SubscriptionService.getUnlockedPackagesSync();
-    });
+    setState(() {});
   }
 
   /// Shows local data first, then pulls newly approved packages from the server.
@@ -98,7 +87,6 @@ class _PaymentReceiptControlScreenState
 
     await SubscriptionService.init();
     final isAdmin = await SubscriptionService.isAdmin();
-    final packages = await SubscriptionService.getUnlockedPackages();
     final prefs = await SharedPreferences.getInstance();
     final phone = prefs.getString('user_phoneNumber');
 
@@ -119,7 +107,6 @@ class _PaymentReceiptControlScreenState
     if (mounted) {
       setState(() {
         _isAdmin = isAdmin;
-        _unlockedPackages = packages;
         _submissions = subs;
         _isLoading = false;
       });
@@ -309,38 +296,9 @@ class _PaymentReceiptControlScreenState
     );
   }
 
-  String _formatPackageLabel(String pkgId, bool isAm) {
-    if (pkgId.endsWith('_note')) {
-      return isAm ? 'የShort Note ፓኬጅ' : 'Short Notes Pack';
-    }
-    if (pkgId.endsWith('_quiz')) {
-      return isAm ? 'የQuiz እና ፈተና ፓኬጅ' : 'Quiz & Practice Pack';
-    }
-    switch (pkgId) {
-      case 'pkg_all_grades':
-      case 'all_grades':
-        return isAm ? 'VIP የሁሉም ክፍሎች (9–12)' : 'VIP All Grades (9–12)';
-      case 'pkg_exam_12':
-      case 'exam_mode_12':
-        return isAm ? 'የ12ኛ ክፍል ኢንትራንስ (Exam Mode)' : 'Grade 12 Exam Mode';
-      case 'pkg_exam_12_social':
-      case 'exam_mode_12_social':
-        return isAm ? 'የ12ኛ ክፍል Social ኢንትራንስ (Exam Mode)' : 'Grade 12 Social Exam Mode';
-      case 'pkg_exam_12_natural':
-      case 'exam_mode_12_natural':
-        return isAm ? 'የ12ኛ ክፍል Natural ኢንትራንስ (Exam Mode)' : 'Grade 12 Natural Exam Mode';
-      case 'pkg_grade_12':
-        return isAm ? 'ሙሉ 12ኛ ክፍል (Full Grade 12)' : 'Full Grade 12 Pack';
-      case 'pkg_grade_11':
-        return isAm ? 'ሙሉ 11ኛ ክፍል' : 'Full Grade 11 Pack';
-      case 'pkg_grade_10':
-        return isAm ? 'ሙሉ 10ኛ ክፍል' : 'Full Grade 10 Pack';
-      case 'pkg_grade_9':
-        return isAm ? 'ሙሉ 9ኛ ክፍል' : 'Full Grade 9 Pack';
-      default:
-        return pkgId;
-    }
-  }
+  String _formatPackageLabel(String pkgId, bool isAm) =>
+      StartPackageSection.packageTitle(
+          SubscriptionService.normalizePackageId(pkgId), isAm);
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +360,6 @@ class _PaymentReceiptControlScreenState
                     StartPackageSection(
                       isDarkMode: widget.isDarkMode,
                       languageCode: widget.languageCode,
-                      packageLabel: (id) => _formatPackageLabel(id, isAm),
                       onUploadReceipt: () => _openReceiptUpload(),
                       onChanged: () => _loadControlState(silent: true),
                     ),

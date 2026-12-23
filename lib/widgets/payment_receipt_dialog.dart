@@ -8,6 +8,7 @@ import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
 import 'account_upgrade_dialog.dart';
+import 'start_package_section.dart';
 
 class PaymentReceiptDialog extends StatefulWidget {
   final bool isDarkMode;
@@ -104,10 +105,10 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       'https://t.me/Ethioconcept_centerteam';
 
   static const String _amharicReviewExplanation =
-      'ደረሰኝዎ በቀጥታ ወደ Telegram የድጋፍ ቡድናችን ይላካል። ቡድናችን ደረሰኝዎን አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ ያጸድቀዋል (Approve ያደርጋል)። ከጸደቀ በኋላ "Upgraded Packages" ውስጥ "🚀 Start Your Package" የሚለውን ቁልፍ ሲጫኑ ሰዓቱ መቁጠር ይጀምራል። ከ12 ሰዓት በላይ ከቆየ በቴሌግራም @Ethioconcept_centerteam ያውሩን።';
+      'ደረሰኝዎ በቀጥታ ወደ Telegram የድጋፍ ቡድናችን ይላካል። ቡድናችን ደረሰኝዎን አጣርቶ ከ3 እስከ 12 ሰዓታት ባለው ጊዜ ውስጥ ያጸድቀዋል (Approve ያደርጋል)። ከጸደቀ በኋላ በዚህ ሳጥን ወይም በ "ክፍያ እና ፓኬጅ" ገጽ ላይ "🚀 Start Your Package" የሚለውን ቁልፍ ሲጫኑ ሰዓቱ መቁጠር ይጀምራል። ከ12 ሰዓት በላይ ከቆየ በቴሌግራም @Ethioconcept_centerteam ያውሩን።';
 
   static const String _englishReviewExplanation =
-      'Your receipt is sent straight to our Telegram support team. Once verified (usually 3–12 hours), open "Upgraded Packages" and tap "🚀 Start Your Package" whenever you are ready to begin your timer. Contact @Ethioconcept_centerteam if it takes longer than 12 hours.';
+      'Your receipt is sent straight to our Telegram support team. Once verified (usually 3–12 hours), tap "🚀 Start Your Package" whenever you are ready to begin your timer. Contact @Ethioconcept_centerteam if it takes longer than 12 hours.';
 
   @override
   void initState() {
@@ -642,6 +643,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
               ],
             ),
             const Divider(height: 1),
+            // Appears only when an approved package is waiting to be started
+            StartPackageSection(
+              isDarkMode: widget.isDarkMode,
+              languageCode: widget.languageCode,
+              readyOnly: true,
+            ),
             Expanded(
               child: TabBarView(
                 controller: _tabController,
@@ -1356,8 +1363,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                           child: Text(
                             item.adminNotes ??
                                 (isAm
-                                    ? 'ደረሰኝዎ ጸድቋል! በ "Upgraded Packages" ውስጥ "🚀 Start Your Package" ን ይጫኑ።'
-                                    : 'Approved! Open "Upgraded Packages" and tap "🚀 Start Your Package".'),
+                                    ? 'ደረሰኝዎ ጸድቋል! በ በዚህ ሳጥን ወይም በ "ክፍያ እና ፓኬጅ" ገጽ ላይ "🚀 Start Your Package" ን ይጫኑ።'
+                                    : 'Approved! Tap "🚀 Start Your Package".'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
