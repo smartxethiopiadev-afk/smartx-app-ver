@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,26 +41,7 @@ class SubscriptionService {
     _listeners.remove(listener);
   }
 
-  static Timer? _expiryTimer;
-
-  /// Wakes listeners when the next package expires, so it locks on its own.
-  static void _scheduleExpiry() {
-    _expiryTimer?.cancel();
-    final now = _nowUtc();
-    final upcoming = [
-      ..._packageExpiries.values,
-      if (_cachedExpiresAt != null) _cachedExpiresAt!,
-    ].where((e) => e.toUtc().isAfter(now)).toList()
-      ..sort();
-    if (upcoming.isEmpty) return;
-    var wait =
-        upcoming.first.toUtc().difference(now) + const Duration(seconds: 1);
-    if (wait > const Duration(days: 1)) wait = const Duration(days: 1);
-    _expiryTimer = Timer(wait, _notifyListeners);
-  }
-
   static void _notifyListeners() {
-    _scheduleExpiry();
     for (final listener in _listeners) {
       try {
         listener();
@@ -401,7 +381,6 @@ static Future<void> revokeSession() async {
       }
 
       _isLoaded = true;
-      _scheduleExpiry();
     } catch (e) {
       debugPrint("[SubscriptionService] Init error: $e");
     }
@@ -456,12 +435,6 @@ static Future<void> revokeSession() async {
     }
     return false;
   }
-
-  /// Time left per started package, on server-corrected time.
-  static Map<String, Duration> getPackageTimeLeftSync() => {
-        for (final e in _packageExpiries.entries)
-          e.key: e.value.toUtc().difference(_nowUtc())
-      };
 
   static DateTime? getPackageExpirySync(String rawPackageId) {
     final pkgId = normalizePackageId(rawPackageId);
@@ -772,8 +745,8 @@ static Future<void> revokeSession() async {
         packageId: normId,
         expiresAt: expDt,
         message: isAm
-            ? 'ፓኬጅዎ በተሳካ ሁኔታ ተጀምሯል! መልካም ትምህርት።'
-            : 'Package started! Enjoy your lessons.',
+            ? 'ፓኬጅዎ በተሳካ ሁኔታ ተጀምሯል! ሰዓቱ ከአሁን ጀምሮ መቁጠር ጀምሯል።'
+            : 'Package started! Your timer is now running.',
       );
     } catch (e) {
       debugPrint('[SubscriptionService] activateReadyPackage error: $e');

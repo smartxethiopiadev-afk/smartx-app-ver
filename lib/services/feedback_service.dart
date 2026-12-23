@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
-import 'supabase_failover_service.dart';
 
 class FeedbackReportItem {
   final String id;
@@ -149,18 +148,6 @@ class FeedbackService {
     };
   }
 
-  /// Insert only: students have no update permission, so upsert is rejected.
-  static Future<void> _insert(FeedbackReportItem item) async {
-    try {
-      await SupabaseFailoverService.client
-          .from('feedback_reports')
-          .insert(_toSupabasePayload(item))
-          .timeout(const Duration(seconds: 8));
-    } on PostgrestException catch (e) {
-      if (e.code != '23505') rethrow; // 23505 = already uploaded
-    }
-  }
-
   /// Submits feedback or issue report to Supabase `public.feedback_reports` and local cache.
   static Future<bool> submitItem(FeedbackReportItem item) async {
     final result = await submitItemWithStatus(item);
@@ -196,7 +183,10 @@ class FeedbackService {
     try {
       final hasNet = await OfflineManager.isNetworkAvailable();
       if (hasNet) {
-        await _insert(normalizedItem);
+        await Supabase.instance.client
+            .from('feedback_reports')
+            .upsert(_toSupabasePayload(normalizedItem))
+            .timeout(const Duration(seconds: 8));
         synced = true;
       } else {
         errorMsg = 'Offline';
@@ -310,7 +300,10 @@ class FeedbackService {
         for (final item in localItems) {
           if (!item.syncedToCloud) {
             try {
-              await _insert(item);
+              await Supabase.instance.client
+                  .from('feedback_reports')
+                  .upsert(_toSupabasePayload(item))
+                  .timeout(const Duration(seconds: 5));
               updatedAfterRetry.add(
                 FeedbackReportItem(
                   id: item.id,

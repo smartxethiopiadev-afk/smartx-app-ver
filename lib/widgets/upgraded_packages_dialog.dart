@@ -6,7 +6,7 @@ import '../services/subscription_service.dart';
 import 'payment_receipt_dialog.dart';
 
 /// Displays pending ready-to-start packages & active upgraded packages
-/// with active status and Short Note vs Quiz badges.
+/// with real-time remaining duration and Short Note vs Quiz badges.
 class UpgradedPackagesDialog extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -709,7 +709,7 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                                       : hasPending
                                           ? (isAm
                                               ? 'ከታች ያለውን "Start Your Package" ቁልፍ ሲጫኑ ሰዓቱ መቁጠር ይጀምራል።'
-                                              : 'Tap "Start Your Package" below when ready to begin.')
+                                              : 'Tap "Start Your Package" below when ready to begin your timer.')
                                           : (isAm
                                               ? 'ገና የተከፈተ ፓኬጅ የለም። ደረሰኝ በመላክ ወይም ፓኬጅ በመምረጥ ማሻሻል ይችላሉ።'
                                               : 'No paid packages unlocked yet. Upload a receipt or choose a plan to upgrade.'),
@@ -1003,6 +1003,11 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                       const SizedBox(height: 8),
                       ..._packages.map((rawId) {
                         final meta = _describePackage(rawId, isAm);
+                        final timeLeft =
+                            SubscriptionService.formatPackageRemainingTimeSync(
+                          rawId,
+                          languageCode: widget.languageCode,
+                        );
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -1093,13 +1098,13 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         const Icon(
-                                          Icons.check_circle_rounded,
+                                          Icons.timer_outlined,
                                           size: 13,
                                           color: Color(0xFF10B981),
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          isAm ? 'ንቁ' : 'Active',
+                                          timeLeft,
                                           style: const TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w800,

@@ -2319,15 +2319,10 @@ class OfflineManager {
           if (type == 'quiz_result') {
             ok = await _pushQuizResultToSupabase(payload);
           } else if (type == 'question_report') {
-            try {
-              await SupabaseFailoverService.client
-                  .from('feedback_reports')
-                  .insert(payload)
-                  .timeout(const Duration(seconds: 6));
-            } catch (e) {
-              // Already uploaded (duplicate id): drop it from the queue.
-              if (!e.toString().contains('23505')) rethrow;
-            }
+            await SupabaseFailoverService.client
+                .from('feedback_reports')
+                .insert(payload)
+                .timeout(const Duration(seconds: 6));
             ok = true;
           } else if (type == 'download_event') {
             await SupabaseFailoverService.client

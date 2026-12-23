@@ -275,20 +275,15 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
 
     final res = await FeedbackService.submitItemWithStatus(item);
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    messenger.showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor:
           res.savedLocally ? const Color(0xFF10B981) : const Color(0xFFEF4444),
       content: Text(res.savedLocally
-          ? (res.syncedToCloud
-              ? (widget.isAmharic
-                  ? 'ሪፖርትዎ ተልኳል፤ እናመሰግናለን!'
-                  : 'Report sent. Thank you!')
-              : (widget.isAmharic
-                  ? 'ሪፖርትዎ ተቀምጧል፤ በኋላ ይላካል።'
-                  : 'Report saved. It will be sent later.'))
+          ? (widget.isAmharic
+              ? 'ሪፖርትዎ ተልኳል፤ እናመሰግናለን!'
+              : 'Report sent. Thank you!')
           : (widget.isAmharic ? 'መላክ አልተቻለም' : 'Could not send report')),
     ));
   }
