@@ -336,6 +336,7 @@ class _PaymentReceiptControlScreenState
                   children: [
                     StartPackageCard(
                       languageCode: widget.languageCode,
+                      isDarkMode: widget.isDarkMode,
                       onStarted: _loadControlState,
                     ),
                     // 1. Active `students` Package & Exam Mode 12 Status Card

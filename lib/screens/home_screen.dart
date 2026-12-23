@@ -357,10 +357,15 @@ class _HomeScreenState extends State<HomeScreen>
       backgroundColor: isLight ? Colors.white : const Color(0xFF111827),
       appBar: AppBar(
         scrolledUnderElevation: 0,
-        backgroundColor: (_currentIndex == 0)
+        backgroundColor: (_currentIndex == 0 || isAccountActive)
             ? (isLight ? const Color(0xFF0D2353) : const Color(0xFF0F172A))
             : (isLight ? Colors.white : const Color(0xFF1F2937)),
         elevation: 0,
+        shape: isAccountActive
+            ? const RoundedRectangleBorder(
+                borderRadius:
+                    BorderRadius.vertical(bottom: Radius.circular(22)))
+            : null,
         centerTitle: true,
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0, top: 6.0, bottom: 6.0),
@@ -378,10 +383,10 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: (_currentIndex == 0)
+                    color: (_currentIndex == 0 || isAccountActive)
                         ? Colors.white.withValues(alpha: 0.16)
                         : null,
-                    gradient: (_currentIndex == 0)
+                    gradient: (_currentIndex == 0 || isAccountActive)
                         ? null
                         : const LinearGradient(
                             colors: [Color(0xFF0D2353), Color(0xFF1E40AF)],
@@ -424,15 +429,15 @@ class _HomeScreenState extends State<HomeScreen>
                           : 'ከመስመር ውጭ (Downloads)')
                       : (isAccountActive
                           ? (widget.languageCode == 'en'
-                              ? 'Student Account'
-                              : 'የተማሪ መለያ')
+                              ? 'My Account'
+                              : 'የእኔ መለያ')
                           : _local('title')))),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 19.0,
             fontWeight: FontWeight.w900,
-            color: (_currentIndex == 0)
+            color: (_currentIndex == 0 || isAccountActive)
                 ? Colors.white
                 : (isLight ? const Color(0xFF0D2353) : Colors.white),
             letterSpacing: -0.3,
@@ -445,7 +450,7 @@ class _HomeScreenState extends State<HomeScreen>
               widget.isDarkMode
                   ? Icons.wb_sunny_rounded
                   : Icons.nights_stay_outlined,
-              color: (_currentIndex == 0)
+              color: (_currentIndex == 0 || isAccountActive)
                   ? (widget.isDarkMode ? Colors.amberAccent : Colors.white)
                   : (isLight ? const Color(0xFF0D2353) : Colors.amberAccent),
               size: 24,
@@ -460,13 +465,13 @@ class _HomeScreenState extends State<HomeScreen>
               margin: const EdgeInsets.only(right: 16, left: 4),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: (_currentIndex == 0)
+                color: (_currentIndex == 0 || isAccountActive)
                     ? Colors.white.withValues(alpha: 0.18)
                     : (isLight
                         ? const Color(0xFFF1F5F9)
                         : const Color(0xFF374151)),
                 borderRadius: BorderRadius.circular(20),
-                border: (_currentIndex == 0)
+                border: (_currentIndex == 0 || isAccountActive)
                     ? Border.all(
                         color: Colors.white.withValues(alpha: 0.3), width: 1.0)
                     : null,
@@ -477,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Icon(
                     Icons.public_outlined,
                     size: 18,
-                    color: (_currentIndex == 0)
+                    color: (_currentIndex == 0 || isAccountActive)
                         ? Colors.white
                         : (isLight
                             ? const Color(0xFF0D2353)
@@ -489,7 +494,7 @@ class _HomeScreenState extends State<HomeScreen>
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      color: (_currentIndex == 0)
+                      color: (_currentIndex == 0 || isAccountActive)
                           ? Colors.white
                           : (isLight ? const Color(0xFF0D2353) : Colors.white),
                     ),
