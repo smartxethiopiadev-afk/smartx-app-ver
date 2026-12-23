@@ -436,6 +436,12 @@ static Future<void> revokeSession() async {
     return false;
   }
 
+  /// Time left per started package, on server-corrected time.
+  static Map<String, Duration> getPackageTimeLeftSync() => {
+        for (final e in _packageExpiries.entries)
+          e.key: e.value.toUtc().difference(_nowUtc())
+      };
+
   static DateTime? getPackageExpirySync(String rawPackageId) {
     final pkgId = normalizePackageId(rawPackageId);
     return _packageExpiries[pkgId] ?? _cachedExpiresAt;
