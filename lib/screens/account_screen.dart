@@ -1,11 +1,9 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/subscription_service.dart';
-import '../widgets/account_leaderboard_card.dart';
 import '../widgets/account_tools_section.dart';
 import '../widgets/account_upgrade_dialog.dart';
 import '../widgets/register_student_dialog.dart';
-import '../widgets/start_package_card.dart';
 import 'payment_receipt_control_screen.dart';
 
 /// The Account tab.
@@ -47,26 +45,15 @@ class AccountScreen extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: const LinearGradient(
             colors: [Color(0xFF0369A1), Color(0xFF0EA5E9)]),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x550284C7), blurRadius: 18, offset: Offset(0, 8)),
-        ],
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 34,
+          const CircleAvatar(
+            radius: 30,
             backgroundColor: Colors.white,
-            child: Text(
-              isLoggedIn && name.trim().isNotEmpty
-                  ? name.trim().characters.first.toUpperCase()
-                  : '?',
-              style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF0369A1)),
-            ),
+            child: Icon(Icons.person_rounded,
+                size: 34, color: Color(0xFF0369A1)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -132,25 +119,14 @@ class AccountScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         _header(),
-        if (isLoggedIn) ...[
-          const SizedBox(height: 14),
-          StartPackageCard(
-            languageCode: languageCode,
-            onStarted: onReload,
-            onUpload: () async {
-              await PaymentReceiptControlScreen.open(context,
+        if (isLoggedIn)
+          _button(
+              _t('Packages & receipt upload', 'ፓኬጅ እና ደረሰኝ መላኪያ'),
+              Icons.workspace_premium_rounded,
+              () => PaymentReceiptControlScreen.open(context,
                   isDarkMode: isDarkMode,
                   languageCode: languageCode,
-                  defaultGrade: grade);
-              await onReload();
-            },
-          ),
-          AccountLeaderboardCard(
-            key: ValueKey('acct_leaderboard_$phone'),
-            isDarkMode: isDarkMode,
-            languageCode: languageCode,
-          ),
-        ]
+                  defaultGrade: grade))
         else ...[
           _button(
               _t('Register', 'ይመዝገቡ'),

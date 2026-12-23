@@ -85,14 +85,7 @@ class AccountToolsSection extends StatelessWidget {
   Widget _tile(IconData icon, String label, VoidCallback onTap,
       {Color color = const Color(0xFF0284C7)}) {
     return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: color),
-      ),
+      leading: Icon(icon, color: color),
       title: Text(label,
           style: TextStyle(
               fontWeight: FontWeight.w600,
