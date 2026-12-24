@@ -414,7 +414,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              child: Column(
+              child: SafeArea(top: false, child: Column(
                 children: [
                   Center(
                     child: Container(
@@ -631,7 +631,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
                     ),
                   ),
                 ],
-              ),
+              )),
             );
           },
         );
@@ -1197,7 +1197,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
         ),
       ),
       builder: (context) {
-        return Padding(
+        return SafeArea(top: false, child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 28.0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1264,7 +1264,7 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
               ),
             ],
           ),
-        );
+        ));
       },
     );
   }

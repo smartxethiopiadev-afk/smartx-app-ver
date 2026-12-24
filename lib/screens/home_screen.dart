@@ -1948,7 +1948,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ],
           ),
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          padding: EdgeInsets.fromLTRB(
+              20, 14, 20, 28 + MediaQuery.paddingOf(ctx).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

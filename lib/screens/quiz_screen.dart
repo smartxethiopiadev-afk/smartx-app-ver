@@ -1304,7 +1304,7 @@ String _getUnitId() {
             const SizedBox(width: 8),
           ],
         ),
-        body: _buildBody(),
+        body: SafeArea(top: false, child: _buildBody()),
       ),
     );
   }

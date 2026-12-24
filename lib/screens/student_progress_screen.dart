@@ -66,7 +66,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
         leading: BackButton(color: _text),
         title: Text(_t('My Progress', 'የእኔ እድገት'), style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: _text)),
       ),
-      body: RefreshIndicator(
+      body: SafeArea(top: false, child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -125,7 +125,7 @@ class _StudentProgressScreenState extends State<StudentProgressScreen> {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 

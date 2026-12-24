@@ -85,7 +85,7 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
     return Scaffold(
       backgroundColor: widget.isDarkMode ? const Color(0xFF0B1120) : const Color(0xFFF4F7FB),
       appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0, leading: BackButton(color: text)),
-      body: ListView(
+      body: SafeArea(top: false, child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const Center(
@@ -103,7 +103,7 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
           tile(Icons.mail_rounded, isAm ? 'ኢሜይል' : 'Email', _contact.email,
               () => ContactService.emailSupport(context, email: _contact.email, isAmharic: isAm)),
         ],
-      ),
+      )),
     );
   }
 }
