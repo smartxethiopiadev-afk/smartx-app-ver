@@ -28,22 +28,7 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
   static const String _developerPhone = '0980684388';
   static const String _developerTelegramHandle = '@HabIT_Dev';
   static const String _developerTelegramUrl = 'https://t.me/HabIT_Dev';
-
-  SupportContactConfig _contact = const SupportContactConfig();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadContact();
-  }
-
-  Future<void> _loadContact() async {
-    final cfg = await ContactService.fetchSupportContact();
-    if (!mounted) return;
-    setState(() {
-      _contact = cfg;
-    });
-  }
+  static const String _developerEmail = 'habtamu.yifiru.official@gmail.com';
 
   Future<void> _copyValue(String value, String labelAm, String labelEn) async {
     final isAm = widget.languageCode == 'am';
@@ -88,20 +73,35 @@ class _DeveloperProfilePageState extends State<DeveloperProfilePage> {
       body: SafeArea(top: false, child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Center(
-            child: CircleAvatar(radius: 46, backgroundColor: Color(0xFF2563EB), child: Text('HY', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white))),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1D4ED8), Color(0xFF0EA5E9)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              children: [
+                const CircleAvatar(radius: 46, backgroundColor: Colors.white, child: Text('HY', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFF1D4ED8)))),
+                const SizedBox(height: 14),
+                const Text(_developerName, textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
+                const SizedBox(height: 4),
+                Text(isAm ? 'የአፑ ገንቢ' : 'App Developer', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+              ],
+            ),
           ),
-          const SizedBox(height: 14),
-          Text(_developerName, textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: text)),
-          Text(isAm ? 'የአፑ ገንቢ' : 'App Developer', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF7C8AA0))),
           const SizedBox(height: 26),
           tile(Icons.call_rounded, isAm ? 'ደውል' : 'Call', _developerPhone,
               () => ContactService.callSupport(context, phone: _developerPhone, isAmharic: isAm),
               onLongPress: () => _copyValue(_developerPhone, 'ስልክ', 'Phone')),
           tile(Icons.send_rounded, 'Telegram', _developerTelegramHandle,
               () => ContactService.openTelegram(context, customUrl: _developerTelegramUrl, isAmharic: isAm)),
-          tile(Icons.mail_rounded, isAm ? 'ኢሜይል' : 'Email', _contact.email,
-              () => ContactService.emailSupport(context, email: _contact.email, isAmharic: isAm)),
+          tile(Icons.mail_rounded, isAm ? 'ኢሜይል' : 'Email', _developerEmail,
+              () => ContactService.emailSupport(context, email: _developerEmail, isAmharic: isAm),
+              onLongPress: () => _copyValue(_developerEmail, 'ኢሜይል', 'Email')),
         ],
       )),
     );

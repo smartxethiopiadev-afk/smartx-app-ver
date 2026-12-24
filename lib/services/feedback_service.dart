@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_manager.dart';
+import 'supabase_failover_service.dart';
 
 class FeedbackReportItem {
   final String id;
@@ -97,8 +98,10 @@ class FeedbackService {
 
   /// Generates a collision-resistant human-friendly ticket ID: e.g. #ECC-482913
   static String generateTicketId() {
-    final int code = 100000 + _random.nextInt(900000);
-    return '#ECC-$code';
+    // Time + random keeps ids unique across all students' phones.
+    final int time = DateTime.now().millisecondsSinceEpoch % 1000000000;
+    final int code = 100 + _random.nextInt(900);
+    return '#ECC-$time$code';
   }
 
   static String _normalizeUrgency(String raw) {
@@ -148,6 +151,20 @@ class FeedbackService {
     };
   }
 
+  /// Plain INSERT: students have no UPDATE/SELECT rights, so upsert is rejected.
+  /// A duplicate id (23505) means an earlier attempt already arrived.
+  static Future<void> _send(FeedbackReportItem item) async {
+    await SupabaseFailoverService.initializePrimary();
+    try {
+      await SupabaseFailoverService.client
+          .from('feedback_reports')
+          .insert(_toSupabasePayload(item))
+          .timeout(const Duration(seconds: 8));
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+    }
+  }
+
   /// Submits feedback or issue report to Supabase `public.feedback_reports` and local cache.
   static Future<bool> submitItem(FeedbackReportItem item) async {
     final result = await submitItemWithStatus(item);
@@ -183,10 +200,7 @@ class FeedbackService {
     try {
       final hasNet = await OfflineManager.isNetworkAvailable();
       if (hasNet) {
-        await Supabase.instance.client
-            .from('feedback_reports')
-            .upsert(_toSupabasePayload(normalizedItem))
-            .timeout(const Duration(seconds: 8));
+        await _send(normalizedItem);
         synced = true;
       } else {
         errorMsg = 'Offline';
@@ -300,10 +314,7 @@ class FeedbackService {
         for (final item in localItems) {
           if (!item.syncedToCloud) {
             try {
-              await Supabase.instance.client
-                  .from('feedback_reports')
-                  .upsert(_toSupabasePayload(item))
-                  .timeout(const Duration(seconds: 5));
+              await _send(item);
               updatedAfterRetry.add(
                 FeedbackReportItem(
                   id: item.id,
@@ -339,14 +350,12 @@ class FeedbackService {
         try {
           final ticketIds = localItems.map((e) => e.id).toList();
           if (ticketIds.isNotEmpty) {
-            final response = await Supabase.instance.client
-                .from('feedback_reports')
-                .select()
-                .inFilter('id', ticketIds)
+            final response = await SupabaseFailoverService.client
+                .rpc('get_feedback_status', params: {'p_ids': ticketIds})
                 .timeout(const Duration(seconds: 5));
 
             final Map<String, Map<String, dynamic>> dbMap = {
-              for (var row in response)
+              for (var row in response as List)
                 row['id'].toString(): Map<String, dynamic>.from(row)
             };
 

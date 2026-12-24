@@ -10,7 +10,6 @@ import 'unit_selection_screen.dart';
 import 'unit_video_playlist_screen.dart';
 import 'downloads_screen.dart';
 import '../widgets/library_mode_switch.dart';
-import '../services/screen_security_service.dart';
 import '../widgets/account_package_entry_card.dart';
 import '../services/offline_manager.dart';
 import 'menu_pages.dart';
@@ -101,18 +100,6 @@ class _HomeScreenState extends State<HomeScreen>
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentIndex = 0;
   final Set<String> _openDrawerGroups = <String>{'learning'};
-  bool _libraryLocked = false;
-
-  /// Blocks screenshots / screen recording while the Library tab is visible.
-  void _syncLibrarySecurity(bool wantLocked) {
-    if (wantLocked == _libraryLocked) return;
-    _libraryLocked = wantLocked;
-    if (wantLocked) {
-      ScreenSecurityService.enable();
-    } else {
-      ScreenSecurityService.disable();
-    }
-  }
   late AnimationController _fadeController;
 
   // Dynamic User Profile Fields loaded from SharedPreferences
@@ -338,7 +325,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
-    _syncLibrarySecurity(false);
     SubscriptionService.removeListener(_onSubscriptionChanged);
     _fadeController.dispose();
     super.dispose();
@@ -351,7 +337,6 @@ class _HomeScreenState extends State<HomeScreen>
     final bool isLibraryActive = _currentIndex == 2;
     final bool isOfflineActive = _currentIndex == 3;
     final bool isAccountActive = _currentIndex == 4;
-    _syncLibrarySecurity(isLibraryActive);
 
     return Scaffold(
       key: _scaffoldKey,

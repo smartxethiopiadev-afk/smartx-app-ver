@@ -10,7 +10,6 @@ import '../services/entrance_exam_db.dart';
 import '../services/hugging_face_service.dart';
 import '../services/offline_manager.dart';
 import '../services/quiz_service.dart';
-import '../services/screen_security_service.dart';
 import '../services/session_guard.dart';
 import '../services/subscription_service.dart';
 import '../widgets/entrance_mode_sheet.dart';
@@ -63,7 +62,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
   @override
   void initState() {
     super.initState();
-    ScreenSecurityService.enable();
     _tabController = TabController(
       length: 3,
       vsync: this,
@@ -79,7 +77,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
 
   @override
   void dispose() {
-    ScreenSecurityService.disable();
     _tabController.dispose();
     _rev.dispose();
     OfflineManager.removeListener(_onOfflineChanged);
@@ -1490,32 +1487,6 @@ class _DownloadsHubScreenState extends State<DownloadsHubScreen>
 //  Offline drill-down pages: Grade → Subject → Units (each its own page)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Keeps screenshots / screen recording blocked while any offline page is open.
-class _SecurePage extends StatefulWidget {
-  final Widget child;
-  const _SecurePage({required this.child});
-
-  @override
-  State<_SecurePage> createState() => _SecurePageState();
-}
-
-class _SecurePageState extends State<_SecurePage> {
-  @override
-  void initState() {
-    super.initState();
-    ScreenSecurityService.enable();
-  }
-
-  @override
-  void dispose() {
-    ScreenSecurityService.disable();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
 /// Large tappable card used for grade and subject rows.
 class _OfflineBigCard extends StatelessWidget {
   final Color color;
@@ -1748,8 +1719,7 @@ class _OfflineSubjectsPage extends StatelessWidget {
     final bg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final color = hub._gradeAccent(grade);
 
-    return _SecurePage(
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: bg,
         body: ValueListenableBuilder<int>(
           valueListenable: hub._rev,
@@ -1822,8 +1792,7 @@ class _OfflineSubjectsPage extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1855,8 +1824,7 @@ class _OfflineUnitsPage extends StatelessWidget {
     final isEntrance = subject.endsWith(' (Entrance)');
     final color = hub._getSubjectColor(cleanSubject);
 
-    return _SecurePage(
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: bg,
         body: ValueListenableBuilder<int>(
           valueListenable: hub._rev,
@@ -1937,7 +1905,6 @@ class _OfflineUnitsPage extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
+      );
   }
 }

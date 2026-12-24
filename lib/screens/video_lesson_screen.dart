@@ -1,3 +1,4 @@
+import '../services/screen_security_service.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:chewie/chewie.dart';
@@ -107,6 +108,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // no screenshots while video plays
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -160,6 +162,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     SubscriptionService.removeListener(_onSubscriptionChanged);
     DownloadService.tasksNotifier.removeListener(_onDownloadTaskUpdate);
     OfflineManager.removeListener(_onOfflineChanged);

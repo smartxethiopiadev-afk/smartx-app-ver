@@ -184,8 +184,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 ? 'አስተያየትዎ በተሳካ ሁኔታ ወደ ዋናው ዳታቤዝ ደርሷል (ቲኬት ${item.id})። መተግበሪያውን ለማሻሻል እንጠቀምበታለን።'
                 : 'Your feedback has been saved to our database (${item.id}). Thank you for helping us improve!')
             : (isAm
-                ? 'አስተያየትዎ በስልክዎ ላይ ተቀምጧል (ቲኬት ${item.id})፤ ኢንተርኔት ሲኖር ወዲያውኑ ወደ አስተዳዳሪው ዳታቤዝ ይላካል።'
-                : 'Your feedback is saved offline (${item.id}) and will sync automatically when you are back online.'),
+                ? 'አስተያየትዎ በስልክዎ ላይ ተቀምጧል (ቲኬት ${item.id})፤ በኋላ ወደ አስተዳዳሪው ይላካል።'
+                : 'Your feedback is saved on this phone (${item.id}) and will be sent later.'),
       );
       _loadHistory();
     }
@@ -238,8 +238,8 @@ class _FeedbackReportScreenState extends State<FeedbackReportScreen>
                 ? 'ያጋጠመዎት ችግር በቲኬት ቁጥር ${item.id} በቀጥታ ወደ ዋናው ዳታቤዝ (feedback_reports) ተልኳል። የቴክኒክ ቡድናችን በፍጥነት ይመረምረዋል!'
                 : 'Your issue (${item.id}) has been sent to our live support database. Our team will review and resolve it promptly!')
             : (isAm
-                ? 'ሪፖርትዎ በቲኬት ቁጥር ${item.id} በጊዜያዊነት ተቀምጧል፤ ኢንተርኔት ሲገናኝ ወዲያውኑ ወደ ዋናው ዳታቤዝ ይላካል።'
-                : 'Report queued offline (${item.id}). It will upload automatically once internet is available.'),
+                ? 'ሪፖርትዎ በቲኬት ቁጥር ${item.id} በጊዜያዊነት ተቀምጧል፤ በኋላ ወደ አስተዳዳሪው ይላካል።'
+                : 'Report saved on this phone (${item.id}). It will be sent later.'),
         ticketId: item.id,
       );
       _loadHistory();

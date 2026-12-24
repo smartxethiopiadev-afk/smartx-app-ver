@@ -18,7 +18,6 @@ import 'quiz_screen.dart';
 import '../services/analytics_service.dart';
 import '../widgets/locked_unit_paywall_dialog.dart';
 import '../widgets/quiz_dialogs.dart';
-import '../services/screen_security_service.dart';
 import '../data/curriculum_units.dart';
 
 class UnitSelectionScreen extends StatefulWidget {
@@ -84,7 +83,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    ScreenSecurityService.enable();
     SubscriptionService.addListener(_onSubscriptionChanged);
     OfflineManager.addListener(_loadOfflineDownloads);
     logScreen(widget.isShortNotesMode
@@ -108,7 +106,6 @@ class _UnitSelectionScreenState extends State<UnitSelectionScreen> {
 
   @override
   void dispose() {
-    ScreenSecurityService.disable();
     SubscriptionService.removeListener(_onSubscriptionChanged);
     OfflineManager.removeListener(_loadOfflineDownloads);
     super.dispose();

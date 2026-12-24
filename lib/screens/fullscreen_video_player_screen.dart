@@ -1,3 +1,4 @@
+import '../services/screen_security_service.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -69,6 +70,7 @@ class _FullscreenVideoPlayerScreenState
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // no screenshots while video plays
     // Allow landscape orientation during fullscreen playback
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -80,6 +82,7 @@ class _FullscreenVideoPlayerScreenState
 
   @override
   void dispose() {
+    ScreenSecurityService.disable();
     _hideControlsTimer?.cancel();
     if (_ownsController) {
       _controller?.dispose();

@@ -1,3 +1,4 @@
+import '../services/screen_security_service.dart';
 import 'dart:io';
 import 'package:chewie/chewie.dart';
 import 'package:flutter/foundation.dart';
@@ -80,6 +81,13 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
   int _dlLastMs = 0;
   int _dlLastBytes = 0;
 
+  bool _secured = false;
+  void _syncSecurity(bool lock) {
+    if (lock == _secured) return;
+    _secured = lock;
+    lock ? ScreenSecurityService.enable() : ScreenSecurityService.disable();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +122,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
 
   @override
   void dispose() {
+    _syncSecurity(false);
     _disposePlayer();
     _restorePortraitOrientation();
     super.dispose();
@@ -590,6 +599,7 @@ class _HowToStartScreenState extends State<HowToStartScreen> {
         _currentVideo.subject != 'መተግበሪያ አጠቃቀም' &&
         _currentVideo.subject != 'የትምህርት ተነሳሽነት';
     final bool isHowToStartVideo = !isMotivation && !isGradeLesson;
+    _syncSecurity(isGradeLesson); // only grade lessons are protected
     final Color accentColor = _resolveAccentColor(_currentVideo);
     final String categoryLabel = isGradeLesson
         ? (isAm

@@ -2,7 +2,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../models/entrance_exam_models.dart';
 import '../../services/entrance_exam_service.dart';
-import '../../services/screen_security_service.dart';
 
 class EntranceExamLeaderboardScreen extends StatefulWidget {
   final String initialSubject;
@@ -51,13 +50,11 @@ class _EntranceExamLeaderboardScreenState
   @override
   void initState() {
     super.initState();
-    ScreenSecurityService.enable(); // block screenshots & screen recording
     _load();
   }
 
   @override
   void dispose() {
-    ScreenSecurityService.disable();
     super.dispose();
   }
 

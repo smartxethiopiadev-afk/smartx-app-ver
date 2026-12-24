@@ -2200,6 +2200,7 @@ class OfflineManager {
             .timeout(const Duration(seconds: 6));
         return true;
       } catch (e) {
+        if (e.toString().contains('23505')) return true;
         debugPrint('[OfflineManager] question_report online notice: $e');
       }
     }
@@ -2319,10 +2320,14 @@ class OfflineManager {
           if (type == 'quiz_result') {
             ok = await _pushQuizResultToSupabase(payload);
           } else if (type == 'question_report') {
-            await SupabaseFailoverService.client
-                .from('feedback_reports')
-                .insert(payload)
-                .timeout(const Duration(seconds: 6));
+            try {
+              await SupabaseFailoverService.client
+                  .from('feedback_reports')
+                  .insert(payload)
+                  .timeout(const Duration(seconds: 6));
+            } catch (e) {
+              if (!e.toString().contains('23505')) rethrow;
+            }
             ok = true;
           } else if (type == 'download_event') {
             await SupabaseFailoverService.client
