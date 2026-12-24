@@ -2,19 +2,17 @@ package com.ethioconceptcenter.app
 
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.core.view.WindowCompat
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.enableEdgeToEdge
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val channelName = "ethio_concept_center/screen_security"
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        try {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        } catch (_: Throwable) {
-        }
+        // Android 15+ (SDK 35) edge-to-edge, backward compatible with older versions.
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
     }
 
