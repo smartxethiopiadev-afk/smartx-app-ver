@@ -7,7 +7,7 @@ class ScreenSecurityService {
   static const MethodChannel _channel =
       MethodChannel('ethio_concept_center/screen_security');
   static int _activeLocks = 0;
-  static const bool allowCapture = false; // true = allow everywhere
+  static const bool allowCapture = true; // true = allow everywhere
 
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
