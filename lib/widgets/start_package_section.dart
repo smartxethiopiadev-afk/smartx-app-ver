@@ -33,6 +33,25 @@ class StartPackageSection extends StatefulWidget {
               : '';
       return (isAm ? '12ኛ ክፍል ኢንትራንስ' : 'Grade 12 Exam Mode') + stream;
     }
+    // Names the grade and subject, so several packages can be told apart.
+    final part = RegExp(
+            r'^pkg_(?:grade_(9|10|11|12)|g(9|10|11|12)_([a-z]+))(?:_(note|quiz))?$')
+        .firstMatch(id);
+    if (part != null && (part.group(3) != null || part.group(4) != null)) {
+      final g = part.group(1) ?? part.group(2)!;
+      final slug = part.group(3);
+      final subject = slug == null
+          ? ''
+          : slug == 'ict'
+              ? ' ICT'
+              : ' ${slug[0].toUpperCase()}${slug.substring(1)}';
+      final kind = part.group(4) == 'note'
+          ? ' · Short Notes'
+          : part.group(4) == 'quiz'
+              ? ' · Quiz'
+              : '';
+      return (isAm ? '$gኛ ክፍል' : 'Grade $g') + subject + kind;
+    }
     if (id.endsWith('_note')) {
       return isAm ? 'የShort Note ፓኬጅ' : 'Short Notes Pack';
     }
@@ -53,7 +72,6 @@ class StartPackageSection extends StatefulWidget {
 class _StartPackageSectionState extends State<StartPackageSection> {
   static const Color _green = Color(0xFF10B981);
   static const Color _blue = Color(0xFF2563EB);
-  static const Color _amber = Color(0xFFF59E0B);
   static const Color _red = Color(0xFFEF4444);
 
   String? _startingId;
@@ -77,7 +95,7 @@ class _StartPackageSectionState extends State<StartPackageSection> {
       }
     });
     if (!widget.readyOnly) {
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+      _ticker = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
     }
   }
 
@@ -232,96 +250,69 @@ class _StartPackageSectionState extends State<StartPackageSection> {
     );
   }
 
-  Widget _timeBox(int value, String label, Color color) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            children: [
-              Text(
-                value.toString().padLeft(2, '0'),
-                style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w900, color: color),
-              ),
-              FittedBox(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: color),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
   Widget _activeCard(String id, Color cardBg, Color textColor, Color subColor) {
-    final left = SubscriptionService.getRemainingDurationForPackageSync(id);
     final expiry = SubscriptionService.getPackageExpirySync(id)?.toLocal();
-    // Green: plenty of time. Amber: under 3 days. Red: under 1 day.
-    final color = left == null || left.inDays >= 3
-        ? _green
-        : left.inDays >= 1
-            ? _amber
-            : _red;
     String two(int n) => n.toString().padLeft(2, '0');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardBg,
+        gradient: LinearGradient(
+          colors: [
+            Color.alphaBlend(_green.withValues(alpha: 0.14), cardBg),
+            cardBg,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: color.withValues(alpha: 0.5), width: 1.4),
+        border: Border.all(color: _green.withValues(alpha: 0.4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(Icons.verified_rounded, color: color, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [Color(0xFF059669), Color(0xFF34D399)]),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(Icons.verified_rounded,
+                color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   StartPackageSection.packageTitle(id, _isAm),
                   style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
                       color: textColor),
                 ),
-              ),
-            ],
-          ),
-          if (left != null) ...[
-            const SizedBox(height: 12),
-            Text(_t('Time remaining', 'የቀረዎት ጊዜ'),
-                style: TextStyle(fontSize: 12, color: subColor)),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _timeBox(left.inDays, _t('Days', 'ቀን'), color),
-                _timeBox(left.inHours % 24, _t('Hours', 'ሰዓት'), color),
-                _timeBox(left.inMinutes % 60, _t('Mins', 'ደቂቃ'), color),
-                _timeBox(left.inSeconds % 60, _t('Secs', 'ሰከንድ'), color),
+                const SizedBox(height: 4),
+                Text(
+                  expiry == null
+                      ? _t('Active', 'ንቁ')
+                      : '${_t('Active · ends', 'ንቁ · የሚያበቃው')} ${expiry.year}-${two(expiry.month)}-${two(expiry.day)}',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: subColor),
+                ),
               ],
             ),
-          ],
-          if (expiry != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${_t('Ends on', 'የሚያበቃው')}: ${expiry.year}-${two(expiry.month)}-${two(expiry.day)}  ${two(expiry.hour)}:${two(expiry.minute)}',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: subColor),
-            ),
-          ],
+          ),
         ],
       ),
     );

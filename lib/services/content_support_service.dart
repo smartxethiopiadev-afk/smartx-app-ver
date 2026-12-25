@@ -42,12 +42,13 @@ class AppConfig {
   ];
 }
 
-/// Caches all Hugging Face links from the single common `learning_contents` table
-/// (like banner caching) so repeated opens of PDFs, Questions, and Videos use 0 DB egress.
+/// Links from the single common `learning_contents` table.
+/// Online: always asked fresh from the database (no time limit cache).
+/// The saved copy is used only offline or when the request fails.
 class ContentLinkCache {
   static const String _cachePrefix = 'cached_common_links_v1_g';
+  // Old timestamp keys from the 6 hour cache, still removed by [clearAll].
   static const String _cacheTimePrefix = 'cached_common_links_ts_v1_g';
-  static const Duration _cacheTtl = Duration(hours: 6);
 
   static final Map<int, List<Map<String, dynamic>>> _memoryRows = {};
 
@@ -89,45 +90,18 @@ class ContentLinkCache {
 
   static final Map<int, Future<List<Map<String, dynamic>>>> _inFlight = {};
 
-  /// Asks the database for the newest links of [grade]. Calls made at the same
-  /// moment share one request. Offline, the saved links are returned.
-  static Future<List<Map<String, dynamic>>> refresh(int grade) {
-    return _inFlight[grade] ??= getRowsForGrade(grade, forceRefresh: true)
-        .whenComplete(() {
+  /// Newest active link rows of [grade]. Calls made at the same moment share
+  /// one request; the next call asks the database again.
+  static Future<List<Map<String, dynamic>>> getRowsForGrade(int grade) {
+    return _inFlight[grade] ??= _loadRows(grade).whenComplete(() {
       _inFlight.remove(grade);
     });
   }
 
-  /// Fetches and caches all active `learning_contents` link rows for [grade] once.
-  static Future<List<Map<String, dynamic>>> getRowsForGrade(
-    int grade, {
-    bool forceRefresh = false,
-  }) async {
-    if (!forceRefresh &&
-        _memoryRows.containsKey(grade) &&
-        _memoryRows[grade]!.isNotEmpty) {
-      return _memoryRows[grade]!;
-    }
-
+  static Future<List<Map<String, dynamic>>> _loadRows(int grade) async {
     final prefs = await SharedPreferences.getInstance();
     final cacheKey = '$_cachePrefix$grade';
-    final tsKey = '$_cacheTimePrefix$grade';
-
     final cachedStr = prefs.getString(cacheKey);
-    final cachedTs = prefs.getInt(tsKey) ?? 0;
-    final bool isFresh = DateTime.now().millisecondsSinceEpoch - cachedTs <
-        _cacheTtl.inMilliseconds;
-
-    if (!forceRefresh && cachedStr != null && cachedStr.isNotEmpty && isFresh) {
-      try {
-        final list = (jsonDecode(cachedStr) as List<dynamic>)
-            .whereType<Map>()
-            .map((m) => Map<String, dynamic>.from(m))
-            .toList();
-        _memoryRows[grade] = list;
-        return list;
-      } catch (_) {}
-    }
 
     final bool hasNet = await OfflineManager.isNetworkAvailable();
     if (hasNet) {
@@ -151,17 +125,16 @@ class ContentLinkCache {
             .map((m) => Map<String, dynamic>.from(m))
             .toList();
 
-        if (parsed.isNotEmpty) {
-          _memoryRows[grade] = parsed;
-          await prefs.setString(cacheKey, jsonEncode(parsed));
-          await prefs.setInt(tsKey, DateTime.now().millisecondsSinceEpoch);
-          return parsed;
-        }
+        // An empty answer is also saved, so removed links do not come back.
+        _memoryRows[grade] = parsed;
+        await prefs.setString(cacheKey, jsonEncode(parsed));
+        return parsed;
       } catch (e) {
         debugPrint('[ContentLinkCache] Fetch notice for grade $grade: $e');
       }
     }
 
+    // Offline or failed request: use the saved copy.
     if (cachedStr != null && cachedStr.isNotEmpty) {
       try {
         final list = (jsonDecode(cachedStr) as List<dynamic>)
@@ -173,7 +146,7 @@ class ContentLinkCache {
       } catch (_) {}
     }
 
-    return const [];
+    return _memoryRows[grade] ?? const [];
   }
   
   static Future<String?> resolveUrl({
@@ -312,7 +285,6 @@ class ShortNoteService {
     required String subject,
   }) async {
     try {
-      await ContentLinkCache.getRowsForGrade(grade);
       final notes = await fetchShortNotes(grade: grade, subject: subject);
       for (final note in notes) {
         if (note.pdfUrl.isNotEmpty) {
@@ -332,7 +304,6 @@ class ShortNoteService {
     final cacheKey = _getCacheKey(grade, subject, unitNumber);
 
     // 1. Ask the database for the newest links (saved links are used offline).
-    await ContentLinkCache.refresh(grade);
     final cachedFromCommon = await ContentLinkCache.resolveUrl(
       contentType: 'short_note',
       grade: grade,
@@ -397,12 +368,7 @@ class ShortNoteService {
         ? _getCacheKey(grade, subject, unitNumber)
         : 'g${grade}_${subject.toLowerCase().trim()}_all';
 
-    if (_notesCache.containsKey(cacheKey) &&
-        _notesCache[cacheKey]!.isNotEmpty) {
-      return _notesCache[cacheKey]!;
-    }
-
-    // Check cached common links table first
+    // Newest common links first
     final cachedRows = await ContentLinkCache.getRowsForGrade(grade);
     final normTarget = _normalizeSubject(subject);
     final fromCommon = cachedRows
@@ -455,7 +421,7 @@ class ShortNoteService {
       return notes;
     } catch (e) {
       debugPrint('[ShortNoteService] Error in fetchShortNotes: $e');
-      return [];
+      return _notesCache[cacheKey] ?? [];
     }
   }
 }

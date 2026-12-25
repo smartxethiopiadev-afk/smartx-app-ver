@@ -6,7 +6,7 @@ import '../services/subscription_service.dart';
 import 'payment_receipt_dialog.dart';
 
 /// Displays pending ready-to-start packages & active upgraded packages
-/// with real-time remaining duration and Short Note vs Quiz badges.
+/// with Short Note vs Quiz badges.
 class UpgradedPackagesDialog extends StatefulWidget {
   final bool isDarkMode;
   final String languageCode;
@@ -989,7 +989,7 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                       ),
                     ],
 
-                    // Active Packages with Short Note / Quiz Badge & Remaining Time
+                    // Active Packages with Short Note / Quiz Badge
                     if (hasUpgrades) ...[
                       const SizedBox(height: 16),
                       Text(
@@ -1003,12 +1003,6 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                       const SizedBox(height: 8),
                       ..._packages.map((rawId) {
                         final meta = _describePackage(rawId, isAm);
-                        final timeLeft =
-                            SubscriptionService.formatPackageRemainingTimeSync(
-                          rawId,
-                          languageCode: widget.languageCode,
-                        );
-
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
@@ -1077,41 +1071,6 @@ class _UpgradedPackagesDialogState extends State<UpgradedPackagesDialog> {
                                         fontWeight: FontWeight.w900,
                                         color: meta.color,
                                       ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981)
-                                          .withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.timer_outlined,
-                                          size: 13,
-                                          color: Color(0xFF10B981),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          timeLeft,
-                                          style: const TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF10B981),
-                                          ),
-                                        ),
-                                      ],
                                     ),
                                   ),
                                 ],

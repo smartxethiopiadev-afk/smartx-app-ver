@@ -94,6 +94,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
   ChewieController? _chewieController;
   String? _activeYoutubeId;
   bool _isPlayerInitializing = false;
+  int _playRequest = 0;
   String? _playerErrorMessage;
   bool _isLandscape = false;
 
@@ -487,8 +488,11 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
       return;
     }
 
+    // Only the latest tap may create a player.
+    final int request = ++_playRequest;
+
     final sessionOk = await _verifySessionIfAuthenticated();
-    if (!sessionOk || !mounted) return;
+    if (!sessionOk || !mounted || request != _playRequest) return;
 
     _disposeActivePlayer();
     setState(() {
@@ -499,6 +503,16 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
 
     VideoPlayerController? pendingController;
     try {
+      // Streaming: ask the database for the newest link on every play.
+      final String localPath = video.localFilePath ?? '';
+      final bool isSaved =
+          !kIsWeb && localPath.isNotEmpty && await File(localPath).exists();
+      if (!isSaved) {
+        video = await VideoService.fetchFreshVideo(video);
+        if (!mounted || request != _playRequest) return;
+        setState(() => _currentVideo = video);
+      }
+
       if (!kIsWeb &&
           video.localFilePath != null &&
           video.localFilePath!.isNotEmpty) {
@@ -508,7 +522,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
           await pendingController
               .initialize()
               .timeout(const Duration(seconds: 12));
-          if (!mounted) {
+          if (!mounted || request != _playRequest) {
             await pendingController.dispose();
             return;
           }
@@ -563,7 +577,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         await pendingController
             .initialize()
             .timeout(const Duration(seconds: 15));
-        if (!mounted) {
+        if (!mounted || request != _playRequest) {
           await pendingController.dispose();
           return;
         }
@@ -593,7 +607,7 @@ class _VideoLessonScreenState extends State<VideoLessonScreen> {
         await pendingController?.dispose();
       } catch (_) {}
       final hasNet = await OfflineManager.isNetworkAvailable();
-      if (mounted) {
+      if (mounted && request == _playRequest) {
         setState(() {
           _isPlayerInitializing = false;
           _playerErrorMessage = !hasNet

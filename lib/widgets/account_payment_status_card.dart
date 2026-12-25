@@ -519,7 +519,7 @@ String _formatPackageTitle(String rawId, bool isAm) {
             }),
           ],
 
-          // 3. Active Packages Strip with Remaining Time
+          // 3. Active Packages Strip
           if (hasActive) ...[
             const SizedBox(height: 12),
             Container(
@@ -556,11 +556,6 @@ String _formatPackageTitle(String rawId, bool isAm) {
                   ),
                   const SizedBox(height: 8),
                   ..._activePackages.map((pkgId) {
-                    final timeLeft =
-                        SubscriptionService.formatPackageRemainingTimeSync(
-                      pkgId,
-                      languageCode: widget.languageCode,
-                    );
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
@@ -575,36 +570,6 @@ String _formatPackageTitle(String rawId, bool isAm) {
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.timer_outlined,
-                                  size: 11,
-                                  color: Color(0xFF10B981),
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  timeLeft,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF10B981),
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
                         ],

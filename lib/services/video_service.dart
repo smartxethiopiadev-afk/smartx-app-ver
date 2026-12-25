@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/video_model.dart';
@@ -313,8 +315,8 @@ class VideoService {
 
     if (hasConn) {
       try {
-        // Warm common link cache once for this grade
-        await ContentLinkCache.getRowsForGrade(grade);
+        // Keep the offline link copy updated without delaying the videos.
+        unawaited(ContentLinkCache.getRowsForGrade(grade));
 
         var query = _supabase
             .from('learning_contents')
@@ -378,6 +380,29 @@ class VideoService {
       if (part != null && part > 0 && v.partNumber != part) return false;
       return true;
     }).toList();
+  }
+
+  /// The newest database row of one video, keeping the downloaded file.
+  /// Returns [video] unchanged offline or when the request fails.
+  static Future<VideoModel> fetchFreshVideo(VideoModel video) async {
+    if (!await OfflineManager.isNetworkAvailable()) return video;
+    try {
+      final row = await _supabase
+          .from('learning_contents')
+          .select('*')
+          .eq('id', video.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+      if (row == null) return video;
+      return VideoModel.fromJson(row).copyWith(
+        localFilePath: video.localFilePath,
+        localThumbnailPath: video.localThumbnailPath,
+        fileSize: video.fileSize,
+      );
+    } catch (e) {
+      debugPrint('[VideoService] fetchFreshVideo notice: $e');
+      return video;
+    }
   }
 
   static List<VideoModel> getCurriculumFallbackVideos({

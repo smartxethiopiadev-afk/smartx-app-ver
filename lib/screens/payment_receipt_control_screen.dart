@@ -296,9 +296,11 @@ class _PaymentReceiptControlScreenState
     );
   }
 
-  String _formatPackageLabel(String pkgId, bool isAm) =>
-      StartPackageSection.packageTitle(
-          SubscriptionService.normalizePackageId(pkgId), isAm);
+  String _formatPackageLabel(String pkgId, bool isAm) => pkgId
+      .split(',')
+      .map((id) => StartPackageSection.packageTitle(
+          SubscriptionService.normalizePackageId(id), isAm))
+      .join(' + ');
 
   @override
   Widget build(BuildContext context) {

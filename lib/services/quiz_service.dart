@@ -150,7 +150,6 @@ class QuizService {
     // Online: request the newest link and file from the server.
     if (online) {
      try {
-      await ContentLinkCache.refresh(grade);
       final jsonUrl = await ContentLinkCache.resolveUrl(
         contentType: 'question_json',
         grade: grade,

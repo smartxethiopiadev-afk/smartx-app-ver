@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/credential_auth_service.dart';
 import '../services/payment_receipt_service.dart';
 import '../services/subscription_service.dart';
+import '../services/video_service.dart';
 import 'account_upgrade_dialog.dart';
 import 'start_package_section.dart';
 
@@ -89,8 +90,15 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   final _phoneController = TextEditingController();
   final _nameController = TextEditingController();
 
-  late int _selectedGrade;
-  late String _selectedPackage;
+  // Nothing is chosen automatically: the student picks everything.
+  String? _packageType; // full | subject | note | quiz | entrance
+  final Set<int> _grades = {};
+  final Map<int, Set<String>> _subjects = {};
+  final Set<String> _streams = {};
+  int? _durationMinutes;
+  final _amountController = TextEditingController();
+
+  static const String _allSubjects = 'all';
 
   Uint8List? _selectedImageBytes;
   String? _selectedFileName;
@@ -120,15 +128,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
           ? widget.initialTabIndex
           : 0,
     );
-    _selectedGrade =
-        [9, 10, 11, 12].contains(widget.defaultGrade) ? widget.defaultGrade : 9;
-    _selectedPackage = (widget.defaultPackage != null &&
-            widget.defaultPackage!.trim().isNotEmpty)
-        ? SubscriptionService.normalizePackageId(
-            widget.defaultPackage!.trim(),
-            fallbackGrade: _selectedGrade,
-          )
-        : 'pkg_grade_$_selectedGrade';
     _loadSavedUserData();
     _loadStudentHistory();
   }
@@ -153,8 +152,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
             prefs.getString('user_fullName') ??
             prefs.getString('user_name') ??
             '');
-    final savedGrade =
-        prefs.getInt('user_grade') ?? prefs.getInt('selected_grade');
     if (mounted) {
       setState(() {
         if (phone.isNotEmpty) {
@@ -162,13 +159,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
         }
         if (name.isNotEmpty) {
           _nameController.text = name;
-        }
-        if (savedGrade != null && [9, 10, 11, 12].contains(savedGrade)) {
-          _selectedGrade = savedGrade;
-          if (widget.defaultPackage == null ||
-              widget.defaultPackage!.trim().isEmpty) {
-            _selectedPackage = 'pkg_grade_$savedGrade';
-          }
         }
       });
     }
@@ -202,6 +192,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     _tabController.dispose();
     _phoneController.dispose();
     _nameController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
@@ -274,6 +265,24 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
       return;
     }
 
+    final packages = _selectedPackageIds();
+    final amount = _parseAmount(_amountController.text);
+    final missing = _packageType == null
+        ? (isAm ? 'የፓኬጅ አይነት ይምረጡ።' : 'Choose a package type.')
+        : packages.isEmpty
+            ? (isAm
+                ? 'ክፍል / ትምህርት ይምረጡ (ለእያንዳንዱ ክፍል)።'
+                : 'Choose the grades / subjects (for every grade).')
+            : _durationMinutes == null
+                ? (isAm ? 'ጊዜ ይምረጡ (ሳምንት፣ ወር ወይም ዓመት)።' : 'Choose a duration.')
+                : amount == null
+                    ? (isAm ? 'የከፈሉትን ብር ያስገቡ።' : 'Enter the amount you paid.')
+                    : null;
+    if (missing != null) {
+      setState(() => _errorMessage = missing);
+      return;
+    }
+
     setState(() {
       _isUploading = true;
       _errorMessage = null;
@@ -289,11 +298,14 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     final result = await PaymentReceiptService.submitPaymentReceipt(
       userPhone: phone,
       studentName: name.isNotEmpty ? name : 'Student ($phone)',
-      grade: _selectedGrade,
-      packageType: _selectedPackage,
+      grade: _packageType == 'entrance'
+          ? 12
+          : (_grades.toList()..sort()).first,
+      packageType: packages.join(','),
+      durationMinutes: _durationMinutes!,
       paymentMethod: 'telegram_receipt',
       transactionRef: 'REC_${DateTime.now().millisecondsSinceEpoch}',
-      amountPaid: 0.0,
+      amountPaid: amount!,
       imageBytes: _selectedImageBytes,
       fileExtension: _selectedFileName?.split('.').last ?? 'jpg',
     );
@@ -372,8 +384,8 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                   const SizedBox(width: 4),
                   Text(
                     isAm
-                        ? 'በመጠባበቅ ላይ (ከ3–12 ሰዓት • ክፍል ${submission.grade})'
-                        : 'Pending Review (3–12 hrs • Grade ${submission.grade})',
+                        ? 'በመጠባበቅ ላይ (ከ3–12 ሰዓት)'
+                        : 'Pending Review (3–12 hrs)',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -449,6 +461,12 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   }
 
   String _formatPackageTitle(String packageType, int grade, bool isAm) {
+    if (packageType.contains(',')) {
+      return packageType
+          .split(',')
+          .map((id) => StartPackageSection.packageTitle(id.trim(), isAm))
+          .join(' + ');
+    }
     final p = SubscriptionService.normalizePackageId(
       packageType,
       fallbackGrade: grade,
@@ -510,6 +528,259 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
   }
   
   
+  double? _parseAmount(String raw) {
+    final value = double.tryParse(raw.trim().replaceAll(',', ''));
+    return (value != null && value.isFinite && value > 0) ? value : null;
+  }
+
+  /// Package IDs of the current choice; empty while the choice is incomplete.
+  List<String> _selectedPackageIds() {
+    final type = _packageType;
+    if (type == null) return const [];
+    if (type == 'entrance') {
+      if (_streams.isEmpty) return const [];
+      return _streams.length == 2
+          ? const ['pkg_exam_12']
+          : ['pkg_exam_12_${_streams.first}'];
+    }
+    final grades = _grades.toList()..sort();
+    final List<String> ids = [];
+    for (final g in grades) {
+      if (type == 'full') {
+        ids.add('pkg_grade_$g');
+        continue;
+      }
+      final chosen = _subjects[g] ?? const <String>{};
+      // Every chosen grade needs its own subject choice.
+      if (chosen.isEmpty) return const [];
+      final suffix = type == 'subject' ? '' : '_$type';
+      for (final subject in chosen) {
+        ids.add(subject == _allSubjects
+            ? 'pkg_grade_$g$suffix'
+            : '${SubscriptionService.getSubjectPackageId(g, subject)}$suffix');
+      }
+    }
+    return ids;
+  }
+
+  Widget _sectionLabel(String text, Color color) {
+    final step = RegExp(r'^(\d)\. ').firstMatch(text);
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 10),
+      child: Row(
+        children: [
+          if (step != null) ...[
+            CircleAvatar(
+              radius: 11,
+              backgroundColor: const Color(0xFF2563EB),
+              child: Text(step.group(1)!,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white)),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text(
+              step == null ? text : text.substring(step.end),
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w900, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _choice(
+    String label,
+    bool selected,
+    VoidCallback onTap,
+    bool isDark,
+    Color textColor, {
+    IconData? icon,
+    double? width,
+  }) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() {
+          onTap();
+          _errorMessage = null;
+        }),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: width,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [Color(0xFF2563EB), Color(0xFF4F46E5)])
+                : null,
+            color: selected
+                ? null
+                : (isDark ? const Color(0xFF1E293B) : Colors.white),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? Colors.transparent
+                  : const Color(0xFF64748B).withValues(alpha: 0.28),
+            ),
+            boxShadow: [
+              if (selected)
+                BoxShadow(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null || selected) ...[
+                Icon(selected ? Icons.check_circle_rounded : icon,
+                    size: 17,
+                    color: selected ? Colors.white : const Color(0xFF2563EB)),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : textColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPackagePicker(bool isDark, bool isAm, Color textColor) {
+    final type = _packageType;
+    final types = <String, String>{
+      'full': isAm ? 'ሙሉ ክፍል' : 'Full Grade',
+      'subject': isAm ? 'በትምህርት' : 'By Subject',
+      'note': 'Short Notes',
+      'quiz': 'Quiz',
+      'entrance': isAm ? '12ኛ ኢንትራንስ' : 'G12 Entrance',
+    };
+    final bool needsSubjects =
+        type == 'subject' || type == 'note' || type == 'quiz';
+    final grades = _grades.toList()..sort();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionLabel(isAm ? '1. የፓኬጅ አይነት' : '1. Package type', textColor),
+        LayoutBuilder(
+          builder: (context, box) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final e in types.entries)
+                _choice(e.value, type == e.key, () {
+                  if (_packageType == e.key) return;
+                  _packageType = e.key;
+                  _grades.clear();
+                  _subjects.clear();
+                  _streams.clear();
+                }, isDark, textColor,
+                    width: (box.maxWidth - 8) / 2,
+                    icon: const {
+                      'full': Icons.school_rounded,
+                      'subject': Icons.menu_book_rounded,
+                      'note': Icons.description_rounded,
+                      'quiz': Icons.quiz_rounded,
+                      'entrance': Icons.emoji_events_rounded,
+                    }[e.key]),
+            ],
+          ),
+        ),
+        if (type == 'entrance') ...[
+          _sectionLabel(
+              isAm ? '2. Stream (ሁለቱንም መምረጥ ይቻላል)' : '2. Stream (one or both)',
+              textColor),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final st in const ['natural', 'social'])
+                _choice(st == 'natural' ? 'Natural' : 'Social',
+                    _streams.contains(st), () {
+                  if (!_streams.remove(st)) _streams.add(st);
+                }, isDark, textColor),
+            ],
+          ),
+        ] else if (type != null) ...[
+          _sectionLabel(
+              isAm ? '2. ክፍል (ከአንድ በላይ ይቻላል)' : '2. Grades (one or more)',
+              textColor),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final g in const [9, 10, 11, 12])
+                _choice(isAm ? '$gኛ ክፍል' : 'Grade $g', _grades.contains(g), () {
+                  if (!_grades.remove(g)) {
+                    _grades.add(g);
+                  } else {
+                    _subjects.remove(g);
+                  }
+                }, isDark, textColor),
+            ],
+          ),
+          if (needsSubjects)
+            for (final g in grades) ...[
+              _sectionLabel(
+                  isAm ? '$gኛ ክፍል ትምህርቶች' : 'Grade $g subjects', textColor),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (type != 'subject')
+                    _choice(isAm ? 'ሁሉም ትምህርት' : 'All subjects',
+                        _subjects[g]?.contains(_allSubjects) ?? false, () {
+                      final set = _subjects.putIfAbsent(g, () => <String>{});
+                      final had = set.contains(_allSubjects);
+                      set.clear();
+                      if (!had) set.add(_allSubjects);
+                    }, isDark, textColor),
+                  for (final subject in VideoService.getSubjectsForGrade(g))
+                    _choice(
+                        subject, _subjects[g]?.contains(subject) ?? false, () {
+                      final set = _subjects.putIfAbsent(g, () => <String>{});
+                      set.remove(_allSubjects);
+                      if (!set.remove(subject)) set.add(subject);
+                    }, isDark, textColor),
+                ],
+              ),
+            ],
+        ],
+        _sectionLabel(isAm ? '3. ለምን ያህል ጊዜ' : '3. Duration', textColor),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final d in <int, String>{
+              10080: isAm ? 'ለሳምንት' : '1 Week',
+              43200: isAm ? 'ለወር' : '1 Month',
+              525600: isAm ? 'ለዓመት' : '1 Year',
+            }.entries)
+              _choice(d.value, _durationMinutes == d.key,
+                  () => _durationMinutes = d.key, isDark, textColor),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isDark = widget.isDarkMode;
@@ -523,27 +794,32 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
 
     return Dialog(
       backgroundColor: bgColor,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 790),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 8, 16),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF1D4ED8), Color(0xFF06B6D4)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(
-                      Icons.receipt_long_rounded,
-                      color: Color(0xFF2563EB),
-                      size: 22,
-                    ),
+                    child: const Icon(Icons.workspace_premium_rounded,
+                        color: Colors.white, size: 26),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -551,45 +827,25 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isAm ? 'ደረሰኝ ማስገቢያ' : 'Receipt Upload',
+                          isAm ? 'ፓኬጅዎን ይምረጡ' : 'Choose Your Package',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 16,
+                            fontSize: 17,
                             fontWeight: FontWeight.w900,
-                            color: textColor,
+                            color: Colors.white,
                           ),
                         ),
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF10B981),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                isAm
-                                    ? 'Telegram & ዳታቤዝ ተገናኝቷል • ከ3–12 ሰዓት ማረጋገጫ'
-                                    : 'Connected via Telegram • 3–12 hr verification',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: subColor,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          isAm
+                              ? 'ይምረጡ፣ ይክፈሉ፣ ደረሰኝ ይላኩ'
+                              : 'Pick, pay, send your receipt',
+                          style: const TextStyle(
+                              fontSize: 11.5, color: Colors.white),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.close_rounded, color: subColor),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -686,45 +942,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
     Color subColor,
     Color borderColor,
   ) {
-    final List<Map<String, String>> packageChoices = [
-      {
-        'id': 'pkg_grade_$_selectedGrade',
-        'label': isAm ? '$_selectedGradeኛ ክፍል ሙሉ' : 'Grade $_selectedGrade Full',
-      },
-      {
-        'id': 'pkg_grade_${_selectedGrade}_note',
-        'label': isAm ? '$_selectedGradeኛ Short Notes' : 'G$_selectedGrade Short Notes',
-      },
-      {
-        'id': 'pkg_grade_${_selectedGrade}_quiz',
-        'label': isAm ? '$_selectedGradeኛ Quiz' : 'G$_selectedGrade Quiz',
-      },
-      if (_selectedGrade == 12) ...[
-        {
-          'id': 'pkg_exam_12',
-          'label': isAm ? '12ኛ ኢንትራንስ (ሁሉም)' : 'G12 Exam (All)',
-        },
-        {
-          'id': 'pkg_exam_12_natural',
-          'label': isAm ? '12ኛ ኢንትራንስ (Natural)' : 'G12 Exam (Natural)',
-        },
-        {
-          'id': 'pkg_exam_12_social',
-          'label': isAm ? '12ኛ ኢንትራንስ (Social)' : 'G12 Exam (Social)',
-        },
-      ],
-    ];
-
-    // A subject / unit package chosen on the plans screen is not part of the
-    // fixed list above, so show it as its own (selected) choice.
-    if (!packageChoices.any((c) => c['id'] == _selectedPackage) &&
-        _selectedPackage.isNotEmpty) {
-      packageChoices.insert(0, {
-        'id': _selectedPackage,
-        'label': _formatPackageTitle(_selectedPackage, _selectedGrade, isAm),
-      });
-    }
-
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(18),
@@ -816,97 +1033,7 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                         ? (isAm ? 'የተማሪ ስም ያስፈልጋል' : 'Student name is required')
                         : null,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isAm ? 'የሚከፈተው ክፍል (Grade)' : 'Select Grade',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [9, 10, 11, 12].map((g) {
-                      final isSelected = _selectedGrade == g;
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedGrade = g;
-                                if (RegExp(r'^pkg_(unit_)?g(9|10|11|12)_')
-                                    .hasMatch(_selectedPackage)) {
-                                  _selectedPackage = _selectedPackage
-                                      .replaceFirstMapped(
-                                          RegExp(r'^(pkg_(?:unit_)?g)(9|10|11|12)_'),
-                                          (m) => '${m.group(1)}${g}_');
-                                } else if (_selectedPackage != 'pkg_all_grades') {
-                                  if (_selectedPackage.endsWith('_note')) {
-                                    _selectedPackage = 'pkg_grade_${g}_note';
-                                  } else if (_selectedPackage.endsWith('_quiz')) {
-                                    _selectedPackage = 'pkg_grade_${g}_quiz';
-                                  } else {
-                                    _selectedPackage = 'pkg_grade_$g';
-                                  }
-                                }
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color(0xFF2563EB)
-                                    : (isDark
-                                        ? const Color(0xFF1E293B)
-                                        : Colors.white),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? const Color(0xFF2563EB)
-                                      : borderColor,
-                                ),
-                              ),
-                              child: Text(
-                                isAm ? '$gኛ' : 'G$g',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isSelected ? Colors.white : textColor,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: packageChoices.map((pkg) {
-                      final isSelected = _selectedPackage == pkg['id'];
-                      return ChoiceChip(
-                        label: Text(pkg['label']!),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          setState(() => _selectedPackage = pkg['id']!);
-                        },
-                        selectedColor: const Color(0xFF2563EB),
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: isSelected ? Colors.white : textColor,
-                        ),
-                        backgroundColor:
-                            isDark ? const Color(0xFF1E293B) : Colors.white,
-                      );
-                    }).toList(),
-                  ),
+                  _buildPackagePicker(isDark, isAm, textColor),
                 ],
               ),
             ),
@@ -1082,10 +1209,83 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                       ),
               ),
             ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _amountController,
+              onChanged: (_) => setState(() => _errorMessage = null),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+              decoration: InputDecoration(
+                labelText:
+                    isAm ? '4. የከፈሉት ብር መጠን *' : '4. Amount paid (Birr) *',
+                prefixIcon: const Icon(
+                  Icons.payments_rounded,
+                  color: Color(0xFF10B981),
+                ),
+                suffixText: isAm ? 'ብር' : 'ETB',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              validator: (v) => _parseAmount(v ?? '') == null
+                  ? (isAm ? 'የከፈሉትን ብር ያስገቡ' : 'Enter the amount you paid')
+                  : null,
+            ),
+            // The error is repeated here, next to the button the user tapped.
+            if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(
+                    color: Color(0xFFDC2626),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            if (_selectedPackageIds().isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 14),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color:
+                          const Color(0xFF10B981).withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  [
+                    isAm ? '🧾 የመረጡት' : '🧾 Your order',
+                    for (final id in _selectedPackageIds())
+                      '• ${StartPackageSection.packageTitle(id, isAm)}',
+                    if (_durationMinutes != null)
+                      '⏳ ${SubscriptionService.formatDurationMinutes(_durationMinutes!, languageCode: widget.languageCode)}',
+                    if (_parseAmount(_amountController.text) != null)
+                      '💵 ${_amountController.text.trim()} ${isAm ? 'ብር' : 'ETB'}',
+                  ].join('\n'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.7,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+              ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
-              height: 46,
+              height: 52,
               child: ElevatedButton(
                 onPressed: _isUploading ? null : _submitReceipt,
                 style: ElevatedButton.styleFrom(
@@ -1427,9 +1627,6 @@ class _PaymentReceiptDialogState extends State<PaymentReceiptDialog>
                     height: 36,
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        setState(() {
-                          _selectedGrade = item.grade;
-                        });
                         _tabController.animateTo(0);
                       },
                       icon: const Icon(

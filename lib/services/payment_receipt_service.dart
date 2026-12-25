@@ -159,10 +159,15 @@ class PaymentReceiptService {
 
   static String resolvePackageId(String packageType, int grade) {
     final safeGrade = [9, 10, 11, 12].contains(grade) ? grade : 9;
-    return SubscriptionService.normalizePackageId(
-      packageType,
-      fallbackGrade: safeGrade,
-    );
+    // Several packages are sent as a comma separated list.
+    return packageType
+        .split(',')
+        .map((id) => SubscriptionService.normalizePackageId(
+              id,
+              fallbackGrade: safeGrade,
+            ))
+        .toSet()
+        .join(',');
   }
 
   static Future<XFile?> pickReceiptImage({

@@ -182,39 +182,41 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   }
 
   Future<void> _loadUnitVideos({bool forceRefresh = false}) async {
+    // Show what is already loaded, then still ask the database for new videos.
+    bool shown = false;
     if (!forceRefresh && _allSubjectVideos.isNotEmpty) {
-      final cachedUnit = _filterVideosForUnit(_allSubjectVideos, _selectedUnit);
-      if (cachedUnit.isNotEmpty) {
-        if (mounted) {
-          setState(() {
-            _videos = cachedUnit;
-            _isLoading = false;
-          });
-        }
-        return;
+      final loadedUnit = _filterVideosForUnit(_allSubjectVideos, _selectedUnit);
+      if (loadedUnit.isNotEmpty && mounted) {
+        setState(() {
+          _videos = loadedUnit;
+          _isLoading = false;
+        });
+        shown = true;
       }
     }
 
-    if (mounted) {
-      setState(() => _isLoading = true);
-    }
-
-    try {
-      final cached = await VideoCacheService().getCachedSubjectVideos(
-        widget.grade,
-        widget.subject,
-      );
-      if (cached.isNotEmpty && mounted) {
-        _allSubjectVideos = cached;
-        final unitCached = _filterVideosForUnit(cached, _selectedUnit);
-        if (unitCached.isNotEmpty) {
-          setState(() {
-            _videos = unitCached;
-            _isLoading = false;
-          });
-        }
+    if (!shown) {
+      if (mounted) {
+        setState(() => _isLoading = true);
       }
-    } catch (_) {}
+
+      try {
+        final cached = await VideoCacheService().getCachedSubjectVideos(
+          widget.grade,
+          widget.subject,
+        );
+        if (cached.isNotEmpty && mounted) {
+          _allSubjectVideos = cached;
+          final unitCached = _filterVideosForUnit(cached, _selectedUnit);
+          if (unitCached.isNotEmpty) {
+            setState(() {
+              _videos = unitCached;
+              _isLoading = false;
+            });
+          }
+        }
+      } catch (_) {}
+    }
 
     try {
       final fetched = await VideoService.fetchVideos(
