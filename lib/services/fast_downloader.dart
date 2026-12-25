@@ -20,8 +20,8 @@ typedef FastProgress = void Function(int received, int total);
 /// * Falls back to a normal single-stream download when the server does not
 ///   support ranges, or when the parallel attempt fails.
 class FastDownloader {
-  static const int chunkSize = 2 * 1024 * 1024;
-  static const int maxConnections = 6;
+  static const int chunkSize = 4 * 1024 * 1024;
+  static const int maxConnections = 8;
   static const int _minParallelBytes = 1024 * 1024;
   static const int _maxChunkAttempts = 4;
 
@@ -42,7 +42,8 @@ class FastDownloader {
         try {
           return await _parallel(
             client: client,
-            url: url,
+            // Skip the redirect on every chunk: go straight to the file server.
+            url: await _resolveRedirects(client, url),
             target: target,
             total: probe.total,
             connections: connections,
@@ -93,6 +94,40 @@ class FastDownloader {
       throw HttpException('Server answered ${resp.statusCode}');
     } on TimeoutException {
       return const _Probe(total: 0, acceptsRanges: false);
+    }
+  }
+
+  static Future<String> _resolveRedirects(
+      http.Client client, String url) async {
+    var current = Uri.parse(url);
+    try {
+      for (var hop = 0; hop < 5; hop++) {
+        final req = http.Request('GET', current)..followRedirects = false;
+        _authorize(req);
+        req.headers['Range'] = 'bytes=0-0';
+        final resp = await client.send(req).timeout(const Duration(seconds: 15));
+        final sub = resp.stream.listen((_) {});
+        await sub.cancel();
+        final location = resp.headers['location'];
+        if (resp.statusCode < 300 ||
+            resp.statusCode >= 400 ||
+            location == null) {
+          return current.toString();
+        }
+        current = current.resolve(location);
+      }
+    } catch (e) {
+      debugPrint('[FastDownloader] redirect lookup skipped: $e');
+    }
+    return url;
+  }
+
+  /// The access token is sent only to Hugging Face itself. Redirect targets are
+  /// already signed links and must not receive it.
+  static void _authorize(http.BaseRequest req) {
+    final host = req.url.host;
+    if (host == 'huggingface.co' || host == 'hf.co') {
+      HuggingFaceService.applyHeaders(req);
     }
   }
 
@@ -148,7 +183,7 @@ class FastDownloader {
         while (failure == null) {
           try {
             final req = http.Request('GET', uri);
-            HuggingFaceService.applyHeaders(req);
+            _authorize(req);
             req.headers['Range'] = 'bytes=$pos-$end';
             final resp =
                 await client.send(req).timeout(const Duration(seconds: 30));

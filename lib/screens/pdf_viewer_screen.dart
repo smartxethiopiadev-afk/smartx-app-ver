@@ -168,7 +168,16 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
     if (kIsWeb) return null;
     final tempDir = await getTemporaryDirectory();
     final safeId = _cleanUnitId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final tempFile = File('${tempDir.path}/hf_preview_$safeId.pdf');
+    // A new name each time, so the viewer never shows an older cached copy.
+    for (final old in tempDir.listSync().whereType<File>()) {
+      if (old.path.contains('hf_preview_${safeId}_')) {
+        try {
+          old.deleteSync();
+        } catch (_) {}
+      }
+    }
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final tempFile = File('${tempDir.path}/hf_preview_${safeId}_$stamp.pdf');
 
     final client = HuggingFaceService.createClient(
       connectionTimeout: const Duration(seconds: 30),
@@ -181,7 +190,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
         final sink = tempFile.openWrite();
         int written = 0;
         try {
-          await for (final chunk in resp.stream) {
+          await for (final chunk
+              in resp.stream.timeout(const Duration(seconds: 20))) {
             sink.add(chunk);
             written += chunk.length;
           }
@@ -269,30 +279,38 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
         }
       }
 
-      // 2. A saved copy (path from the Downloads Hub, or protected storage)
-      // opens immediately, with or without internet.
+      // 2. Online: request the newest link and file. The saved copy is used
+      // only without internet, or when the new request fails.
       final savedPath = await _findSavedCopy();
-      if (savedPath != null) {
+      final bool hasNet = await OfflineManager.isNetworkAvailable();
+
+      void showSaved() {
         if (!mounted) return;
         setState(() {
           _localPath = savedPath;
           _isDownloaded = true;
           _isLoading = false;
         });
-        unawaited(_verifySessionInBackground());
+      }
+
+      if (!hasNet) {
+        if (savedPath != null) {
+          showSaved();
+          unawaited(_verifySessionInBackground());
+        } else {
+          _setFriendlyError(_PdfErrorType.noInternet);
+        }
         return;
       }
 
-      // 3. Nothing saved: the session is checked before going online.
+      // 3. The session is checked before going online.
       if (!await _isSessionOk()) {
         _setFriendlyError(_PdfErrorType.lockedOrExpired);
         return;
       }
 
-      // 5. Resolve Hugging Face / PDF link from ShortNoteService (uses cached link first)
-      String url = _effectivePdfUrl.trim();
-      if (url.isEmpty &&
-          widget.grade != null &&
+      String url = widget.pdfUrl.trim();
+      if (widget.grade != null &&
           widget.subject != null &&
           widget.unitNumber != null) {
         final fetched = await ShortNoteService.getPdfUrl(
@@ -302,46 +320,57 @@ class _PdfViewerScreenState extends State<PdfViewerScreen>
         );
         if (fetched != null && fetched.isNotEmpty) {
           url = fetched.trim();
-          _effectivePdfUrl = url;
         }
       }
 
       if (url.isEmpty) {
-        final bool hasNet = await OfflineManager.isNetworkAvailable();
-        _setFriendlyError(
-          hasNet ? _PdfErrorType.comingSoon : _PdfErrorType.noInternet,
-        );
-        return;
-      }
-
-      final bool hasNet = await OfflineManager.isNetworkAvailable();
-      if (!hasNet) {
-        _setFriendlyError(_PdfErrorType.noInternet);
+        if (savedPath != null) {
+          showSaved();
+        } else {
+          _setFriendlyError(_PdfErrorType.comingSoon);
+        }
         return;
       }
 
       final resolvedUrl = OfflineManager.resolveDirectMediaUrl(url);
       _effectivePdfUrl = resolvedUrl;
 
-      // 6. Stream Hugging Face Private PDF safely via Bearer Token + Proxy Bypass
-      if (!kIsWeb && HuggingFaceService.isHuggingFaceUrl(resolvedUrl)) {
-        final localPreview = await _fetchHuggingFacePdfToTemp(resolvedUrl);
-        if (localPreview != null && mounted) {
-          setState(() {
-            _localPath = localPreview;
-            _isLoading = false;
-          });
-          return;
-        } else {
-          _setFriendlyError(_PdfErrorType.loadFailed);
+      // 4. Download the new file.
+      if (!kIsWeb) {
+        String? fresh;
+        try {
+          fresh = await _fetchHuggingFacePdfToTemp(resolvedUrl);
+        } catch (e) {
+          debugPrint('[PdfViewerScreen] Fresh download notice: $e');
+        }
+        if (fresh == null) {
+          if (savedPath != null) {
+            showSaved();
+          } else {
+            _setFriendlyError(_PdfErrorType.loadFailed);
+          }
           return;
         }
+        // Keep the downloaded copy up to date too.
+        if (savedPath != null) {
+          try {
+            final next = await File(fresh).copy('$savedPath.tmp');
+            await next.rename(savedPath);
+          } catch (e) {
+            debugPrint('[PdfViewerScreen] Saved copy not updated: $e');
+          }
+        }
+        if (!mounted) return;
+        setState(() {
+          _localPath = fresh;
+          _isDownloaded = savedPath != null;
+          _isLoading = false;
+        });
+        return;
       }
 
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     } catch (e) {
       debugPrint('[PdfViewerScreen] Load PDF notice: $e');

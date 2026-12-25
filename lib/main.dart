@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/splash_screen.dart';
+import 'widgets/video_download_status.dart';
 import 'services/offline_manager.dart';
 import 'services/analytics_service.dart';
 import 'services/session_guard.dart';
@@ -372,7 +373,17 @@ class _EthioConceptCenterAppState extends State<EthioConceptCenterApp> {
         builder: (BuildContext context, Widget? child) {
           // ignore: deprecated_member_use
           return MaterialUiCompatibilityBridge(
-            child: child ?? const SizedBox.shrink(),
+            child: Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: MediaQuery.of(context).padding.bottom + 76,
+                  child: const VideoDownloadStatus(),
+                ),
+              ],
+            ),
           );
         },
         

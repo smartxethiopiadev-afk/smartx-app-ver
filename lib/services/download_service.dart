@@ -138,6 +138,48 @@ class DownloadService {
     return null;
   }
 
+  static String formatSpeed(double bytesPerSecond) {
+    if (bytesPerSecond >= 1024 * 1024) {
+      return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    }
+    return '${(bytesPerSecond / 1024).toStringAsFixed(0)} KB/s';
+  }
+
+  /// Quick connection test: reads up to 512 KB of this video and returns the
+  /// speed in bytes per second, or null when it cannot be measured.
+  static Future<double?> measureSpeed(VideoModel video) async {
+    final url = video.streamUrl.trim();
+    if (!url.startsWith('http') ||
+        url.contains('youtube.com') ||
+        url.contains('youtu.be')) {
+      return null;
+    }
+    const sample = 512 * 1024;
+    final client = HuggingFaceService.createClient(
+      connectionTimeout: const Duration(seconds: 8),
+    );
+    try {
+      final req = http.Request('GET', Uri.parse(url));
+      HuggingFaceService.applyHeaders(req);
+      req.headers['Range'] = 'bytes=0-${sample - 1}';
+      final resp = await client.send(req).timeout(const Duration(seconds: 8));
+      if (resp.statusCode < 200 || resp.statusCode >= 300) return null;
+      final watch = Stopwatch()..start();
+      int received = 0;
+      await for (final chunk
+          in resp.stream.timeout(const Duration(seconds: 6))) {
+        received += chunk.length;
+        if (received >= sample || watch.elapsedMilliseconds > 3000) break;
+      }
+      if (received < 32 * 1024) return null;
+      return received / (watch.elapsedMilliseconds.clamp(1, 60000) / 1000.0);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
   static Future<bool> isPdfDownloaded(String unitId) async {
     return await OfflineManager.hasOfflinePdf(unitId);
   }
@@ -296,25 +338,14 @@ class DownloadService {
           );
     final taskId = 'pdf_$noteId';
 
-    final existing = await OfflineManager.getOfflinePdfModel(noteId);
-    if (existing != null && existing.localPath.isNotEmpty) {
-      final file = File(existing.localPath);
-      if (await file.exists()) {
-        debugPrint(
-            '[DownloadService] PDF already exists locally: ${existing.localPath}');
-        return existing;
-      }
-    }
-
-    String validPdfUrl = pdfUrl.trim();
-    if (validPdfUrl.isEmpty) {
-      validPdfUrl = await ShortNoteService.getPdfUrl(
-            grade: grade,
-            subject: subject,
-            unitNumber: unit,
-          ) ??
-          '';
-    }
+    // Ask the database for the newest link; the passed one is the fallback.
+    final String validPdfUrl = (await ShortNoteService.getPdfUrl(
+              grade: grade,
+              subject: subject,
+              unitNumber: unit,
+            ) ??
+            pdfUrl)
+        .trim();
 
     if (validPdfUrl.isEmpty || !validPdfUrl.startsWith('http')) {
       throw StateError(

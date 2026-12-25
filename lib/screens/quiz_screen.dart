@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -156,45 +157,56 @@ String _getUnitId() {
             widget.mode == QuizMode.practice ? _selectedTypeFilter : null,
       );
 
-      if (widget.mode == QuizMode.exam) {
-        // EXAM MODE: Strictly from offline exam storage or questions table (mode = 'exam')
-        if (offlineModeQuestions.isNotEmpty) {
-          fetched = offlineModeQuestions;
-        } else if (!widget.isOffline) {
-          fetched = await QuizService.fetchExamQuestions(
-            grade: widget.grade,
-            subject: widget.subject ?? 'unknown',
-            unit: widget.unit ?? 1,
-          );
-        } else {
-          fetched = [];
-        }
-      } else {
-        // PRACTICE MODE: From offline practice storage or questions table (mode = 'practice')
-        if (offlineModeQuestions.isNotEmpty) {
-          fetched = offlineModeQuestions;
-        } else {
-          // If offlineModeQuestions for requested type was empty, check if ANY practice questions are downloaded for this unit
-          final allOfflinePractice =
-              await OfflineManager.getOfflineQuestionsByMode(
-            unitId: unitId,
-            mode: 'practice',
-            questionType: 'all',
-          );
-          if (allOfflinePractice.isNotEmpty) {
-            fetched = allOfflinePractice;
-          } else if (!widget.isOffline) {
-            fetched = await QuizService.fetchPracticeQuestions(
-              grade: widget.grade,
-              subject: widget.subject ?? 'unknown',
-              unit: widget.unit ?? 1,
-              questionType: _selectedTypeFilter,
-            );
-          } else {
-            fetched = [];
-          }
+      // Saved copy of this unit (used when the server cannot be reached).
+      var saved = offlineModeQuestions;
+      if (saved.isEmpty && widget.mode == QuizMode.practice) {
+        saved = await OfflineManager.getOfflineQuestionsByMode(
+          unitId: unitId,
+          mode: 'practice',
+          questionType: 'all',
+        );
+      }
+
+      // Online: always request a fresh copy from the database.
+      List<QuestionModel> fresh = [];
+      if (await OfflineManager.isNetworkAvailable()) {
+        try {
+          final request = widget.mode == QuizMode.exam
+              ? QuizService.fetchExamQuestions(
+                  grade: widget.grade,
+                  subject: widget.subject ?? 'unknown',
+                  unit: widget.unit ?? 1,
+                )
+              : QuizService.fetchPracticeQuestions(
+                  grade: widget.grade,
+                  subject: widget.subject ?? 'unknown',
+                  unit: widget.unit ?? 1,
+                  questionType: 'all',
+                );
+          fresh = saved.isEmpty
+              ? await request
+              : await request.timeout(const Duration(seconds: 20));
+        } catch (e) {
+          debugPrint('[QuizScreen] Fresh question request failed: $e');
         }
       }
+
+      // Keep an already downloaded unit up to date.
+      if (fresh.isNotEmpty && saved.isNotEmpty) {
+        final package = await OfflineManager.getQuestionPackage(unitId);
+        await OfflineManager.saveOfflineQuestionsByMode(
+          unitId: unitId,
+          mode: modeStr,
+          questionType: 'all',
+          questions: fresh,
+          grade: widget.grade,
+          unit: widget.unit,
+          title: package?.title,
+          subject: package?.subject ?? widget.subject,
+        );
+      }
+      fetched = fresh.isNotEmpty ? fresh : saved;
+      if (!mounted) return;
 
       // Local type filtering if needed for Practice Mode
       List<QuestionModel> typeFiltered = fetched;

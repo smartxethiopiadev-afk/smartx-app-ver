@@ -24,8 +24,8 @@ class QuizService {
     required int unit,
   }) async {
     try {
+      // Only warm the links: questions are requested when they are opened.
       await ContentLinkCache.getRowsForGrade(grade);
-      await fetchPracticeQuestions(grade: grade, subject: subject, unit: unit);
     } catch (_) {}
   }
 
@@ -141,12 +141,16 @@ class QuizService {
     required String subject,
     required int unit,
     required String desiredCategory,
+    required bool online,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final normSubj = _normalizeSubject(subject).toLowerCase();
     final localJsonKey = '$_hfJsonCachePrefix${grade}_${normSubj}_u$unit';
 
-    try {
+    // Online: request the newest link and file from the server.
+    if (online) {
+     try {
+      await ContentLinkCache.refresh(grade);
       final jsonUrl = await ContentLinkCache.resolveUrl(
         contentType: 'question_json',
         grade: grade,
@@ -154,7 +158,7 @@ class QuizService {
         unitNumber: unit,
       );
 
-      if (jsonUrl != null && jsonUrl.isNotEmpty && await OfflineManager.isNetworkAvailable()) {
+      if (jsonUrl != null && jsonUrl.isNotEmpty) {
         final resolved = OfflineManager.resolveDirectMediaUrl(jsonUrl);
         final resp = await HuggingFaceService.get(
           resolved,
@@ -175,9 +179,11 @@ class QuizService {
       }
     } catch (e) {
       debugPrint('[QuizService] HF JSON fetch notice: $e');
+     }
+     return [];
     }
 
-    // Fallback to previously cached HF JSON on device
+    // Offline: use the copy saved on the device.
     final cachedJson = prefs.getString(localJsonKey);
     if (cachedJson != null && cachedJson.isNotEmpty) {
       try {
@@ -241,7 +247,9 @@ class QuizService {
     final normSubject = _normalizeSubject(subject);
     final cacheKey = 'g${grade}_${normSubject}_u${unit}_${questionType ?? 'all'}';
 
-    if (_practiceQuestionCache.containsKey(cacheKey) &&
+    final online = await OfflineManager.isNetworkAvailable();
+    if (!online &&
+        _practiceQuestionCache.containsKey(cacheKey) &&
         _practiceQuestionCache[cacheKey]!.isNotEmpty) {
       return _practiceQuestionCache[cacheKey]!;
     }
@@ -251,9 +259,10 @@ class QuizService {
       subject: subject,
       unit: unit,
       desiredCategory: 'practice',
+      online: online,
     );
 
-    if (results.isEmpty && await OfflineManager.isNetworkAvailable()) {
+    if (results.isEmpty && online) {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
@@ -279,6 +288,17 @@ class QuizService {
           }
         } catch (_) {}
       }
+    }
+
+    // The server could not be reached: fall back to the saved copy.
+    if (results.isEmpty && online) {
+      results = await _fetchFromHuggingFaceJson(
+        grade: grade,
+        subject: subject,
+        unit: unit,
+        desiredCategory: 'practice',
+        online: false,
+      );
     }
 
     if (questionType != null &&
@@ -329,7 +349,9 @@ class QuizService {
     final normSubject = _normalizeSubject(subject);
     final cacheKey = 'g${grade}_${normSubject}_u${unit ?? 1}_y${year ?? 'all'}';
 
-    if (_examQuestionCache.containsKey(cacheKey) &&
+    final online = await OfflineManager.isNetworkAvailable();
+    if (!online &&
+        _examQuestionCache.containsKey(cacheKey) &&
         _examQuestionCache[cacheKey]!.isNotEmpty) {
       return _examQuestionCache[cacheKey]!;
     }
@@ -341,10 +363,11 @@ class QuizService {
         subject: subject,
         unit: unit,
         desiredCategory: 'exam',
+        online: online,
       );
     }
 
-    if (results.isEmpty && await OfflineManager.isNetworkAvailable()) {
+    if (results.isEmpty && online) {
       final stems = _getSubjectSearchTerms(subject);
       final primaryStem = stems.first;
 
@@ -380,6 +403,16 @@ class QuizService {
           }
         } catch (_) {}
       }
+    }
+
+    if (results.isEmpty && online && unit != null && unit > 0) {
+      results = await _fetchFromHuggingFaceJson(
+        grade: grade,
+        subject: subject,
+        unit: unit,
+        desiredCategory: 'exam',
+        online: false,
+      );
     }
 
     final validated = deduplicateAndValidate(

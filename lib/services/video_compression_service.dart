@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart' show IconData, Icons;
 import 'package:video_compress_next/video_compress.dart';
 
 /// Download quality choices shown to the student BEFORE a video is saved.
-enum DownloadQuality { original, balanced, dataSaver, smallest }
+enum DownloadQuality { original, balanced, dataSaver }
 
 extension DownloadQualityInfo on DownloadQuality {
   /// Rough fraction of the original file size after compression.
@@ -17,21 +17,17 @@ extension DownloadQualityInfo on DownloadQuality {
         return 0.55;
       case DownloadQuality.dataSaver:
         return 0.30;
-      case DownloadQuality.smallest:
-        return 0.18;
     }
   }
 
   String title(bool am) {
     switch (this) {
       case DownloadQuality.original:
-        return am ? 'ኦሪጅናል ጥራት' : 'Original quality';
+        return am ? 'ከፍተኛ ጥራት' : 'High quality';
       case DownloadQuality.balanced:
-        return am ? 'መካከለኛ ጥራት' : 'Balanced';
+        return am ? 'መካከለኛ ጥራት' : 'Medium quality';
       case DownloadQuality.dataSaver:
-        return am ? 'ዳታ ቆጣቢ' : 'Data saver';
-      case DownloadQuality.smallest:
-        return am ? 'እጅግ ትንሽ MB' : 'Smallest size';
+        return am ? 'ዝቅተኛ ጥራት' : 'Low quality';
     }
   }
 
@@ -42,9 +38,7 @@ extension DownloadQualityInfo on DownloadQuality {
       case DownloadQuality.balanced:
         return am ? 'ጥሩ ግልጽነት፣ ግማሽ ያህል MB' : 'Good picture, about half the MB';
       case DownloadQuality.dataSaver:
-        return am ? 'ለስልክ ማያ በቂ፣ ዳታ ይቆጥባል' : 'Fine on a phone, saves data';
-      case DownloadQuality.smallest:
-        return am ? 'በጣም ትንሽ MB፣ ዝቅተኛ ግልጽነት' : 'Tiny file, lower clarity';
+        return am ? 'ለስልክ ማያ በቂ፣ ቦታ ይቆጥባል' : 'Fine on a phone, saves storage';
     }
   }
 
@@ -56,8 +50,6 @@ extension DownloadQualityInfo on DownloadQuality {
         return Icons.tune_rounded;
       case DownloadQuality.dataSaver:
         return Icons.data_saver_on_rounded;
-      case DownloadQuality.smallest:
-        return Icons.compress_rounded;
     }
   }
 }
@@ -80,7 +72,6 @@ class VideoCompressionService {
     final VideoQuality q = quality == DownloadQuality.balanced
         ? VideoQuality.MediumQuality
         : VideoQuality.LowQuality;
-    final int fps = quality == DownloadQuality.smallest ? 15 : 30;
 
     final sub = VideoCompress.compressProgress$.subscribe((p) {
       if (onProgress != null) onProgress((p / 100).clamp(0.0, 1.0));
@@ -92,7 +83,7 @@ class VideoCompressionService {
         quality: q,
         deleteOrigin: false,
         includeAudio: true,
-        frameRate: fps,
+        frameRate: 30,
       );
       final out = info?.path;
       if (out == null || out.isEmpty) return inputPath;

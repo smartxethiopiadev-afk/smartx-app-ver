@@ -11,6 +11,7 @@ import '../data/curriculum_units.dart';
 import 'video_lesson_screen.dart';
 import '../widgets/video_download_sheet.dart';
 import '../services/video_compression_service.dart';
+import '../services/screen_security_service.dart';
 
 class UnitVideoPlaylistScreen extends StatefulWidget {
   final int grade;
@@ -58,6 +59,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   @override
   void initState() {
     super.initState();
+    ScreenSecurityService.enable(); // no screenshots / screen record
     _selectedUnit = widget.unitNumber > 0 ? widget.unitNumber : 1;
     _currentUnitTitle = widget.unitTitle;
     _currentUnitDesc = widget.unitDesc;
@@ -102,6 +104,7 @@ class _UnitVideoPlaylistScreenState extends State<UnitVideoPlaylistScreen> {
   @override
   void dispose() {
     SubscriptionService.removeListener(_onSubscriptionChanged);
+    ScreenSecurityService.disable();
     DownloadService.tasksNotifier.removeListener(_onDownloadTaskUpdate);
     OfflineManager.removeListener(_onOfflineChanged);
     super.dispose();

@@ -39,12 +39,33 @@ class _Sheet extends StatefulWidget {
 class _SheetState extends State<_Sheet> {
   int? _bytes;
   bool _loading = true;
+  double? _bps;
+  bool _testing = true;
   DownloadQuality _selected = DownloadQuality.original;
 
   @override
   void initState() {
     super.initState();
     _loadSize();
+    _testSpeed();
+  }
+
+  Future<void> _testSpeed() async {
+    final bps = await DownloadService.measureSpeed(widget.video);
+    if (!mounted) return;
+    setState(() {
+      _bps = bps;
+      _testing = false;
+    });
+  }
+
+  /// Estimated time. Every choice downloads the full file first.
+  String _eta() {
+    if (_bytes == null || _bps == null) return '';
+    final sec = (_bytes! / _bps!).ceil();
+    if (sec < 60) return widget.am ? '$sec ሰከንድ' : '$sec sec';
+    final min = (sec / 60).ceil();
+    return widget.am ? '$min ደቂቃ' : '$min min';
   }
 
   Future<void> _loadSize() async {
@@ -110,6 +131,28 @@ class _SheetState extends State<_Sheet> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: sub),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.speed_rounded, size: 17, color: accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _testing
+                        ? (am ? 'ፍጥነት በመለካት ላይ...' : 'Testing speed...')
+                        : _bps == null
+                            ? (am ? 'ፍጥነት አልታወቀም' : 'Speed unavailable')
+                            : '${am ? 'ፍጥነት' : 'Speed'}: '
+                                '${DownloadService.formatSpeed(_bps!)}'
+                                '${_eta().isEmpty ? '' : '  •  ≈ ${_eta()}'}',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: text),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 14),
             if (_loading)
@@ -189,8 +232,8 @@ class _SheetState extends State<_Sheet> {
                 padding: const EdgeInsets.only(bottom: 6, top: 2),
                 child: Text(
                   am
-                      ? 'ቪዲዮው በፍጥነት ይወርዳል፤ ከዚያ ስልክዎ ይጨምቀዋል (ትንሽ ጊዜ ይወስዳል)። መጠኑ ግምት ነው።'
-                      : 'The video downloads fast first, then your phone shrinks it (takes a little longer). Sizes are estimates.',
+                      ? 'መጀመሪያ ሙሉው ቪዲዮ ይወርዳል፤ ከዚያ ስልክዎ ይጨምቀዋል። የሚቀንሰው የሚይዘው ቦታ ነው፤ ዳታ አይደለም። መጠኑ ግምት ነው።'
+                      : 'The full video downloads first, then your phone shrinks it. This saves storage, not data. Sizes are estimates.',
                   style: TextStyle(fontSize: 11, color: sub),
                 ),
               ),

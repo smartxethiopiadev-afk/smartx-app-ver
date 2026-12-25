@@ -87,6 +87,17 @@ class ContentLinkCache {
     return '';
   }
 
+  static final Map<int, Future<List<Map<String, dynamic>>>> _inFlight = {};
+
+  /// Asks the database for the newest links of [grade]. Calls made at the same
+  /// moment share one request. Offline, the saved links are returned.
+  static Future<List<Map<String, dynamic>>> refresh(int grade) {
+    return _inFlight[grade] ??= getRowsForGrade(grade, forceRefresh: true)
+        .whenComplete(() {
+      _inFlight.remove(grade);
+    });
+  }
+
   /// Fetches and caches all active `learning_contents` link rows for [grade] once.
   static Future<List<Map<String, dynamic>>> getRowsForGrade(
     int grade, {
@@ -319,12 +330,9 @@ class ShortNoteService {
     required int unitNumber,
   }) async {
     final cacheKey = _getCacheKey(grade, subject, unitNumber);
-    if (_pdfUrlCache.containsKey(cacheKey) &&
-        _pdfUrlCache[cacheKey]!.isNotEmpty) {
-      return _pdfUrlCache[cacheKey];
-    }
 
-    // 1. Check cached `learning_contents` links first (0 extra DB queries)
+    // 1. Ask the database for the newest links (saved links are used offline).
+    await ContentLinkCache.refresh(grade);
     final cachedFromCommon = await ContentLinkCache.resolveUrl(
       contentType: 'short_note',
       grade: grade,

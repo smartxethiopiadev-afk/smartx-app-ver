@@ -382,6 +382,16 @@ class OfflineManager {
       final matchingJson = matching.map(enc).toList();
       final allJson = allUniqueQuestions.values.map(enc).toList();
 
+      // Remove older per-type copies before writing the new ones.
+      for (final t in const [
+        'multiple_choice',
+        'true_false',
+        'blank_space',
+        'matching'
+      ]) {
+        await prefs.remove('offline_q_${clean}_practice_$t');
+      }
+
       // Independent keys -> write them all at the same time.
       await Future.wait([
         prefs.setStringList('offline_q_${clean}_practice_all', practiceJson),
@@ -752,8 +762,27 @@ class OfflineManager {
           try {
             final q =
                 QuestionModel.fromJson(jsonDecode(s) as Map<String, dynamic>);
-            combinedMap[q.uniqueKey] = q;
+            // Drop old copies of what was just downloaded, so questions that
+            // were deleted in the database disappear from the phone too.
+            final replaced = questionType == null ||
+                questionType == 'all' ||
+                (questionType == 'multiple_choice' && q.isMultipleChoice) ||
+                (questionType == 'true_false' && q.isTrueFalse) ||
+                (questionType == 'blank_space' && q.isBlankSpace) ||
+                (questionType == 'matching' &&
+                    q.questionType == QuestionType.matching);
+            if (!replaced) combinedMap[q.uniqueKey] = q;
           } catch (_) {}
+        }
+        if (questionType == null || questionType == 'all') {
+          for (final t in const [
+            'multiple_choice',
+            'true_false',
+            'blank_space',
+            'matching'
+          ]) {
+            await prefs.remove('offline_q_${clean}_practice_$t');
+          }
         }
         for (final q in cleanQuestions) {
           combinedMap[q.uniqueKey] = q;
@@ -1113,67 +1142,63 @@ class OfflineManager {
         final downloadsDir = await getProtectedDirectory('downloads/pdfs');
         final file = File('${downloadsDir.path}/$clean.pdf');
 
-        if (await file.exists() && await file.length() > 0) {
-          fileSize = await file.length();
-          localPath = file.path;
-          onProgress?.call(1.0, fileSize, fileSize);
-        } else {
-          final uri = Uri.parse(resolvedUrl);
-          final client = HuggingFaceService.createClient(
-            connectionTimeout: const Duration(seconds: 30),
-          );
-          try {
-            final request = http.Request('GET', uri);
-            HuggingFaceService.applyHeaders(request);
-            final response =
-                await client.send(request).timeout(const Duration(seconds: 50));
+        // Always request a new copy. The old file is replaced only after the
+        // new one has arrived completely.
+        final uri = Uri.parse(resolvedUrl);
+        final client = HuggingFaceService.createClient(
+          connectionTimeout: const Duration(seconds: 30),
+        );
+        try {
+          final request = http.Request('GET', uri);
+          HuggingFaceService.applyHeaders(request);
+          final response =
+              await client.send(request).timeout(const Duration(seconds: 50));
 
-            if (response.statusCode >= 200 && response.statusCode < 300) {
-              final total = response.contentLength ?? 0;
-              final tmpFile = File('${downloadsDir.path}/$clean.pdf.tmp');
-              if (await tmpFile.exists()) {
-                await tmpFile.delete();
-              }
-              // Stream straight to disk (no giant in-memory list) and only
-              // notify the UI ~12x per second so the download never stalls.
-              final sink = tmpFile.openWrite();
-              int received = 0;
-              int lastTick = 0;
-              try {
-                await for (final chunk in response.stream) {
-                  sink.add(chunk);
-                  received += chunk.length;
-                  final now = DateTime.now().millisecondsSinceEpoch;
-                  if (now - lastTick >= 80) {
-                    lastTick = now;
-                    final progress =
-                        total > 0 ? (received / total).clamp(0.05, 0.98) : 0.5;
-                    onProgress?.call(progress, received, total);
-                  }
-                }
-                await sink.flush();
-              } finally {
-                await sink.close();
-              }
-
-              fileSize = received;
-              if (fileSize <= 0) {
-                if (await tmpFile.exists()) await tmpFile.delete();
-                throw StateError('The downloaded PDF was empty.');
-              }
-              if (await file.exists()) {
-                await file.delete();
-              }
-              await tmpFile.rename(file.path);
-              localPath = file.path;
-              onProgress?.call(1.0, fileSize, fileSize);
-            } else {
-              throw StateError(
-                  'Could not download PDF file (${response.statusCode}).');
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            final total = response.contentLength ?? 0;
+            final tmpFile = File('${downloadsDir.path}/$clean.pdf.tmp');
+            if (await tmpFile.exists()) {
+              await tmpFile.delete();
             }
-          } finally {
-            client.close();
+            // Stream straight to disk (no giant in-memory list) and only
+            // notify the UI ~12x per second so the download never stalls.
+            final sink = tmpFile.openWrite();
+            int received = 0;
+            int lastTick = 0;
+            try {
+              await for (final chunk in response.stream) {
+                sink.add(chunk);
+                received += chunk.length;
+                final now = DateTime.now().millisecondsSinceEpoch;
+                if (now - lastTick >= 80) {
+                  lastTick = now;
+                  final progress =
+                      total > 0 ? (received / total).clamp(0.05, 0.98) : 0.5;
+                  onProgress?.call(progress, received, total);
+                }
+              }
+              await sink.flush();
+            } finally {
+              await sink.close();
+            }
+
+            fileSize = received;
+            if (fileSize <= 0) {
+              if (await tmpFile.exists()) await tmpFile.delete();
+              throw StateError('The downloaded PDF was empty.');
+            }
+            if (await file.exists()) {
+              await file.delete();
+            }
+            await tmpFile.rename(file.path);
+            localPath = file.path;
+            onProgress?.call(1.0, fileSize, fileSize);
+          } else {
+            throw StateError(
+                'Could not download PDF file (${response.statusCode}).');
           }
+        } finally {
+          client.close();
         }
       }
 
